@@ -1,0 +1,14 @@
+{
+  "name": "@mcloud/reverb-upcloud",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node ../../scripts/run-tests.mjs",
+    "typecheck": "tsc --noEmit",
+    "start": "node src/main.ts"
+  },
+  "devDependencies": {
+    "@mcloud/config": "^0.0.0"
+  }
+}
