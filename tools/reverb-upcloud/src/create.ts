@@ -56,6 +56,7 @@ export function parseCreate(body: unknown): CreateSpec {
 
   const keys = obj(obj(server.login_user)?.ssh_keys)?.ssh_key
   const sshKeys = Array.isArray(keys) ? keys.filter((k): k is string => typeof k === 'string' && k.trim() !== '') : []
+  if (sshKeys.some(k => /[\r\n]/.test(k))) throw invalid('login_user.ssh_keys.ssh_key must not contain line breaks')
 
   return { title: title.trim(), hostname, plan, template, sizeGb: size, sshKeys }
 }
@@ -85,7 +86,7 @@ function quote(s: string): string {
 }
 
 export function cloudInit(hostname: string, sshKeys: string[]): string {
-  const lines = ['#cloud-config', `hostname: ${hostname}`, 'manage_etc_hosts: true', 'disable_root: false']
+  const lines = ['#cloud-config', `hostname: ${quote(hostname)}`, 'manage_etc_hosts: true', 'disable_root: false']
   if (sshKeys.length) {
     lines.push('ssh_authorized_keys:')
     for (const k of sshKeys) lines.push(`  - ${quote(k)}`)
