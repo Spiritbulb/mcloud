@@ -86,15 +86,33 @@ test('assertCapacity counts pending, skips failed and already-managed ones, unpa
   const p = (uuid: string, failed?: string): Pending => ({ uuid, title: 't', hostname: 'h', zone: ZONE_ID, plan: two.name, failed })
   const m = [managed('garbage', 'a')]
   assertCapacity(m, [p('b', 'boom'), p('a')], two, 2048)
-  assert.throws(() => assertCapacity(m, [p('b')], one, 2048), ApiError)
+  assert.throws(
+    () => assertCapacity(m, [p('b')], one, 2048),
+    (e: unknown) => e instanceof ApiError && e.status === 409 && e.code === 'INSUFFICIENT_RESOURCES',
+  )
 })
 
 test('cloudInit renders hostname, root login and quoted keys', () => {
   const y = cloudInit('web1', ['ssh-ed25519 AAA k'])
   assert.ok(y.startsWith('#cloud-config\n'))
-  assert.ok(y.includes('hostname: web1'))
+  assert.ok(y.includes('hostname: "web1"'))
   assert.ok(y.includes('disable_root: false'))
   assert.match(y, /ssh_authorized_keys:\n\s+- "ssh-ed25519 AAA k"/)
+})
+
+test('parseCreate rejects multi-line ssh keys', () => {
+  rejects(body({ login_user: { username: 'root', ssh_keys: { ssh_key: ['ssh-ed25519 AAA\nruncmd: [x]'] } } }), 'ssh_key')
+  rejects(body({ login_user: { username: 'root', ssh_keys: { ssh_key: ['ssh-ed25519 AAA\rx'] } } }), 'ssh_key')
+})
+
+test('cloudInit keeps hostile keys and odd hostnames as scalars', () => {
+  const key = 'ssh-ed25519 AAA" runcmd: [x]'
+  const y = cloudInit('no', [key])
+  const top = y.split('\n').filter(l => /^[a-z_]+:/.test(l)).map(l => l.split(':')[0])
+  assert.deepEqual(top, ['hostname', 'manage_etc_hosts', 'disable_root', 'ssh_authorized_keys'])
+  assert.ok(y.includes('hostname: "no"'))
+  const line = y.split('\n').find(l => l.startsWith('  - '))!
+  assert.equal(JSON.parse(line.slice(4)), key)
 })
 
 test('instanceRequest builds the LXD body', () => {
