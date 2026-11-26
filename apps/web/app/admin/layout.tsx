@@ -3,6 +3,7 @@ import { createClient } from "@mcloud/db/server"
 import { redirect } from "next/navigation"
 import AdminShell from "@/components/admin/admin-shell"
 import { dashboardPath } from "@/lib/first-org"
+import { otherSite } from "@/lib/site-switch"
 
 async function getAdminUser(sub: string) {
     const supabase = await createClient()
@@ -57,6 +58,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     return (
         <AdminShell
             platformHref={platformHref}
+            siteSwitch={otherSite({ deployEnv: process.env.NEXT_PUBLIC_DEPLOY_ENV, vercelEnv: process.env.VERCEL_ENV })}
             user={{
                 name: user.name ?? session.user.name ?? 'Admin',
                 email: user.email ?? session.user.email ?? '',
