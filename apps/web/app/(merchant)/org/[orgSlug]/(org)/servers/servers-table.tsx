@@ -8,7 +8,7 @@ import { CopyableIp } from '@/components/copy'
 
 type ServerRow = UpcloudServerDetail
 
-const STATE_TONE: Record<string, BadgeTone> = {
+export const STATE_TONE: Record<string, BadgeTone> = {
     started: 'success',
     stopped: 'neutral',
     maintenance: 'warning',
