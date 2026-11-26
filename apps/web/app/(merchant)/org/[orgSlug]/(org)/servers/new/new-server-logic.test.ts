@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { defaultZone, formatMemory, isValidHostname, osFamilyOf, plansInTier, planTier, publicIpv4, sshCommand, sortZones, templatesByFamily } from './new-server-logic.ts'
+import { autoHostname, defaultZone, formatMemory, isValidHostname, osFamilyOf, plansInTier, planTier, publicIpv4, sshCommand, sortZones, templatesByFamily } from './new-server-logic.ts'
 
 const z = (id: string) => ({ id, description: id })
 
@@ -55,4 +55,14 @@ test('the public IPv4 is found, and absent until assigned', () => {
 
 test('the ssh command uses the given host and the hostname for the key file', () => {
     assert.equal(sshCommand('api.example.com', '203.0.113.7'), 'ssh -i api.example.com.pem root@203.0.113.7')
+    assert.equal(sshCommand('web', '10.77.0.9', 'bentley@reverb'), 'ssh -J bentley@reverb -i web.pem root@10.77.0.9')
+})
+
+test('auto hostname follows the OS, plan and zone, like UpCloud', () => {
+    assert.equal(autoHostname('ubuntu', { core_number: 1, memory_amount: 1024 }, 'nl-ams1'), 'ubuntu-1cpu-1gb-nl-ams1')
+    assert.equal(autoHostname('debian', { core_number: 2, memory_amount: 4096 }, 'de-fra1'), 'debian-2cpu-4gb-de-fra1')
+    assert.equal(autoHostname('ubuntu', { core_number: 1, memory_amount: 512 }, 'nl-ams1'), 'ubuntu-1cpu-512mb-nl-ams1')
+    assert.equal(autoHostname(null, undefined, ''), 'server')
+    assert.equal(autoHostname('ubuntu', undefined, 'nl-ams1'), 'ubuntu-nl-ams1')
+    for (const h of ['ubuntu-1cpu-1gb-nl-ams1', 'server', 'ubuntu-1cpu-512mb-nl-ams1']) assert.ok(isValidHostname(h), h)
 })

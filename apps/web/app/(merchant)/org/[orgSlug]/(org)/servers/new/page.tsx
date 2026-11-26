@@ -31,5 +31,7 @@ export default async function NewServerPage({
         redirect(`/org/${orgSlug}/servers`)
     }
 
-    return <NewServerForm orgSlug={orgSlug} orgName={org.name} reverb={isReverbUpcloud()} />
+    const reverb = isReverbUpcloud()
+    const sshJump = reverb ? process.env.REVERB_UPCLOUD_SSH_JUMP?.trim() || 'bentley@reverb' : undefined
+    return <NewServerForm orgSlug={orgSlug} orgName={org.name} reverb={reverb} sshJump={sshJump} />
 }

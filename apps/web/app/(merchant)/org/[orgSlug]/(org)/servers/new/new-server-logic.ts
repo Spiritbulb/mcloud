@@ -121,7 +121,21 @@ export function publicIpv4(server: ServerAddresses | null | undefined): string |
     return server?.ip_addresses?.ip_address?.find((ip) => ip.access === 'public' && ip.family === 'IPv4')?.address
 }
 
+/**
+ * The default hostname, as UpCloud's panel suggests it: `<os>-<cores>cpu-<memory>-<zone>`,
+ * e.g. `ubuntu-1cpu-1gb-nl-ams1`. The form also uses it as the default title.
+ */
+export function autoHostname(
+    os: OsFamily | null,
+    plan: Pick<Plan, 'core_number' | 'memory_amount'> | undefined,
+    zone: string,
+): string {
+    const memory = plan ? (plan.memory_amount % 1024 === 0 ? `${plan.memory_amount / 1024}gb` : `${plan.memory_amount}mb`) : null
+    const parts = [os ?? 'server', plan ? `${plan.core_number}cpu` : null, memory, zone || null]
+    return parts.filter(Boolean).join('-').toLowerCase()
+}
+
 /** The ssh command to show. The IP works at once; the hostname only after DNS points at the server. */
-export function sshCommand(hostname: string, host: string): string {
-    return `ssh -i ${hostname}.pem root@${host}`
+export function sshCommand(hostname: string, host: string, jump?: string): string {
+    return `ssh ${jump ? `-J ${jump} ` : ''}-i ${hostname}.pem root@${host}`
 }
