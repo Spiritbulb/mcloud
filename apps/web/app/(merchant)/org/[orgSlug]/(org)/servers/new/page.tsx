@@ -4,6 +4,7 @@ import { getSession } from '@mcloud/auth/server'
 import { loginUrlWithReturn } from '@mcloud/auth/routes'
 import { createClient } from '@mcloud/db/server'
 import { getOrgRole } from '@/lib/servers-db'
+import { isReverbUpcloud } from '@/lib/reverb-mode'
 import NewServerForm from './new-server-form'
 
 export default async function NewServerPage({
@@ -30,5 +31,5 @@ export default async function NewServerPage({
         redirect(`/org/${orgSlug}/servers`)
     }
 
-    return <NewServerForm orgSlug={orgSlug} orgName={org.name} />
+    return <NewServerForm orgSlug={orgSlug} orgName={org.name} reverb={isReverbUpcloud()} />
 }

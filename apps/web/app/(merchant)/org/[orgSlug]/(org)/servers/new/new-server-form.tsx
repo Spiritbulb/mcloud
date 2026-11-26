@@ -183,7 +183,9 @@ function KeyReveal({ orgSlug, privateKey, hostname, uuid, initialIp }: { orgSlug
 
 // ─── Form ─────────────────────────────────────────────────────────────────────
 
-export default function NewServerForm({ orgSlug, orgName }: { orgSlug: string; orgName: string }) {
+const REVERB_NOTE = 'Test server on reverb. Not billed.'
+
+export default function NewServerForm({ orgSlug, orgName, reverb = false }: { orgSlug: string; orgName: string; reverb?: boolean }) {
     const [options, setOptions] = useState<Options | null>(null)
     const [optionsError, setOptionsError] = useState<string | null>(null)
     const [reloadKey, setReloadKey] = useState(0)
@@ -271,7 +273,7 @@ export default function NewServerForm({ orgSlug, orgName }: { orgSlug: string; o
     const header = (
         <PageHeader
             title="Create a server"
-            description={`A Linux server for ${orgName}, billed hourly from the organization wallet.`}
+            description={reverb ? `A Linux test server for ${orgName}. ${REVERB_NOTE}` : `A Linux server for ${orgName}, billed hourly from the organization wallet.`}
             actions={<Link href={`/org/${orgSlug}/servers`} className={buttonClass('ghost')}>Cancel</Link>}
         />
     )
@@ -472,14 +474,14 @@ export default function NewServerForm({ orgSlug, orgName }: { orgSlug: string; o
                                 <span className="text-lg font-semibold tabular-nums text-foreground">{formatKes(monthly)}<span className="ml-1 text-[13px] font-normal text-muted-foreground">/ month</span></span>
                             </p>
                             <p className="mt-1 text-[13px] text-muted-foreground">
-                                {hourlyKes !== undefined ? `Charged KSh ${hourlyKes.toFixed(2)} an hour from the wallet, starting with the first hour.` : 'Charged hourly from the organization wallet.'}
+                                {reverb ? REVERB_NOTE : hourlyKes !== undefined ? `Charged KSh ${hourlyKes.toFixed(2)} an hour from the wallet, starting with the first hour.` : 'Charged hourly from the organization wallet.'}
                             </p>
                         </div>
                     </Panel>
                     {error && (
                         <Notice tone="error">
                             {error.message}
-                            {error.topUp && <> <Link href={`/org/${orgSlug}/billing`} className="underline underline-offset-2">Top up the wallet</Link>.</>}
+                            {error.topUp && !reverb && <> <Link href={`/org/${orgSlug}/billing`} className="underline underline-offset-2">Top up the wallet</Link>.</>}
                         </Notice>
                     )}
                 </aside>
@@ -500,7 +502,9 @@ export default function NewServerForm({ orgSlug, orgName }: { orgSlug: string; o
                 open={confirming}
                 title={`Create ${title.trim() || 'this server'}?`}
                 description={
-                    hourlyKes !== undefined
+                    reverb
+                        ? REVERB_NOTE
+                        : hourlyKes !== undefined
                         ? `The first hour (KSh ${hourlyKes.toFixed(2)}) is charged from the ${orgName} wallet now, then KSh ${hourlyKes.toFixed(2)} every hour until you delete the server.`
                         : `It is charged hourly from the ${orgName} wallet until you delete it.`
                 }

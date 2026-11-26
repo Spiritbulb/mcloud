@@ -45,6 +45,8 @@ add it here.
 | `PALPLUSS_STORE_PAYMENTS` | `1` turns on PalPluss STK push for Pro stores' shoppers (see [payments.md](payments.md)). Unset = off, every store behaves as before. **Also set it on the storefront project** (its integrations endpoint decides what checkout shows). Runtime only |
 | `PALPLUSS_STORE_API_KEY` | Optional separate PalPluss key for store checkout, so a store problem cannot affect wallet top-ups. Falls back to `PALPLUSS_API_KEY`. Runtime only |
 | `UPCLOUD_API_TOKEN` | UpCloud (servers) |
+| `UPCLOUD_API_BASE` | Points the UpCloud client at the reverb test stand-in (`tools/reverb-upcloud`), e.g. `http://reverb:8731/1.3`; `UPCLOUD_API_TOKEN` is then the stand-in's token. Allowed only under `next dev` or on staging; set anywhere else, every UpCloud call fails. Reverb servers are never billed. Unset in production. |
+| `REVERB_UPCLOUD_ORGS` | Comma-separated org slugs allowed to create reverb test servers (default `spiritb`). Only read when `UPCLOUD_API_BASE` is set. |
 | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp Cloud API sending (system-user token and the sending number's id). See [whatsapp.md](whatsapp.md). Runtime only |
 | `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | Verify inbound webhooks (`X-Hub-Signature-256`) and Meta's registration handshake. All four WhatsApp secrets must be set or the integration stays off |
 | `WHATSAPP_BUSINESS_NUMBER` | Optional display number (`+254...`) shown in link instructions and used for the `wa.me` button |
