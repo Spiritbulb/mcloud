@@ -27,14 +27,16 @@ export const loadOrg = cache(async (slug: string): Promise<OrgRow | null> => {
     return data
 })
 
-/** The user's role in the org, or null when they are not a member. */
+/** The user's role in the org, or null when they are not a member. Throws on a query error, like loadOrg. */
 export const loadMembership = cache(async (orgId: string, userId: string): Promise<{ role: string } | null> => {
     const supabase = await createClient()
-    const { data } = await supabase
+    const { data, error } = await supabase
         .from('org_members')
         .select('role')
         .eq('org_id', orgId)
         .eq('user_id', userId)
         .maybeSingle()
+
+    if (error) throw new Error(`Loading membership for org "${orgId}" failed: ${error.message}`)
     return data
 })

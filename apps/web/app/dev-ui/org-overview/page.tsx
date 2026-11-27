@@ -97,7 +97,12 @@ function fixture(state: State): OverviewData {
     ]
     const hourlyRatesCents = state === "empty" ? [] : [150, 150]
     const member = state === "member"
-    const money: MoneyInput = member ? { status: "hidden" } : { status: "ok", balanceCents, subs, hourlyRatesCents }
+    // "error": both the orders and the wallet queries failed.
+    const money: MoneyInput = member
+        ? { status: "hidden" }
+        : state === "error"
+            ? { status: "error" }
+            : { status: "ok", balanceCents, subs, hourlyRatesCents }
 
     return {
         now,
@@ -119,7 +124,8 @@ function fixture(state: State): OverviewData {
         activity: orders ? storeActivity(orders, now) : new Map(),
         stores,
         otherStores,
-        wallet: member ? null : { balanceCents, runwayDays: walletRunwayDays(balanceCents, hourlyRatesCents) },
+        wallet: money.status === "ok" ? { balanceCents, runwayDays: walletRunwayDays(balanceCents, hourlyRatesCents) } : null,
+        walletError: money.status === "error",
         servers: state === "empty" ? null : { running: 2, stopped: 1 },
     }
 }

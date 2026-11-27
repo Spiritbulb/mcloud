@@ -46,6 +46,8 @@ export type OverviewData = {
     otherStores: OverviewStoreRow[]
     /** null for members or on error. */
     wallet: { balanceCents: number; runwayDays: number | null } | null
+    /** The viewer can manage but the wallet failed to load: the panel says so instead of disappearing. */
+    walletError: boolean
     /** null when the org has no servers. */
     servers: { running: number; stopped: number } | null
 }
@@ -60,6 +62,9 @@ function timeOfDay(now: number): 'morning' | 'afternoon' | 'evening' {
 export default function OverviewView({ data: d }: { data: OverviewData }) {
     const n = d.needsYou.items.length
     const base = `/org/${d.org.slug}`
+    const runway = d.wallet?.runwayDays ?? null
+    const clearMessage =
+        runway === null ? 'All clear — nothing needs you.' : `All clear — nothing needs you. Wallet covers ${runwayPhrase(runway)} of servers.`
 
     return (
         <div className="space-y-6">
@@ -85,15 +90,16 @@ export default function OverviewView({ data: d }: { data: OverviewData }) {
 
             <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 <div className="min-w-0 space-y-6">
-                    <section aria-label="Needs you" className="space-y-3">
+                    {/* AttentionList is the labelled "Needs you" region; this wrapper only stacks it with the notice. */}
+                    <div className="space-y-3">
                         {!d.needsYou.complete && (
                             <Notice tone="warning">Some of this couldn&apos;t load, so this list may be incomplete.</Notice>
                         )}
                         {/* An incomplete list never says "All clear": with nothing to show it shows only the notice. */}
                         {(d.needsYou.complete || n > 0) && (
-                            <AttentionList title="Needs you" items={d.needsYou.items} clearMessage="All clear — nothing needs you." />
+                            <AttentionList title="Needs you" items={d.needsYou.items} clearMessage={clearMessage} />
                         )}
-                    </section>
+                    </div>
 
                     {d.stores.length > 0 && <SalesPanel sales={d.sales} capped={d.ordersCapped} />}
 
@@ -129,15 +135,21 @@ export default function OverviewView({ data: d }: { data: OverviewData }) {
                     )}
                 </div>
 
-                {(d.wallet || d.servers) && (
+                {(d.wallet || d.walletError || d.servers) && (
                     <div className="min-w-0 space-y-6">
-                        {d.wallet && (
+                        {(d.wallet || d.walletError) && (
                             <Panel title="Wallet" action={<Link href={`${base}/billing`} className="text-primary hover:underline">Billing</Link>}>
-                                <p className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-                                    {formatMoney(d.wallet.balanceCents / 100, 'KES')}
-                                </p>
-                                {d.wallet.runwayDays !== null && (
-                                    <p className="mt-1 text-[13px] text-muted-foreground">{runwayText(d.wallet.runwayDays)}</p>
+                                {d.wallet ? (
+                                    <>
+                                        <p className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+                                            {formatMoney(d.wallet.balanceCents / 100, 'KES')}
+                                        </p>
+                                        {d.wallet.runwayDays !== null && (
+                                            <p className="mt-1 text-[13px] text-muted-foreground">{`Covers ${runwayPhrase(d.wallet.runwayDays)} of servers`}</p>
+                                        )}
+                                    </>
+                                ) : (
+                                    <p className="text-[14px] text-muted-foreground">Couldn&apos;t load the wallet.</p>
                                 )}
                             </Panel>
                         )}
@@ -155,15 +167,16 @@ export default function OverviewView({ data: d }: { data: OverviewData }) {
     )
 }
 
-function runwayText(days: number): string {
+/** "less than a day" or "about N days": how long the wallet lasts at current server usage. */
+function runwayPhrase(days: number): string {
     const whole = Math.floor(days)
-    if (whole < 1) return 'Covers less than a day of servers'
-    return `Covers about ${whole} day${whole === 1 ? '' : 's'} of servers`
+    if (whole < 1) return 'less than a day'
+    return `about ${whole} day${whole === 1 ? '' : 's'}`
 }
 
 function SalesPanel({ sales, capped }: { sales: SalesSummary | null; capped: boolean }) {
     return (
-        <section aria-label="Sales" className="space-y-2">
+        <div className="space-y-2">
             <Panel title="Sales · last 30 days" description="Compared with the 30 days before">
                 {sales === null ? (
                     <p className="text-[14px] text-muted-foreground">Couldn&apos;t load sales.</p>
@@ -193,7 +206,7 @@ function SalesPanel({ sales, capped }: { sales: SalesSummary | null; capped: boo
             {capped && (
                 <p className="text-[13px] text-muted-foreground">{`Showing the most recent ${ORDER_CAP.toLocaleString('en-US')} orders; totals may be understated.`}</p>
             )}
-        </section>
+        </div>
     )
 }
 
