@@ -38,6 +38,9 @@ export type NeedsYouInput = {
     orderHref: (storeSlug: string, filter: OrderFilter) => string
 }
 
+/** Most orders the Overview loads (newest first); past this the sales totals are flagged as partial. */
+export const ORDER_CAP = 10_000
+
 const DAY_MS = 86_400_000
 const HOUR_MS = 3_600_000
 const RENEW_WINDOW_MS = 7 * DAY_MS

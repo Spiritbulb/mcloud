@@ -17,7 +17,7 @@ import { Delta } from '@mcloud/ui/kit/stat-strip'
 import { percentChange } from '@mcloud/ui/kit/ui-logic'
 import { formatMoney, type CurrencyRevenue } from '@/app/admin/dashboard-logic'
 import { PlanBadge } from './plan-badge'
-import type { NeedsYouItem, SalesSummary, StoreActivity } from './overview-logic'
+import { ORDER_CAP, type NeedsYouItem, type SalesSummary, type StoreActivity } from './overview-logic'
 
 export type OverviewStoreRow = {
     id: string
@@ -191,7 +191,7 @@ function SalesPanel({ sales, capped }: { sales: SalesSummary | null; capped: boo
                 )}
             </Panel>
             {capped && (
-                <p className="text-[13px] text-muted-foreground">Showing the most recent 10,000 orders; totals may be understated.</p>
+                <p className="text-[13px] text-muted-foreground">{`Showing the most recent ${ORDER_CAP.toLocaleString('en-US')} orders; totals may be understated.`}</p>
             )}
         </section>
     )

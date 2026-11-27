@@ -1,29 +1,204 @@
-import { isPaidPlan } from '@mcloud/merchant/plans'
-import { getStorePlans } from '@mcloud/merchant/plans-server'
-import { storefrontDisplayUrl } from '@mcloud/merchant/storefront-url'
 import { redirect, notFound } from 'next/navigation'
+import type { Plan } from '@mcloud/merchant/plans'
+import { getStorePlans } from '@mcloud/merchant/plans-server'
+import { storeSettingsUrl } from '@mcloud/merchant/storefront-url'
 import { getSession } from '@mcloud/auth/server'
 import { loginUrlWithReturn } from '@mcloud/auth/routes'
 import { createClient } from '@mcloud/db/server'
-import Link from 'next/link'
-import { Avatar } from '@mcloud/ui/kit/avatar'
-import { Badge } from '@mcloud/ui/kit/badge'
-import { buttonClass } from '@mcloud/ui/kit/button'
-import { EmptyState } from '@mcloud/ui/kit/empty-state'
-import { Icon } from '@mcloud/ui/kit/icon'
-import { PageHeader } from '@mcloud/ui/kit/page-header'
-import { Panel } from '@mcloud/ui/kit/panel'
-import { Stat, StatStrip } from '@mcloud/ui/kit/stat-strip'
-import { Table, Td, Tr } from '@mcloud/ui/kit/table'
-import { PlanBadge } from './plan-badge'
+import { getWalletBalanceCents } from '@/lib/wallet'
+import { loadMembership, loadOrg, type OrgRow } from '../load-org'
+import OverviewView, { type OverviewData, type OverviewStoreRow } from './overview-view'
+import {
+    ORDER_CAP,
+    needsYou,
+    salesSummary,
+    storeActivity,
+    walletRunwayDays,
+    type ActiveSub,
+    type MoneyInput,
+    type OverviewOrder,
+} from './overview-logic'
 
-// Resolve a store's actual org slug from the (array-or-object) nested relation.
-function orgSlugOf(store: { org?: { slug?: string } | { slug?: string }[] | null }): string | null {
-    const o = Array.isArray(store?.org) ? store.org[0] : store?.org
-    return o?.slug ?? null
+const DAY_MS = 86_400_000
+const ORDER_WINDOW_MS = 60 * DAY_MS
+
+type Supabase = Awaited<ReturnType<typeof createClient>>
+
+type StoreBase = {
+    id: string
+    name: string
+    slug: string
+    logo_url: string | null
+    icon_url: string | null
+    custom_domain: string | null
 }
 
-const ROLE_TONE = { owner: 'warning', admin: 'info' } as const
+/** Supabase types a to-one embed as an object, but it can arrive as an array: take the first. */
+function one<T>(v: T | T[] | null | undefined): T | null {
+    return Array.isArray(v) ? (v[0] ?? null) : (v ?? null)
+}
+
+type OtherStoreEmbed = StoreBase & { org_id: string | null; org: { slug: string } | { slug: string }[] | null }
+
+/** Stores the user owns/admins in other orgs (the org's own stores are listed separately). */
+function otherOrgStores(
+    rows: { store: OtherStoreEmbed | OtherStoreEmbed[] | null }[],
+    orgId: string,
+): (StoreBase & { orgSlug: string | null })[] {
+    const out: (StoreBase & { orgSlug: string | null })[] = []
+    for (const row of rows) {
+        const s = one(row.store)
+        if (!s || s.org_id === orgId) continue
+        out.push({
+            id: s.id,
+            name: s.name,
+            slug: s.slug,
+            logo_url: s.logo_url,
+            icon_url: s.icon_url,
+            custom_domain: s.custom_domain,
+            orgSlug: one(s.org)?.slug ?? null,
+        })
+    }
+    return out
+}
+
+/**
+ * Wallet balance, renewals and billable servers: owners/admins only (callers must not call this for
+ * members). Any failure degrades to {status:'error'} rather than failing the page.
+ */
+async function loadMoney(supabase: Supabase, orgId: string, storeIds: string[]): Promise<MoneyInput> {
+    try {
+        const [balanceCents, subs, billing] = await Promise.all([
+            getWalletBalanceCents(orgId),
+            storeIds.length === 0
+                ? Promise.resolve({ data: [] as ActiveSub[], error: null })
+                : supabase
+                    .from('store_subscriptions')
+                    .select('store_id, plan, status, period_end')
+                    .eq('status', 'active')
+                    .in('store_id', storeIds),
+            // Same filter as listBillableServers(), scoped to this org.
+            supabase
+                .from('server_billing')
+                .select('hourly_rate_cents, servers!inner(state)')
+                .eq('org_id', orgId)
+                .is('suspended_at', null)
+                .eq('servers.state', 'started'),
+        ])
+        if (subs.error) throw new Error(`store_subscriptions: ${subs.error.message}`)
+        if (billing.error) throw new Error(`server_billing: ${billing.error.message}`)
+        return {
+            status: 'ok',
+            balanceCents,
+            subs: subs.data ?? [],
+            hourlyRatesCents: (billing.data ?? []).map((b) => b.hourly_rate_cents),
+        }
+    } catch (err) {
+        console.error('[org overview] loading wallet/renewals failed', err)
+        return { status: 'error' }
+    }
+}
+
+/** The org's own orders from the last 60 days, newest first, capped. null when the query fails. */
+async function loadOrders(supabase: Supabase, storeIds: string[], now: number): Promise<OverviewOrder[] | null> {
+    if (storeIds.length === 0) return []
+    try {
+        const { data, error } = await supabase
+            .from('orders')
+            .select('store_id, status, fulfillment_status, total, currency, created_at, is_donation:metadata->>isDonation, payment_status:metadata->>payment_status')
+            .in('store_id', storeIds)
+            .gte('created_at', new Date(now - ORDER_WINDOW_MS).toISOString())
+            .order('created_at', { ascending: false })
+            .limit(ORDER_CAP)
+        if (error) throw new Error(error.message)
+        return data ?? []
+    } catch (err) {
+        console.error('[org overview] loading orders failed', err)
+        return null
+    }
+}
+
+/** Plans only drive badges, so a failure shows every store as free instead of failing the page. */
+async function loadPlans(storeIds: string[]): Promise<Map<string, Plan>> {
+    try {
+        return await getStorePlans(storeIds)
+    } catch (err) {
+        console.error('[org overview] loading store plans failed', err)
+        return new Map()
+    }
+}
+
+async function loadOverview(org: OrgRow, userId: string, sessionName: string | null | undefined, role: string): Promise<OverviewData> {
+    const now = Date.now()
+    const canManage = role === 'owner' || role === 'admin'
+    const supabase = await createClient()
+
+    const [{ data: userRow }, storesRes, { data: memberships }, { data: servers }] = await Promise.all([
+        supabase.from('users').select('name').eq('id', userId).maybeSingle(),
+        supabase
+            .from('stores')
+            .select('id, name, slug, logo_url, icon_url, custom_domain, currency, type')
+            .eq('org_id', org.id)
+            .order('created_at', { ascending: false }),
+        supabase
+            .from('store_members')
+            .select('store:stores(id, name, slug, logo_url, icon_url, custom_domain, org_id, org:orgs(slug))')
+            .eq('user_id', userId)
+            .in('role', ['owner', 'admin']),
+        supabase.from('servers').select('id, state').eq('org_id', org.id),
+    ])
+    if (storesRes.error) throw new Error(`Loading stores for org "${org.slug}" failed: ${storesRes.error.message}`)
+
+    const stores = storesRes.data ?? []
+    const storeIds = stores.map((s) => s.id)
+    const others = otherOrgStores(memberships ?? [], org.id)
+
+    const [plans, orders, money] = await Promise.all([
+        loadPlans([...storeIds, ...others.map((s) => s.id)]),
+        loadOrders(supabase, storeIds, now),
+        canManage ? loadMoney(supabase, org.id, storeIds) : Promise.resolve<MoneyInput>({ status: 'hidden' }),
+    ])
+
+    const toRow = (s: StoreBase, orgSlug: string): OverviewStoreRow => ({
+        id: s.id,
+        name: s.name,
+        slug: s.slug,
+        logo_url: s.logo_url,
+        icon_url: s.icon_url,
+        custom_domain: s.custom_domain,
+        plan: plans.get(s.id) ?? 'free',
+        orgSlug,
+    })
+
+    const serverList = servers ?? []
+    const running = serverList.filter((s) => s.state === 'started').length
+
+    return {
+        now,
+        org: { name: org.name, slug: org.slug },
+        firstName: (userRow?.name || sessionName || 'there').split(' ')[0],
+        canManage,
+        needsYou: needsYou(
+            {
+                orgSlug: org.slug,
+                stores,
+                orders,
+                money,
+                orderHref: (slug, filter) => `${storeSettingsUrl(org.slug, slug, '/orders')}?filter=${filter}`,
+            },
+            now,
+        ),
+        sales: orders ? salesSummary(orders, now) : null,
+        ordersCapped: orders !== null && orders.length >= ORDER_CAP,
+        activity: orders ? storeActivity(orders, now) : new Map(),
+        stores: stores.map((s) => toRow(s, org.slug)),
+        otherStores: others.map((s) => toRow(s, s.orgSlug ?? org.slug)),
+        wallet: money.status === 'ok'
+            ? { balanceCents: money.balanceCents, runwayDays: walletRunwayDays(money.balanceCents, money.hourlyRatesCents) }
+            : null,
+        servers: serverList.length > 0 ? { running, stopped: serverList.length - running } : null,
+    }
+}
 
 export default async function OrgHomePage({
     params,
@@ -34,192 +209,12 @@ export default async function OrgHomePage({
     const session = await getSession()
     if (!session?.user) redirect(loginUrlWithReturn(`/org/${orgSlug}`))
 
-    const userId = session.user.id
-    const supabase = await createClient()
-
-    const { data: org } = await supabase
-        .from('orgs')
-        .select('id, name, slug, logo_url, type, owner_id, created_at')
-        .eq('slug', orgSlug)
-        .single()
-
+    // The client is service-role: the membership check below is the authorization.
+    const org = await loadOrg(orgSlug)
     if (!org) notFound()
-
-    const { data: membership } = await supabase
-        .from('org_members')
-        .select('role')
-        .eq('org_id', org.id)
-        .eq('user_id', userId)
-        .maybeSingle()
-
+    const membership = await loadMembership(org.id, session.user.id)
     if (!membership) notFound()
 
-    const role = membership.role
-
-    const [
-        { data: userRow },
-        { data: stores },
-        { data: members },
-        { data: otherMemberships },
-        { data: servers }
-    ] = await Promise.all([
-        supabase
-            .from('users')
-            .select('name')
-            .eq('id', userId)
-            .single(),
-        supabase
-            .from('stores')
-            .select('id, name, slug, logo_url, icon_url, is_pro')
-            .eq('org_id', org.id)
-            .order('created_at', { ascending: false }),
-        supabase
-            .from('org_members')
-            .select('id, role, user:users(name, email, avatar_url)')
-            .eq('org_id', org.id)
-            .order('created_at', { ascending: true }),
-        supabase
-            .from('store_members')
-            .select('role, store:stores(id, name, slug, logo_url, icon_url, org_id, org:orgs(slug))')
-            .eq('user_id', userId)
-            .in('role', ['owner', 'admin']),
-        supabase
-            .from('servers')
-            .select('id, org_id, state')
-            .eq('org_id', org.id)
-    ])
-
-    const otherStores = (otherMemberships ?? [])
-        .map(m => m.store as any)
-        .filter(s => s && s.org_id !== org.id)
-
-    // is_pro on the stores row is a legacy cache; the plan comes from the subscription rows.
-    const rawStores = stores ?? []
-    const storePlans = await getStorePlans(rawStores.map((s) => s.id))
-    const storeList = rawStores.map((s) => {
-        const plan = storePlans.get(s.id) ?? 'free'
-        return { ...s, plan, is_pro: isPaidPlan(plan) }
-    })
-    const memberList = members ?? []
-    const serverList = servers ?? []
-    const running = serverList.filter((s) => s.state === 'started').length
-
-    const allStores = [
-        ...storeList.map((s) => ({ ...s, external: false as const, linkOrgSlug: orgSlug })),
-        ...otherStores.map((s: any) => ({ ...s, plan: undefined, external: true as const, linkOrgSlug: orgSlugOf(s) ?? orgSlug })),
-    ]
-
-    const firstName = (userRow?.name || session.user.name || 'there').split(' ')[0]
-    const canManage = role === 'owner' || role === 'admin'
-
-    return (
-        <div className="space-y-6">
-            <PageHeader
-                title={org.name}
-                description={`Welcome back, ${firstName}.`}
-                actions={canManage && (
-                    <>
-                        <Link href={`/org/${orgSlug}/servers/new`} className={buttonClass('secondary')}>
-                            <Icon name="dns" size={15} />
-                            Create server
-                        </Link>
-                        <Link href={`/org/${orgSlug}/stores?new=1`} className={buttonClass('primary')}>
-                            <Icon name="add" size={16} />
-                            New store
-                        </Link>
-                    </>
-                )}
-            />
-
-            <StatStrip className="grid-cols-1 sm:grid-cols-3">
-                <Stat label="Stores" value={String(storeList.length)} hint={<Link href={`/org/${orgSlug}/stores`} className="hover:text-foreground">View stores</Link>} />
-                <Stat label="Servers" value={String(serverList.length)} hint={serverList.length > 0 ? `${running} running` : 'None yet'} />
-                <Stat label="Members" value={String(memberList.length)} hint={<Link href={`/org/${orgSlug}/members`} className="hover:text-foreground">Manage members</Link>} />
-            </StatStrip>
-
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                <Panel
-                    title="Stores"
-                    description={otherStores.length > 0 ? 'Including stores you manage in other organizations' : undefined}
-                    action={<Link href={`/org/${orgSlug}/stores`} className="text-primary hover:underline">View all</Link>}
-                    flush
-                >
-                    {allStores.length === 0 ? (
-                        <EmptyState
-                            icon="storefront"
-                            title="No stores yet"
-                            description="A store is a site with its own products, orders and domain."
-                            action={canManage && <Link href={`/org/${orgSlug}/stores?new=1`} className={buttonClass('primary', 'sm')}>Create a store</Link>}
-                        />
-                    ) : (
-                        <Table>
-                            <tbody>
-                                {allStores.slice(0, 8).map((store) => (
-                                    <Tr key={store.id}>
-                                        <Td>
-                                            <Link href={`/org/${store.linkOrgSlug}/${store.slug}/settings`} className="flex items-center gap-3">
-                                                <Avatar name={store.name} src={store.icon_url ?? store.logo_url} />
-                                                <span className="min-w-0">
-                                                    <span className="block truncate font-medium hover:underline">{store.name}</span>
-                                                    <span className="block truncate text-[13px] text-muted-foreground">{storefrontDisplayUrl(store.slug)}</span>
-                                                </span>
-                                            </Link>
-                                        </Td>
-                                        <Td align="right" label="Plan">
-                                            {store.external
-                                                ? <Badge>Other org</Badge>
-                                                : <PlanBadge plan={store.plan} />}
-                                        </Td>
-                                    </Tr>
-                                ))}
-                            </tbody>
-                        </Table>
-                    )}
-                </Panel>
-
-                <div className="space-y-6">
-                    <Panel
-                        title="Servers"
-                        action={serverList.length > 0 ? <Link href={`/org/${orgSlug}/servers`} className="text-primary hover:underline">View all</Link> : undefined}
-                        flush
-                    >
-                        {serverList.length === 0 ? (
-                            <EmptyState
-                                icon="dns"
-                                title="No servers yet"
-                                description="Provision a server for this organization in a few clicks. Stores do not need one."
-                                action={canManage && <Link href={`/org/${orgSlug}/servers/new`} className={buttonClass('secondary', 'sm')}>Create a server</Link>}
-                            />
-                        ) : (
-                            <p className="p-4 text-[14px] text-muted-foreground">
-                                {running} of {serverList.length} {serverList.length === 1 ? 'server is' : 'servers are'} running.
-                            </p>
-                        )}
-                    </Panel>
-
-                    <Panel
-                        title="Members"
-                        action={<Link href={`/org/${orgSlug}/members`} className="text-primary hover:underline">Manage</Link>}
-                        flush
-                    >
-                        <ul className="divide-y divide-border">
-                            {memberList.slice(0, 5).map((m) => {
-                                const u = m.user as any
-                                return (
-                                    <li key={m.id} className="flex items-center gap-3 px-4 py-2.5">
-                                        <Avatar name={u?.name ?? null} src={u?.avatar_url} shape="circle" />
-                                        <span className="min-w-0 flex-1">
-                                            <span className="block truncate text-[14px] font-medium text-foreground">{u?.name ?? 'Unknown'}</span>
-                                            <span className="block truncate text-[13px] text-muted-foreground">{u?.email}</span>
-                                        </span>
-                                        <Badge tone={ROLE_TONE[m.role as keyof typeof ROLE_TONE] ?? 'neutral'}>{m.role ? m.role[0].toUpperCase() + m.role.slice(1) : 'Member'}</Badge>
-                                    </li>
-                                )
-                            })}
-                        </ul>
-                    </Panel>
-                </div>
-            </div>
-        </div>
-    )
+    const data = await loadOverview(org, session.user.id, session.user.name, membership.role)
+    return <OverviewView data={data} />
 }
