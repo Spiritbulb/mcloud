@@ -21,6 +21,10 @@ import {
 
 const DAY_MS = 86_400_000
 const ORDER_WINDOW_MS = 60 * DAY_MS
+/** PostgREST returns at most this many rows per request (max-rows, 1000 by default). */
+const PAGE_SIZE = 1000
+const ORDER_COLUMNS =
+    'id, store_id, status, fulfillment_status, total, currency, created_at, is_donation:metadata->>isDonation, payment_status:metadata->>payment_status'
 
 type Supabase = Awaited<ReturnType<typeof createClient>>
 
@@ -99,19 +103,73 @@ async function loadMoney(supabase: Supabase, orgId: string, storeIds: string[]):
     }
 }
 
-/** The org's own orders from the last 60 days, newest first, capped. null when the query fails. */
-async function loadOrders(supabase: Supabase, storeIds: string[], now: number): Promise<OverviewOrder[] | null> {
-    if (storeIds.length === 0) return []
-    try {
-        const { data, error } = await supabase
-            .from('orders')
-            .select('store_id, status, fulfillment_status, total, currency, created_at, is_donation:metadata->>isDonation, payment_status:metadata->>payment_status')
-            .in('store_id', storeIds)
-            .gte('created_at', new Date(now - ORDER_WINDOW_MS).toISOString())
-            .order('created_at', { ascending: false })
-            .limit(ORDER_CAP)
+type PageResult<T> = { data: T[] | null; error: { message: string } | null }
+
+/**
+ * Up to `cap` rows, one PAGE_SIZE request at a time, so the server's per-request row limit cannot
+ * silently cut the result short. `page` must order stably. Throws on a query error.
+ */
+async function fetchPaged<T>(page: (from: number, to: number) => PromiseLike<PageResult<T>>, cap: number): Promise<T[]> {
+    const out: T[] = []
+    while (out.length < cap) {
+        const from = out.length
+        const to = Math.min(from + PAGE_SIZE, cap) - 1
+        const { data, error } = await page(from, to)
         if (error) throw new Error(error.message)
-        return data ?? []
+        const rows = data ?? []
+        out.push(...rows)
+        if (rows.length < to - from + 1) break
+    }
+    return out
+}
+
+type OrderRow = OverviewOrder & { id: string }
+
+/**
+ * The org's own orders: the last 60 days (newest first, capped), plus paid orders of any age still
+ * not fulfilled, so an old one waiting on the merchant never drops out of "Needs you". Sales and
+ * activity windows filter by date, so the older rows only add to fulfil counts. null when either
+ * query fails.
+ */
+async function loadOrders(
+    supabase: Supabase,
+    storeIds: string[],
+    now: number,
+): Promise<{ rows: OverviewOrder[]; capped: boolean } | null> {
+    if (storeIds.length === 0) return { rows: [], capped: false }
+    const since = new Date(now - ORDER_WINDOW_MS).toISOString()
+    try {
+        const [recent, oldOpen] = await Promise.all([
+            fetchPaged<OrderRow>(
+                (from, to) =>
+                    supabase
+                        .from('orders')
+                        .select(ORDER_COLUMNS)
+                        .in('store_id', storeIds)
+                        .gte('created_at', since)
+                        .order('created_at', { ascending: false })
+                        .order('id', { ascending: false })
+                        .range(from, to),
+                ORDER_CAP,
+            ),
+            fetchPaged<OrderRow>(
+                (from, to) =>
+                    supabase
+                        .from('orders')
+                        .select(ORDER_COLUMNS)
+                        .in('store_id', storeIds)
+                        .eq('status', 'paid')
+                        .or('fulfillment_status.is.null,fulfillment_status.neq.fulfilled')
+                        .lt('created_at', since)
+                        .order('created_at', { ascending: false })
+                        .order('id', { ascending: false })
+                        .range(from, to),
+                ORDER_CAP,
+            ),
+        ])
+        const seen = new Set(recent.map((o) => o.id))
+        const rows: OverviewOrder[] = [...recent, ...oldOpen.filter((o) => !seen.has(o.id))]
+        return { rows, capped: recent.length >= ORDER_CAP }
     } catch (err) {
         console.error('[org overview] loading orders failed', err)
         return null
@@ -133,7 +191,7 @@ async function loadOverview(org: OrgRow, userId: string, sessionName: string | n
     const canManage = role === 'owner' || role === 'admin'
     const supabase = await createClient()
 
-    const [{ data: userRow }, storesRes, { data: memberships }, { data: servers }] = await Promise.all([
+    const [userRes, storesRes, membershipsRes, serversRes] = await Promise.all([
         supabase.from('users').select('name').eq('id', userId).maybeSingle(),
         supabase
             .from('stores')
@@ -148,16 +206,24 @@ async function loadOverview(org: OrgRow, userId: string, sessionName: string | n
         supabase.from('servers').select('id, state').eq('org_id', org.id),
     ])
     if (storesRes.error) throw new Error(`Loading stores for org "${org.slug}" failed: ${storesRes.error.message}`)
+    // These only add to the page (greeting name, "Also managing", Servers), so they degrade instead of failing it.
+    if (userRes.error) console.error('[org overview] loading the user name failed', userRes.error.message)
+    if (membershipsRes.error) console.error('[org overview] loading store_members failed', membershipsRes.error.message)
+    if (serversRes.error) console.error('[org overview] loading servers failed', serversRes.error.message)
+    const userRow = userRes.data
+    const memberships = membershipsRes.data
+    const servers = serversRes.data
 
     const stores = storesRes.data ?? []
     const storeIds = stores.map((s) => s.id)
     const others = otherOrgStores(memberships ?? [], org.id)
 
-    const [plans, orders, money] = await Promise.all([
+    const [plans, loaded, money] = await Promise.all([
         loadPlans([...storeIds, ...others.map((s) => s.id)]),
         loadOrders(supabase, storeIds, now),
         canManage ? loadMoney(supabase, org.id, storeIds) : Promise.resolve<MoneyInput>({ status: 'hidden' }),
     ])
+    const orders = loaded?.rows ?? null
 
     const toRow = (s: StoreBase, orgSlug: string): OverviewStoreRow => ({
         id: s.id,
@@ -189,13 +255,14 @@ async function loadOverview(org: OrgRow, userId: string, sessionName: string | n
             now,
         ),
         sales: orders ? salesSummary(orders, now) : null,
-        ordersCapped: orders !== null && orders.length >= ORDER_CAP,
+        ordersCapped: loaded?.capped ?? false,
         activity: orders ? storeActivity(orders, now) : new Map(),
         stores: stores.map((s) => toRow(s, org.slug)),
         otherStores: others.map((s) => toRow(s, s.orgSlug ?? org.slug)),
         wallet: money.status === 'ok'
             ? { balanceCents: money.balanceCents, runwayDays: walletRunwayDays(money.balanceCents, money.hourlyRatesCents) }
             : null,
+        walletError: money.status === 'error',
         servers: serverList.length > 0 ? { running, stopped: serverList.length - running } : null,
     }
 }
