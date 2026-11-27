@@ -4,6 +4,9 @@
 export const MIN_TOPUP_KES = 20
 export const MIN_TOPUP_CENTS = MIN_TOPUP_KES * 100
 
+/** Below this wallet balance (KES) the UI nudges the merchant to top up. */
+export const LOW_BALANCE_THRESHOLD_KES = 750
+
 export function kesToCents(kes: number) {
   return Math.round(kes * 100)
 }

@@ -3,14 +3,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Icon } from '@mcloud/ui/kit/icon'
 import { WalletTopupModal } from './topup-modal'
+import { LOW_BALANCE_THRESHOLD_KES } from '@/lib/wallet-math'
 
 function formatKes(amount: number) {
   return `KSh ${amount.toLocaleString('en-KE', {
     maximumFractionDigits: 0,
   })}`
 }
-
-const LOW_BALANCE_THRESHOLD_KES = 750
 
 export function WalletBalancePill({ orgSlug }: { orgSlug: string }) {
   const [balanceCents, setBalanceCents] = useState<number | null>(null)
