@@ -1,7 +1,7 @@
 # 2026-11-27: org Overview redesign
 
 **What was tested.**
-- Fixture preview of the Overview in five states (busy, clear, empty, member, error) at 390 px and 1440 px, light and dark. Fixtures use made-up data.
+- Fixture preview of the Overview in five states (busy, clear, empty, member, error) at 390 px and 1440 px, light and dark. Fixture amounts, orders and balances are invented; the store names are real merchants already named in the repo.
 - The real `/org` page, signed in, at phone and desktop width, light and dark. Those shots are not committed: they show a real person's email and business data. The real page was checked and looked as the fixtures do.
 
 | Command | Result |
@@ -15,7 +15,7 @@
 - A member sees no wallet (`task6-member-390-light.png`).
 - Renewal top-up rounds up: KES 2,793 for Pro with a KES 2 balance.
 - Order links carry `?filter=`.
-- Wallet pill and avatar fallback verified after hydration.
+- Wallet pill and avatar fallback verified after hydration, on the real signed-in page (not visible in the committed fixture shots).
 
 | Shot | State |
 |---|---|

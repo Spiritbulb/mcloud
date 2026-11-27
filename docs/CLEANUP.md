@@ -590,3 +590,12 @@ Store keys are issued by the app (`generateStoreKey`, `RCH-XXXX-XXXX-XXXX`, abou
 ## Store delete (SPI-80, 2026-11-08)
 
 The web Stores page (`stores/actions.ts`) and the mobile hub route (`lib/merchant/store-sections.ts`) now call `delete_store_cascade` through `@mcloud/merchant/store-deletion`, in one transaction. Both used to fail for any store with data (no foreign key cascades), and the mobile path had already removed the store's members by then. The unused `deleteStore` copies in `org/actions.ts` and `org/pick/actions.ts` were deleted. Because deletion now really happens, the web dialog asks for the store name (the mobile route already did). Storage files and the custom domain are still not removed (SPI-73).
+
+## Org Overview follow-ups (2026-11-27)
+
+Found while reviewing the Overview redesign (`apps/web/app/(merchant)/org/[orgSlug]/(org)/`); none blocks it.
+
+- **`CurrencySales` duplicates the admin `RevenuePanel`.** `overview-view.tsx` has its own copy of the per-currency block from `apps/web/app/admin/dashboard-view.tsx` (without the card). Move one component into `@mcloud/ui/kit` and use it in both.
+- **The storefront Orders tab loads only the newest 100 orders** (`listOrders` in `apps/storefront/lib/admin/order-actions.ts`), so its tab counts can be lower than the Overview's, which loads up to 10,000 recent orders plus every older paid, unfulfilled one. Underpaid is also counted over 30 days on the Overview but has no age limit in the tab. Page the tab or count server-side.
+- **The org layouts don't check membership.** `(org)/layout.tsx` renders `OrgShell` (org name and logo) for any signed-in user; only the pages 404 non-members. Pre-existing; check membership in the layout with `loadMembership` (it is cached, so the page's check costs nothing extra).
+- **`getStorePlans` ignores its query error** (`packages/merchant/src/plans-server.ts`) and returns every store as free, so a failed query looks like "no paid plans". Throw (callers that only show badges already catch) or return the error.
