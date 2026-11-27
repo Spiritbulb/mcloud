@@ -192,3 +192,25 @@ test('final order across kinds', () => {
     )
     assert.deepEqual(items.map((i) => i.kind), ['renew', 'runway', 'fulfil'])
 })
+
+test('top-up amount rounds up so it always covers the price', () => {
+    const { items } = needsYou(base({ money: money(251, [sub('A', 'pro', NOW + 3 * DAY)]) }), NOW)
+    assert.ok(items[0].detail.includes('top up KES 2,793 first'))
+})
+
+test('negative balance asks for price plus the debt', () => {
+    const { items } = needsYou(base({ money: money(-500, [sub('A', 'pro', NOW + 3 * DAY)]) }), NOW)
+    assert.ok(items[0].detail.includes('top up KES 2,800 first'))
+})
+
+test('plan expiring in exactly 7 days is listed', () => {
+    const { items } = needsYou(base({ money: money(9_000_000, [sub('A', 'pro', NOW + 7 * DAY)]) }), NOW)
+    assert.equal(items.length, 1)
+    assert.equal(items[0].detail, 'Expires in 7 days')
+})
+
+test('runway of exactly 7 days is quiet', () => {
+    assert.equal(walletRunwayDays(16_800, [100]), 7)
+    // KES 168 is also below the low-balance threshold, so only assert there is no runway item
+    assert.equal(needsYou(base({ money: money(16_800, [], [100]) }), NOW).items.some((i) => i.kind === 'runway'), false)
+})
