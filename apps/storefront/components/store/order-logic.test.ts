@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { FULFILLMENT_STATUSES, PAYMENT_STATUSES, filterCounts, filterOrders, formatMoney, itemCount, orderStats, statusLabel } from './order-logic.ts'
+import { FULFILLMENT_STATUSES, PAYMENT_STATUSES, filterCounts, filterOrders, formatMoney, itemCount, orderStats, parseOrderFilter, statusLabel } from './order-logic.ts'
 
 const ORDERS = [
     { id: 'a', status: 'pending', fulfillment_status: 'unfulfilled', total: 4 },
@@ -23,7 +23,7 @@ test('revenue counts paid orders only, and copes with totals stored as text', ()
 })
 
 test('tab counts line up with the filters', () => {
-    assert.deepEqual(filterCounts(ORDERS), { all: 5, pending: 2, paid: 2, fulfilled: 2, cancelled: 1 })
+    assert.deepEqual(filterCounts(ORDERS), { all: 5, 'to-fulfil': 0, 'to-confirm': 0, underpaid: 0, pending: 2, paid: 2, fulfilled: 2, cancelled: 1 })
 })
 
 test('labels and money', () => {
@@ -43,4 +43,40 @@ test('settable statuses stay inside the database check constraints', () => {
     const dbFulfillment = ['unfulfilled', 'partially_fulfilled', 'fulfilled']
     for (const s of PAYMENT_STATUSES) assert.ok(dbStatus.includes(s), s)
     for (const s of FULFILLMENT_STATUSES) assert.ok(dbFulfillment.includes(s), s)
+})
+
+const NOW = Date.parse('2026-11-27T12:00:00Z')
+const HOUR = 3_600_000
+const ago = (ms: number) => new Date(NOW - ms).toISOString()
+const FACTS = [
+    { id: 'sale', status: 'paid', fulfillment_status: 'unfulfilled', total: 1, is_donation: null, payment_status: 'completed', created_at: ago(5 * HOUR) },
+    { id: 'donation', status: 'paid', fulfillment_status: 'unfulfilled', total: 1, is_donation: 'true', payment_status: 'completed', created_at: ago(5 * HOUR) },
+    { id: 'done', status: 'paid', fulfillment_status: 'fulfilled', total: 1, is_donation: null, payment_status: 'completed', created_at: ago(5 * HOUR) },
+    { id: 'recent', status: 'pending', fulfillment_status: 'unfulfilled', total: 1, is_donation: null, payment_status: 'failed', created_at: ago(2 * HOUR) },
+    { id: 'old', status: 'pending', fulfillment_status: 'unfulfilled', total: 1, is_donation: null, payment_status: 'failed', created_at: ago(72 * HOUR) },
+    { id: 'short', status: 'pending', fulfillment_status: 'unfulfilled', total: 1, is_donation: null, payment_status: 'underpaid', created_at: ago(30 * 60_000) },
+]
+
+test('parseOrderFilter accepts known ids and falls back to "all"', () => {
+    assert.equal(parseOrderFilter('to-fulfil'), 'to-fulfil')
+    assert.equal(parseOrderFilter('bogus'), 'all')
+    assert.equal(parseOrderFilter(undefined), 'all')
+    assert.equal(parseOrderFilter(['underpaid', 'x']), 'underpaid')
+})
+
+test('new filters delegate to the shared order rules', () => {
+    assert.deepEqual(filterOrders(FACTS, 'to-fulfil').map((o) => o.id), ['sale'])
+    assert.deepEqual(filterOrders(FACTS, 'to-confirm', NOW).map((o) => o.id), ['recent'])
+    assert.deepEqual(filterOrders(FACTS, 'underpaid').map((o) => o.id), ['short'])
+    assert.deepEqual(filterOrders(FACTS, 'paid').map((o) => o.id), ['sale', 'donation', 'done'])
+})
+
+test('labels and counts cover the new filters', () => {
+    assert.equal(statusLabel('to-fulfil'), 'To fulfil')
+    assert.equal(statusLabel('to-confirm'), 'To confirm')
+    assert.equal(statusLabel('underpaid'), 'Underpaid')
+    const counts = filterCounts(FACTS, NOW)
+    assert.equal(counts['to-fulfil'], 1)
+    assert.equal(counts['to-confirm'], 1)
+    assert.equal(counts.underpaid, 1)
 })

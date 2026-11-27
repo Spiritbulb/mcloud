@@ -18,6 +18,7 @@ import { cn } from '@mcloud/ui/utils'
 import {
     FULFILLMENT_STATUSES,
     ORDER_FILTERS,
+    type OrderFilter,
     PAYMENT_STATUSES,
     filterCounts,
     filterOrders,
@@ -57,6 +58,8 @@ interface Order {
     discount: number
     notes: string | null
     created_at: string
+    is_donation?: string | boolean | null
+    payment_status?: string | null
     item_count?: number
     preview_items?: OrderPreviewItem[]
     items?: OrderItem[]
@@ -175,15 +178,17 @@ function OrderDetail({ order, updating, onStatus }: {
 export default function OrderSettings({
     storeId,
     currency,
+    initialFilter = 'all',
 }: {
     storeId: string
     currency: string
+    initialFilter?: OrderFilter
 }) {
     const [orders, setOrders] = useState<Order[]>([])
     const [loading, setLoading] = useState(true)
     const [expandedId, setExpandedId] = useState<string | null>(null)
     const [updating, setUpdating] = useState<string | null>(null)
-    const [filter, setFilter] = useState<string>('all')
+    const [filter, setFilter] = useState<string>(initialFilter)
     const [loadError, setLoadError] = useState<string | null>(null)
 
     const load = useCallback(async () => {
