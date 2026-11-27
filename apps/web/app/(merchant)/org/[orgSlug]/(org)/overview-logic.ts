@@ -1,8 +1,15 @@
 // Rules for the org Overview "Needs you" list: what a merchant must renew, top up or act on.
 // Pure, no I/O. Plans do not auto-renew: a paid plan runs to period_end and then lapses.
 import { PLAN_PRICE_KES } from '@mcloud/merchant/plans'
-import { isToConfirm, isToFulfil, isUnderpaid, type OrderFacts } from '@mcloud/merchant/order-rules'
-import { formatMoney } from '@/app/admin/dashboard-logic'
+import {
+    isCompletedDonation,
+    isSale,
+    isToConfirm,
+    isToFulfil,
+    isUnderpaid,
+    type OrderFacts,
+} from '@mcloud/merchant/order-rules'
+import { formatMoney, summarizeRevenue, type CurrencyRevenue } from '@/app/admin/dashboard-logic'
 import { LOW_BALANCE_THRESHOLD_KES } from '@/lib/wallet-math'
 
 export type OverviewOrder = OrderFacts & { store_id: string; total: number | null; currency: string | null }
@@ -191,4 +198,64 @@ export function needsYou(input: NeedsYouInput, now: number): { items: NeedsYouIt
         items: [...moneyItems(input, now), ...orderItems(input, now)],
         complete: input.orders !== null && input.money.status !== 'error',
     }
+}
+
+export type DonationTotal = { currency: string; last30: number; count30: number }
+export type SalesSummary = { sales: CurrencyRevenue[]; donations: DonationTotal[] }
+export type StoreActivity = { sales30: number; currency: string | null; openOrders: number }
+
+const WINDOW_MS = 30 * DAY_MS
+const inWindow = (o: { created_at: string | null }, now: number) => {
+    if (!o.created_at) return false
+    const at = Date.parse(o.created_at)
+    return Number.isFinite(at) && at <= now && at > now - WINDOW_MS
+}
+const currencyOf = (o: { currency: string | null }) => (o.currency || 'KES').toUpperCase()
+
+/** Sales per currency (never summed across currencies) and completed donations in the last 30 days. */
+export function salesSummary(orders: OverviewOrder[], now: number): SalesSummary {
+    const sales = summarizeRevenue(orders.filter(isSale), now)
+    const by = new Map<string, DonationTotal>()
+    for (const o of orders) {
+        if (!isCompletedDonation(o) || !inWindow(o, now)) continue
+        if (typeof o.total !== 'number' || !Number.isFinite(o.total)) continue
+        const currency = currencyOf(o)
+        const row = by.get(currency) ?? { currency, last30: 0, count30: 0 }
+        row.last30 += o.total
+        row.count30 += 1
+        by.set(currency, row)
+    }
+    const donations = [...by.values()].sort((a, b) => b.last30 - a.last30)
+    return { sales, donations }
+}
+
+/** Per store: 30-day sales, its most common order currency, and orders awaiting action. Only stores with orders appear. */
+export function storeActivity(orders: OverviewOrder[], now: number): Map<string, StoreActivity> {
+    const counts = new Map<string, Map<string, number>>()
+    const out = new Map<string, StoreActivity>()
+    for (const o of orders) {
+        let row = out.get(o.store_id)
+        if (!row) {
+            row = { sales30: 0, currency: null, openOrders: 0 }
+            out.set(o.store_id, row)
+        }
+        const c = currencyOf(o)
+        const m = counts.get(o.store_id) ?? new Map<string, number>()
+        m.set(c, (m.get(c) ?? 0) + 1)
+        counts.set(o.store_id, m)
+
+        if (isSale(o) && inWindow(o, now) && typeof o.total === 'number' && Number.isFinite(o.total)) {
+            row.sales30 += o.total
+        }
+        const open =
+            isToFulfil(o) ||
+            isToConfirm(o, now) ||
+            (isUnderpaid(o) && !!o.created_at && now - Date.parse(o.created_at) <= UNDERPAID_MAX_AGE_MS)
+        if (open) row.openOrders += 1
+    }
+    for (const [id, m] of counts) {
+        const best = [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]
+        out.get(id)!.currency = best[0]
+    }
+    return out
 }
