@@ -11,7 +11,7 @@ const ORDER_STATUSES = PAYMENT_STATUSES
 
 
 const ORDER_COLUMNS =
-    'id, order_number, status, fulfillment_status, total, currency, customer_email, customer_phone, subtotal, tax, shipping, discount, notes, created_at'
+    'id, order_number, status, fulfillment_status, total, currency, customer_email, customer_phone, subtotal, tax, shipping, discount, notes, created_at, is_donation:metadata->>isDonation, payment_status:metadata->>payment_status'
 
 export async function listOrders(storeId: string) {
     const gate = await requireManagedStore(storeId)
