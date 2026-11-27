@@ -107,7 +107,8 @@ type PageResult<T> = { data: T[] | null; error: { message: string } | null }
 
 /**
  * Up to `cap` rows, one PAGE_SIZE request at a time, so the server's per-request row limit cannot
- * silently cut the result short. `page` must order stably. Throws on a query error.
+ * silently cut the result short. Stops on an empty page, not a short one: a server max-rows below
+ * PAGE_SIZE returns short pages that are not the end. `page` must order stably. Throws on a query error.
  */
 async function fetchPaged<T>(page: (from: number, to: number) => PromiseLike<PageResult<T>>, cap: number): Promise<T[]> {
     const out: T[] = []
@@ -117,8 +118,8 @@ async function fetchPaged<T>(page: (from: number, to: number) => PromiseLike<Pag
         const { data, error } = await page(from, to)
         if (error) throw new Error(error.message)
         const rows = data ?? []
+        if (rows.length === 0) break
         out.push(...rows)
-        if (rows.length < to - from + 1) break
     }
     return out
 }
@@ -160,6 +161,8 @@ async function loadOrders(
                         .in('store_id', storeIds)
                         .eq('status', 'paid')
                         .or('fulfillment_status.is.null,fulfillment_status.neq.fulfilled')
+                        // Donations are never fulfilled, and an old one counts for nothing here.
+                        .isDistinct('metadata->>isDonation', 'true')
                         .lt('created_at', since)
                         .order('created_at', { ascending: false })
                         .order('id', { ascending: false })
