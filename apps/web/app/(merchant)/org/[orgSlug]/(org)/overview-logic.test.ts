@@ -75,7 +75,19 @@ test('renewal with an empty wallet asks for a top-up first', () => {
 test('renewal with enough wallet says Renew', () => {
     const { items } = needsYou(base({ money: money(300_000, [sub('A', 'pro', NOW + 3 * DAY)]) }), NOW)
     assert.equal(items[0].action, 'Renew')
-    assert.ok(!items[0].detail.includes('top up'))
+    assert.equal(items[0].detail, 'Expires in 3 days · KES 2,795')
+})
+
+test('renewals due together compete for the same wallet, soonest first', () => {
+    const { items } = needsYou(
+        base({ money: money(300_000, [sub('A', 'pro', NOW + 2 * DAY), sub('B', 'hobby', NOW + 5 * DAY)]) }),
+        NOW,
+    )
+    assert.deepEqual(items.map((i) => i.id), ['renew:A', 'renew:B'])
+    assert.equal(items[0].action, 'Renew')
+    assert.equal(items[0].detail, 'Expires in 2 days · KES 2,795')
+    assert.equal(items[1].action, 'Top up')
+    assert.equal(items[1].detail, 'Expires in 5 days · top up KES 590 first')
 })
 
 test('singular day and soonest first', () => {
@@ -84,7 +96,7 @@ test('singular day and soonest first', () => {
         NOW,
     )
     assert.deepEqual(items.map((i) => i.id), ['renew:B', 'renew:A'])
-    assert.equal(items[0].detail, 'Expires in 1 day')
+    assert.equal(items[0].detail, 'Expires in 1 day · KES 795')
 })
 
 test('store renewed early gets no renew item', () => {
@@ -129,13 +141,26 @@ test('runway under a day, and no runway item without rates or with long cover', 
 })
 
 test('low-balance fallback', () => {
-    const { items } = needsYou(base({ money: money(200, []) }), NOW)
+    const { items } = needsYou(base({ money: money(200, [sub('A', 'pro', NOW + 40 * DAY)]) }), NOW)
     assert.equal(items.length, 1)
     assert.equal(items[0].kind, 'low-balance')
     assert.equal(items[0].title, 'Wallet is low (KES 2)')
     const withRenew = needsYou(base({ money: money(200, [sub('A', 'pro', NOW + DAY)]) }), NOW).items
     assert.deepEqual(withRenew.map((i) => i.kind), ['renew'])
     assert.equal(needsYou(base({ money: money(75_000, []) }), NOW).items.length, 0)
+})
+
+test('low-balance is quiet when the org owes nothing (free stores, no servers)', () => {
+    assert.deepEqual(needsYou(base({ money: money(0, []) }), NOW).items, [])
+    // an expired or pending paid row does not make the org billable either
+    const lapsed = [sub('A', 'pro', NOW - DAY), sub('B', 'hobby', NOW + 40 * DAY, 'pending')]
+    assert.deepEqual(needsYou(base({ money: money(0, lapsed) }), NOW).items, [])
+})
+
+test('low-balance shows for a running server even when the runway is long', () => {
+    // KES 7 at 1 cent/hour lasts ~29 days, so no runway item, but the balance is under KES 750
+    const { items } = needsYou(base({ money: money(700, [], [1]) }), NOW)
+    assert.deepEqual(items.map((i) => i.kind), ['low-balance'])
 })
 
 test('hidden money yields no money items and stays complete', () => {
@@ -208,7 +233,7 @@ test('negative balance asks for price plus the debt', () => {
 test('plan expiring in exactly 7 days is listed', () => {
     const { items } = needsYou(base({ money: money(9_000_000, [sub('A', 'pro', NOW + 7 * DAY)]) }), NOW)
     assert.equal(items.length, 1)
-    assert.equal(items[0].detail, 'Expires in 7 days')
+    assert.equal(items[0].detail, 'Expires in 7 days · KES 2,795')
 })
 
 test('runway of exactly 7 days is quiet', () => {
@@ -276,6 +301,26 @@ test('storeActivity: open orders count to-confirm and recent underpaid once each
     )
     assert.equal(m.get('A')?.openOrders, 2)
     assert.equal(m.get('A')?.sales30, 0)
+})
+
+test('paid unfulfilled order older than 60 days still needs you but is not a sale this month', () => {
+    const old = order({ store_id: 'A', total: 4000, created_at: iso(NOW - 80 * DAY) })
+    assert.deepEqual(needsYou(base({ orders: [old] }), NOW).items.map((i) => i.id), ['fulfil:A'])
+    assert.equal(storeActivity([old], NOW).get('A')?.openOrders, 1)
+    assert.equal(storeActivity([old], NOW).get('A')?.sales30, 0)
+    assert.deepEqual(salesSummary([old], NOW).sales, [])
+})
+
+test('storeActivity: sales30 sums only the dominant currency', () => {
+    const m = storeActivity(
+        [
+            order({ store_id: 'A', total: 1000, fulfillment_status: 'fulfilled' }),
+            order({ store_id: 'A', total: 2000, fulfillment_status: 'fulfilled' }),
+            order({ store_id: 'A', total: 50, currency: 'USD', fulfillment_status: 'fulfilled' }),
+        ],
+        NOW,
+    )
+    assert.deepEqual(m.get('A'), { sales30: 3000, currency: 'KES', openOrders: 0 })
 })
 
 test('storeActivity: currency ties break alphabetically and are upper-cased', () => {
