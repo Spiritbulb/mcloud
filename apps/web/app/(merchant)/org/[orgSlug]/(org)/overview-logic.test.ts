@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {
     coverageEnd,
     needsYou,
+    salesSummary,
+    storeActivity,
     walletRunwayDays,
     type ActiveSub,
     type NeedsYouInput,
@@ -213,4 +215,73 @@ test('runway of exactly 7 days is quiet', () => {
     assert.equal(walletRunwayDays(16_800, [100]), 7)
     // KES 168 is also below the low-balance threshold, so only assert there is no runway item
     assert.equal(needsYou(base({ money: money(16_800, [], [100]) }), NOW).items.some((i) => i.kind === 'runway'), false)
+})
+
+test('salesSummary: currencies are never summed', () => {
+    const r = salesSummary(
+        [order({ store_id: 'A', total: 1000 }), order({ store_id: 'A', total: 20, currency: 'usd' })],
+        NOW,
+    )
+    assert.equal(r.sales.length, 2)
+    assert.equal(r.sales.find((s) => s.currency === 'KES')?.last30, 1000)
+    assert.equal(r.sales.find((s) => s.currency === 'USD')?.last30, 20)
+})
+
+test('salesSummary: completed donations are separate from sales, incomplete ones are in neither', () => {
+    const r = salesSummary(
+        [
+            order({ store_id: 'A', total: 500, is_donation: 'true', payment_status: 'completed' }),
+            order({ store_id: 'A', total: 700, is_donation: true, payment_status: 'pending', status: 'pending' }),
+        ],
+        NOW,
+    )
+    assert.deepEqual(r.sales, [])
+    assert.deepEqual(r.donations, [{ currency: 'KES', last30: 500, count30: 1 }])
+})
+
+test('salesSummary: donations older than 30 days are ignored', () => {
+    const r = salesSummary(
+        [order({ store_id: 'A', is_donation: 'true', payment_status: 'completed', created_at: iso(NOW - 40 * DAY) })],
+        NOW,
+    )
+    assert.deepEqual(r.donations, [])
+})
+
+test('salesSummary: refunded orders are not sales', () => {
+    const r = salesSummary([order({ store_id: 'A', status: 'refunded' })], NOW)
+    assert.deepEqual(r.sales, [])
+})
+
+test('storeActivity: sales30, dominant currency and open orders per store', () => {
+    const m = storeActivity(
+        [
+            order({ store_id: 'A', total: 1000, fulfillment_status: 'fulfilled' }),
+            order({ store_id: 'A', total: 500 }),
+            order({ store_id: 'A', total: 900, created_at: iso(NOW - 40 * DAY), fulfillment_status: 'fulfilled' }),
+        ],
+        NOW,
+    )
+    assert.deepEqual(m.get('A'), { sales30: 1500, currency: 'KES', openOrders: 1 })
+    assert.equal(m.has('B'), false)
+})
+
+test('storeActivity: open orders count to-confirm and recent underpaid once each', () => {
+    const m = storeActivity(
+        [
+            order({ store_id: 'A', status: 'pending', created_at: iso(NOW - 5 * 3_600_000) }),
+            order({ store_id: 'A', status: 'pending', payment_status: 'underpaid' }),
+            order({ store_id: 'A', status: 'pending', payment_status: 'underpaid', created_at: iso(NOW - 40 * DAY) }),
+        ],
+        NOW,
+    )
+    assert.equal(m.get('A')?.openOrders, 2)
+    assert.equal(m.get('A')?.sales30, 0)
+})
+
+test('storeActivity: currency ties break alphabetically and are upper-cased', () => {
+    const m = storeActivity(
+        [order({ store_id: 'A', currency: 'usd' }), order({ store_id: 'A', currency: 'KES' })],
+        NOW,
+    )
+    assert.equal(m.get('A')?.currency, 'KES')
 })
