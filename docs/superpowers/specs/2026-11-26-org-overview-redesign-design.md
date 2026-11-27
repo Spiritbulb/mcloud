@@ -1,6 +1,6 @@
 # Org Overview redesign
 
-Date: 2026-11-26 · Status: ready for approval · Page: `apps/web/app/(merchant)/org/[orgSlug]/(org)/page.tsx`
+Date: 2026-11-26 · Status: implemented · Page: `apps/web/app/(merchant)/org/[orgSlug]/(org)/page.tsx`
 
 ## Why
 
