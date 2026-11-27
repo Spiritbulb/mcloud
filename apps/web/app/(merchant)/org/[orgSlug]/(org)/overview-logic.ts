@@ -85,31 +85,36 @@ function moneyItems(input: NeedsYouInput, now: number): NeedsYouItem[] {
     const href = `/org/${orgSlug}/billing`
     const balanceKes = money.balanceCents / 100
 
-    const renew: { end: number; item: NeedsYouItem }[] = []
+    // Something is billing: a paid plan still running, or a server.
+    let billable = money.hourlyRatesCents.length > 0
+    const due: { store: OverviewStoreRef; end: number; plan: PaidPlan }[] = []
     for (const store of stores) {
         const cover = coverageEnd(money.subs.filter((s) => s.store_id === store.id), now)
+        if (cover !== null) billable = true
         if (!cover || cover === 'open-ended') continue
         if (cover.end - now > RENEW_WINDOW_MS) continue
-        const days = Math.max(1, Math.ceil((cover.end - now) / DAY_MS))
-        const price = PLAN_PRICE_KES[cover.plan]
-        const short = balanceKes < price
-        renew.push({
-            end: cover.end,
-            item: {
-                id: `renew:${store.id}`,
-                kind: 'renew',
-                icon: 'autorenew',
-                title: `Renew ${store.name}'s ${label(cover.plan)}`,
-                detail:
-                    `Expires in ${days} day${days === 1 ? '' : 's'}` +
-                    (short ? ` · top up ${formatMoney(Math.ceil(price - balanceKes), 'KES')} first` : ''),
-                href,
-                action: short ? 'Top up' : 'Renew',
-            },
-        })
+        due.push({ store, end: cover.end, plan: cover.plan })
     }
-    renew.sort((a, b) => a.end - b.end)
-    const items = renew.map((r) => r.item)
+    // Renewals draw on the same wallet: soonest first, each checked against the running total.
+    due.sort((a, b) => a.end - b.end)
+    let owed = 0
+    const items: NeedsYouItem[] = due.map(({ store, end, plan }) => {
+        const days = Math.max(1, Math.ceil((end - now) / DAY_MS))
+        const price = PLAN_PRICE_KES[plan]
+        owed += price
+        const short = balanceKes < owed
+        return {
+            id: `renew:${store.id}`,
+            kind: 'renew',
+            icon: 'autorenew',
+            title: `Renew ${store.name}'s ${label(plan)}`,
+            detail:
+                `Expires in ${days} day${days === 1 ? '' : 's'} · ` +
+                (short ? `top up ${formatMoney(Math.ceil(owed - balanceKes), 'KES')} first` : formatMoney(price, 'KES')),
+            href,
+            action: short ? 'Top up' : 'Renew',
+        }
+    })
 
     const runway = walletRunwayDays(money.balanceCents, money.hourlyRatesCents)
     const hasRunway = runway !== null && runway < RUNWAY_WARN_DAYS
@@ -126,7 +131,8 @@ function moneyItems(input: NeedsYouInput, now: number): NeedsYouItem[] {
         })
     }
 
-    if (items.length === 0 && balanceKes < LOW_BALANCE_THRESHOLD_KES) {
+    // Only when something bills: an org with free stores and no servers owes nothing.
+    if (items.length === 0 && billable && balanceKes < LOW_BALANCE_THRESHOLD_KES) {
         items.push({
             id: 'low-balance',
             kind: 'low-balance',
@@ -232,22 +238,32 @@ export function salesSummary(orders: OverviewOrder[], now: number): SalesSummary
     return { sales, donations }
 }
 
-/** Per store: 30-day sales, its most common order currency, and orders awaiting action. Only stores with orders appear. */
+/**
+ * Per store: 30-day sales in its most common order currency (other currencies are left out, never
+ * summed in), that currency, and orders awaiting action. Only stores with orders appear.
+ */
 export function storeActivity(orders: OverviewOrder[], now: number): Map<string, StoreActivity> {
     const counts = new Map<string, Map<string, number>>()
-    const out = new Map<string, StoreActivity>()
     for (const o of orders) {
-        let row = out.get(o.store_id)
-        if (!row) {
-            row = { sales30: 0, currency: null, openOrders: 0 }
-            out.set(o.store_id, row)
-        }
         const c = currencyOf(o)
         const m = counts.get(o.store_id) ?? new Map<string, number>()
         m.set(c, (m.get(c) ?? 0) + 1)
         counts.set(o.store_id, m)
-
-        if (isSale(o) && inWindow(o, now) && typeof o.total === 'number' && Number.isFinite(o.total)) {
+    }
+    const out = new Map<string, StoreActivity>()
+    for (const [id, m] of counts) {
+        const best = [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]
+        out.set(id, { sales30: 0, currency: best[0], openOrders: 0 })
+    }
+    for (const o of orders) {
+        const row = out.get(o.store_id)!
+        if (
+            isSale(o) &&
+            inWindow(o, now) &&
+            currencyOf(o) === row.currency &&
+            typeof o.total === 'number' &&
+            Number.isFinite(o.total)
+        ) {
             row.sales30 += o.total
         }
         const open =
@@ -255,10 +271,6 @@ export function storeActivity(orders: OverviewOrder[], now: number): Map<string,
             isToConfirm(o, now) ||
             (isUnderpaid(o) && !!o.created_at && now - Date.parse(o.created_at) <= UNDERPAID_MAX_AGE_MS)
         if (open) row.openOrders += 1
-    }
-    for (const [id, m] of counts) {
-        const best = [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]
-        out.get(id)!.currency = best[0]
     }
     return out
 }
