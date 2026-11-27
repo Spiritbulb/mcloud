@@ -9,6 +9,7 @@ import { Table, Td, Th, Tr } from "@mcloud/ui/kit/table"
 import { percentChange, timeAgo, humanize } from "@mcloud/ui/kit/ui-logic"
 import { buttonClass } from "@mcloud/ui/kit/button"
 import { Icon } from "@mcloud/ui/kit/icon"
+import { AttentionList } from "@mcloud/ui/kit/attention-list"
 import { formatMoney, type AttentionItem, type CurrencyRevenue, type Signups } from "./dashboard-logic"
 
 export type DashboardData = {
@@ -49,7 +50,19 @@ export default function DashboardView({ data: d }: { data: DashboardData }) {
                 }
             />
 
-            <Attention items={d.attention} />
+            <AttentionList
+                clearMessage="All clear. Nothing is waiting on you."
+                items={d.attention.map((a) => ({
+                    id: a.id,
+                    icon: a.icon,
+                    href: a.href,
+                    title: (
+                        <>
+                            <span className="font-semibold tabular-nums">{a.count.toLocaleString()}</span> {a.label}
+                        </>
+                    ),
+                }))}
+            />
 
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
                 <section aria-label="Revenue" className="space-y-3">
@@ -134,35 +147,6 @@ export default function DashboardView({ data: d }: { data: DashboardData }) {
                 </Panel>
             </div>
         </div>
-    )
-}
-
-function Attention({ items }: { items: AttentionItem[] }) {
-    if (items.length === 0) {
-        return (
-            <p className="flex items-center gap-2 text-[14px] text-muted-foreground">
-                <Icon name="check_circle" size={16} className="text-emerald-600 dark:text-emerald-400" />
-                All clear. Nothing is waiting on you.
-            </p>
-        )
-    }
-    return (
-        <section aria-label="Needs attention" className="overflow-hidden rounded-lg border border-amber-300/70 bg-amber-50/60 dark:border-amber-500/30 dark:bg-amber-500/[0.06]">
-            <h2 className="px-4 pt-3 pb-1 font-sans text-[13px] font-medium text-amber-800 dark:text-amber-300">Needs attention</h2>
-            <ul className="divide-y divide-amber-300/50 dark:divide-amber-500/20">
-                {items.map((a) => (
-                    <li key={a.id}>
-                        <Link href={a.href} className="group flex items-center gap-3 px-4 py-2.5 text-[14px] transition-colors hover:bg-amber-100/60 dark:hover:bg-amber-500/10">
-                            <Icon name={a.icon} size={18} className="text-amber-700 dark:text-amber-300" />
-                            <span className="min-w-0 flex-1 text-foreground">
-                                <span className="font-semibold tabular-nums">{a.count.toLocaleString()}</span> {a.label}
-                            </span>
-                            <Icon name="arrow_forward" size={16} className="text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                        </Link>
-                    </li>
-                ))}
-            </ul>
-        </section>
     )
 }
 
