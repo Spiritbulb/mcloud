@@ -92,7 +92,7 @@ function moneyItems(input: NeedsYouInput, now: number): NeedsYouItem[] {
                 title: `Renew ${store.name}'s ${label(cover.plan)}`,
                 detail:
                     `Expires in ${days} day${days === 1 ? '' : 's'}` +
-                    (short ? ` · top up ${formatMoney(price - balanceKes, 'KES')} first` : ''),
+                    (short ? ` · top up ${formatMoney(Math.ceil(price - balanceKes), 'KES')} first` : ''),
                 href,
                 action: short ? 'Top up' : 'Renew',
             },
