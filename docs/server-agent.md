@@ -313,8 +313,28 @@ to learn the platform's public keys. This is built as a one-time token.
    server.
 
 The agent keeps its state in `/var/lib/mcloud/agent`: `tls.key` and `tls.crt`, `config.json` (platform
-URL and enrolment token) and `state.json` (server uuid and public keys). Once `state.json` exists the
-agent never enrols again, and it refuses to regenerate its certificate (the platform has pinned it).
+URL and enrolment token), `state.json` (server uuid and public keys, written once at enrolment) and
+`net.json` (the month's outbound traffic counter, rewritten every minute; an older agent kept it in
+`state.json`, and that value is read once as the starting point). Every write goes to a temp file
+that is fsynced and renamed, then the directory is fsynced. Once `state.json` exists the agent never
+enrols again, and it refuses to regenerate its certificate (the platform has pinned it). A
+`state.json` that is unreadable, or lacks a uuid-shaped `serverUuid` or a non-empty list of keys, is
+ignored with a logged error.
+
+When the agent cannot run without someone fixing its files (no token and no usable `state.json`, or
+the pinned certificate is gone) it exits with status 78 (EX_CONFIG). The unit has
+`RestartPreventExitStatus=78`, so systemd stops instead of restarting it every 5 seconds; any other
+failure is restarted.
+
+The agent talks to Docker over `/var/run/docker.sock`. It asks the Engine's unversioned
+`GET /version` and speaks API 1.41, raised to the Engine's `MinAPIVersion` (Engine 29 refuses below
+1.44) and capped at its `ApiVersion`. The choice is cached and negotiated again after a socket error.
+An Engine with no usable version answers `503 docker_unavailable`.
+
+Before reading a request body the agent refuses, with the same `401` or `400` it would send anyway,
+a request when it is not enrolled, when `content-length` is over 1 MB, or when the auth headers are
+missing, malformed, for another server or outside the clock skew window. The signature is checked
+after the body is read.
 A token that was used or expired needs a new row in `server_agent_enrolments` and a new
 `enrolToken` in `config.json`; there is no panel button for that yet.
 

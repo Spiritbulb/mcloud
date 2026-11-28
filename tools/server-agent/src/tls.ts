@@ -2,6 +2,7 @@
 import { execFile } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { AgentConfigError } from './state'
 
 /** After enrolment the platform has pinned the certificate, so it is never regenerated. */
 export async function ensureCertificate(
@@ -12,7 +13,7 @@ export async function ensureCertificate(
   const certFile = path.join(dir, 'tls.crt')
   if (!(existsSync(keyFile) && existsSync(certFile))) {
     if (opts.enrolled) {
-      throw new Error(
+      throw new AgentConfigError(
         'certificate missing after enrolment; the platform will not trust a new one — re-create the server or re-enrol',
       )
     }
