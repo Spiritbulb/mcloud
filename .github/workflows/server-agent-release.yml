@@ -12,6 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -25,7 +27,7 @@ jobs:
             echo "Tag $GITHUB_REF_NAME does not match package version $version" >&2
             exit 1
           fi
-      - run: npm run build -w @mcloud/server-agent
+      - run: npm run build:binary -w @mcloud/server-agent
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
