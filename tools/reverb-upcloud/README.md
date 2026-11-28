@@ -40,6 +40,15 @@ Only `next dev` and staging accept it; only orgs in `REVERB_UPCLOUD_ORGS` (defau
 create servers, and nothing is billed. VMs get private `10.77.0.x` addresses: SSH from reverb, or
 tunnel through it (`ssh -J bentley@reverb -i key.pem root@10.77.0.x`).
 
+## Cloud-init
+
+Each VM gets a `#cloud-config` (hostname, root login, the request's SSH keys). When the create
+request carries `server.user_data` (a string, at most 64 KB, else `400`), the VM's
+`cloud-init.user-data` becomes a MIME `multipart/mixed`: the stand-in's config first, the platform's
+verbatim second, both with `Merge-Type: list(append)+dict(recurse_array)+str()` so `packages`,
+`write_files` and `runcmd` from both survive. `user_data` can carry a one-time secret, so it is
+never returned by any endpoint.
+
 ## Check and operate
 
 ```sh
