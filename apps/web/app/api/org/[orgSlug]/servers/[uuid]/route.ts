@@ -1,14 +1,12 @@
 // @route-kind: member
 // apps/web/app/api/org/[orgSlug]/servers/[uuid]/route.ts
+// Start, stop and restart are server actions now (servers/[uuid]/actions.ts powerAction).
 import { NextResponse, type NextRequest } from 'next/server'
 import { getSession } from '@mcloud/auth/server'
 import { createClient } from '@mcloud/db/server'
 import { getOrgRole, listOrgServerUuids, removeServerRecord, syncServerCache } from '@/lib/servers-db'
 import {
   getServerDetail,
-  startServer,
-  stopServer,
-  restartServer,
   renameServer,
   deleteServer,
 } from '@/lib/upcloud'
@@ -54,49 +52,6 @@ export async function GET(
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : 'Failed to load server' },
-      { status: 502 },
-    )
-  }
-}
-
-// POST — actions: { action: 'start' | 'stop' | 'restart', hard?: boolean }
-export async function POST(
-  req: NextRequest,
-  { params }: { params: Promise<{ orgSlug: string; uuid: string }> },
-) {
-  const session = await getSession()
-  if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-  const { orgSlug, uuid } = await params
-  const { org, error } = await resolveOrgAndAuthorize(orgSlug, session.user.id, true)
-  if (error) return error
-
-  if (!(await assertOwnsServer(org!.id, uuid))) {
-    return NextResponse.json({ error: 'Server not found' }, { status: 404 })
-  }
-
-  let body: { action?: unknown; hard?: unknown }
-  try {
-    body = await req.json()
-  } catch {
-    return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
-  }
-
-  const action = typeof body.action === 'string' ? body.action : ''
-  const hard = body.hard === true
-
-  try {
-    let server
-    if (action === 'start') server = await startServer(uuid)
-    else if (action === 'stop') server = await stopServer(uuid, hard)
-    else if (action === 'restart') server = await restartServer(uuid, hard)
-    else return NextResponse.json({ error: 'Unknown action' }, { status: 400 })
-
-    await syncServerCache([server])
-    return NextResponse.json({ server })
-  } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : 'Action failed' },
       { status: 502 },
     )
   }

@@ -1,13 +1,15 @@
 'use server'
 // apps/web/app/(merchant)/org/[orgSlug]/(org)/servers/[uuid]/actions.ts
-// Everything the server panel changes. Each action goes through runPanelAction (session, org
-// membership, server ownership, owner/admin for changes), re-validates what the browser sent (it
-// is untrusted), then asks the server's agent to do it. actions-auth.test.ts pins this shape.
+// Everything the server page changes. Each action goes through runServerAction (session, org
+// membership, server ownership, owner/admin for changes) and re-validates what the browser sent (it
+// is untrusted). Actions that talk to the server's agent use runPanelAction, which adds the agent on
+// top. actions-auth.test.ts pins this shape.
 import { revalidatePath } from 'next/cache'
 import { getSession } from '@mcloud/auth/server'
 import { loadPanelContext } from '@/lib/server-panel-access'
 import { getAgentApi, isPanelEnabled } from '@/lib/server-agent'
-import { getServerDetail } from '@/lib/upcloud'
+import { syncServerCache } from '@/lib/servers-db'
+import { getServerDetail, restartServer, startServer, stopServer } from '@/lib/upcloud'
 import {
   checkFirewallRule,
   normalizeDomain,
@@ -17,41 +19,75 @@ import {
   validateRunInput,
 } from '@/lib/server-agent/agent-logic'
 import { AgentError, type AgentApi, type ContainerAction } from '@/lib/server-agent/types'
-import { publicIpv4 } from '../new/new-server-logic'
+import { publicIpv4 } from '@/lib/new-server-logic'
 
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string }
 
 const CONTAINER_ACTIONS: readonly ContainerAction[] = ['start', 'stop', 'restart', 'remove']
+const POWER_ACTIONS = ['start', 'stop', 'restart'] as const
 /** App ids and firewall rule ids: short, plain, and safe inside a URL path. */
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
 const LOG_TAIL = 200
 
 const fail = (error: string): ActionResult<never> => ({ ok: false, error })
 
-async function runPanelAction<T>(
+/** A failure whose message is written for the person and safe to show them. */
+class ShownError extends Error {}
+
+async function runServerAction<T>(
   orgSlug: string,
   uuid: string,
   level: 'view' | 'manage',
-  fn: (api: AgentApi) => Promise<T>,
+  fn: () => Promise<T>,
 ): Promise<ActionResult<T>> {
   const session = await getSession()
   if (!session?.user) return fail('Your session has ended. Sign in again.')
   const ctx = await loadPanelContext(String(orgSlug), String(uuid), session.user.id)
   if (!ctx) return fail('This server was not found.')
   if (level === 'manage' && !ctx.canManage) return fail('Only organization owners and admins can change servers.')
-  if (!isPanelEnabled()) return fail('The server panel is not available yet.')
   try {
-    const server = await getServerDetail(uuid)
-    if (server.state !== 'started') return fail('Start the server first. It has to be running for this.')
-    const api = await getAgentApi({ uuid, ip: publicIpv4(server) })
-    const data = await fn(api)
+    const data = await fn()
     revalidatePath(`/org/${orgSlug}/servers/${uuid}`, 'layout')
     return { ok: true, data }
   } catch (e) {
-    if (e instanceof AgentError) return fail(e.message)
-    console.error('server panel action failed', e)
+    if (e instanceof AgentError || e instanceof ShownError) return fail(e.message)
+    console.error('server action failed', e)
     return fail('Something went wrong on our side. Try again in a moment.')
   }
+}
+
+/** runServerAction, plus the agent: only while the panel is on and the server is running. */
+async function runPanelAction<T>(
+  orgSlug: string,
+  uuid: string,
+  level: 'view' | 'manage',
+  fn: (api: AgentApi) => Promise<T>,
+): Promise<ActionResult<T>> {
+  if (!isPanelEnabled()) return fail('The server panel is not available yet.')
+  return runServerAction(orgSlug, uuid, level, async () => {
+    const server = await getServerDetail(uuid)
+    if (server.state !== 'started') throw new ShownError('Start the server first. It has to be running for this.')
+    const api = await getAgentApi({ uuid, ip: publicIpv4(server) })
+    return fn(api)
+  })
+}
+
+// ---- Power (UpCloud, not the agent) ----
+
+export async function powerAction(orgSlug: string, uuid: string, action: string): Promise<ActionResult> {
+  if (!POWER_ACTIONS.includes(action as (typeof POWER_ACTIONS)[number])) return fail('That action is not available.')
+  return runServerAction(orgSlug, uuid, 'manage', async () => {
+    let server
+    try {
+      server = action === 'start' ? await startServer(uuid) : action === 'stop' ? await stopServer(uuid) : await restartServer(uuid)
+    } catch (e) {
+      // UpCloud refuses while the server is already changing state; its own message is not for customers.
+      console.error('server power action failed', e)
+      throw new ShownError('The server could not do that right now. Refresh the page and try again.')
+    }
+    await syncServerCache([server])
+    return null
+  })
 }
 
 // ---- Containers ----

@@ -14,7 +14,7 @@ import { CopyableText } from '@/components/copy'
 import { loadServerPanel } from '@/lib/server-panel-page'
 import { attentionItems, containerStateLabel, containerTone, formatBytes, formatPorts, percentOf } from '@/lib/server-agent/agent-logic'
 import { AgentError } from '@/lib/server-agent/types'
-import { sshCommand } from '../new/new-server-logic'
+import { sshCommand } from '@/lib/new-server-logic'
 
 function messageOf(reason: unknown): string {
     return reason instanceof AgentError ? reason.message : "Couldn't reach this server's agent."
