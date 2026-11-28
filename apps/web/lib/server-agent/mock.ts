@@ -4,6 +4,7 @@
 // including its failure cases, so the panel's error handling gets exercised too. State lives per
 // server uuid for the life of the process and resets on restart.
 import { AGENT_PORT_DEFAULT, RESERVED_HOST_PORTS } from './agent-logic'
+import { ALL_FEATURES } from '@mcloud/agent-protocol/features'
 import {
   AgentError,
   type AgentApi,
@@ -133,7 +134,7 @@ export function createMockAgentApi(serverUuid: string, ip = '203.0.113.24'): Age
 
   return {
     async health() {
-      return { version: 'mock-1', uptimeSeconds: Math.floor((Date.now() - s().startedAt) / 1000), docker: { installed: true, running: true, version: '27.0.0 (mock)' } }
+      return { version: 'mock-1', features: [...ALL_FEATURES], uptimeSeconds: Math.floor((Date.now() - s().startedAt) / 1000), docker: { installed: true, running: true, version: '27.0.0 (mock)' } }
     },
     async stats() {
       const st = s()
