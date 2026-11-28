@@ -1,0 +1,18 @@
+{
+  "name": "@mcloud/agent-protocol",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    "./types": "./src/types.ts",
+    "./signing": "./src/signing.ts",
+    "./validation": "./src/validation.ts",
+    "./features": "./src/features.ts"
+  },
+  "devDependencies": {
+    "@mcloud/config": "^0.0.0"
+  },
+  "scripts": {
+    "test": "node ../../scripts/run-tests.mjs",
+    "typecheck": "tsc --noEmit"
+  }
+}

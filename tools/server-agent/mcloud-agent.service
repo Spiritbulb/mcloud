@@ -1,0 +1,15 @@
+[Unit]
+Description=Menengai Cloud server agent
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/mcloud-agent
+Restart=always
+RestartSec=5
+RestartPreventExitStatus=78
+StateDirectory=mcloud/agent
+StateDirectoryMode=0700
+
+[Install]
+WantedBy=multi-user.target

@@ -605,9 +605,10 @@ Found while reviewing the Overview redesign (`apps/web/app/(merchant)/org/[orgSl
 The panel for apps, domains and the firewall on a running server is built against a contract
 ([server-agent.md](server-agent.md)) and a mock. What is left, in the order it blocks real use:
 
-- **Live mode is off.** `resolveAgentTarget()` in `lib/server-agent/index.ts` always refuses and `isPanelEnabled()` is true only for `SERVER_AGENT_MODE=mock`, so production hides the Apps and Domains tabs (their URLs 404). Turning it on needs enrolment (a migration for the agent's certificate and a one-time token, an enrolment route, and cloud-init changes at server creation). Plan in [server-agent.md](server-agent.md#enrolment-not-built).
-- **The agent does not exist yet,** so the contract is a draft. Expect it to move once a fake agent (Reverb) has used it.
+- ~~**Live mode is off.**~~ **Done 2026-11-28 (slice 1):** enrolment, install through cloud-init and per-server panel availability are built ([server-agent.md](server-agent.md#enrolment)). It stays off until `AGENT_RELEASE.sha256` is pinned and `SERVER_AGENT_INSTALL` and `SERVER_AGENT_PLATFORM_URL` are set.
+- **The agent covers health, stats and containers only.** The apps catalogue, domains and firewall are not built, so the contract for them is still a draft.
 - **Servers behind NAT** (a home server) cannot take inbound connections from the platform. Open question in the spec: a tunnel, or an agent that dials out.
+- **Agent follow-ups (slice 1):** container `cpuPercent` always reads 0 (the agent takes a one-shot stats sample, which has no previous reading to compare with; use a streamed sample or two reads). `restartCount` is always 0 (the list endpoint does not carry it; it needs an inspect per container). The agent has no self-update, so a new version only reaches servers created after `AGENT_RELEASE` is bumped. An expired enrolment token has no re-issue button.
 - ~~**Two styles on one page.**~~ **Done 2026-11-28:** start, stop and restart are `powerAction` in `[uuid]/actions.ts`, behind the same `runServerAction` checks as the panel. The JSON route `/api/org/[orgSlug]/servers/[uuid]` lost its POST (it keeps GET, PATCH and DELETE).
 - ~~**Shared helpers live in a route folder.**~~ **Done 2026-11-28:** `new-server-logic.ts` and its test moved to `apps/web/lib/`.
 - **A server's state reads "Running", not "Started".** The server list and the panel share `servers/server-state.ts` (`stateLabel`); the list used to print the raw state.

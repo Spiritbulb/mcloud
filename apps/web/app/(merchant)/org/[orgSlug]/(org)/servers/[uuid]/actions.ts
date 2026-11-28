@@ -7,7 +7,8 @@
 import { revalidatePath } from 'next/cache'
 import { getSession } from '@mcloud/auth/server'
 import { loadPanelContext } from '@/lib/server-panel-access'
-import { getAgentApi, isPanelEnabled } from '@/lib/server-agent'
+import { hasFeature } from '@mcloud/agent-protocol/features'
+import { getAgentApi, getPanelAvailability } from '@/lib/server-agent'
 import { syncServerCache } from '@/lib/servers-db'
 import { getServerDetail, restartServer, startServer, stopServer } from '@/lib/upcloud'
 import {
@@ -18,7 +19,7 @@ import {
   validateDomain,
   validateRunInput,
 } from '@/lib/server-agent/agent-logic'
-import { AgentError, type AgentApi, type ContainerAction } from '@/lib/server-agent/types'
+import { AgentError, type AgentApi, type AgentFeature, type ContainerAction } from '@/lib/server-agent/types'
 import { publicIpv4 } from '@/lib/new-server-logic'
 
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string }
@@ -56,18 +57,23 @@ async function runServerAction<T>(
   }
 }
 
-/** runServerAction, plus the agent: only while the panel is on and the server is running. */
+/**
+ * runServerAction, plus the agent: only while the panel is on, the server is running and the agent
+ * reports the feature the action needs (it must never be sent a call it has no endpoint for).
+ */
 async function runPanelAction<T>(
   orgSlug: string,
   uuid: string,
   level: 'view' | 'manage',
+  feature: AgentFeature,
   fn: (api: AgentApi) => Promise<T>,
 ): Promise<ActionResult<T>> {
-  if (!isPanelEnabled()) return fail('The server panel is not available yet.')
   return runServerAction(orgSlug, uuid, level, async () => {
+    if ((await getPanelAvailability(uuid)) !== 'on') throw new ShownError('The server panel is not available for this server.')
     const server = await getServerDetail(uuid)
     if (server.state !== 'started') throw new ShownError('Start the server first. It has to be running for this.')
     const api = await getAgentApi({ uuid, ip: publicIpv4(server) })
+    if (!hasFeature(await api.health(), feature)) throw new ShownError("This server's panel agent can't do that yet.")
     return fn(api)
   })
 }
@@ -96,7 +102,7 @@ export async function containerAction(orgSlug: string, uuid: string, name: strin
   const nameError = validateContainerName(String(name))
   if (nameError) return fail(nameError)
   if (!CONTAINER_ACTIONS.includes(action as ContainerAction)) return fail('That action is not available.')
-  return runPanelAction(orgSlug, uuid, 'manage', async (api) => {
+  return runPanelAction(orgSlug, uuid, 'manage', 'containers', async (api) => {
     await api.containerAction(String(name), action as ContainerAction)
     return null
   })
@@ -106,7 +112,7 @@ export async function containerAction(orgSlug: string, uuid: string, name: strin
 export async function fetchContainerLogs(orgSlug: string, uuid: string, name: string): Promise<ActionResult<string[]>> {
   const nameError = validateContainerName(String(name))
   if (nameError) return fail(nameError)
-  return runPanelAction(orgSlug, uuid, 'manage', (api) => api.containerLogs(String(name), LOG_TAIL))
+  return runPanelAction(orgSlug, uuid, 'manage', 'containers', (api) => api.containerLogs(String(name), LOG_TAIL))
 }
 
 export type RunContainerForm = { image: string; name: string; hostPort: string; containerPort: string; envText: string }
@@ -120,14 +126,14 @@ export async function runContainer(orgSlug: string, uuid: string, form: RunConta
   const input = { image: String(form?.image ?? '').trim(), name: String(form?.name ?? '').trim() || undefined, ports, env: env.env }
   const invalid = validateRunInput(input)
   if (invalid) return fail(invalid)
-  return runPanelAction(orgSlug, uuid, 'manage', async (api) => ({ name: (await api.runContainer(input)).name }))
+  return runPanelAction(orgSlug, uuid, 'manage', 'containers', async (api) => ({ name: (await api.runContainer(input)).name }))
 }
 
 // ---- Apps ----
 
 export async function installApp(orgSlug: string, uuid: string, id: string): Promise<ActionResult<{ name: string }>> {
   if (!SAFE_ID.test(String(id))) return fail('That app is not available.')
-  return runPanelAction(orgSlug, uuid, 'manage', async (api) => ({ name: (await api.installApp(String(id))).name }))
+  return runPanelAction(orgSlug, uuid, 'manage', 'apps', async (api) => ({ name: (await api.installApp(String(id))).name }))
 }
 
 // ---- Domains ----
@@ -142,7 +148,7 @@ export async function addDomain(orgSlug: string, uuid: string, form: AddDomainFo
   if (containerError) return fail('Choose which app should answer for this domain.')
   const port = Number(form?.port)
   if (!Number.isInteger(port) || port < 1 || port > 65535) return fail('Ports are numbers from 1 to 65535.')
-  return runPanelAction(orgSlug, uuid, 'manage', async (api) => {
+  return runPanelAction(orgSlug, uuid, 'manage', 'domains', async (api) => {
     await api.addDomain(domain, { container: String(form.container), port })
     return null
   })
@@ -152,7 +158,7 @@ export async function checkDomain(orgSlug: string, uuid: string, domain: string)
   const d = normalizeDomain(String(domain))
   const domainError = validateDomain(d)
   if (domainError) return fail(domainError)
-  return runPanelAction(orgSlug, uuid, 'manage', async (api) => {
+  return runPanelAction(orgSlug, uuid, 'manage', 'domains', async (api) => {
     await api.checkDomain(d)
     return null
   })
@@ -162,7 +168,7 @@ export async function removeDomain(orgSlug: string, uuid: string, domain: string
   const d = normalizeDomain(String(domain))
   const domainError = validateDomain(d)
   if (domainError) return fail(domainError)
-  return runPanelAction(orgSlug, uuid, 'manage', async (api) => {
+  return runPanelAction(orgSlug, uuid, 'manage', 'domains', async (api) => {
     await api.removeDomain(d)
     return null
   })
@@ -176,7 +182,7 @@ export async function addFirewallRule(orgSlug: string, uuid: string, form: AddRu
   const checked = checkFirewallRule({ port: Number(form?.port), protocol: form?.protocol, source: form?.source })
   if (checked.error !== null) return fail(checked.error)
   const rule = checked.rule
-  return runPanelAction(orgSlug, uuid, 'manage', async (api) => {
+  return runPanelAction(orgSlug, uuid, 'manage', 'firewall', async (api) => {
     await api.addFirewallRule(rule)
     return null
   })
@@ -184,7 +190,7 @@ export async function addFirewallRule(orgSlug: string, uuid: string, form: AddRu
 
 export async function removeFirewallRule(orgSlug: string, uuid: string, id: string): Promise<ActionResult> {
   if (!SAFE_ID.test(String(id))) return fail('That rule was not found.')
-  return runPanelAction(orgSlug, uuid, 'manage', async (api) => {
+  return runPanelAction(orgSlug, uuid, 'manage', 'firewall', async (api) => {
     await api.removeFirewallRule(String(id))
     return null
   })

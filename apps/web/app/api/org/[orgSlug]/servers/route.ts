@@ -6,7 +6,10 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { getSession } from '@mcloud/auth/server'
 import { createClient } from '@mcloud/db/server'
 import { getOrgRole, listOrgServerUuids, recordServer, syncServerCache } from '@/lib/servers-db'
-import { listServers, createServer, getServer } from '@/lib/upcloud'
+import { listServers, createServer, getServer, listTemplates } from '@/lib/upcloud'
+import { agentInstallConfig, agentUserData, AGENT_RELEASE, isAgentTemplate } from '@/lib/server-agent/agent-cloud-init'
+import { hashEnrolToken, newEnrolToken } from '@/lib/server-agent/enrolment-logic'
+import { createEnrolment } from '@/lib/server-agent/enrolment-db'
 import { isReverbUpcloud, reverbOrgAllowed } from '@/lib/reverb-mode'
 import { canAffordHourlyRate, hourlyRateCentsForMonthlyKes, seedServerBilling, adjustWallet, centsToKes } from '@/lib/wallet'
 
@@ -134,8 +137,27 @@ export async function POST(
     }
   }
 
+  // Panel agent: installed through cloud-init on Ubuntu/Debian when switched on. Any problem here
+  // skips the install; the server is still created and just shows "panel isn't available".
+  let agentToken: string | null = null
+  let userData: string | undefined
+  const install = agentInstallConfig(process.env)
+  if (install) {
+    try {
+      const template = (await listTemplates()).find((t) => t.uuid === templateUuid)
+      if (template && isAgentTemplate(template.title)) {
+        agentToken = newEnrolToken()
+        userData = agentUserData({ platformUrl: install.platformUrl, token: agentToken, release: AGENT_RELEASE })
+      } else {
+        console.warn('[servers] panel agent skipped: template not found or not Ubuntu/Debian')
+      }
+    } catch {
+      console.warn('[servers] panel agent skipped: template lookup failed')
+    }
+  }
+
   try {
-    const { server, privateKey } = await createServer({ title, hostname, zone, plan, templateUuid, storageSize })
+    const { server, privateKey } = await createServer({ title, hostname, zone, plan, templateUuid, storageSize, userData })
 
     await recordServer({
       orgId: org.id,
@@ -167,6 +189,14 @@ export async function POST(
         serverId: serverRow.id,
         metadata: { firstHour: true },
       })
+    }
+
+    if (serverRow && agentToken) {
+      try {
+        await createEnrolment(serverRow.id, hashEnrolToken(agentToken), new Date(Date.now() + 24 * 60 * 60 * 1000))
+      } catch {
+        console.error('[servers] could not record the panel agent enrolment for server', serverRow.id)
+      }
     }
 
     // privateKey is returned to the client exactly once and never stored.

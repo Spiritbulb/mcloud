@@ -29,7 +29,7 @@ export function createAgentApi(target: AgentTarget, ctx: AgentRequestContext): A
     agentRequest<T>(target, ctx, method, path, { body, timeoutMs })
 
   return {
-    health: () => get<AgentHealth>('/v1/health'),
+    health: (opts?: { timeoutMs?: number }) => agentRequest<AgentHealth>(target, ctx, 'GET', '/v1/health', { timeoutMs: opts?.timeoutMs }),
     stats: () => get<AgentStats>('/v1/stats'),
 
     listContainers: async () => (await get<{ containers: AgentContainer[] }>('/v1/containers')).containers,

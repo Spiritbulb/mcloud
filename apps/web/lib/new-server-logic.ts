@@ -139,3 +139,13 @@ export function autoHostname(
 export function sshCommand(hostname: string, host: string, jump?: string): string {
     return `ssh ${jump ? `-J ${jump} ` : ''}-i ${hostname}.pem root@${host}`
 }
+
+/**
+ * The created server without `user_data`. The cloud-init can carry the agent's one-time enrolment
+ * token, and the create route hands the server to the browser, so it must never ride along.
+ */
+export function withoutUserData<T extends object>(server: T): Omit<T, 'user_data'> {
+    const rest: T & { user_data?: unknown } = { ...server }
+    delete rest.user_data
+    return rest
+}
