@@ -4,10 +4,10 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { createPublicKey, generateKeyPairSync } from 'node:crypto'
+import { X509Certificate, createPublicKey, generateKeyPairSync } from 'node:crypto'
 import {
   hashEnrolToken,
-  isSingleCertificate,
+  normaliseCertificate,
   newEnrolToken,
   panelAvailability,
   parseEnrolRequest,
@@ -64,15 +64,27 @@ test('parseEnrolRequest rejects bad shapes', () => {
   assert.equal(parseEnrolRequest({ ...ok, token: '!'.repeat(43) }), null)
   assert.equal(parseEnrolRequest({ ...ok, certPem: 'a'.repeat(9 * 1024) }), null)
   assert.equal(parseEnrolRequest({ ...ok, version: 'v'.repeat(33) }), null)
+  assert.equal(parseEnrolRequest({ ...ok, version: '1.0\n.0' }), null)
+  assert.equal(parseEnrolRequest({ ...ok, version: '1.0\u0000' }), null)
+  assert.equal(parseEnrolRequest({ ...ok, version: '1 0' }), null)
 })
 
-test('isSingleCertificate accepts one certificate only', () => {
-  assert.equal(isSingleCertificate(CERT), true)
-  assert.equal(isSingleCertificate(CERT + CERT), false)
-  assert.equal(isSingleCertificate(''), false)
-  assert.equal(isSingleCertificate('-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n'), false)
+test('normaliseCertificate round-trips one certificate', () => {
+  const out = normaliseCertificate(CERT)
+  assert.ok(out)
+  assert.equal(new X509Certificate(out).fingerprint256, new X509Certificate(CERT).fingerprint256)
+  assert.equal(normaliseCertificate(out), out)
+})
+
+test('normaliseCertificate refuses anything but exactly one certificate', () => {
   const priv = generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
-  assert.equal(isSingleCertificate(priv), false)
+  assert.equal(normaliseCertificate(CERT + CERT), null)
+  assert.equal(normaliseCertificate(CERT + priv), null)
+  assert.equal(normaliseCertificate(priv + CERT), null)
+  assert.equal(normaliseCertificate('junk\n' + CERT + 'trailing'), null)
+  assert.equal(normaliseCertificate(''), null)
+  assert.equal(normaliseCertificate(priv), null)
+  assert.equal(normaliseCertificate('-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n'), null)
 })
 
 test('platformPublicKeys derives the SPKI PEM and appends extras', () => {
@@ -87,6 +99,19 @@ test('platformPublicKeys derives the SPKI PEM and appends extras', () => {
     platformPublicKeys({ SERVER_AGENT_SIGNING_KEY: der, SERVER_AGENT_EXTRA_PUBLIC_KEYS: `${extra1}\n\n${extra2}` }),
     [expected, extra1.trim() + '\n', extra2.trim() + '\n'],
   )
+})
+
+test('platformPublicKeys drops extra keys that are garbage or not Ed25519', () => {
+  const { privateKey } = generateKeyPairSync('ed25519')
+  const der = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64')
+  const good = generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'pem' }).toString()
+  const rsa = generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).publicKey.export({ type: 'spki', format: 'pem' }).toString()
+  const out = platformPublicKeys({
+    SERVER_AGENT_SIGNING_KEY: der,
+    SERVER_AGENT_EXTRA_PUBLIC_KEYS: `-----BEGIN PUBLIC KEY-----\ngarbage\n-----END PUBLIC KEY-----\n\n${rsa}\n\n${good}`,
+  })
+  assert.equal(out.length, 2)
+  assert.equal(out[1], good)
 })
 
 test('platformPublicKeys is empty when no key is configured or the key is bad', () => {

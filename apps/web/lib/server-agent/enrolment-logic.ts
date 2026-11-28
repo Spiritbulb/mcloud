@@ -6,7 +6,7 @@ import type { EnrolRequest } from '@mcloud/agent-protocol/types'
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/
 const MAX_CERT_BYTES = 8 * 1024
-const MAX_VERSION = 32
+const VERSION_RE = /^[0-9A-Za-z.+_-]{1,32}$/
 
 /** 32 random bytes as base64url (43 characters). Only its hash is ever stored. */
 export function newEnrolToken(): string {
@@ -22,18 +22,22 @@ export function parseEnrolRequest(body: unknown): EnrolRequest | null {
   const { token, certPem, version } = body as Record<string, unknown>
   if (typeof token !== 'string' || !TOKEN_RE.test(token)) return null
   if (typeof certPem !== 'string' || certPem.length === 0 || Buffer.byteLength(certPem) > MAX_CERT_BYTES) return null
-  if (typeof version !== 'string' || version.length === 0 || version.length > MAX_VERSION) return null
+  if (typeof version !== 'string' || !VERSION_RE.test(version)) return null
   return { token, certPem, version }
 }
 
-/** Exactly one certificate block that parses as X.509 (so no keys, no chains, no junk). */
-export function isSingleCertificate(pem: string): boolean {
-  if ((pem.match(/-----BEGIN CERTIFICATE-----/g) ?? []).length !== 1) return false
+const CERT_RE = /^\s*-----BEGIN CERTIFICATE-----\r?\n[A-Za-z0-9+/=\r\n]+-----END CERTIFICATE-----\s*$/
+
+/**
+ * The input must be exactly one certificate block (no keys, chains or surrounding text) that
+ * parses as X.509. Returns Node's clean re-encoding, which is what gets stored, or null.
+ */
+export function normaliseCertificate(pem: string): string | null {
+  if (!CERT_RE.test(pem)) return null
   try {
-    new X509Certificate(pem)
-    return true
+    return new X509Certificate(pem).toString()
   } catch {
-    return false
+    return null
   }
 }
 
@@ -60,7 +64,15 @@ export function platformPublicKeys(env: {
     .split(/\r?\n\s*\r?\n/)
     .map((p) => p.trim())
     .filter((p) => p.length > 0)
-    .map((p) => p + '\n')
+    .flatMap((p) => {
+      try {
+        const k = createPublicKey(p)
+        if (k.asymmetricKeyType !== 'ed25519') return []
+        return [k.export({ type: 'spki', format: 'pem' }).toString()]
+      } catch {
+        return []
+      }
+    })
   return [primary, ...extras]
 }
 

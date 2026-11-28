@@ -7,12 +7,15 @@ import type { EnrolResponse } from '@mcloud/agent-protocol/types'
 import { enrolServerAgent } from '@/lib/server-agent/enrolment-db'
 import {
   hashEnrolToken,
-  isSingleCertificate,
+  normaliseCertificate,
   parseEnrolRequest,
   platformPublicKeys,
 } from '@/lib/server-agent/enrolment-logic'
 
 export const dynamic = 'force-dynamic'
+
+// A real request is about 1 KB; anything bigger is refused before it is parsed.
+const MAX_BODY = 16 * 1024
 
 export async function POST(request: Request) {
   const publicKeys = platformPublicKeys(process.env)
@@ -20,20 +23,27 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'not_configured' }, { status: 503 })
   }
 
+  const declared = Number(request.headers.get('content-length'))
+  if (Number.isFinite(declared) && declared > MAX_BODY) {
+    return NextResponse.json({ error: 'invalid' }, { status: 400 })
+  }
   let body: unknown
   try {
-    body = await request.json()
+    const text = await request.text()
+    if (text.length > MAX_BODY) return NextResponse.json({ error: 'invalid' }, { status: 400 })
+    body = JSON.parse(text)
   } catch {
     return NextResponse.json({ error: 'invalid' }, { status: 400 })
   }
   const req = parseEnrolRequest(body)
-  if (!req || !isSingleCertificate(req.certPem)) {
+  const certPem = req ? normaliseCertificate(req.certPem) : null
+  if (!req || !certPem) {
     return NextResponse.json({ error: 'invalid' }, { status: 400 })
   }
 
   let serverUuid: string | null
   try {
-    serverUuid = await enrolServerAgent(hashEnrolToken(req.token), req.certPem, req.version)
+    serverUuid = await enrolServerAgent(hashEnrolToken(req.token), certPem, req.version)
   } catch {
     return NextResponse.json({ error: 'internal' }, { status: 500 })
   }
