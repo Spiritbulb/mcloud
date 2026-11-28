@@ -47,6 +47,10 @@ add it here.
 | `UPCLOUD_API_TOKEN` | UpCloud (servers) |
 | `SERVER_AGENT_SIGNING_KEY` | The platform's Ed25519 private key (PKCS#8 DER, base64) that signs every request to a server's agent. Secret; anyone holding it can drive every agent. Generation steps in [server-agent.md](server-agent.md). Runtime only |
 | `SERVER_AGENT_MODE` | `mock` serves the server panel from an in-memory fake agent with sample data (local development and staging). Anything else, or unset, is live. **Never `mock` in production.** Runtime only |
+| `UPCLOUD_API_BASE` | Points the UpCloud client at the reverb test stand-in (`tools/reverb-upcloud`), e.g. `http://reverb:8731/1.3`; `UPCLOUD_API_TOKEN` is then the stand-in's token. Allowed only under `next dev` or on staging; set anywhere else, every UpCloud call fails. Reverb servers are never billed. Unset in production. |
+| `REVERB_UPCLOUD_ORGS` | Comma-separated org slugs allowed to create reverb test servers (default `spiritb`). Only read when `UPCLOUD_API_BASE` is set. |
+| `REVERB_UPCLOUD_SSH_JUMP` | SSH jump host shown in the reverb-mode connect command (`ssh -J <this> …`), default `bentley@reverb`. Reverb VMs have private addresses. |
+| `NEXT_PUBLIC_LIVE_ORIGIN`, `NEXT_PUBLIC_STAGING_ORIGIN` | Optional overrides for the platform-admin "Open on live site" / "Open on staging" links (defaults `https://mcloud.co.ke`, `https://staging.mcloud.co.ke`). The link shows on staging and on the Vercel production deployment only. Inlined at build. |
 | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp Cloud API sending (system-user token and the sending number's id). See [whatsapp.md](whatsapp.md). Runtime only |
 | `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | Verify inbound webhooks (`X-Hub-Signature-256`) and Meta's registration handshake. All four WhatsApp secrets must be set or the integration stays off |
 | `WHATSAPP_BUSINESS_NUMBER` | Optional display number (`+254...`) shown in link instructions and used for the `wa.me` button |

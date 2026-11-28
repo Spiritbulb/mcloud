@@ -8,14 +8,18 @@ import { buttonClass } from '@mcloud/ui/kit/button'
 import { Icon } from '@mcloud/ui/kit/icon'
 import { activeNavId } from '@mcloud/ui/kit/nav-logic'
 import { ADMIN_SECTIONS, type AdminUser } from './admin-nav'
+import { SiteSwitchLink } from '@/components/site-switch-link'
+import type { Site } from '@/lib/site-switch'
 
 export default function AdminShell({
     user,
     platformHref = '/org/onboarding',
+    siteSwitch = null,
     children,
 }: {
     user: AdminUser
     platformHref?: string
+    siteSwitch?: Site | null
     children: React.ReactNode
 }) {
     const pathname = usePathname()
@@ -42,10 +46,13 @@ export default function AdminShell({
             signOutHref="/auth/logout"
             crumbs={crumbs}
             actions={
-                <Link href={platformHref} className={buttonClass('ghost', 'sm')}>
-                    <Icon name="arrow_back" size={14} />
-                    <span className="hidden sm:inline">Back to platform</span>
-                </Link>
+                <>
+                    {siteSwitch && <SiteSwitchLink target={siteSwitch} className={buttonClass('ghost', 'sm')} />}
+                    <Link href={platformHref} className={buttonClass('ghost', 'sm')}>
+                        <Icon name="arrow_back" size={14} />
+                        <span className="hidden sm:inline">Back to platform</span>
+                    </Link>
+                </>
             }
             // Admin pages manage their own scroll container and padding.
             content="bare"

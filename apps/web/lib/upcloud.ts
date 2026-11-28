@@ -2,7 +2,9 @@
 // Thin server-only client for the UpCloud API (v1.3). Auth via Bearer token
 // from env. Never import this from a client component.
 
-const BASE = 'https://api.upcloud.com/1.3'
+import { upcloudBase } from './reverb-mode'
+
+export { isReverbUpcloud } from './reverb-mode'
 
 function getToken() {
   const token = process.env.UPCLOUD_API_TOKEN
@@ -14,7 +16,7 @@ async function upcloudFetch<T>(
   path: string,
   init?: RequestInit,
 ): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await fetch(`${upcloudBase()}${path}`, {
     ...init,
     headers: {
       Authorization: `Bearer ${getToken()}`,

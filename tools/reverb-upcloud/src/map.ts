@@ -1,0 +1,66 @@
+import { findPlan, planLimits } from './catalog.ts'
+import type { LxdInstance, Pending, UpcloudServer } from './lxd-types.ts'
+
+export type { LxdInstance, Pending, UpcloudServer }
+
+export function isManaged(i: LxdInstance): boolean {
+  return Boolean(i.config['user.upcloud.uuid'])
+}
+
+export function instanceName(uuid: string): string {
+  return `up-${uuid.replace(/-/g, '').slice(0, 8)}`
+}
+
+function mapState(status: string, busy: boolean): UpcloudServer['state'] {
+  if (busy) return 'maintenance'
+  switch (status) {
+    case 'Running': return 'started'
+    case 'Stopped': return 'stopped'
+    case 'Starting':
+    case 'Stopping': return 'maintenance'
+    default: return 'error'
+  }
+}
+
+function addresses(i: LxdInstance): { address: string; family: string; access: string }[] {
+  const out: { address: string; family: string; access: string }[] = []
+  for (const [nic, net] of Object.entries(i.state?.network ?? {})) {
+    if (nic === 'lo') continue
+    for (const a of net.addresses) {
+      if (a.family === 'inet' && a.scope === 'global') out.push({ address: a.address, family: 'IPv4', access: 'public' })
+    }
+  }
+  return out
+}
+
+export function toServer(i: LxdInstance, busy: boolean): UpcloudServer {
+  const c = i.config
+  const plan = c['user.upcloud.plan'] ?? ''
+  const known = findPlan(plan)
+  return {
+    uuid: c['user.upcloud.uuid'] ?? '',
+    title: c['user.upcloud.title'] ?? '',
+    hostname: c['user.upcloud.hostname'] ?? '',
+    state: mapState(i.status, busy),
+    zone: c['user.upcloud.zone'] ?? '',
+    plan,
+    core_number: known ? String(known.core_number) : (c['limits.cpu'] ?? '0'),
+    memory_amount: known ? String(planLimits(known).memoryMiB) : (c['limits.memory'] ?? '0'),
+    ip_addresses: { ip_address: addresses(i) },
+  }
+}
+
+export function pendingToServer(p: Pending): UpcloudServer {
+  const known = findPlan(p.plan)
+  return {
+    uuid: p.uuid,
+    title: p.title,
+    hostname: p.hostname,
+    state: p.failed ? 'error' : 'maintenance',
+    zone: p.zone,
+    plan: p.plan,
+    core_number: known ? String(known.core_number) : '0',
+    memory_amount: known ? String(planLimits(known).memoryMiB) : '0',
+    ip_addresses: { ip_address: [] },
+  }
+}

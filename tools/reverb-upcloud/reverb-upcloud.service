@@ -1,0 +1,14 @@
+[Unit]
+Description=Reverb UpCloud stand-in (LXD-backed test servers for mcloud)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=%h/reverb-upcloud
+EnvironmentFile=%h/.config/reverb-upcloud/env
+ExecStart=/usr/bin/node dist/main.js
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
