@@ -48,3 +48,4 @@ as $function$
 $function$;
 
 revoke execute on function public.enrol_server_agent(text, text, text) from public, anon, authenticated;
+grant execute on function public.enrol_server_agent(text, text, text) to service_role;
