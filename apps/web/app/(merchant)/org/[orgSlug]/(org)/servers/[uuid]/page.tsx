@@ -48,7 +48,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 
 export default async function ServerOverviewPage({ params }: { params: Promise<{ orgSlug: string; uuid: string }> }) {
     const { orgSlug, uuid } = await params
-    const { server, api, ip, basePath, panelState, panelEnabled, health: h, agentError: healthError, now, ctx } = await loadServerPanel(orgSlug, uuid)
+    const { server, api, ip, basePath, panelState, panelEnabled, showPanelUnavailable, health: h, agentError: healthError, now, ctx } = await loadServerPanel(orgSlug, uuid)
     if (!server) return null // the layout is already showing why
     // Reverb test VMs (docs/environment.md) are never billed and have private addresses, so ssh
     // goes through the reverb host.
@@ -82,7 +82,7 @@ export default async function ServerOverviewPage({ params }: { params: Promise<{
                 <Notice tone="info">Live details appear here once the server is running.</Notice>
             )}
             {agentError && <Notice tone="error">{agentError}</Notice>}
-            {panelState !== 'on' && (
+            {(panelState === 'installing' || showPanelUnavailable) && (
                 <p className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-[13px] text-muted-foreground">
                     {panelState === 'installing' ? 'Installing the panel agent…' : "The panel isn't available for this server"}
                 </p>

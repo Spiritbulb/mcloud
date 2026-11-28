@@ -17,9 +17,11 @@ page is the contract between the two. Change it together with `apps/web/lib/serv
 | Apps catalogue, domains, firewall | **Not built** (agent side). The panel hides those tabs for an agent that does not list them in `features`. |
 | Agent self-update | **Not built.** A new version means a new server or a manual replace of the binary. |
 
-The panel is per server. A server shows the panel when its agent has enrolled, a "Installing..."
-message while the one-time token is still valid, and nothing otherwise (older servers, non-Debian
-images, install switched off). Tabs follow the agent's `features` (see Health). In mock mode every
+The panel is per server. A server shows the panel when its agent has enrolled and an "Installing the
+panel agent…" message while the one-time token is still valid. Otherwise (older servers, non-Debian
+images, an expired token) it shows "The panel isn't available for this server" only when the
+platform can install agents (`agentInstallConfig` is not null) or in mock mode; with install switched
+off it shows nothing, so existing servers look as they did before the agent (`showUnavailableNotice`). Tabs follow the agent's `features` (see Health). In mock mode every
 server has the full panel.
 
 ## How the pieces fit
@@ -49,7 +51,7 @@ server is running, so the panel shows a "start the server" message otherwise.
   checks are never switched off.
 - Requests and responses are capped at 5 MB on the platform side. The agent should cap request
   bodies at 1 MB.
-- Timeouts on the platform side: 15 s by default, 180 s for installing an app or running an image
+- Timeouts on the platform side: 15 s by default, 5 s for the health check the panel pages wait on, 180 s for installing an app or running an image
   (the image may need to download).
 
 ## Authentication

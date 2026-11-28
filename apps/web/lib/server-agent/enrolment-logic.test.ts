@@ -10,6 +10,8 @@ import {
   normaliseCertificate,
   newEnrolToken,
   panelAvailability,
+  readBodyLimited,
+  showUnavailableNotice,
   parseEnrolRequest,
   platformPublicKeys,
 } from './enrolment-logic.ts'
@@ -130,4 +132,43 @@ test('panelAvailability', () => {
   assert.equal(panelAvailability({ enrolledAt: null, pendingUntil: future }, now), 'installing')
   assert.equal(panelAvailability({ enrolledAt: null, pendingUntil: past }, now), 'none')
   assert.equal(panelAvailability({ enrolledAt: null, pendingUntil: null }, now), 'none')
+})
+
+test('showUnavailableNotice: only for none, and only when the platform could have installed an agent', () => {
+  assert.equal(showUnavailableNotice('none', true), true)
+  assert.equal(showUnavailableNotice('none', false), false)
+  assert.equal(showUnavailableNotice('installing', true), false)
+  assert.equal(showUnavailableNotice('installing', false), false)
+  assert.equal(showUnavailableNotice('on', true), false)
+  assert.equal(showUnavailableNotice('on', false), false)
+})
+
+function streamOf(parts: string[]): ReadableStream<Uint8Array> {
+  let i = 0
+  return new ReadableStream<Uint8Array>({
+    pull(c) {
+      if (i < parts.length) c.enqueue(new TextEncoder().encode(parts[i++]))
+      else c.close()
+    },
+  })
+}
+
+test('readBodyLimited reads a body up to the limit', async () => {
+  assert.equal(await readBodyLimited(streamOf(['{"a":', '1}']), 16), '{"a":1}')
+  assert.equal(await readBodyLimited(streamOf(['x'.repeat(16)]), 16), 'x'.repeat(16))
+  assert.equal(await readBodyLimited(null, 16), '')
+  assert.equal(await readBodyLimited(streamOf(['é']), 16), 'é')
+})
+
+test('readBodyLimited stops at the first chunk past the limit instead of buffering the rest', async () => {
+  let pulls = 0
+  const endless = new ReadableStream<Uint8Array>({
+    pull(c) {
+      pulls++
+      c.enqueue(new Uint8Array(1024))
+    },
+  })
+  assert.equal(await readBodyLimited(endless, 16 * 1024), null)
+  assert.ok(pulls <= 20, `pulled ${pulls} chunks`)
+  assert.equal(await readBodyLimited(streamOf(['x'.repeat(10), 'x'.repeat(10)]), 16), null)
 })

@@ -10,6 +10,7 @@ import {
   normaliseCertificate,
   parseEnrolRequest,
   platformPublicKeys,
+  readBodyLimited,
 } from '@/lib/server-agent/enrolment-logic'
 
 export const dynamic = 'force-dynamic'
@@ -29,8 +30,9 @@ export async function POST(request: Request) {
   }
   let body: unknown
   try {
-    const text = await request.text()
-    if (text.length > MAX_BODY) return NextResponse.json({ error: 'invalid' }, { status: 400 })
+    // Streamed with a cap: a chunked body has no content-length to check above.
+    const text = await readBodyLimited(request.body, MAX_BODY)
+    if (text === null) return NextResponse.json({ error: 'invalid' }, { status: 400 })
     body = JSON.parse(text)
   } catch {
     return NextResponse.json({ error: 'invalid' }, { status: 400 })
