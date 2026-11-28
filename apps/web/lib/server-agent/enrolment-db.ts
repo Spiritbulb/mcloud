@@ -1,0 +1,50 @@
+// apps/web/lib/server-agent/enrolment-db.ts
+// Database half of agent enrolment. Server-only: it uses the service-role client, so callers
+// must already have decided the request is allowed (the enrol route matches a token hash).
+import 'server-only'
+import { createClient } from '@mcloud/db/server'
+
+export async function createEnrolment(serverId: string, tokenHash: string, expiresAt: Date): Promise<void> {
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from('server_agent_enrolments')
+    .insert({ server_id: serverId, token_hash: tokenHash, expires_at: expiresAt.toISOString() })
+  if (error) throw new Error('Could not record the agent enrolment.')
+}
+
+/** Consumes the token and saves the certificate in one step. `null` when nothing matched. */
+export async function enrolServerAgent(tokenHash: string, certPem: string, version: string): Promise<string | null> {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('enrol_server_agent', {
+    p_token_hash: tokenHash,
+    p_cert_pem: certPem,
+    p_version: version,
+  })
+  if (error) throw new Error('Could not complete the agent enrolment.')
+  return data ?? null
+}
+
+export async function getAgentRecord(
+  upcloudUuid: string,
+): Promise<{ certPem: string | null; enrolledAt: string | null; pendingUntil: string | null }> {
+  const supabase = await createClient()
+  const { data: server } = await supabase
+    .from('servers')
+    .select('id, agent_cert_pem, agent_enrolled_at')
+    .eq('upcloud_uuid', upcloudUuid)
+    .maybeSingle()
+  if (!server) return { certPem: null, enrolledAt: null, pendingUntil: null }
+  const { data: pending } = await supabase
+    .from('server_agent_enrolments')
+    .select('expires_at')
+    .eq('server_id', server.id)
+    .is('used_at', null)
+    .order('expires_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  return {
+    certPem: server.agent_cert_pem,
+    enrolledAt: server.agent_enrolled_at,
+    pendingUntil: pending?.expires_at ?? null,
+  }
+}

@@ -3,6 +3,7 @@
 // from env. Never import this from a client component.
 
 import { upcloudBase } from './reverb-mode'
+import { withoutUserData } from './new-server-logic'
 
 export { isReverbUpcloud } from './reverb-mode'
 
@@ -126,6 +127,7 @@ export type CreateServerInput = {
   plan: string
   templateUuid: string
   storageSize: number // GB, 10-1024
+  userData?: string // cloud-init user_data, run once on first boot
 }
 
 export async function createServer(input: CreateServerInput) {
@@ -141,6 +143,7 @@ export async function createServer(input: CreateServerInput) {
         zone: input.zone,
         plan: input.plan,
         metadata: 'yes', // required for cloud-init templates (Ubuntu 22.04+, Debian 12+, etc.)
+        ...(input.userData ? { user_data: input.userData } : {}),
         storage_devices: {
           storage_device: [
             {
@@ -167,7 +170,8 @@ export async function createServer(input: CreateServerInput) {
     }),
   })
 
-  return { server: data.server, privateKey }
+  // UpCloud may echo user_data back; it can hold the agent's enrolment token and this goes to the browser.
+  return { server: withoutUserData(data.server), privateKey }
 }
 
 export type UpcloudServerDetail = UpcloudServer & {

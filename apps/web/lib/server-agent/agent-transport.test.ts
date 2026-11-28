@@ -125,6 +125,15 @@ test('a slow agent times out', async () => {
   await assert.rejects(agentRequest(target, ctx, 'GET', '/v1/health', { timeoutMs: 100 }), (e: unknown) => e instanceof AgentError && e.code === 'timeout')
 })
 
+test('health takes a shorter timeout for pages that wait on it', async () => {
+  behaviour = () => {} // never answers
+  const started = Date.now()
+  await assert.rejects(createAgentApi(target, ctx).health({ timeoutMs: 100 }), (e: unknown) => e instanceof AgentError && e.code === 'timeout')
+  assert.ok(Date.now() - started < 5000)
+  behaviour = (_req, _body, res) => json(res, 200, { version: '1', uptimeSeconds: 1, docker: { installed: false, running: false } })
+  assert.equal((await createAgentApi(target, ctx).health()).version, '1')
+})
+
 test('a server that is down reads as unreachable, not as a crash', async () => {
   const dead = http.createServer()
   await new Promise<void>((r) => dead.listen(0, '127.0.0.1', r))

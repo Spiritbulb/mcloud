@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { findPlan, findTemplate, planLimits, ZONE_ID } from './catalog.ts'
 import type { Plan, Template } from './catalog.ts'
 import { ApiError } from './errors.ts'
@@ -11,10 +12,13 @@ export type CreateSpec = {
   template: Template
   sizeGb: number
   sshKeys: string[]
+  userData?: string
 }
 
 const MIN_GB = 10
 const MAX_GB = 50
+const MAX_USER_DATA_BYTES = 64 * 1024
+const MERGE = 'list(append)+dict(recurse_array)'
 
 // Same rule as isValidHostname in apps/web new-server-logic.ts.
 const HOSTNAME = /^(?=.{1,128}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i
@@ -58,7 +62,12 @@ export function parseCreate(body: unknown): CreateSpec {
   const sshKeys = Array.isArray(keys) ? keys.filter((k): k is string => typeof k === 'string' && k.trim() !== '') : []
   if (sshKeys.some(k => /[\r\n]/.test(k))) throw invalid('login_user.ssh_keys.ssh_key must not contain line breaks')
 
-  return { title: title.trim(), hostname, plan, template, sizeGb: size, sshKeys }
+  const userData = server.user_data
+  if (userData !== undefined && (typeof userData !== 'string' || Buffer.byteLength(userData) > MAX_USER_DATA_BYTES)) {
+    throw invalid('user_data must be a string of at most 64 KB')
+  }
+
+  return { title: title.trim(), hostname, plan, template, sizeGb: size, sshKeys, userData }
 }
 
 function memoryMiB(value: string | undefined): number {
@@ -85,13 +94,32 @@ function quote(s: string): string {
   return JSON.stringify(s)
 }
 
-export function cloudInit(hostname: string, sshKeys: string[]): string {
+function standInConfig(hostname: string, sshKeys: string[], merge: boolean): string {
   const lines = ['#cloud-config', `hostname: ${quote(hostname)}`, 'manage_etc_hosts: true', 'disable_root: false']
   if (sshKeys.length) {
     lines.push('ssh_authorized_keys:')
     for (const k of sshKeys) lines.push(`  - ${quote(k)}`)
   }
+  if (merge) lines.push(`merge_how: ${MERGE}`)
   return lines.join('\n') + '\n'
+}
+
+// With the platform's user_data this is a MIME multipart: the stand-in's own config, then the
+// platform's verbatim, merged so both runcmd/write_files/packages lists survive.
+export function cloudInit(hostname: string, sshKeys: string[], userData?: string): string {
+  if (userData === undefined) return standInConfig(hostname, sshKeys, false)
+  let boundary: string
+  do boundary = `mcloud-${randomBytes(12).toString('hex')}`
+  while (userData.includes(boundary))
+  const part = (body: string) =>
+    `--${boundary}\nContent-Type: text/cloud-config; charset="utf-8"\nMerge-Type: ${MERGE}+str()\n\n${body}\n`
+  return [
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    'MIME-Version: 1.0',
+    '',
+    part(standInConfig(hostname, sshKeys, true)) + part(userData) + `--${boundary}--`,
+    '',
+  ].join('\n')
 }
 
 export function instanceRequest(uuid: string, spec: CreateSpec): object {
@@ -103,7 +131,7 @@ export function instanceRequest(uuid: string, spec: CreateSpec): object {
     config: {
       'limits.cpu': limits.cpu,
       'limits.memory': `${limits.memoryMiB}MiB`,
-      'cloud-init.user-data': cloudInit(spec.hostname, spec.sshKeys),
+      'cloud-init.user-data': cloudInit(spec.hostname, spec.sshKeys, spec.userData),
       'user.upcloud.uuid': uuid,
       'user.upcloud.title': spec.title,
       'user.upcloud.hostname': spec.hostname,

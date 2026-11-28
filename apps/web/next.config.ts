@@ -11,7 +11,7 @@ const withMDX = createMDX({
 
 const nextConfig: NextConfig = {
     output: 'standalone',
-    transpilePackages: ['@mcloud/db', '@mcloud/ui', '@mcloud/auth', '@mcloud/themes', '@mcloud/merchant', '@mcloud/mail', '@mcloud/whatsapp'],
+    transpilePackages: ['@mcloud/agent-protocol', '@mcloud/db', '@mcloud/ui', '@mcloud/auth', '@mcloud/themes', '@mcloud/merchant', '@mcloud/mail', '@mcloud/whatsapp'],
     turbopack: {},
     agentRules: false,
     experimental: { agentUpgrade: 'security' },

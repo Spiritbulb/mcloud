@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { parseCreate, assertCapacity, cloudInit, instanceRequest } from './create.ts'
+import { toServer } from './map.ts'
 import { TEMPLATES, findPlan, ZONE_ID } from './catalog.ts'
 import { ApiError } from './errors.ts'
 import type { LxdInstance, Pending } from './lxd-types.ts'
@@ -131,4 +132,76 @@ test('instanceRequest builds the LXD body', () => {
   assert.equal(r.config['user.upcloud.plan'], 'STARTER-2xCPU-2GB')
   assert.deepEqual(r.devices.root, { type: 'disk', path: '/', pool: 'default', size: '25GiB' })
   assert.deepEqual(r.devices.eth0, { type: 'nic', network: 'lxdbr0', name: 'eth0' })
+})
+
+const PLATFORM = '#cloud-config\npackages:\n  - curl\nwrite_files:\n  - path: /etc/x\n    content: "secret=\u00e9"\nruncmd:\n  - echo hi\n'
+
+function parts(mime: string): { headers: string; body: string }[] {
+  const boundary = /boundary="([^"]+)"/.exec(mime)![1]
+  return mime
+    .split(`--${boundary}`)
+    .slice(1, -1)
+    .map(p => {
+      const [headers, ...rest] = p.replace(/^\n/, '').split('\n\n')
+      return { headers, body: rest.join('\n\n') }
+    })
+}
+
+test('parseCreate keeps user_data and leaves it undefined when absent', () => {
+  assert.equal(parseCreate(body({ user_data: PLATFORM })).userData, PLATFORM)
+  assert.equal(parseCreate(body()).userData, undefined)
+})
+
+test('parseCreate rejects user_data over 64 KB and non-strings', () => {
+  rejects(body({ user_data: 'a'.repeat(64 * 1024 + 1) }), 'user_data')
+  rejects(body({ user_data: 'é'.repeat(33 * 1024) }), 'user_data') // 66 KB in bytes
+  rejects(body({ user_data: 42 }), 'user_data')
+  rejects(body({ user_data: { a: 1 } }), 'user_data')
+  assert.equal(parseCreate(body({ user_data: 'a'.repeat(64 * 1024) })).userData?.length, 64 * 1024)
+})
+
+test('cloudInit without user data stays plain cloud-config', () => {
+  assert.equal(cloudInit('web1', ['k']), cloudInit('web1', ['k'], undefined))
+  assert.ok(!cloudInit('web1', ['k']).includes('multipart'))
+})
+
+test('cloudInit with user data is a multipart with the platform part verbatim', () => {
+  const m = cloudInit('web1', ['ssh-ed25519 AAA k'], PLATFORM)
+  assert.ok(m.startsWith('Content-Type: multipart/mixed; boundary="'))
+  assert.ok(m.includes('MIME-Version: 1.0\n'))
+  const [a, b] = parts(m)
+  assert.ok(a.headers.includes('Content-Type: text/cloud-config'))
+  assert.ok(a.headers.includes('Merge-Type: list(append)+dict(recurse_array)+str()'))
+  assert.ok(a.body.startsWith('#cloud-config\n'))
+  assert.ok(a.body.includes('hostname: "web1"'))
+  assert.ok(a.body.includes('merge_how: list(append)+dict(recurse_array)'))
+  assert.ok(b.headers.includes('Content-Type: text/cloud-config'))
+  assert.ok(b.headers.includes('Merge-Type: list(append)+dict(recurse_array)+str()'))
+  assert.equal(b.body, PLATFORM + '\n') // the newline before the next delimiter belongs to the delimiter
+  assert.ok(m.includes('\n\n' + PLATFORM))
+})
+
+test('cloudInit boundary never occurs in either part', () => {
+  const m = cloudInit('web1', [], PLATFORM)
+  const boundary = /boundary="([^"]+)"/.exec(m)![1]
+  assert.ok(!PLATFORM.includes(boundary))
+  assert.equal(m.split(`--${boundary}`).length, 4)
+  assert.ok(m.trimEnd().endsWith(`--${boundary}--`))
+})
+
+test('instanceRequest passes user data into cloud-init.user-data', () => {
+  const spec = parseCreate(body({ user_data: PLATFORM }))
+  const r = instanceRequest(UUID, spec) as Record<string, any>
+  assert.ok(r.config['cloud-init.user-data'].includes(PLATFORM))
+})
+
+test('toServer never echoes the cloud-init user data', () => {
+  const inst: LxdInstance = {
+    name: 'up-x',
+    status: 'Running',
+    config: { 'user.upcloud.uuid': UUID, 'cloud-init.user-data': PLATFORM, 'user.upcloud.hostname': 'h' },
+  }
+  const json = JSON.stringify(toServer(inst, false))
+  assert.ok(!json.includes('secret'))
+  assert.ok(!json.includes('cloud-init'))
 })
