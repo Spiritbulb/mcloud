@@ -1,0 +1,108 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { createPublicKey, generateKeyPairSync } from 'node:crypto'
+import {
+  hashEnrolToken,
+  isSingleCertificate,
+  newEnrolToken,
+  panelAvailability,
+  parseEnrolRequest,
+  platformPublicKeys,
+} from './enrolment-logic.ts'
+
+function makeCert(): string {
+  const dir = mkdtempSync(path.join(tmpdir(), 'enrol-test-'))
+  try {
+    execFileSync(
+      'openssl',
+      ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes',
+        '-keyout', path.join(dir, 'k.pem'), '-out', path.join(dir, 'c.pem'), '-days', '1', '-subj', '/CN=test'],
+      { stdio: 'ignore' },
+    )
+    return readFileSync(path.join(dir, 'c.pem'), 'utf8')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+const CERT = makeCert()
+const TOKEN = newEnrolToken()
+
+test('token is 32 random bytes as base64url, and unique', () => {
+  assert.equal(Buffer.from(TOKEN, 'base64url').length, 32)
+  assert.match(TOKEN, /^[A-Za-z0-9_-]{43}$/)
+  assert.notEqual(TOKEN, newEnrolToken())
+})
+
+test('hash is a stable sha256 hex', () => {
+  assert.match(hashEnrolToken(TOKEN), /^[0-9a-f]{64}$/)
+  assert.equal(hashEnrolToken(TOKEN), hashEnrolToken(TOKEN))
+  assert.notEqual(hashEnrolToken(TOKEN), hashEnrolToken(newEnrolToken()))
+})
+
+test('parseEnrolRequest accepts a well-formed body', () => {
+  assert.deepEqual(parseEnrolRequest({ token: TOKEN, certPem: CERT, version: '1.0.0' }), {
+    token: TOKEN, certPem: CERT, version: '1.0.0',
+  })
+})
+
+test('parseEnrolRequest rejects bad shapes', () => {
+  const ok = { token: TOKEN, certPem: CERT, version: '1.0.0' }
+  assert.equal(parseEnrolRequest(null), null)
+  assert.equal(parseEnrolRequest('x'), null)
+  assert.equal(parseEnrolRequest({ ...ok, token: undefined }), null)
+  assert.equal(parseEnrolRequest({ ...ok, certPem: undefined }), null)
+  assert.equal(parseEnrolRequest({ ...ok, version: undefined }), null)
+  assert.equal(parseEnrolRequest({ ...ok, token: 42 }), null)
+  assert.equal(parseEnrolRequest({ ...ok, certPem: 42 }), null)
+  assert.equal(parseEnrolRequest({ ...ok, version: 1 }), null)
+  assert.equal(parseEnrolRequest({ ...ok, token: 'short' }), null)
+  assert.equal(parseEnrolRequest({ ...ok, token: TOKEN + 'A' }), null)
+  assert.equal(parseEnrolRequest({ ...ok, token: '!'.repeat(43) }), null)
+  assert.equal(parseEnrolRequest({ ...ok, certPem: 'a'.repeat(9 * 1024) }), null)
+  assert.equal(parseEnrolRequest({ ...ok, version: 'v'.repeat(33) }), null)
+})
+
+test('isSingleCertificate accepts one certificate only', () => {
+  assert.equal(isSingleCertificate(CERT), true)
+  assert.equal(isSingleCertificate(CERT + CERT), false)
+  assert.equal(isSingleCertificate(''), false)
+  assert.equal(isSingleCertificate('-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n'), false)
+  const priv = generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
+  assert.equal(isSingleCertificate(priv), false)
+})
+
+test('platformPublicKeys derives the SPKI PEM and appends extras', () => {
+  const { privateKey } = generateKeyPairSync('ed25519')
+  const der = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64')
+  const expected = createPublicKey(privateKey).export({ type: 'spki', format: 'pem' }).toString()
+  assert.deepEqual(platformPublicKeys({ SERVER_AGENT_SIGNING_KEY: der }), [expected])
+
+  const extra1 = generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'pem' }).toString()
+  const extra2 = generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'pem' }).toString()
+  assert.deepEqual(
+    platformPublicKeys({ SERVER_AGENT_SIGNING_KEY: der, SERVER_AGENT_EXTRA_PUBLIC_KEYS: `${extra1}\n\n${extra2}` }),
+    [expected, extra1.trim() + '\n', extra2.trim() + '\n'],
+  )
+})
+
+test('platformPublicKeys is empty when no key is configured or the key is bad', () => {
+  assert.deepEqual(platformPublicKeys({}), [])
+  assert.deepEqual(platformPublicKeys({ SERVER_AGENT_SIGNING_KEY: 'not a key' }), [])
+  const extra = generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'pem' }).toString()
+  assert.deepEqual(platformPublicKeys({ SERVER_AGENT_EXTRA_PUBLIC_KEYS: extra }), [])
+})
+
+test('panelAvailability', () => {
+  const now = Date.parse('2026-11-28T09:00:00Z')
+  const future = '2026-11-29T09:00:00Z'
+  const past = '2026-11-27T09:00:00Z'
+  assert.equal(panelAvailability({ enrolledAt: past, pendingUntil: null }, now), 'on')
+  assert.equal(panelAvailability({ enrolledAt: past, pendingUntil: future }, now), 'on')
+  assert.equal(panelAvailability({ enrolledAt: null, pendingUntil: future }, now), 'installing')
+  assert.equal(panelAvailability({ enrolledAt: null, pendingUntil: past }, now), 'none')
+  assert.equal(panelAvailability({ enrolledAt: null, pendingUntil: null }, now), 'none')
+})
