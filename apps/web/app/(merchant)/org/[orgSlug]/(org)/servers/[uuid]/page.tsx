@@ -15,9 +15,24 @@ import { loadServerPanel } from '@/lib/server-panel-page'
 import { attentionItems, containerStateLabel, containerTone, formatBytes, formatPorts, percentOf } from '@/lib/server-agent/agent-logic'
 import { AgentError } from '@/lib/server-agent/types'
 import { sshCommand } from '@/lib/new-server-logic'
+import { formatKes, formatWalletHours, serverBillingSummary, timeAgo, type ServerBillingSummary } from '@/lib/server-billing-logic'
+import { getServerBilling, getWalletBalanceCents } from '@/lib/wallet'
 
 function messageOf(reason: unknown): string {
     return reason instanceof AgentError ? reason.message : "Couldn't reach this server's agent."
+}
+
+type Billing = { status: 'ok'; summary: ServerBillingSummary } | { status: 'none' } | { status: 'error' }
+
+/** Rate and wallet: owners and admins only, the same as money on the org overview. Never fails the page. */
+async function loadBilling(orgId: string, uuid: string): Promise<Billing> {
+    try {
+        const [row, balanceCents] = await Promise.all([getServerBilling(orgId, uuid), getWalletBalanceCents(orgId)])
+        return row ? { status: 'ok', summary: serverBillingSummary(row, balanceCents) } : { status: 'none' }
+    } catch (err) {
+        console.error('[server overview] loading billing failed', err)
+        return { status: 'error' }
+    }
 }
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
@@ -31,12 +46,13 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 
 export default async function ServerOverviewPage({ params }: { params: Promise<{ orgSlug: string; uuid: string }> }) {
     const { orgSlug, uuid } = await params
-    const { server, api, ip, basePath, panelEnabled, now } = await loadServerPanel(orgSlug, uuid)
+    const { server, api, ip, basePath, panelEnabled, now, ctx } = await loadServerPanel(orgSlug, uuid)
     if (!server) return null // the layout is already showing why
 
-    const [health, stats, containers, domains] = api
-        ? await Promise.allSettled([api.health(), api.stats(), api.listContainers(), api.listDomains()])
-        : []
+    const [[health, stats, containers, domains] = [], billing] = await Promise.all([
+        api ? Promise.allSettled([api.health(), api.stats(), api.listContainers(), api.listDomains()]) : Promise.resolve([]),
+        ctx.canManage ? loadBilling(ctx.org.id, uuid) : Promise.resolve(null),
+    ])
     const failure = [health, stats, containers, domains].find((r) => r?.status === 'rejected')
     const agentError = failure?.status === 'rejected' ? messageOf(failure.reason) : null
     const value = <T,>(r: PromiseSettledResult<T> | undefined): T | null => (r?.status === 'fulfilled' ? r.value : null)
@@ -147,6 +163,33 @@ export default async function ServerOverviewPage({ params }: { params: Promise<{
                             {h && <Fact label="Agent">{h.version}</Fact>}
                         </dl>
                     </Panel>
+                    {billing && (
+                        <Panel
+                            title="Billing"
+                            action={<Link href={`/org/${orgSlug}/billing`} className="text-primary hover:underline">Wallet</Link>}
+                        >
+                            {billing.status === 'ok' ? (
+                                <dl className="divide-y divide-border">
+                                    <Fact label="Rate">{formatKes(billing.summary.hourlyKes)} an hour</Fact>
+                                    <Fact label="A month">{formatKes(billing.summary.monthlyKes)}</Fact>
+                                    {billing.summary.suspended ? (
+                                        <Fact label="Charging"><Status tone="warning">Suspended {timeAgo(billing.summary.since, now)}</Status></Fact>
+                                    ) : (
+                                        <Fact label="Last charged">{timeAgo(billing.summary.since, now)}</Fact>
+                                    )}
+                                    {billing.summary.walletHours !== null && (
+                                        <Fact label="Wallet covers">{formatWalletHours(billing.summary.walletHours)} at this rate</Fact>
+                                    )}
+                                </dl>
+                            ) : (
+                                <p className="text-[14px] text-muted-foreground">
+                                    {billing.status === 'none'
+                                        ? 'This server has no billing record. It was likely created before hourly billing.'
+                                        : "Couldn't load billing right now."}
+                                </p>
+                            )}
+                        </Panel>
+                    )}
                 </div>
             </div>
         </div>
