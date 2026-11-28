@@ -86,3 +86,35 @@ export function panelAvailability(
   if (rec.pendingUntil && Date.parse(rec.pendingUntil) > now) return 'installing'
   return 'none'
 }
+
+/**
+ * Whether to tell the person the panel isn't available for this server. Only worth saying when the
+ * platform could have installed an agent (install configured, or mock mode); otherwise every server
+ * would carry the notice, so the overview says nothing, as it did before the agent existed.
+ * `installing` has its own message and is not covered here.
+ */
+export function showUnavailableNotice(availability: PanelAvailability, installConfigured: boolean): boolean {
+  return availability === 'none' && installConfigured
+}
+
+/**
+ * Reads a request body as text, stopping as soon as it passes `maxBytes` (null then). Unlike
+ * `request.text()` it does not buffer a chunked body of any size. A missing body is ''.
+ */
+export async function readBodyLimited(body: ReadableStream<Uint8Array> | null, maxBytes: number): Promise<string | null> {
+  if (!body) return ''
+  const reader = body.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => undefined)
+      return null
+    }
+    chunks.push(value)
+  }
+  return Buffer.concat(chunks).toString('utf8')
+}

@@ -105,7 +105,8 @@ export type AgentErrorCode =
 
 /** The agent operations the panel uses. Implemented by the HTTP client and by the mock. */
 export interface AgentApi {
-  health(): Promise<AgentHealth>
+  /** `timeoutMs` shortens the wait, for callers that block a page on the answer. */
+  health(opts?: { timeoutMs?: number }): Promise<AgentHealth>
   stats(): Promise<AgentStats>
   listContainers(): Promise<AgentContainer[]>
   runContainer(input: RunContainerInput): Promise<AgentContainer>

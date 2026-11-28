@@ -9,8 +9,9 @@ import { getSession } from '@mcloud/auth/server'
 import { loginUrlWithReturn } from '@mcloud/auth/routes'
 import { getServerDetail, type UpcloudServerDetail } from './upcloud'
 import { loadPanelContext, type PanelContext } from './server-panel-access'
-import { getAgentApi, getPanelAvailability } from './server-agent'
-import type { PanelAvailability } from './server-agent/enrolment-logic'
+import { agentMode, getAgentApi, getPanelAvailability } from './server-agent'
+import { showUnavailableNotice, type PanelAvailability } from './server-agent/enrolment-logic'
+import { agentInstallConfig } from './server-agent/agent-cloud-init'
 import { AgentError, type AgentApi, type AgentHealth } from './server-agent/types'
 import { publicIpv4 } from './new-server-logic'
 
@@ -26,6 +27,8 @@ export type ServerPanel = {
   /** Whether the agent is enrolled (`on`), still being installed, or not part of this server. */
   panelState: PanelAvailability
   panelEnabled: boolean
+  /** Say "the panel isn't available" only when the platform could have installed an agent. */
+  showPanelUnavailable: boolean
   /** When this request was handled, in ms. Pages pass it on instead of reading the clock while rendering. */
   now: number
   /** Set only when the panel is on, the server is running and the agent answered its health check. */
@@ -35,6 +38,9 @@ export type ServerPanel = {
   /** Customer-safe reason the agent could not be reached, when it should have been. */
   agentError: string | null
 }
+
+/** The layout waits on the health check, so an unreachable agent must not hold the page for 15 s. */
+const HEALTH_TIMEOUT_MS = 5_000
 
 export const loadServerPanel = cache(async (orgSlug: string, uuid: string): Promise<ServerPanel> => {
   const session = await getSession()
@@ -59,11 +65,17 @@ export const loadServerPanel = cache(async (orgSlug: string, uuid: string): Prom
   if (panelState === 'on' && server?.state === 'started') {
     try {
       const candidate = await getAgentApi({ uuid, ip })
-      health = await candidate.health()
+      health = await candidate.health({ timeoutMs: HEALTH_TIMEOUT_MS })
       api = candidate
     } catch (e) {
       agentError = e instanceof AgentError ? e.message : "Couldn't reach this server's agent."
     }
   }
-  return { orgSlug, uuid, basePath, ctx, server, loadError, ip, panelState, panelEnabled: panelState === 'on', now: Date.now(), api, health, agentError }
+  const installConfigured = agentMode() === 'mock' || agentInstallConfig(process.env) !== null
+  return {
+    orgSlug, uuid, basePath, ctx, server, loadError, ip, panelState,
+    panelEnabled: panelState === 'on',
+    showPanelUnavailable: showUnavailableNotice(panelState, installConfigured),
+    now: Date.now(), api, health, agentError,
+  }
 })
