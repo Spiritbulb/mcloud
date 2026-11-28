@@ -5,7 +5,18 @@ import { readFile, statfs } from 'node:fs/promises'
 import { createAgentHandler } from './http'
 import { createDockerClient } from './docker'
 import { createStatsSampler } from './stats'
-import { clearToken, loadConfig, loadState, saveState, startupPlan, type AgentState } from './state'
+import {
+  AgentConfigError,
+  clearToken,
+  exitCodeFor,
+  loadConfig,
+  loadNet,
+  loadState,
+  saveNet,
+  saveState,
+  startupPlan,
+  type AgentState,
+} from './state'
 import { ensureCertificate } from './tls'
 import { authFromEnrolment, enrolUntilDone } from './enrol'
 import { AGENT_VERSION } from './version'
@@ -21,8 +32,7 @@ async function main(): Promise<void> {
   let state = loadState(DIR)
   const plan = startupPlan(config, state)
   if (plan === 'nothing') {
-    log('no enrolment token and no saved state; nothing to do')
-    process.exit(1)
+    throw new AgentConfigError('no enrolment token and no usable saved state; nothing to do until config.json has a token')
   }
   const { keyPem, certPem } = await ensureCertificate(DIR, { enrolled: state !== null })
 
@@ -30,10 +40,8 @@ async function main(): Promise<void> {
     readFile: (p) => readFile(p, 'utf8'),
     statfs: (p) => statfs(p),
     cores: () => os.cpus().length,
-    loadNet: () => state?.net ?? null,
-    saveNet: (net) => {
-      if (state) saveState(DIR, (state = { ...state, net }))
-    },
+    loadNet: () => loadNet(DIR),
+    saveNet: (net) => saveNet(DIR, net),
     now: Date.now,
   })
   const deps: AgentDeps = {
@@ -73,5 +81,5 @@ async function main(): Promise<void> {
 
 main().catch((err) => {
   log(`fatal: ${(err as Error).message}`)
-  process.exit(1)
+  process.exit(exitCodeFor(err))
 })

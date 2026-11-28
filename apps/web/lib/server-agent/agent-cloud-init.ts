@@ -59,6 +59,7 @@ Wants=network-online.target
 ExecStart=/usr/local/bin/mcloud-agent
 Restart=always
 RestartSec=5
+RestartPreventExitStatus=78
 StateDirectory=mcloud/agent
 StateDirectoryMode=0700
 

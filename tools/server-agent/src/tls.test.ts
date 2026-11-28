@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, statSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { ensureCertificate } from './tls'
+import { EX_CONFIG, exitCodeFor } from './state'
 
 test('creates a 10 year certificate and reuses it on the next call', async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'agent-tls-'))
@@ -31,6 +32,10 @@ test('a missing openssl is a clear error', async () => {
 
 test('refuses to create a certificate after enrolment', async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'agent-tls-'))
-  await assert.rejects(ensureCertificate(dir, { enrolled: true }), /certificate missing after enrolment/)
+  await assert.rejects(ensureCertificate(dir, { enrolled: true }), (e: unknown) => {
+    assert.match((e as Error).message, /certificate missing after enrolment/)
+    assert.equal(exitCodeFor(e), EX_CONFIG)
+    return true
+  })
   assert.ok(!existsSync(path.join(dir, 'tls.crt')))
 })
