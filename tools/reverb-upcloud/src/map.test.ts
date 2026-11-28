@@ -80,6 +80,21 @@ test('ip addresses: global IPv4 on non-lo interfaces only', () => {
   assert.deepEqual(s.ip_addresses, { ip_address: [{ address: '10.1.2.3', family: 'IPv4', access: 'public' }] })
 })
 
+test('ip addresses: bridges the guest creates (docker0, br-*, veth*) are not the server address', () => {
+  // LXD lists every guest interface; docker0 sorts before enp5s0 once Docker is installed.
+  const s = toServer(inst({
+    state: {
+      network: {
+        docker0: { addresses: [{ family: 'inet', address: '172.17.0.1', scope: 'global' }] },
+        'br-0a1b2c3d4e5f': { addresses: [{ family: 'inet', address: '172.18.0.1', scope: 'global' }] },
+        veth1234: { addresses: [{ family: 'inet', address: '172.19.0.1', scope: 'global' }] },
+        enp5s0: { addresses: [{ family: 'inet', address: '10.77.0.191', scope: 'global' }] },
+      },
+    },
+  }), false)
+  assert.deepEqual(s.ip_addresses, { ip_address: [{ address: '10.77.0.191', family: 'IPv4', access: 'public' }] })
+})
+
 test('no network gives empty ip list', () => {
   assert.deepEqual(toServer(inst(), false).ip_addresses, { ip_address: [] })
   assert.deepEqual(toServer(inst({ state: null }), false).ip_addresses, { ip_address: [] })
