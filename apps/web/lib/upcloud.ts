@@ -3,6 +3,7 @@
 // from env. Never import this from a client component.
 
 import { upcloudBase } from './reverb-mode'
+import { withoutUserData } from './new-server-logic'
 
 export { isReverbUpcloud } from './reverb-mode'
 
@@ -169,7 +170,8 @@ export async function createServer(input: CreateServerInput) {
     }),
   })
 
-  return { server: data.server, privateKey }
+  // UpCloud may echo user_data back; it can hold the agent's enrolment token and this goes to the browser.
+  return { server: withoutUserData(data.server), privateKey }
 }
 
 export type UpcloudServerDetail = UpcloudServer & {
