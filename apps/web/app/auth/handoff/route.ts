@@ -3,10 +3,11 @@
 // the normal MCloud cookie session (saveSession, via createSessionFromTokens), and
 // 302s to the ticket's redirect_to. Any failure (unknown/expired/used ticket, or an
 // unopenable pair) redirects to the login page with no diagnostic and no ticket echo.
-import { NextResponse, type NextRequest } from 'next/server'
+import { type NextRequest } from 'next/server'
 import { redeemTicket } from '../../api/_handoff/tickets'
 import { createSessionFromTokens } from '@mcloud/auth/server'
 import { ensureUserRow } from '@mcloud/auth/callback'
+import { localRedirect } from '@/lib/local-redirect'
 
 // `handoff=failed` is the loop breaker: /auth/login normally bounces straight back to the
 // spiritb handoff, which mints a new ticket and lands here again. With this flag the login
@@ -15,11 +16,10 @@ const LOGIN = '/auth/login?handoff=failed'
 
 export async function GET(req: NextRequest) {
     const ticket = req.nextUrl.searchParams.get('ticket') ?? ''
-    const loginUrl = new URL(LOGIN, req.nextUrl.origin)
-    if (!ticket) return NextResponse.redirect(loginUrl)
+    if (!ticket) return localRedirect(LOGIN)
 
     const redeemed = await redeemTicket(ticket)
-    if (!redeemed) return NextResponse.redirect(loginUrl)
+    if (!redeemed) return localRedirect(LOGIN)
 
     // Establish the cookie session FIRST. saveSession (inside createSessionFromTokens)
     // writes the authkit cookie via Next's request-scoped cookies() store, exactly as
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
     // cookie writes onto whatever response we return, so the redirect below carries
     // the session cookie automatically.
     const user = await createSessionFromTokens(redeemed.tokens, req)
-    if (!user) return NextResponse.redirect(loginUrl)
+    if (!user) return localRedirect(LOGIN)
 
     // Mirror the identity into `users` before anything FKs to it (org/store creation).
     // Spiritbulb's Google sign-in talks to WorkOS directly and never touches MCloud, so
@@ -40,7 +40,6 @@ export async function GET(req: NextRequest) {
         console.error('[handoff] ensureUserRow failed', err)
     }
 
-    // redeemTicket already sanitized redirect_to at mint; resolve against our origin.
-    const dest = new URL(redeemed.redirectTo, req.nextUrl.origin)
-    return NextResponse.redirect(dest)
+    // redeemTicket already sanitized redirect_to at mint; localRedirect keeps it on this site.
+    return localRedirect(redeemed.redirectTo)
 }
