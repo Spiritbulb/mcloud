@@ -145,6 +145,7 @@ export function sshCommand(hostname: string, host: string, jump?: string): strin
  * token, and the create route hands the server to the browser, so it must never ride along.
  */
 export function withoutUserData<T extends object>(server: T): Omit<T, 'user_data'> {
-    const { user_data: _userData, ...rest } = server as T & { user_data?: unknown }
+    const rest: T & { user_data?: unknown } = { ...server }
+    delete rest.user_data
     return rest
 }
