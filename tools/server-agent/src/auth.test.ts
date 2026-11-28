@@ -57,3 +57,19 @@ test('an unsigned request fails', () => {
   const auth = createAuthenticator({ serverUuid: UUID, publicKeys: [k.pem], now: () => NOW })
   assert.equal(auth({ method: 'GET', path: '/v1/health', headers: {}, body: '' }), false)
 })
+
+test('precheck: only well-formed headers for this server inside the skew window pass', () => {
+  const k = pair()
+  const auth = createAuthenticator({ serverUuid: UUID, publicKeys: [k.pem], now: () => NOW })
+  const ok = signed(k.privateKey).headers
+  assert.equal(auth.precheck(ok), true)
+  assert.equal(auth.precheck({}), false)
+  assert.equal(auth.precheck({ ...ok, 'x-mcloud-server': 'other' }), false)
+  assert.equal(auth.precheck(signed(k.privateKey, { now: NOW - 61_000 }).headers), false)
+  assert.equal(auth.precheck({ ...ok, 'x-mcloud-timestamp': 'soon' }), false)
+  assert.equal(auth.precheck({ ...ok, 'x-mcloud-nonce': 'short' }), false)
+  const { 'x-mcloud-signature': _sig, ...noSig } = ok
+  assert.equal(auth.precheck(noSig), false)
+  // precheck alone never authenticates: a bad signature still fails the full check
+  assert.equal(auth({ ...signed(k.privateKey), headers: { ...ok, 'x-mcloud-signature': 'AAAA' } }), false)
+})
