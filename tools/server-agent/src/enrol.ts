@@ -47,9 +47,17 @@ export async function enrolOnce(opts: EnrolOpts): Promise<EnrolResponse> {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
+      // A redirect would re-send the token to wherever Location points.
+      redirect: 'error',
+      signal: AbortSignal.timeout(30_000),
     })
   } catch {
     throw new Error('could not reach the platform')
+  }
+  if (res.status === 401) {
+    throw new Error(
+      'the platform refused the enrolment token (already used or expired); a new token is needed in /var/lib/mcloud/agent/config.json',
+    )
   }
   if (!res.ok) throw new Error(`enrolment refused with HTTP ${res.status}`)
   let json: unknown
@@ -62,12 +70,17 @@ export async function enrolOnce(opts: EnrolOpts): Promise<EnrolResponse> {
 }
 
 export async function enrolUntilDone(
-  opts: EnrolOpts & { sleep(ms: number): Promise<void>; log(msg: string): void },
+  opts: EnrolOpts & {
+    sleep(ms: number): Promise<void>
+    log(msg: string): void
+    /** Current token, re-read before each attempt so a fresh one is picked up. */
+    readToken?(): string | undefined
+  },
 ): Promise<EnrolResponse> {
   let delay = 5_000
   for (;;) {
     try {
-      return await enrolOnce(opts)
+      return await enrolOnce({ ...opts, token: opts.readToken?.() || opts.token })
     } catch (err) {
       opts.log(`${(err as Error).message}; retrying in ${delay / 1000}s`)
       await opts.sleep(delay)

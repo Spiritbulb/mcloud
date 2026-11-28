@@ -56,7 +56,7 @@ test('enrolUntilDone retries 401 then 500 with growing sleeps and never logs the
   assert.deepEqual(res, good)
   assert.deepEqual(sleeps, [5000, 10000])
   assert.equal(logs.length, 2)
-  assert.ok(logs.some((l) => l.includes('401')) && logs.some((l) => l.includes('500')))
+  assert.ok(logs.some((l) => l.includes('refused the enrolment token')) && logs.some((l) => l.includes('500')))
   assert.ok(logs.every((l) => !l.includes(TOKEN)))
 })
 
@@ -90,4 +90,48 @@ test('swapping auth after enrolment: 401 before, signed request accepted after',
   } finally {
     await new Promise((r) => server.close(r))
   }
+})
+
+test('enrol POST refuses redirects and has a timeout signal', async () => {
+  let init: RequestInit | undefined
+  const f = (async (_u: URL, i: RequestInit) => {
+    init = i
+    return new Response(JSON.stringify(good))
+  }) as unknown as typeof fetch
+  await enrolOnce({ ...base, fetch: f })
+  assert.equal(init?.redirect, 'error')
+  assert.ok(init?.signal)
+})
+
+test('a redirect error is a retried failure that does not log the token', async () => {
+  let i = 0
+  const f = (async () => {
+    if (++i === 1) throw new TypeError(`redirect mode is set to error ${TOKEN}`)
+    return new Response(JSON.stringify(good))
+  }) as unknown as typeof fetch
+  const logs: string[] = []
+  await enrolUntilDone({ ...base, fetch: f, sleep: async () => {}, log: (m) => logs.push(m) })
+  assert.equal(logs.length, 1)
+  assert.ok(!logs[0].includes(TOKEN))
+})
+
+test('401 explains the token problem and a changed token is used next attempt', async () => {
+  const tokens: string[] = []
+  const f = (async (_u: URL, init: RequestInit) => {
+    const t = JSON.parse(String(init.body)).token
+    tokens.push(t)
+    return t === 'fresh-token' ? new Response(JSON.stringify(good)) : new Response('{}', { status: 401 })
+  }) as unknown as typeof fetch
+  let current = TOKEN
+  const logs: string[] = []
+  await enrolUntilDone({
+    ...base,
+    fetch: f,
+    readToken: () => current,
+    sleep: async () => { current = 'fresh-token' },
+    log: (m) => logs.push(m),
+  })
+  assert.deepEqual(tokens, [TOKEN, 'fresh-token'])
+  assert.match(logs[0], /refused the enrolment token \(already used or expired\).*config\.json/)
+  assert.ok(logs.every((l) => !l.includes(TOKEN)))
 })

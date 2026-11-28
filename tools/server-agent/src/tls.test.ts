@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { X509Certificate } from 'node:crypto'
-import { mkdtempSync, statSync } from 'node:fs'
+import { existsSync, mkdtempSync, statSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { ensureCertificate } from './tls'
@@ -27,4 +27,10 @@ test('a missing openssl is a clear error', async () => {
   } finally {
     process.env.PATH = saved
   }
+})
+
+test('refuses to create a certificate after enrolment', async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'agent-tls-'))
+  await assert.rejects(ensureCertificate(dir, { enrolled: true }), /certificate missing after enrolment/)
+  assert.ok(!existsSync(path.join(dir, 'tls.crt')))
 })
