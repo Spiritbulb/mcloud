@@ -8,6 +8,7 @@
     "apps/storefront",
     "apps/nuru",
     "tools/reverb-upcloud",
+    "tools/server-agent",
     "packages/*"
   ],
   "scripts": {

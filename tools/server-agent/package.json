@@ -1,0 +1,19 @@
+{
+  "name": "@mcloud/server-agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./handler": "./src/http.ts"
+  },
+  "scripts": {
+    "test": "node ../../scripts/run-tests.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mcloud/agent-protocol": "^0.0.0"
+  },
+  "devDependencies": {
+    "@mcloud/config": "^0.0.0"
+  }
+}
