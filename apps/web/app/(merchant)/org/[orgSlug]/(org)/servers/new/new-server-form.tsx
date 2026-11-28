@@ -18,7 +18,7 @@ import { centsToKes, hourlyRateCentsForMonthlyKes } from '@/lib/wallet-math'
 import 'flag-icons/css/flag-icons.min.css'
 import {
     GREEN_ZONES, OS_FAMILIES, ZONE_META, DEFAULT_ZONE,
-    defaultZone, formatKes, formatMemory, isRecommendedZone, isValidHostname, plansInTier, planUseCase, publicIpv4, sshCommand, sortZones, templatesByFamily,
+    autoHostname, defaultZone, formatKes, formatMemory, isRecommendedZone, isValidHostname, plansInTier, planUseCase, publicIpv4, sshCommand, sortZones, templatesByFamily,
     type OsFamily, type Plan, type PlanTier, type Template, type Zone,
 } from '@/lib/new-server-logic'
 
@@ -79,7 +79,7 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
 const IP_POLL_MS = 4000
 const IP_POLL_MAX = 45 // about three minutes
 
-function KeyReveal({ orgSlug, privateKey, hostname, uuid, initialIp }: { orgSlug: string; privateKey: string; hostname: string; uuid: string; initialIp?: string }) {
+function KeyReveal({ orgSlug, privateKey, hostname, uuid, initialIp, sshJump }: { orgSlug: string; privateKey: string; hostname: string; uuid: string; initialIp?: string; sshJump?: string }) {
     const [copied, setCopied] = useState<'key' | 'ssh' | null>(null)
     const [ip, setIp] = useState<string | undefined>(initialIp)
     const [gaveUp, setGaveUp] = useState(false)
@@ -124,7 +124,8 @@ function KeyReveal({ orgSlug, privateKey, hostname, uuid, initialIp }: { orgSlug
         URL.revokeObjectURL(url)
     }
 
-    const ssh = ip ? sshCommand(hostname, ip) : null
+    // Reverb test servers have private addresses, reachable only through the reverb host.
+    const ssh = ip ? sshCommand(hostname, ip, sshJump) : null
     const sshByHostname = sshCommand(hostname, hostname)
 
     return (
@@ -168,10 +169,10 @@ function KeyReveal({ orgSlug, privateKey, hostname, uuid, initialIp }: { orgSlug
                             Waiting for the server&apos;s IP address…
                         </p>
                     )}
-                    <p className="text-[13px] text-muted-foreground">
+                    {!sshJump && <p className="text-[13px] text-muted-foreground">
                         Once DNS for <span className="break-all font-mono text-foreground">{hostname}</span> points at the server, you can connect with{' '}
                         <code className="break-all font-mono text-foreground">{sshByHostname}</code> instead.
-                    </p>
+                    </p>}
                 </div>
             </Panel>
             <div className="flex justify-end">
@@ -183,13 +184,16 @@ function KeyReveal({ orgSlug, privateKey, hostname, uuid, initialIp }: { orgSlug
 
 // ─── Form ─────────────────────────────────────────────────────────────────────
 
-export default function NewServerForm({ orgSlug, orgName }: { orgSlug: string; orgName: string }) {
+const REVERB_NOTE = 'Test server on reverb. Not billed.'
+
+export default function NewServerForm({ orgSlug, orgName, reverb = false, sshJump }: { orgSlug: string; orgName: string; reverb?: boolean; sshJump?: string }) {
     const [options, setOptions] = useState<Options | null>(null)
     const [optionsError, setOptionsError] = useState<string | null>(null)
     const [reloadKey, setReloadKey] = useState(0)
 
-    const [title, setTitle] = useState('')
-    const [hostname, setHostname] = useState('')
+    // null = not edited yet: the field follows the OS, plan and zone (autoHostname), as on UpCloud.
+    const [titleInput, setTitle] = useState<string | null>(null)
+    const [hostnameInput, setHostname] = useState<string | null>(null)
     const [zone, setZone] = useState('')
     const [tier, setTier] = useState<PlanTier>('Starter')
     const [plan, setPlan] = useState('')
@@ -238,6 +242,10 @@ export default function NewServerForm({ orgSlug, orgName }: { orgSlug: string; o
     const monthly = selectedPlan ? options?.kesPrices[selectedPlan.name] : undefined
     const hourlyKes = monthly ? centsToKes(hourlyRateCentsForMonthlyKes(monthly)) : undefined
 
+    const suggested = autoHostname(osFamily, selectedPlan, zone)
+    const hostname = hostnameInput ?? suggested
+    const title = titleInput ?? hostnameInput ?? suggested
+
     const hostnameInvalid = hostname.trim() !== '' && !isValidHostname(hostname.trim())
     const missing = !title.trim() ? 'a name' : !hostname.trim() ? 'a hostname' : !zone ? 'a location' : !selectedPlan ? 'a plan' : !templateUuid ? 'an operating system' : null
     const ready = !missing && !hostnameInvalid
@@ -266,12 +274,12 @@ export default function NewServerForm({ orgSlug, orgName }: { orgSlug: string; o
         }
     }
 
-    if (created) return <KeyReveal orgSlug={orgSlug} privateKey={created.privateKey} hostname={created.hostname} uuid={created.uuid} initialIp={created.ip} />
+    if (created) return <KeyReveal orgSlug={orgSlug} privateKey={created.privateKey} hostname={created.hostname} uuid={created.uuid} initialIp={created.ip} sshJump={sshJump} />
 
     const header = (
         <PageHeader
             title="Create a server"
-            description={`A Linux server for ${orgName}, billed hourly from the organization wallet.`}
+            description={reverb ? `A Linux test server for ${orgName}. ${REVERB_NOTE}` : `A Linux server for ${orgName}, billed hourly from the organization wallet.`}
             actions={<Link href={`/org/${orgSlug}/servers`} className={buttonClass('ghost')}>Cancel</Link>}
         />
     )
@@ -472,14 +480,14 @@ export default function NewServerForm({ orgSlug, orgName }: { orgSlug: string; o
                                 <span className="text-lg font-semibold tabular-nums text-foreground">{formatKes(monthly)}<span className="ml-1 text-[13px] font-normal text-muted-foreground">/ month</span></span>
                             </p>
                             <p className="mt-1 text-[13px] text-muted-foreground">
-                                {hourlyKes !== undefined ? `Charged KSh ${hourlyKes.toFixed(2)} an hour from the wallet, starting with the first hour.` : 'Charged hourly from the organization wallet.'}
+                                {reverb ? REVERB_NOTE : hourlyKes !== undefined ? `Charged KSh ${hourlyKes.toFixed(2)} an hour from the wallet, starting with the first hour.` : 'Charged hourly from the organization wallet.'}
                             </p>
                         </div>
                     </Panel>
                     {error && (
                         <Notice tone="error">
                             {error.message}
-                            {error.topUp && <> <Link href={`/org/${orgSlug}/billing`} className="underline underline-offset-2">Top up the wallet</Link>.</>}
+                            {error.topUp && !reverb && <> <Link href={`/org/${orgSlug}/billing`} className="underline underline-offset-2">Top up the wallet</Link>.</>}
                         </Notice>
                     )}
                 </aside>
@@ -500,7 +508,9 @@ export default function NewServerForm({ orgSlug, orgName }: { orgSlug: string; o
                 open={confirming}
                 title={`Create ${title.trim() || 'this server'}?`}
                 description={
-                    hourlyKes !== undefined
+                    reverb
+                        ? REVERB_NOTE
+                        : hourlyKes !== undefined
                         ? `The first hour (KSh ${hourlyKes.toFixed(2)}) is charged from the ${orgName} wallet now, then KSh ${hourlyKes.toFixed(2)} every hour until you delete the server.`
                         : `It is charged hourly from the ${orgName} wallet until you delete it.`
                 }

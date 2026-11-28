@@ -7,6 +7,7 @@ import { getSession } from '@mcloud/auth/server'
 import { createClient } from '@mcloud/db/server'
 import { getOrgRole, listOrgServerUuids, recordServer, syncServerCache } from '@/lib/servers-db'
 import { listServers, createServer, getServer } from '@/lib/upcloud'
+import { isReverbUpcloud, reverbOrgAllowed } from '@/lib/reverb-mode'
 import { canAffordHourlyRate, hourlyRateCentsForMonthlyKes, seedServerBilling, adjustWallet, centsToKes } from '@/lib/wallet'
 
 async function resolveOrg(orgSlug: string) {
@@ -90,32 +91,47 @@ export async function POST(
     return NextResponse.json({ error: 'Storage size must be between 10 and 1024 GB' }, { status: 400 })
   }
 
+  // Reverb test mode (next dev / staging only): servers are LXD VMs on
+  // reverb, limited to test orgs and never billed.
+  let reverb: boolean
+  try {
+    reverb = isReverbUpcloud()
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'UpCloud misconfigured' }, { status: 500 })
+  }
+  if (reverb && !reverbOrgAllowed(orgSlug)) {
+    return NextResponse.json({ error: 'Reverb test servers can only be created in a test org' }, { status: 403 })
+  }
+
   // ── Credits gate ──────────────────────────────────────────────────────
   // Uses the same KES pricing route the form displays prices from, so the
   // hourly rate charged always matches what the user was shown.
-  const kesPriceRes = await fetch(new URL('/api/upcloud/plans/kes', req.url).toString(), {
-    headers: { cookie: req.headers.get('cookie') ?? '' },
-  })
-  const { prices: kesPrices } = (await kesPriceRes.json()) as { prices: Record<string, number> }
-  const monthlyKesPrice = kesPrices[plan]
+  let hourlyRateCents = 0
+  if (!reverb) {
+    const kesPriceRes = await fetch(new URL('/api/upcloud/plans/kes', req.url).toString(), {
+      headers: { cookie: req.headers.get('cookie') ?? '' },
+    })
+    const { prices: kesPrices } = (await kesPriceRes.json()) as { prices: Record<string, number> }
+    const monthlyKesPrice = kesPrices[plan]
 
-  if (!monthlyKesPrice) {
-    return NextResponse.json({ error: 'No pricing configured for this plan' }, { status: 400 })
-  }
+    if (!monthlyKesPrice) {
+      return NextResponse.json({ error: 'No pricing configured for this plan' }, { status: 400 })
+    }
 
-  const hourlyRateCents = hourlyRateCentsForMonthlyKes(monthlyKesPrice)
-  const { ok: canAfford, balanceCents } = await canAffordHourlyRate(org.id, hourlyRateCents)
+    hourlyRateCents = hourlyRateCentsForMonthlyKes(monthlyKesPrice)
+    const { ok: canAfford, balanceCents } = await canAffordHourlyRate(org.id, hourlyRateCents)
 
-  if (!canAfford) {
-    return NextResponse.json(
-      {
-        error: `Insufficient credits. This plan costs KSh ${centsToKes(hourlyRateCents).toFixed(2)}/hour and your balance is KSh ${centsToKes(balanceCents).toFixed(2)}. Top up to continue.`,
-        code: 'INSUFFICIENT_CREDITS',
-        hourlyRateCents,
-        balanceCents,
-      },
-      { status: 402 },
-    )
+    if (!canAfford) {
+      return NextResponse.json(
+        {
+          error: `Insufficient credits. This plan costs KSh ${centsToKes(hourlyRateCents).toFixed(2)}/hour and your balance is KSh ${centsToKes(balanceCents).toFixed(2)}. Top up to continue.`,
+          code: 'INSUFFICIENT_CREDITS',
+          hourlyRateCents,
+          balanceCents,
+        },
+        { status: 402 },
+      )
+    }
   }
 
   try {
@@ -139,7 +155,7 @@ export async function POST(
       .eq('upcloud_uuid', server.uuid)
       .single()
 
-    if (serverRow) {
+    if (serverRow && !reverb) {
       await seedServerBilling({ serverId: serverRow.id, orgId: org.id, hourlyRateCents })
 
       // Charge the first hour up front so a server can't be created and

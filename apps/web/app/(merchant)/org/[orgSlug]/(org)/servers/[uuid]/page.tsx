@@ -15,6 +15,7 @@ import { loadServerPanel } from '@/lib/server-panel-page'
 import { attentionItems, containerStateLabel, containerTone, formatBytes, formatPorts, percentOf } from '@/lib/server-agent/agent-logic'
 import { AgentError } from '@/lib/server-agent/types'
 import { sshCommand } from '@/lib/new-server-logic'
+import { isReverbUpcloud } from '@/lib/upcloud'
 import { formatKes, formatWalletHours, serverBillingSummary, timeAgo, type ServerBillingSummary } from '@/lib/server-billing-logic'
 import { getServerBilling, getWalletBalanceCents } from '@/lib/wallet'
 
@@ -48,6 +49,10 @@ export default async function ServerOverviewPage({ params }: { params: Promise<{
     const { orgSlug, uuid } = await params
     const { server, api, ip, basePath, panelEnabled, now, ctx } = await loadServerPanel(orgSlug, uuid)
     if (!server) return null // the layout is already showing why
+    // Reverb test VMs (docs/environment.md) are never billed and have private addresses, so ssh
+    // goes through the reverb host.
+    const reverb = isReverbUpcloud()
+    const sshJump = reverb ? process.env.REVERB_UPCLOUD_SSH_JUMP?.trim() || 'bentley@reverb' : undefined
 
     const [[health, stats, containers, domains] = [], billing] = await Promise.all([
         api ? Promise.allSettled([api.health(), api.stats(), api.listContainers(), api.listDomains()]) : Promise.resolve([]),
@@ -146,7 +151,7 @@ export default async function ServerOverviewPage({ params }: { params: Promise<{
                     <Panel title="Connect">
                         {ip ? (
                             <div className="space-y-3">
-                                <CopyableText text={sshCommand(server.hostname, ip)} />
+                                <CopyableText text={sshCommand(server.hostname, ip, sshJump)} />
                                 <p className="text-[13px] text-muted-foreground">
                                     Uses the key file you downloaded when you created the server. The IP address is {ip}.
                                 </p>
@@ -184,7 +189,9 @@ export default async function ServerOverviewPage({ params }: { params: Promise<{
                             ) : (
                                 <p className="text-[14px] text-muted-foreground">
                                     {billing.status === 'none'
-                                        ? 'This server has no billing record. It was likely created before hourly billing.'
+                                        ? reverb
+                                            ? 'Test server on reverb. Not billed.'
+                                            : 'This server has no billing record. It was likely created before hourly billing.'
                                         : "Couldn't load billing right now."}
                                 </p>
                             )}
