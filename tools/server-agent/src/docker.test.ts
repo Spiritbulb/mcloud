@@ -4,7 +4,7 @@ import http from 'node:http'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { createDockerClient, createBody, demuxLogs, parseImageRef, toAgentContainer } from './docker'
+import { compareApi, createDockerClient, createBody, demuxLogs, negotiateApiVersion, parseImageRef, toAgentContainer } from './docker'
 import { HttpError } from './errors'
 
 // Shaped like an entry of GET /containers/json in the Docker Engine API docs.
@@ -31,7 +31,13 @@ const SUMMARY = {
 type Seen = { method: string; url: string; body: string }
 type Over = (req: http.IncomingMessage, res: http.ServerResponse, body: string) => boolean
 
-async function withEngine(over: Over | null, fn: (sock: string, seen: Seen[]) => Promise<void>) {
+type EngineVersions = { ApiVersion?: string; MinAPIVersion?: string }
+
+async function withEngine(
+  over: Over | null,
+  fn: (sock: string, seen: Seen[]) => Promise<void>,
+  versions: EngineVersions = { ApiVersion: '1.41', MinAPIVersion: '1.12' },
+) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'fake-docker-'))
   const sock = path.join(dir, 'docker.sock')
   const seen: Seen[] = []
@@ -43,13 +49,14 @@ async function withEngine(over: Over | null, fn: (sock: string, seen: Seen[]) =>
       const url = req.url ?? ''
       seen.push({ method: req.method ?? '', url, body })
       if (over?.(req, res, body)) return
-      const p = url.split('?')[0]
+      // Versioned paths are routed without their "/v1.xx" prefix; tests check the prefix in `seen`.
+      const p = url.split('?')[0].replace(/^\/v\d+\.\d+(?=\/)/, '')
       const send = (s: number, b?: unknown) => {
         res.writeHead(s, { 'content-type': 'application/json' })
         res.end(b === undefined ? undefined : JSON.stringify(b))
       }
-      if (p === '/v1.41/version') return send(200, { Version: '27.0.1' })
-      if (p === '/v1.41/containers/json') return send(200, [SUMMARY])
+      if (url === '/version') return send(200, { Version: '27.0.1', ...versions })
+      if (p === '/containers/json') return send(200, [SUMMARY])
       if (p.endsWith('/stats')) {
         return send(200, {
           cpu_stats: { cpu_usage: { total_usage: 300 }, system_cpu_usage: 2000, online_cpus: 2 },
@@ -57,11 +64,11 @@ async function withEngine(over: Over | null, fn: (sock: string, seen: Seen[]) =>
           memory_stats: { usage: 5000, stats: { inactive_file: 1000 } },
         })
       }
-      if (p === '/v1.41/images/create') {
+      if (p === '/images/create') {
         res.writeHead(200)
         return res.end('{"status":"Pulling from library/nginx"}\r\n{"status":"Download complete"}\r\n')
       }
-      if (p === '/v1.41/containers/create') return send(201, { Id: SUMMARY.Id })
+      if (p === '/containers/create') return send(201, { Id: SUMMARY.Id })
       if (p.endsWith('/start')) return send(204)
       if (p.endsWith('/logs')) {
         const frame = (t: number, s: string) => {
@@ -244,7 +251,7 @@ test('a pull stream that carries an error fails with a customer message', async 
 test('logs demux two stdout and one stderr frame into 3 lines', async () => {
   await withEngine(null, async (sock, seen) => {
     assert.deepEqual(await createDockerClient(sock).logs('web', 50), ['one', 'oops', 'three'])
-    assert.ok(seen[0].url.includes('tail=50'))
+    assert.ok(seen.some((x) => x.url.startsWith('/v1.41/containers/web/logs') && x.url.includes('tail=50')))
   })
 })
 
@@ -329,6 +336,107 @@ test('socket present but not answering: version() is { running: false }', async 
     assert.deepEqual(await createDockerClient(sock).version(), { running: false })
   } finally {
     await new Promise((r) => server.close(r))
+    await fs.rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('compareApi compares major.minor numerically', () => {
+  assert.ok(compareApi('1.9', '1.41') < 0)
+  assert.ok(compareApi('1.44', '1.41') > 0)
+  assert.equal(compareApi('1.41', '1.41'), 0)
+  assert.ok(compareApi('2.0', '1.99') > 0)
+})
+
+test('negotiateApiVersion raises to the minimum and caps at the maximum', () => {
+  assert.equal(negotiateApiVersion({ ApiVersion: '1.47', MinAPIVersion: '1.44' }), '1.44')
+  assert.equal(negotiateApiVersion({ ApiVersion: '1.41', MinAPIVersion: '1.12' }), '1.41')
+  assert.equal(negotiateApiVersion({ ApiVersion: '1.40', MinAPIVersion: '1.12' }), '1.40')
+  assert.equal(negotiateApiVersion({ ApiVersion: '1.43' }), '1.41')
+  assert.equal(negotiateApiVersion({}), '1.41')
+  assert.equal(negotiateApiVersion({ ApiVersion: '1.20' }), null) // below the default minimum 1.24
+  assert.equal(negotiateApiVersion({ ApiVersion: '1.30', MinAPIVersion: '1.44' }), null)
+})
+
+for (const [versions, want] of [
+  [{ ApiVersion: '1.47', MinAPIVersion: '1.44' }, '/v1.44'],
+  [{ ApiVersion: '1.41', MinAPIVersion: '1.12' }, '/v1.41'],
+  [{ ApiVersion: '1.40', MinAPIVersion: '1.12' }, '/v1.40'],
+] as const) {
+  test(`Engine Min ${versions.MinAPIVersion} / Api ${versions.ApiVersion}: paths use ${want}`, async () => {
+    await withEngine(null, async (sock, seen) => {
+      const docker = createDockerClient(sock)
+      await docker.list()
+      await docker.logs('web', 5)
+      const versioned = seen.filter((x) => x.url !== '/version')
+      assert.ok(versioned.length >= 3)
+      for (const x of versioned) assert.ok(x.url.startsWith(`${want}/`), x.url)
+      // negotiated once and cached
+      assert.equal(seen.filter((x) => x.url === '/version').length, 1)
+    }, versions)
+  })
+}
+
+test('an Engine with no usable version is a 503 docker_unavailable with a customer message', async () => {
+  await withEngine(null, async (sock, seen) => {
+    const docker = createDockerClient(sock)
+    assert.deepEqual(await docker.version(), { running: true, version: '27.0.1' })
+    await assert.rejects(docker.list(), (e: unknown) => {
+      assert.ok(e instanceof HttpError)
+      assert.equal(e.status, 503)
+      assert.equal(e.code, 'docker_unavailable')
+      assert.match(e.message, /isn't supported/)
+      return true
+    })
+    assert.ok(!seen.some((x) => x.url.includes('/containers/')))
+  }, { ApiVersion: '1.30', MinAPIVersion: '1.44' })
+})
+
+test('an Engine that refuses the negotiated version anyway is a 503 and is negotiated again', async () => {
+  let refuse = true
+  const over: Over = (req, res) => {
+    if (refuse && req.url !== '/version') {
+      res.writeHead(400, { 'content-type': 'application/json' })
+      res.end('{"message":"client version 1.41 is too old. Minimum supported API version is 1.44, please upgrade your client to a newer version"}')
+      return true
+    }
+    return false
+  }
+  await withEngine(over, async (sock, seen) => {
+    const docker = createDockerClient(sock)
+    await assert.rejects(docker.list(), (e: unknown) => e instanceof HttpError && e.status === 503 && e.code === 'docker_unavailable')
+    refuse = false
+    await docker.list()
+    assert.equal(seen.filter((x) => x.url === '/version').length, 2)
+  })
+})
+
+test('after a socket error the next call negotiates again (Docker upgraded)', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'renego-docker-'))
+  const sock = path.join(dir, 'docker.sock')
+  let versions = { ApiVersion: '1.41', MinAPIVersion: '1.12' }
+  const seen: string[] = []
+  const start = () => {
+    const server = http.createServer((req, res) => {
+      seen.push(req.url ?? '')
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(req.url === '/version' ? JSON.stringify({ Version: 'x', ...versions }) : '[]')
+    })
+    return new Promise<http.Server>((r) => server.listen(sock, () => r(server)))
+  }
+  try {
+    const docker = createDockerClient(sock)
+    let server = await start()
+    await docker.list()
+    server.closeAllConnections()
+    await new Promise((r) => server.close(r))
+    await assert.rejects(docker.list(), (e: unknown) => e instanceof HttpError && e.code === 'docker_unavailable')
+    versions = { ApiVersion: '1.47', MinAPIVersion: '1.44' }
+    server = await start()
+    await docker.list()
+    server.closeAllConnections()
+    await new Promise((r) => server.close(r))
+    assert.deepEqual(seen.filter((u) => u !== '/version'), ['/v1.41/containers/json?all=1', '/v1.44/containers/json?all=1'])
+  } finally {
     await fs.rm(dir, { recursive: true, force: true })
   }
 })

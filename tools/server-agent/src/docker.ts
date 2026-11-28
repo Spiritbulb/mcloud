@@ -6,7 +6,10 @@ import type { AgentContainer, AgentPort, ContainerState, RunContainerInput } fro
 import { HttpError } from './errors'
 import type { DockerClient } from './types'
 
-const API = '/v1.41'
+// The version this agent was written against. Newer Engines refuse anything below their minimum
+// (Engine 29 refuses below 1.44), so the client negotiates; see negotiateApiVersion.
+const PREFERRED_API = '1.41'
+const DEFAULT_MIN_API = '1.24'
 const MANAGED_LABEL = 'mcloud.managed'
 const APP_LABEL = 'mcloud.app'
 const DEFAULT_TIMEOUT_MS = 15_000
@@ -23,8 +26,39 @@ export type DockerContainerSummary = {
 }
 
 const unavailable = () => new HttpError(503, 'docker_unavailable', 'Docker is not running on this server.')
+const unsupported = () =>
+  new HttpError(503, 'docker_unavailable', "The version of Docker on this server isn't supported by the panel.")
+
+function parseApi(v: unknown): [number, number] | null {
+  if (typeof v !== 'string') return null
+  const m = /^(\d+)\.(\d+)$/.exec(v.trim())
+  return m ? [Number(m[1]), Number(m[2])] : null
+}
+
+/** Compares two "major.minor" API versions numerically (so 1.9 < 1.41). */
+export function compareApi(a: string, b: string): number {
+  const x = parseApi(a) ?? [0, 0]
+  const y = parseApi(b) ?? [0, 0]
+  return x[0] - y[0] || x[1] - y[1]
+}
+
+/**
+ * The API version to speak: our preferred 1.41, raised to the Engine's minimum, capped at the
+ * Engine's maximum. Null when no version satisfies both ends.
+ */
+export function negotiateApiVersion(info: { ApiVersion?: unknown; MinAPIVersion?: unknown }): string | null {
+  const min = parseApi(info.MinAPIVersion) ? String(info.MinAPIVersion).trim() : DEFAULT_MIN_API
+  const max = parseApi(info.ApiVersion) ? String(info.ApiVersion).trim() : null
+  let chosen = compareApi(min, PREFERRED_API) > 0 ? min : PREFERRED_API
+  if (max && compareApi(chosen, max) > 0) chosen = max
+  if (compareApi(chosen, min) < 0) return null
+  return chosen
+}
 
 type Reply = { status: number; body: Buffer }
+
+/** The socket failed (missing, refused, reset or timed out). Callers turn it into `unavailable()`. */
+class SocketError extends Error {}
 
 function request(
   socketPath: string,
@@ -39,18 +73,18 @@ function request(
       {
         socketPath,
         method,
-        path: API + path,
+        path,
         headers: payload ? { 'content-type': 'application/json', 'content-length': payload.length } : {},
       },
       (res) => {
         const chunks: Buffer[] = []
         res.on('data', (c: Buffer) => chunks.push(c))
         res.on('end', () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks) }))
-        res.on('error', () => reject(unavailable()))
+        res.on('error', () => reject(new SocketError()))
       },
     )
     req.setTimeout(timeoutMs, () => req.destroy())
-    req.on('error', () => reject(unavailable()))
+    req.on('error', () => reject(new SocketError()))
     req.end(payload)
   })
 }
@@ -179,9 +213,56 @@ function summariseStats(s: Stats): { cpuPercent: number; memoryBytes: number } {
   return { cpuPercent, memoryBytes }
 }
 
+type VersionInfo = { Version?: unknown; ApiVersion?: unknown; MinAPIVersion?: unknown }
+
 export function createDockerClient(socketPath = '/var/run/docker.sock'): DockerClient {
-  const call = async (method: string, path: string, body?: unknown, timeoutMs?: number): Promise<Reply> =>
-    request(socketPath, method, path, body, timeoutMs)
+  // The negotiated "/v1.xx" prefix, cached per client. Cleared on a socket error so a Docker that is
+  // installed or upgraded later is negotiated again.
+  let prefix: string | null = null
+
+  /** Unversioned GET /version: the Engine answers it whatever version it speaks. */
+  async function readVersion(timeoutMs?: number): Promise<{ status: number; info: VersionInfo | null }> {
+    const reply = await request(socketPath, 'GET', '/version', undefined, timeoutMs)
+    if (reply.status !== 200) return { status: reply.status, info: null }
+    try {
+      return { status: 200, info: JSON.parse(reply.body.toString('utf8')) as VersionInfo }
+    } catch {
+      return { status: 200, info: null }
+    }
+  }
+
+  function remember(info: VersionInfo | null): string | null {
+    const v = info ? negotiateApiVersion(info) : null
+    prefix = v ? `/v${v}` : null
+    return prefix
+  }
+
+  async function apiPrefix(): Promise<string> {
+    if (prefix) return prefix
+    const { status, info } = await readVersion()
+    if (status !== 200) throw unavailable()
+    const p = remember(info)
+    if (!p) throw unsupported()
+    return p
+  }
+
+  const call = async (method: string, path: string, body?: unknown, timeoutMs?: number): Promise<Reply> => {
+    try {
+      const reply = await request(socketPath, method, (await apiPrefix()) + path, body, timeoutMs)
+      // The Engine refused the negotiated version anyway (it changed under us): start over next time.
+      if (reply.status === 400 && /client version .* is too (old|new)/i.test(reply.body.toString('utf8'))) {
+        prefix = null
+        throw unsupported()
+      }
+      return reply
+    } catch (e) {
+      if (e instanceof SocketError) {
+        prefix = null
+        throw unavailable()
+      }
+      throw e
+    }
+  }
   const enc = encodeURIComponent
 
   async function pull(image: string): Promise<void> {
@@ -217,11 +298,13 @@ export function createDockerClient(socketPath = '/var/run/docker.sock'): DockerC
         return null
       }
       try {
-        const reply = await call('GET', '/version', undefined, 3000)
-        if (reply.status !== 200) return { running: false }
-        const v = parseJson<{ Version?: string }>(reply).Version
-        return { running: true, ...(v ? { version: v } : {}) }
+        const { status, info } = await readVersion(3000)
+        if (status !== 200) return { running: false }
+        remember(info)
+        const v = info?.Version
+        return { running: true, ...(typeof v === 'string' && v ? { version: v } : {}) }
       } catch {
+        prefix = null
         return { running: false }
       }
     },
