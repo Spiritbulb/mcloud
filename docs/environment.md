@@ -45,6 +45,8 @@ add it here.
 | `PALPLUSS_STORE_PAYMENTS` | `1` turns on PalPluss STK push for Pro stores' shoppers (see [payments.md](payments.md)). Unset = off, every store behaves as before. **Also set it on the storefront project** (its integrations endpoint decides what checkout shows). Runtime only |
 | `PALPLUSS_STORE_API_KEY` | Optional separate PalPluss key for store checkout, so a store problem cannot affect wallet top-ups. Falls back to `PALPLUSS_API_KEY`. Runtime only |
 | `UPCLOUD_API_TOKEN` | UpCloud (servers) |
+| `SERVER_AGENT_SIGNING_KEY` | The platform's Ed25519 private key (PKCS#8 DER, base64) that signs every request to a server's agent. Secret; anyone holding it can drive every agent. Generation steps in [server-agent.md](server-agent.md). Runtime only |
+| `SERVER_AGENT_MODE` | `mock` serves the server panel from an in-memory fake agent with sample data (local development and staging). Anything else, or unset, is live. **Never `mock` in production.** Runtime only |
 | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp Cloud API sending (system-user token and the sending number's id). See [whatsapp.md](whatsapp.md). Runtime only |
 | `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | Verify inbound webhooks (`X-Hub-Signature-256`) and Meta's registration handshake. All four WhatsApp secrets must be set or the integration stays off |
 | `WHATSAPP_BUSINESS_NUMBER` | Optional display number (`+254...`) shown in link instructions and used for the `wa.me` button |

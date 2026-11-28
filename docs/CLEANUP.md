@@ -599,3 +599,16 @@ Found while reviewing the Overview redesign (`apps/web/app/(merchant)/org/[orgSl
 - **The storefront Orders tab loads only the newest 100 orders** (`listOrders` in `apps/storefront/lib/admin/order-actions.ts`), so its tab counts can be lower than the Overview's, which loads up to 10,000 recent orders plus every older paid, unfulfilled one. Underpaid is also counted over 30 days on the Overview but has no age limit in the tab. Page the tab or count server-side.
 - **The org layouts don't check membership.** `(org)/layout.tsx` renders `OrgShell` (org name and logo) for any signed-in user; only the pages 404 non-members. Pre-existing; check membership in the layout with `loadMembership` (it is cached, so the page's check costs nothing extra).
 - **`getStorePlans` ignores its query error** (`packages/merchant/src/plans-server.ts`) and returns every store as free, so a failed query looks like "no paid plans". Throw (callers that only show badges already catch) or return the error.
+
+## Server panel (2026-11-28)
+
+The panel for apps, domains and the firewall on a running server is built against a contract
+([server-agent.md](server-agent.md)) and a mock. What is left, in the order it blocks real use:
+
+- **Live mode is off.** `resolveAgentTarget()` in `lib/server-agent/index.ts` always refuses and `isPanelEnabled()` is true only for `SERVER_AGENT_MODE=mock`, so production hides the Apps and Domains tabs (their URLs 404). Turning it on needs enrolment (a migration for the agent's certificate and a one-time token, an enrolment route, and cloud-init changes at server creation). Plan in [server-agent.md](server-agent.md#enrolment-not-built).
+- **The agent does not exist yet,** so the contract is a draft. Expect it to move once a fake agent (Reverb) has used it.
+- **Servers behind NAT** (a home server) cannot take inbound connections from the platform. Open question in the spec: a tunnel, or an agent that dials out.
+- ~~**Two styles on one page.**~~ **Done 2026-11-28:** start, stop and restart are `powerAction` in `[uuid]/actions.ts`, behind the same `runServerAction` checks as the panel. The JSON route `/api/org/[orgSlug]/servers/[uuid]` lost its POST (it keeps GET, PATCH and DELETE).
+- ~~**Shared helpers live in a route folder.**~~ **Done 2026-11-28:** `new-server-logic.ts` and its test moved to `apps/web/lib/`.
+- **A server's state reads "Running", not "Started".** The server list and the panel share `servers/server-state.ts` (`stateLabel`); the list used to print the raw state.
+- ~~**No billing panel yet.**~~ **Done 2026-11-28:** the Overview tab shows owners and admins the server's rate (from `server_billing`), when it was last charged or that charging is suspended, and how long the wallet lasts at that rate (`lib/server-billing-logic.ts`). Servers created before hourly billing have no row and say so.
