@@ -22,10 +22,15 @@ function mapState(status: string, busy: boolean): UpcloudServer['state'] {
   }
 }
 
+// Interfaces that software inside the guest creates (Docker, libvirt, CNI, VPNs). Their addresses
+// are private to the VM, so they are never the server's address. On real UpCloud the platform
+// reports only the NICs it attached; here LXD lists every guest interface.
+const GUEST_VIRTUAL_NIC = /^(lo$|docker|br-|veth|virbr|cni|flannel|cali|vxlan|lxc|lxd|tun|tap|wg|tailscale|zt)/
+
 function addresses(i: LxdInstance): { address: string; family: string; access: string }[] {
   const out: { address: string; family: string; access: string }[] = []
   for (const [nic, net] of Object.entries(i.state?.network ?? {})) {
-    if (nic === 'lo') continue
+    if (GUEST_VIRTUAL_NIC.test(nic)) continue
     for (const a of net.addresses) {
       if (a.family === 'inet' && a.scope === 'global') out.push({ address: a.address, family: 'IPv4', access: 'public' })
     }
