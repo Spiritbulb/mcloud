@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { autoHostname, defaultZone, formatMemory, isValidHostname, osFamilyOf, plansInTier, planTier, publicIpv4, sshCommand, sortZones, templatesByFamily } from './new-server-logic.ts'
+import { autoHostname, defaultZone, formatMemory, isValidHostname, osFamilyOf, plansInTier, planTier, publicIpv4, sshCommand, sortZones, templatesByFamily, withoutUserData } from './new-server-logic.ts'
 
 const z = (id: string) => ({ id, description: id })
 
@@ -65,4 +65,12 @@ test('auto hostname follows the OS, plan and zone, like UpCloud', () => {
     assert.equal(autoHostname(null, undefined, ''), 'server')
     assert.equal(autoHostname('ubuntu', undefined, 'nl-ams1'), 'ubuntu-nl-ams1')
     for (const h of ['ubuntu-1cpu-1gb-nl-ams1', 'server', 'ubuntu-1cpu-512mb-nl-ams1']) assert.ok(isValidHostname(h), h)
+})
+
+test('withoutUserData drops the cloud-init (it can carry the enrolment token) and keeps the rest', () => {
+    const server = { uuid: 'u1', title: 't', user_data: '#cloud-config\nenrolToken: secret' }
+    const clean = withoutUserData(server)
+    assert.deepEqual(clean, { uuid: 'u1', title: 't' })
+    assert.ok(!JSON.stringify(clean).includes('secret'))
+    assert.deepEqual(withoutUserData({ uuid: 'u2' }), { uuid: 'u2' })
 })
