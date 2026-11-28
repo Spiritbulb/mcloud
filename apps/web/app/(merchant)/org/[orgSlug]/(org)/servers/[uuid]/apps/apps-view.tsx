@@ -70,7 +70,8 @@ export default function AppsView({
     uuid: string
     canManage: boolean
     containers: AgentContainer[]
-    apps: AgentApp[]
+    /** Null when this agent has no catalogue; the install section is then hidden. */
+    apps: AgentApp[] | null
 }) {
     const { busyKey, error, setError, run } = usePanelRunner()
     const [logs, setLogs] = useState<LogsState | null>(null)
@@ -80,8 +81,8 @@ export default function AppsView({
     const [message, setMessage] = useState<string | null>(null)
 
     const busy = busyKey !== null
-    const categories = Array.from(new Set(apps.map((a) => a.category)))
-    const shown = category === 'all' ? apps : apps.filter((a) => a.category === category)
+    const categories = Array.from(new Set((apps ?? []).map((a) => a.category)))
+    const shown = !apps ? [] : category === 'all' ? apps : apps.filter((a) => a.category === category)
 
     async function openLogs(name: string) {
         setLogs({ name, lines: null, error: null })
@@ -185,6 +186,7 @@ export default function AppsView({
                 )}
             </Panel>
 
+            {apps && (
             <section aria-label="Install software" className="space-y-3">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                     <h2 className="font-sans text-[16px] font-semibold text-foreground">Install software</h2>
@@ -223,6 +225,7 @@ export default function AppsView({
                     ))}
                 </div>
             </section>
+            )}
 
             {canManage && (
                 <form onSubmit={submitRun}>

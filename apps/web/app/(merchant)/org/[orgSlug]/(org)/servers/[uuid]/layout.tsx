@@ -8,6 +8,7 @@ import { Notice } from '@mcloud/ui/kit/notice'
 import { PageHeader } from '@mcloud/ui/kit/page-header'
 import { loadServerPanel } from '@/lib/server-panel-page'
 import { agentMode } from '@/lib/server-agent'
+import { panelTabs } from '@/lib/server-agent/panel-gate'
 import { ZONE_META } from '@/lib/new-server-logic'
 import { STATE_TONE, stateLabel } from '../server-state'
 import PowerActions from './power-actions'
@@ -21,7 +22,8 @@ export default async function ServerLayout({
     params: Promise<{ orgSlug: string; uuid: string }>
 }) {
     const { orgSlug, uuid } = await params
-    const { server, loadError, ctx, panelEnabled, basePath } = await loadServerPanel(orgSlug, uuid)
+    const { server, loadError, ctx, health, basePath } = await loadServerPanel(orgSlug, uuid)
+    const tabs = panelTabs(health)
 
     const zone = server ? ZONE_META[server.zone] : undefined
 
@@ -53,7 +55,7 @@ export default async function ServerLayout({
                 </Notice>
             )}
 
-            {panelEnabled && server && <ServerTabs basePath={basePath} />}
+            {server && (tabs.apps || tabs.network) && <ServerTabs basePath={basePath} tabs={tabs} />}
 
             {children}
         </div>
