@@ -7,6 +7,8 @@ COPY package.json package-lock.json turbo.json ./
 # npm ci needs every workspace manifest listed in the root package.json
 COPY apps/web/package.json ./apps/web/
 COPY apps/storefront/package.json ./apps/storefront/
+COPY apps/nuru/package.json ./apps/nuru/
+COPY tools/reverb-upcloud/package.json ./tools/reverb-upcloud/
 COPY packages ./packages
 RUN npm ci --include=dev
 
