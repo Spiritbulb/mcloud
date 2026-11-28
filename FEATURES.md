@@ -92,6 +92,7 @@ last column. Add new features as rows; keep the **ID** stable so the roadmap can
 | OB-7 | Org hub: stores, members, settings, integrations | ✅ | `apps/web` |
 | OB-8 | Servers (UpCloud) with hourly billing | 🟡 | Pages exist; production readiness unverified |
 | OB-9 | Trading apps | 🟡 | API only, no UI |
+| OB-10 | Server panel: install apps, run Docker images, domains with HTTPS, firewall | 🟡 | UI, signed agent client and a mock agent are built (`SERVER_AGENT_MODE=mock`). The agent that runs on each server and enrolment are not, so the tabs stay hidden in production. [server-agent.md](docs/server-agent.md) |
 
 ## 5. Platform (WEB)
 
