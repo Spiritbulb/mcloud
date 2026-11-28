@@ -14,7 +14,8 @@ from `node_modules/playwright`.
 
 Node 20+ and npm already in this repo. No additional OS packages needed on Windows.
 
-Playwright browser binaries must be installed once:
+`playwright` is a root devDependency, so `npm install` provides the package. Its browser
+binaries must be installed once (and again after a Playwright bump):
 
 ```bash
 npx playwright install chromium
@@ -81,15 +82,35 @@ await page.screenshot({ path: '/tmp/shot.png' });
 await browser.close();
 ```
 
-**Auth:** login is **in-app WorkOS Magic Auth** (email → magic code → cookie), NOT an
-external redirect. `/auth/login` returns 200 and renders a local form — `nav /auth/login`
-stays on `localhost:3000`. `/auth/logout` is the WorkOS sign-out route. (The old Auth0 /
-`auth.menengai.cloud` redirect is gone.)
+**Auth:** in production `/auth/login` hands off to `https://spiritb.uk/go/mcloud` (Spiritbulb
+sign-in). Under `next dev` it redirects to **`/dev-login`** instead: a local WorkOS Magic Auth form
+(email → 6-digit code → `wos-session` cookie). `/auth/logout` is the WorkOS sign-out route.
 
-**Auth-gated pages** (`/admin`, `/org/...`, `/org/onboarding`) need a real WorkOS session cookie
-— you can't screenshot them headless without one; they redirect to `/auth/login`. Use the
-public pages (`/`, `/home`, `/docs`, `/support`, and storefront `/store/<slug>`) for UI
-verification, or do the magic-code login flow manually first.
+**Auth-gated pages** (`/admin`, `/org/...`) redirect to login without a session. To get one
+headless, call the two APIs behind `/dev-login` with a cookie jar. The code goes to the person's
+inbox, so **ask them for the email and the code**; never guess or reuse a code.
+
+```bash
+JAR=<scratch dir>/jar.txt
+curl -s -c $JAR -b $JAR -X POST localhost:3000/api/auth/send-code \
+  -H 'content-type: application/json' --data '{"email":"<their email>"}'      # → {"ok":true}
+curl -s -c $JAR -b $JAR -X POST localhost:3000/api/auth/verify \
+  -H 'content-type: application/json' --data '{"email":"<their email>","code":"<code>"}'
+curl -s -b $JAR -o /dev/null -w '%{redirect_url}\n' localhost:3000/org     # → /org/<their org>
+```
+
+Then load the jar into Playwright with `context.addCookies()` (parse the Netscape file; lines
+starting `#HttpOnly_` are real cookies, not comments). The session lasts as long as WorkOS's, so
+reuse the jar across runs instead of sending new codes. Keep the jar and any shots of signed-in
+pages out of git: they show real people's data.
+
+**Server pages** (`/org/<org>/servers/<uuid>`) need a server the org owns. Locally, `.env.local`
+points `UPCLOUD_API_BASE` at Reverb (`tools/reverb-upcloud`, LXD VMs on the `reverb` tailnet
+host). `apps/web` only honours that variable with `lib/reverb-mode.ts` from the
+`feat/reverb-upcloud` branch; without it the Reverb token goes to real UpCloud and fails with
+`AUTHENTICATION_FAILED ... API token`. With it, servers created in a test org (`spiritb` by default,
+`REVERB_UPCLOUD_ORGS`) are never billed. Set `SERVER_AGENT_MODE=mock` on the dev server to see
+the Apps and Domains & network tabs with sample data.
 
 **Health check** (no browser needed):
 
@@ -139,6 +160,14 @@ schema — refine it as we learn what's useful.
   (`qmezqxlplerfomggocfa.supabase.co`). Empty data in dev usually means a network issue; a
   404 on an org that exists, or "column does not exist" errors, mean `.env.local` still points
   at the retired `cuptlifacdkeagrrofni` project.
+
+- **Page reloads itself forever after a dependency was added** — if the dev server ran before
+  `npm install` picked up a new package, Turbopack's persistent cache in `apps/web/.next` keeps
+  the "Module not found" result. Fast Refresh then rebuilds and reloads on every load, Playwright's
+  `goto` times out or ends in `ERR_ABORTED`, and the browser logs "could not finish this Suspense
+  boundary". Stop the dev server, delete `apps/web/.next`, start again.
+- **Stopping the dev server** — `pkill -f "next dev"` also matches the shell running it when the
+  pattern is part of a longer command line; kill the PIDs from `pgrep -f next-server` instead.
 
 ## Troubleshooting
 
