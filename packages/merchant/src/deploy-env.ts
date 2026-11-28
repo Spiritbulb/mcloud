@@ -27,3 +27,16 @@ export function mpesaCallbackUrl(
         return PRODUCTION_MPESA_CALLBACK
     }
 }
+
+/**
+ * Where web sends someone to sign in: spiritb.uk's handoff, which signs them in there and comes
+ * back with a single-use ticket. On staging it adds `env=staging`, so spiritb.uk asks staging
+ * (not production) for the ticket and the person lands back on staging.
+ */
+export function spiritbulbSignInUrl(
+    to: string,
+    deployEnv: string | undefined = process.env.NEXT_PUBLIC_DEPLOY_ENV,
+): string {
+    const url = `https://spiritb.uk/go/mcloud?to=${encodeURIComponent(to)}`
+    return isStaging(deployEnv) ? `${url}&env=staging` : url
+}
