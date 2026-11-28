@@ -7,13 +7,16 @@ import type { AgentDeps } from './types'
 
 const MAX_BODY_BYTES = 1024 * 1024
 
+const unauthorized = () => new HttpError(401, 'unauthorized', 'Unauthorized.')
+const tooLarge = () => new HttpError(400, 'invalid', 'The request body is too large.')
+
 async function readBody(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = []
   let size = 0
   for await (const chunk of req) {
     const buf = chunk as Buffer
     size += buf.length
-    if (size > MAX_BODY_BYTES) throw new HttpError(400, 'invalid', 'The request body is too large.')
+    if (size > MAX_BODY_BYTES) throw tooLarge()
     chunks.push(buf)
   }
   return Buffer.concat(chunks).toString('utf8')
@@ -61,11 +64,15 @@ async function route(
 export function createAgentHandler(deps: AgentDeps): (req: IncomingMessage, res: ServerResponse) => void {
   return (req, res) => {
     void (async () => {
-      const body = await readBody(req)
       const method = req.method ?? 'GET'
       const url = req.url ?? '/'
-      const ok = deps.auth?.({ method, path: url, headers: req.headers, body }) ?? false
-      if (!ok) throw new HttpError(401, 'unauthorized', 'Unauthorized.')
+      // Refuse what can be refused from the headers before reading a byte of the body.
+      if (!deps.auth) throw unauthorized()
+      const declared = Number(req.headers['content-length'])
+      if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) throw tooLarge()
+      if (!deps.auth.precheck(req.headers)) throw unauthorized()
+      const body = await readBody(req)
+      if (!deps.auth({ method, path: url, headers: req.headers, body })) throw unauthorized()
       await route(deps, method, url, body, res)
     })().catch((err) => sendError(res, err))
   }

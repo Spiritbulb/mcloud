@@ -73,11 +73,77 @@ test('unsigned and badly signed requests get the same 401', async () => {
   })
 })
 
-test('body over 1 MB is 400 invalid before auth', async () => {
-  await withServer({ auth: null }, async (base) => {
+test('body over 1 MB is 400 invalid before the signature is checked', async () => {
+  await withServer({}, async (base) => {
     const res = await fetch(base + '/v1/containers', { method: 'POST', body: 'x'.repeat(1024 * 1024 + 1) })
     assert.equal(res.status, 400)
     assert.equal((await json(res)).error.code, 'invalid')
+  })
+})
+
+test('a signed chunked body over 1 MB is still 400 invalid', async () => {
+  await withServer({}, async (base) => {
+    const body = 'x'.repeat(1024 * 1024 + 1)
+    const headers = signAgentRequest(privateKey, { serverUuid: UUID, method: 'POST', path: '/v1/containers', body })
+    const stream = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(body)); c.close() } })
+    const res = await fetch(base + '/v1/containers', { method: 'POST', headers, body: stream, duplex: 'half' } as RequestInit)
+    assert.equal(res.status, 400)
+    assert.equal((await json(res)).error.code, 'invalid')
+  })
+})
+
+/**
+ * Sends the headers of a request that declares a body, writes only a little of it and never ends.
+ * Resolves with the response, which can only arrive if the agent answered without reading the body.
+ */
+function partialRequest(base: string, headers: Record<string, string>, declared: number): Promise<{ status: number; text: string }> {
+  const url = new URL(base)
+  return new Promise((resolve, reject) => {
+    const req = http.request({
+      host: url.hostname,
+      port: url.port,
+      method: 'POST',
+      path: '/v1/containers',
+      headers: { ...headers, 'content-length': String(declared) },
+    }, (res) => {
+      const chunks: Buffer[] = []
+      res.on('data', (c: Buffer) => chunks.push(c))
+      res.on('end', () => {
+        req.destroy()
+        resolve({ status: res.statusCode ?? 0, text: Buffer.concat(chunks).toString('utf8') })
+      })
+    })
+    req.on('error', reject)
+    req.write('x'.repeat(1024))
+  })
+}
+
+test('auth null: a 1 MB body gets 401 without the body being read', async () => {
+  await withServer({ auth: null }, async (base) => {
+    const reference = await fetch(base + '/v1/health')
+    const res = await partialRequest(base, {}, 1024 * 1024)
+    assert.equal(res.status, 401)
+    assert.equal(res.text, await reference.text())
+  })
+})
+
+test('a wrong x-mcloud-server gets 401 before the body is read', async () => {
+  await withServer({}, async (base) => {
+    const reference = await fetch(base + '/v1/health')
+    const body = 'x'.repeat(4096)
+    const headers = signAgentRequest(privateKey, { serverUuid: '00000000-0000-0000-0000-000000000002', method: 'POST', path: '/v1/containers', body })
+    const res = await partialRequest(base, headers, body.length)
+    assert.equal(res.status, 401)
+    assert.equal(res.text, await reference.text())
+  })
+})
+
+test('a stale timestamp gets 401 before the body is read', async () => {
+  await withServer({}, async (base) => {
+    const body = 'x'.repeat(4096)
+    const headers = signAgentRequest(privateKey, { serverUuid: UUID, method: 'POST', path: '/v1/containers', body, now: Date.now() - 120_000 })
+    const res = await partialRequest(base, headers, body.length)
+    assert.equal(res.status, 401)
   })
 })
 
