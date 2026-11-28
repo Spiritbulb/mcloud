@@ -1,19 +1,12 @@
 // apps/web/app/org/[orgSlug]/servers/servers-table.tsx
 import Link from 'next/link'
-import { Status, type BadgeTone } from '@mcloud/ui/kit/badge'
-import { humanize } from '@mcloud/ui/kit/ui-logic'
+import { Status } from '@mcloud/ui/kit/badge'
 import { Table, Td, Th, Tr } from '@mcloud/ui/kit/table'
 import type { UpcloudServerDetail } from '@/lib/upcloud'
 import { CopyableIp } from '@/components/copy'
+import { STATE_TONE, stateLabel } from './server-state'
 
 type ServerRow = UpcloudServerDetail
-
-const STATE_TONE: Record<string, BadgeTone> = {
-    started: 'success',
-    stopped: 'neutral',
-    maintenance: 'warning',
-    error: 'danger',
-}
 
 function publicIp(server: ServerRow) {
     return server.ip_addresses?.ip_address.find((ip) => ip.access === 'public' && ip.family === 'IPv4')?.address
@@ -50,7 +43,7 @@ export default function ServersTable({
                             </Td>
                             <Td label="Zone" muted>{s.zone}</Td>
                             <Td label="Plan" muted>{s.plan}</Td>
-                            <Td label="State"><Status tone={STATE_TONE[s.state] ?? 'neutral'}>{humanize(s.state)}</Status></Td>
+                            <Td label="State"><Status tone={STATE_TONE[s.state] ?? 'neutral'}>{stateLabel(s.state)}</Status></Td>
                             <Td label="IP address">{ip ? <CopyableIp ip={ip} /> : '—'}</Td>
                         </Tr>
                     )

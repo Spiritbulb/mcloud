@@ -67,7 +67,7 @@ Size: **S** under a day, **M** a few days, **L** a week or more. Area tags: `SF`
 | L13 | Analytics: funnels, product reports, and an analytics tool on spiritbulb | SF, SB | Basic visits and orders only. | M |
 | L14 | Spiritbulb: multi-product waitlist, hub copy driven by data, lazy-load hero effects, real README | SB | Waitlist is hard-coded to Tufike. | M |
 | L15 | One origin for the merchant area | WEB, SF | CLEANUP §7: two origins for one product. | L |
-| L16 | Trading apps UI; servers (UpCloud) production readiness | WEB | API with no UI; billing and wallet have no nav tab. Decide whether to keep. | M |
+| L16 | Trading apps UI; servers (UpCloud) production readiness | WEB | Trading is API with no UI; billing and wallet have no nav tab. Decide whether to keep. Servers now have list, create and detail pages, and a panel for apps, domains and the firewall that runs on mock data until the server agent and its enrolment exist ([server-agent.md](server-agent.md)). | L |
 | L17 | Shared stylesheet package; Dockerfile Node upgrade; per-app turbo env | WEB, SF | CLEANUP §2.7, §3. | M |
 
 ## Cross-project connections (for context)
