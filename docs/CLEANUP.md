@@ -599,3 +599,16 @@ Found while reviewing the Overview redesign (`apps/web/app/(merchant)/org/[orgSl
 - **The storefront Orders tab loads only the newest 100 orders** (`listOrders` in `apps/storefront/lib/admin/order-actions.ts`), so its tab counts can be lower than the Overview's, which loads up to 10,000 recent orders plus every older paid, unfulfilled one. Underpaid is also counted over 30 days on the Overview but has no age limit in the tab. Page the tab or count server-side.
 - **The org layouts don't check membership.** `(org)/layout.tsx` renders `OrgShell` (org name and logo) for any signed-in user; only the pages 404 non-members. Pre-existing; check membership in the layout with `loadMembership` (it is cached, so the page's check costs nothing extra).
 - **`getStorePlans` ignores its query error** (`packages/merchant/src/plans-server.ts`) and returns every store as free, so a failed query looks like "no paid plans". Throw (callers that only show badges already catch) or return the error.
+
+## Server panel (2026-11-28)
+
+The panel for apps, domains and the firewall on a running server is built against a contract
+([server-agent.md](server-agent.md)) and a mock. What is left, in the order it blocks real use:
+
+- **Live mode is off.** `resolveAgentTarget()` in `lib/server-agent/index.ts` always refuses and `isPanelEnabled()` is true only for `SERVER_AGENT_MODE=mock`, so production hides the Apps and Domains tabs (their URLs 404). Turning it on needs enrolment (a migration for the agent's certificate and a one-time token, an enrolment route, and cloud-init changes at server creation). Plan in [server-agent.md](server-agent.md#enrolment-not-built).
+- **The agent does not exist yet,** so the contract is a draft. Expect it to move once a fake agent (Reverb) has used it.
+- **Servers behind NAT** (a home server) cannot take inbound connections from the platform. Open question in the spec: a tunnel, or an agent that dials out.
+- **Two styles on one page.** The power buttons (start, stop, restart) call the existing JSON route `/api/org/[orgSlug]/servers/[uuid]`; everything new uses server actions (`[uuid]/actions.ts`). Move the power buttons to an action when convenient, so there is one path and one set of checks.
+- **Shared helpers live in a route folder.** The panel imports `publicIpv4`, `sshCommand` and `ZONE_META` from `servers/new/new-server-logic.ts`, and `lib/server-panel-page.ts` imports from `app/`. Move that file to `lib/` (it is pure and tested) and the import goes back to pointing the right way.
+- **A server's state reads "Running", not "Started".** The server list and the panel share `servers/server-state.ts` (`stateLabel`); the list used to print the raw state.
+- **No billing panel yet.** The design had the hourly rate on the page; it needs a rate per plan from `lib/wallet`, which the page does not load.

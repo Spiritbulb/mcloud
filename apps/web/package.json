@@ -42,6 +42,7 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "remark-gfm": "^4.0.1",
+    "simple-icons": "^16.38.1",
     "supabase": "^2.119.0",
     "unpdf": "^1.8.1"
   },
