@@ -165,3 +165,17 @@ export async function suspendServerBilling(serverId: string, suspendedAt: string
     .update({ last_billed_at: suspendedAt, suspended_at: suspendedAt })
     .eq('server_id', serverId)
 }
+/** One server's billing row, scoped to its org. Null when the server has none (created before billing existed). */
+export async function getServerBilling(orgId: string, upcloudUuid: string) {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('server_billing')
+    .select('hourly_rate_cents, last_billed_at, suspended_at, servers!inner(upcloud_uuid)')
+    .eq('org_id', orgId)
+    .eq('servers.upcloud_uuid', upcloudUuid)
+    .maybeSingle()
+
+  if (error) throw new Error(error.message)
+  if (!data) return null
+  return { hourly_rate_cents: data.hourly_rate_cents, last_billed_at: data.last_billed_at, suspended_at: data.suspended_at }
+}
