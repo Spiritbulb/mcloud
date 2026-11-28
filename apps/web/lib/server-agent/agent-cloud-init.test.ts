@@ -28,10 +28,37 @@ test('agentInstallConfig is null unless everything is on', () => {
   assert.equal(agentInstallConfig({ ...env, SERVER_AGENT_PLATFORM_URL: undefined }, release), null)
   assert.equal(agentInstallConfig(env, { ...release, sha256: '' }), null)
   assert.equal(agentInstallConfig(env, { ...release, sha256: 'abc' }), null)
+  assert.equal(agentInstallConfig(env, { ...release, sha256: 'A'.repeat(64) }), null)
+  assert.equal(agentInstallConfig(env, { ...release, url: 'https://x.example/$(id)' }), null)
 })
 
-test('the shipped release stays unpinned until its hash is known', () => {
-  assert.equal(agentInstallConfig(env), null)
+test('the shipped release is consistent: sha256 empty or 64 lowercase hex, url names its version', () => {
+  assert.ok(AGENT_RELEASE.sha256 === '' || /^[0-9a-f]{64}$/.test(AGENT_RELEASE.sha256), AGENT_RELEASE.sha256)
+  assert.equal(
+    AGENT_RELEASE.url,
+    `https://github.com/Spiritbulb/mcloud/releases/download/server-agent-v${AGENT_RELEASE.version}/mcloud-agent-linux-x64`,
+  )
+})
+
+test('agentUserData refuses a release that is not safe to put in the script', () => {
+  const make = (r: typeof release) => () => agentUserData({ platformUrl: 'https://mcloud.example', token: 't', release: r })
+  for (const sha256 of ['', 'abc', 'A'.repeat(64), 'g'.repeat(64), `${SHA}0`, `${SHA.slice(1)}"`]) {
+    assert.throws(make({ ...release, sha256 }), /sha256/, sha256)
+  }
+  for (const url of [
+    'http://github.com/x',
+    'ftp://github.com/x',
+    'https://github.com/x`id`',
+    'https://github.com/$(id)',
+    'https://github.com/x"y',
+    'https://github.com/x y',
+    'https://github.com/x\ny',
+    'https://github.com/x<y>',
+    'https://',
+  ]) {
+    assert.throws(make({ ...release, url }), /url/, url)
+  }
+  assert.doesNotThrow(make({ ...release, url: "https://example.com/a-b_c.d~e/f?x=1&y=(2)!*+,;=%20#frag@'" }))
 })
 
 function contents(userData: string): string[] {

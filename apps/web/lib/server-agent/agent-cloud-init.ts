@@ -12,7 +12,15 @@ export const AGENT_RELEASE: { version: string; url: string; sha256: string } = {
 
 type Release = typeof AGENT_RELEASE
 
-const SHA256_RE = /^[0-9a-fA-F]{64}$/
+const RELEASE_SHA256_RE = /^[0-9a-f]{64}$/
+// RFC 3986 characters only; no backtick, `$` or `"`, which the shell or the echo below would act on.
+const RELEASE_URL_RE = /^https:\/\/[A-Za-z0-9._~:/?#@!&'()*+,;=%-]+$/
+
+/** Throws unless the release is safe to interpolate into the install script. */
+export function assertSafeRelease(release: Release): void {
+  if (!RELEASE_SHA256_RE.test(release.sha256)) throw new Error('agent release sha256 must be 64 lowercase hex characters')
+  if (!RELEASE_URL_RE.test(release.url)) throw new Error('agent release url must be https and plain URL characters')
+}
 
 /** null unless every piece of the install is switched on and pinned. */
 export function agentInstallConfig(
@@ -21,7 +29,11 @@ export function agentInstallConfig(
 ): { platformUrl: string } | null {
   if (env.SERVER_AGENT_INSTALL !== '1') return null
   if (!env.SERVER_AGENT_SIGNING_KEY) return null
-  if (!SHA256_RE.test(release.sha256)) return null
+  try {
+    assertSafeRelease(release)
+  } catch {
+    return null
+  }
   let url: URL
   try {
     url = new URL(env.SERVER_AGENT_PLATFORM_URL ?? '')
@@ -58,6 +70,7 @@ const q = (s: string) => JSON.stringify(s)
 
 export function agentUserData(opts: { platformUrl: string; token: string; release: Release }): string {
   const { platformUrl, token, release } = opts
+  assertSafeRelease(release)
   const tmp = '/tmp/mcloud-agent.download'
   // One entry, one && chain: a failed download or hash check stops everything after it, so no
   // binary is installed and the service is never started. (Separate runcmd entries would each run.)

@@ -357,9 +357,15 @@ The agent is a single Node 24 single-executable binary, built with
 2. Tag and push: `git tag server-agent-v0.2.0 && git push origin server-agent-v0.2.0`. The workflow
    runs the agent's tests, builds, and creates a GitHub release with `mcloud-agent-linux-x64` and
    `mcloud-agent-linux-x64.sha256`.
-3. Update `AGENT_RELEASE` in `agent-cloud-init.ts`: `version`, the `url` of the new release asset and
-   `sha256` (the hex at the start of the release's `.sha256` file). Commit it. Servers created from
-   then on install that version; existing servers keep theirs.
+3. Pin it: in `apps/web/lib/server-agent/agent-cloud-init.ts`, set `AGENT_RELEASE.version` to the new
+   version, `url` to
+   `https://github.com/Spiritbulb/mcloud/releases/download/server-agent-v<version>/mcloud-agent-linux-x64`
+   and `sha256` to the 64 lowercase hex characters at the start of the release's `.sha256` file.
+   Commit it. Servers created from then on install that version; existing servers keep theirs.
+   A test checks that `url` names `version` and that `sha256` is empty or 64 lowercase hex, and
+   `agentUserData` refuses a non-hex hash or a URL that is not plain `https` (no backtick, `$` or
+   `"`), so a bad pin fails loudly instead of reaching the install script. While `sha256` is empty,
+   install stays off.
 
 The hash is pinned in the platform, not read from the release at install time, so a tampered release
 asset is refused by the server.
