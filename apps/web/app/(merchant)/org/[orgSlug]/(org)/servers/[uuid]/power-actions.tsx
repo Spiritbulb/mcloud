@@ -6,6 +6,7 @@ import { Button } from '@mcloud/ui/kit/button'
 import { ConfirmDialog } from '@mcloud/ui/kit/confirm-dialog'
 import { Notice } from '@mcloud/ui/kit/notice'
 import { Spinner } from '@mcloud/ui/kit/skeleton'
+import { powerAction } from './actions'
 
 type Power = 'start' | 'stop' | 'restart'
 
@@ -22,7 +23,7 @@ const COPY: Record<Exclude<Power, 'start'>, { title: string; body: string; confi
     },
 }
 
-/** Start, stop and restart, through the existing /api/org/[orgSlug]/servers/[uuid] route. */
+/** Start, stop and restart, through the powerAction server action. */
 export default function PowerActions({ orgSlug, uuid, state }: { orgSlug: string; uuid: string; state: string }) {
     const router = useRouter()
     const [confirm, setConfirm] = useState<Exclude<Power, 'start'> | null>(null)
@@ -40,20 +41,13 @@ export default function PowerActions({ orgSlug, uuid, state }: { orgSlug: string
         setBusy(action)
         setError(null)
         try {
-            const res = await fetch(`/api/org/${orgSlug}/servers/${uuid}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action }),
-            })
-            if (!res.ok) {
-                const body = (await res.json().catch(() => null)) as { error?: string } | null
-                throw new Error(body?.error ?? 'That did not work. Try again.')
-            }
+            const res = await powerAction(orgSlug, uuid, action)
             setConfirm(null)
-            router.refresh()
-        } catch (e) {
+            if (res.ok) router.refresh()
+            else setError(res.error)
+        } catch {
             setConfirm(null)
-            setError(e instanceof Error ? e.message : 'That did not work. Try again.')
+            setError('That did not work. Try again.')
         } finally {
             setBusy(null)
         }

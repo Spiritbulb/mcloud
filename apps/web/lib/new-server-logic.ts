@@ -1,4 +1,4 @@
-// Options and rules for the new-server form (new-server-form.tsx): zones, plans and OS templates
+// Options and rules for the new-server form (app/(merchant)/org/[orgSlug]/(org)/servers/new/new-server-form.tsx): zones, plans and OS templates
 // from UpCloud, sorted and grouped for people in Kenya. Pure, tested in new-server-logic.test.ts.
 
 export type Zone = { id: string; description: string }

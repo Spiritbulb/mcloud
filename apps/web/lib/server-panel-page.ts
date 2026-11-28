@@ -11,7 +11,7 @@ import { getServerDetail, type UpcloudServerDetail } from './upcloud'
 import { loadPanelContext, type PanelContext } from './server-panel-access'
 import { getAgentApi, isPanelEnabled } from './server-agent'
 import type { AgentApi } from './server-agent/types'
-import { publicIpv4 } from '@/app/(merchant)/org/[orgSlug]/(org)/servers/new/new-server-logic'
+import { publicIpv4 } from './new-server-logic'
 
 export type ServerPanel = {
   orgSlug: string

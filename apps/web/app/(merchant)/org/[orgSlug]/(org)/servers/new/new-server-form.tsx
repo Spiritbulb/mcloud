@@ -20,7 +20,7 @@ import {
     GREEN_ZONES, OS_FAMILIES, ZONE_META, DEFAULT_ZONE,
     defaultZone, formatKes, formatMemory, isRecommendedZone, isValidHostname, plansInTier, planUseCase, publicIpv4, sshCommand, sortZones, templatesByFamily,
     type OsFamily, type Plan, type PlanTier, type Template, type Zone,
-} from './new-server-logic'
+} from '@/lib/new-server-logic'
 
 type Options = { zones: Zone[]; plans: Plan[]; templates: Template[]; kesPrices: Record<string, number> }
 
