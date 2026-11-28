@@ -100,6 +100,26 @@ test('health with no docker', async () => {
   })
 })
 
+test('health with docker installed but not running', async () => {
+  await withServer({ docker: stubDocker({ running: false }) }, async (base) => {
+    const j = await json(await signedFetch(base, '/v1/health'))
+    assert.deepEqual(j.docker, { installed: true, running: false })
+  })
+})
+
+test('container routes are wired in: list and delete', async () => {
+  await withServer({}, async (base) => {
+    const list = await signedFetch(base, '/v1/containers')
+    assert.equal(list.status, 200)
+    assert.deepEqual(await list.json(), { containers: [] })
+    const del = await signedFetch(base, '/v1/containers/web', { method: 'DELETE' })
+    assert.equal(del.status, 204)
+    assert.equal(await del.text(), '')
+    const logs = await signedFetch(base, '/v1/containers/web/logs?tail=5000')
+    assert.equal(logs.status, 400)
+  })
+})
+
 test('apps is empty; domains, firewall and unknown paths are 404', async () => {
   await withServer({}, async (base) => {
     const apps = await signedFetch(base, '/v1/apps')
