@@ -168,10 +168,12 @@ type Stats = {
 }
 
 function summariseStats(s: Stats): { cpuPercent: number; memoryBytes: number } {
+  // one-shot stats carry no previous sample (precpu_stats is empty or zeroed), so there is no honest delta.
+  const hasPrevious = Boolean(s.precpu_stats?.system_cpu_usage) && Boolean(s.precpu_stats?.cpu_usage?.total_usage)
   const cpuDelta = (s.cpu_stats?.cpu_usage?.total_usage ?? 0) - (s.precpu_stats?.cpu_usage?.total_usage ?? 0)
   const sysDelta = (s.cpu_stats?.system_cpu_usage ?? 0) - (s.precpu_stats?.system_cpu_usage ?? 0)
   const cpus = s.cpu_stats?.online_cpus ?? 1
-  const cpuPercent = cpuDelta > 0 && sysDelta > 0 ? Math.round((cpuDelta / sysDelta) * cpus * 1000) / 10 : 0
+  const cpuPercent = hasPrevious && cpuDelta > 0 && sysDelta > 0 ? Math.round((cpuDelta / sysDelta) * cpus * 1000) / 10 : 0
   const cache = s.memory_stats?.stats?.inactive_file ?? s.memory_stats?.stats?.total_inactive_file ?? 0
   const memoryBytes = Math.max(0, (s.memory_stats?.usage ?? 0) - cache)
   return { cpuPercent, memoryBytes }

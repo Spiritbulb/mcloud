@@ -153,6 +153,28 @@ test('version and list against a fake Engine', async () => {
   })
 })
 
+test('no previous CPU sample (one-shot) gives cpuPercent 0, memory still reported', async () => {
+  for (const precpu of [{}, { cpu_usage: { total_usage: 0 }, system_cpu_usage: 0 }]) {
+    const over: Over = (req, res) => {
+      if (req.url?.includes('/stats')) {
+        res.writeHead(200)
+        res.end(JSON.stringify({
+          cpu_stats: { cpu_usage: { total_usage: 300 }, system_cpu_usage: 2000, online_cpus: 2 },
+          precpu_stats: precpu,
+          memory_stats: { usage: 5000, stats: { inactive_file: 1000 } },
+        }))
+        return true
+      }
+      return false
+    }
+    await withEngine(over, async (sock) => {
+      const [c] = await createDockerClient(sock).list()
+      assert.equal(c.cpuPercent, 0)
+      assert.equal(c.memoryBytes, 4000)
+    })
+  }
+})
+
 test('stopped containers get no stats request', async () => {
   const over: Over = (req, res) => {
     if (req.url?.startsWith('/v1.41/containers/json')) {
