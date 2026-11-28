@@ -13,6 +13,7 @@ import { Table, Td, Th, Tr } from '@mcloud/ui/kit/table'
 import { CopyableText } from '@/components/copy'
 import { loadServerPanel } from '@/lib/server-panel-page'
 import { attentionItems, containerStateLabel, containerTone, formatBytes, formatPorts, percentOf } from '@/lib/server-agent/agent-logic'
+import { hasFeature } from '@mcloud/agent-protocol/features'
 import { AgentError } from '@/lib/server-agent/types'
 import { sshCommand } from '@/lib/new-server-logic'
 import { isReverbUpcloud } from '@/lib/upcloud'
@@ -47,21 +48,26 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 
 export default async function ServerOverviewPage({ params }: { params: Promise<{ orgSlug: string; uuid: string }> }) {
     const { orgSlug, uuid } = await params
-    const { server, api, ip, basePath, panelEnabled, now, ctx } = await loadServerPanel(orgSlug, uuid)
+    const { server, api, ip, basePath, panelState, panelEnabled, health: h, agentError: healthError, now, ctx } = await loadServerPanel(orgSlug, uuid)
     if (!server) return null // the layout is already showing why
     // Reverb test VMs (docs/environment.md) are never billed and have private addresses, so ssh
     // goes through the reverb host.
     const reverb = isReverbUpcloud()
     const sshJump = reverb ? process.env.REVERB_UPCLOUD_SSH_JUMP?.trim() || 'bentley@reverb' : undefined
 
-    const [[health, stats, containers, domains] = [], billing] = await Promise.all([
-        api ? Promise.allSettled([api.health(), api.stats(), api.listContainers(), api.listDomains()]) : Promise.resolve([]),
+    const [[stats, containers, domains] = [], billing] = await Promise.all([
+        api
+            ? Promise.allSettled([
+                hasFeature(h, 'stats') ? api.stats() : Promise.resolve(null),
+                hasFeature(h, 'containers') ? api.listContainers() : Promise.resolve(null),
+                hasFeature(h, 'domains') ? api.listDomains() : Promise.resolve(null),
+            ])
+            : Promise.resolve([]),
         ctx.canManage ? loadBilling(ctx.org.id, uuid) : Promise.resolve(null),
     ])
-    const failure = [health, stats, containers, domains].find((r) => r?.status === 'rejected')
-    const agentError = failure?.status === 'rejected' ? messageOf(failure.reason) : null
+    const failure = [stats, containers, domains].find((r) => r?.status === 'rejected')
+    const agentError = healthError ?? (failure?.status === 'rejected' ? messageOf(failure.reason) : null)
     const value = <T,>(r: PromiseSettledResult<T> | undefined): T | null => (r?.status === 'fulfilled' ? r.value : null)
-    const h = value(health)
     const s = value(stats)
     const c = value(containers)
     const d = value(domains)
@@ -76,6 +82,11 @@ export default async function ServerOverviewPage({ params }: { params: Promise<{
                 <Notice tone="info">Live details appear here once the server is running.</Notice>
             )}
             {agentError && <Notice tone="error">{agentError}</Notice>}
+            {panelState !== 'on' && (
+                <p className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-[13px] text-muted-foreground">
+                    {panelState === 'installing' ? 'Installing the panel agent…' : "The panel isn't available for this server"}
+                </p>
+            )}
 
             {api && !agentError && (
                 <AttentionList items={attention} clearMessage="Nothing needs your attention." />
