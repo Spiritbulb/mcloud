@@ -3,10 +3,19 @@ import { execFile } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
-export async function ensureCertificate(dir: string): Promise<{ keyPem: string; certPem: string }> {
+/** After enrolment the platform has pinned the certificate, so it is never regenerated. */
+export async function ensureCertificate(
+  dir: string,
+  opts: { enrolled?: boolean } = {},
+): Promise<{ keyPem: string; certPem: string }> {
   const keyFile = path.join(dir, 'tls.key')
   const certFile = path.join(dir, 'tls.crt')
   if (!(existsSync(keyFile) && existsSync(certFile))) {
+    if (opts.enrolled) {
+      throw new Error(
+        'certificate missing after enrolment; the platform will not trust a new one — re-create the server or re-enrol',
+      )
+    }
     mkdirSync(dir, { recursive: true, mode: 0o700 })
     await new Promise<void>((resolve, reject) => {
       execFile(

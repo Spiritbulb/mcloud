@@ -24,7 +24,7 @@ async function main(): Promise<void> {
     log('no enrolment token and no saved state; nothing to do')
     process.exit(1)
   }
-  const { keyPem, certPem } = await ensureCertificate(DIR)
+  const { keyPem, certPem } = await ensureCertificate(DIR, { enrolled: state !== null })
 
   const stats = createStatsSampler({
     readFile: (p) => readFile(p, 'utf8'),
@@ -57,6 +57,7 @@ async function main(): Promise<void> {
       version: AGENT_VERSION,
       sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
       log,
+      readToken: () => loadConfig(DIR)?.enrolToken,
     })
     state = { serverUuid: res.serverUuid, platformPublicKeys: res.publicKeys } satisfies AgentState
     saveState(DIR, state)
