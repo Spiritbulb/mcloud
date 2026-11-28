@@ -30,6 +30,7 @@ async function health(deps: AgentDeps): Promise<AgentHealth> {
 
 async function route(deps: AgentDeps, method: string, path: string, res: ServerResponse): Promise<void> {
   if (method === 'GET' && path === '/v1/health') return sendJson(res, 200, await health(deps))
+  if (method === 'GET' && path === '/v1/stats') return sendJson(res, 200, await deps.stats.snapshot())
   if (method === 'GET' && path === '/v1/apps') return sendJson(res, 200, { apps: [] })
   throw new HttpError(404, 'not_found', 'Not found.')
 }

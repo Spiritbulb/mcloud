@@ -121,3 +121,18 @@ test('an unexpected error is a generic 500 without internals', async () => {
     assert.equal(JSON.parse(text).error.code, 'internal')
   })
 })
+
+test('GET /v1/stats returns the sampler snapshot', async () => {
+  const stats = {
+    cpu: { percent: 12, cores: 2 },
+    memory: { usedBytes: 1, totalBytes: 2 },
+    disk: { usedBytes: 3, totalBytes: 4 },
+    network: { outBytesMonth: 5 },
+    history: { cpu: [1, 2], memory: [3, 4] },
+  }
+  await withServer({ stats: { snapshot: async () => stats } }, async (base) => {
+    const res = await signedFetch(base, '/v1/stats')
+    assert.equal(res.status, 200)
+    assert.deepEqual(await json(res), stats)
+  })
+})
