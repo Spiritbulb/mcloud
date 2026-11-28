@@ -146,7 +146,7 @@ Validation uses the shared package, then the agent adds the checks only it can m
 published by another container (`409`), name taken (`409`). The `DELETE` "domain still points here"
 rule is vacuous until domains exist.
 
-**Build and release.** `npm run build -w @mcloud/server-agent` bundles to one JS file and wraps it
+**Build and release.** `npm run build:binary -w @mcloud/server-agent` bundles to one JS file and wraps it
 as a Node single-executable application for linux-x64 (bundler and SEA mechanics are the builder's
 call). A GitHub Actions workflow on tags `server-agent-v*` builds it and attaches
 `mcloud-agent-linux-x64` and its `.sha256` to a GitHub Release (the repo is public, so downloads
