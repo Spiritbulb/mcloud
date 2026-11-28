@@ -8,14 +8,19 @@ page is the contract between the two. Change it together with `apps/web/lib/serv
 
 | Piece | State |
 |---|---|
-| The contract (this page), v1 | Draft. Written before any agent exists, so expect it to change once Reverb's fake agent has used it. |
+| The contract (this page), v1 | Draft. Health, stats and containers have now been used by a real agent; the rest is still untested. |
 | Platform side: client, request signing, validation, panel UI | Built. `apps/web/lib/server-agent/`, `apps/web/app/(merchant)/org/[orgSlug]/(org)/servers/[uuid]/` |
+| Shared contract package | Built. `packages/agent-protocol` (types, signing, validation, features), used by the platform and the agent |
 | In-memory mock agent | Built. `SERVER_AGENT_MODE=mock` |
-| The real agent (runs on each server) | **Not built.** |
-| Enrolment: how the platform learns where an agent is and which certificate it presents | **Not built.** Live mode refuses until it is. See [Enrolment](#enrolment-not-built). |
+| The real agent | Built, slice 1. `tools/server-agent`: health, stats and containers. `GET /v1/apps` returns an empty list. Domains and firewall answer `404`. |
+| Enrolment and install through cloud-init | Built. See [Enrolment](#enrolment) and [Install](#install-on-a-new-server). Off until a release is pinned and the environment is set. |
+| Apps catalogue, domains, firewall | **Not built** (agent side). The panel hides those tabs for an agent that does not list them in `features`. |
+| Agent self-update | **Not built.** A new version means a new server or a manual replace of the binary. |
 
-Until enrolment exists, `isPanelEnabled()` is true only in mock mode, so customers never see a panel
-that cannot connect: the Apps and Domains tabs are hidden and their URLs return 404.
+The panel is per server. A server shows the panel when its agent has enrolled, a "Installing..."
+message while the one-time token is still valid, and nothing otherwise (older servers, non-Debian
+images, install switched off). Tabs follow the agent's `features` (see Health). In mock mode every
+server has the full panel.
 
 ## How the pieces fit
 
@@ -133,8 +138,13 @@ All paths start with `/v1`. Lists are wrapped in an object so fields can be adde
 `GET /v1/health`
 
 ```json
-{ "version": "1.0.0", "uptimeSeconds": 12345, "docker": { "installed": true, "running": true, "version": "27.0.0" } }
+{ "version": "1.0.0", "uptimeSeconds": 12345, "docker": { "installed": true, "running": true, "version": "27.0.0" }, "features": ["stats", "containers"] }
 ```
+
+`features` lists what this agent can do: `stats`, `containers`, and later `apps`, `domains`,
+`firewall`. The panel shows only the tabs whose feature is listed, so an older agent never sees a
+tab that would fail. A health answer without `features` is read as none. The slice 1 agent reports
+`["stats", "containers"]`.
 
 `GET /v1/stats`: percentages are 0 to 100; `history` is one sample per minute, oldest first, 30 samples.
 
@@ -277,30 +287,82 @@ No terminal, no file manager, no backups, no "deploy from Git", no apps that nee
 resource limits, no metrics older than 30 minutes. The design had tabs for Files, Backups and
 Settings; they are left out until something sits behind them.
 
-## Enrolment (not built)
+## Enrolment
 
-The platform has to learn, for each server, where its agent is and which certificate to trust, and
-the agent has to learn the platform's public key. Proposal:
+The platform has to learn, for each server, which certificate its agent presents, and the agent has
+to learn the platform's public keys. This is built as a one-time token.
 
-1. Creating a server (`POST /api/org/[orgSlug]/servers`) mints a one-time enrolment token, stores
-   only its hash, and passes the token and the platform's **public** key to the server in cloud-init.
-2. On first boot the agent generates its certificate and calls the platform once with the token and
-   the certificate's PEM. The platform checks the token, stores the certificate against the server
-   and marks it enrolled.
-3. From then on `resolveAgentTarget()` returns `{ baseUrl: https://<public ip>:7443, caPem }`.
+1. Creating a server (`POST /api/org/[orgSlug]/servers`) mints a random token and stores only its
+   SHA-256 in `server_agent_enrolments`, valid for **24 hours** and single use. The token goes to
+   the server in cloud-init, in `/var/lib/mcloud/agent/config.json` (mode 0600) with the platform
+   URL.
+2. On first boot the agent generates its self-signed certificate and calls
+   `POST /api/agent/enrol` with `{ token, certPem, version }`. It refuses redirects (a redirect
+   would re-send the token) and requires an `https` platform URL.
+3. The route (kind `public`; the token is the stored identifier it must match) re-encodes the
+   certificate (`normaliseCertificate`: exactly one X.509 block, no keys or chains, max 8 KB, and
+   the stored text is Node's clean re-encoding) and calls the database function
+   `enrol_server_agent(token_hash, cert, version)`. In one statement it consumes the token and sets
+   `servers.agent_cert_pem`, `agent_enrolled_at` and `agent_version`. An unknown, used or expired
+   token is `401`.
+4. The answer is `{ serverUuid, publicKeys }`: the server's UpCloud uuid and the platform's Ed25519
+   public keys (derived from `SERVER_AGENT_SIGNING_KEY`, plus any in `SERVER_AGENT_EXTRA_PUBLIC_KEYS`
+   for rotation). The agent saves them in `state.json` and from then on checks signatures against
+   them.
+5. `resolveAgentTarget()` returns `{ baseUrl: https://<public ip>:7443, caPem }` for an enrolled
+   server.
 
-That needs a migration (`servers.agent_cert_pem`, `servers.agent_enrolled_at`, a token table), an
-enrolment route (kind `public`, with the token as the stored identifier it must match), and a change
-to server creation. Flip `isPanelEnabled()` when it lands.
+The agent keeps its state in `/var/lib/mcloud/agent`: `tls.key` and `tls.crt`, `config.json` (platform
+URL and enrolment token) and `state.json` (server uuid and public keys). Once `state.json` exists the
+agent never enrols again, and it refuses to regenerate its certificate (the platform has pinned it).
+A token that was used or expired needs a new row in `server_agent_enrolments` and a new
+`enrolToken` in `config.json`; there is no panel button for that yet.
+
+The migration is `migrations/20261128_server_agent_enrolment.sql`.
 
 Open questions:
 
 - **Servers behind NAT.** A home server (Reverb) cannot accept inbound connections from the platform.
   Options: a tunnel in front of the agent, or an agent that dials out and holds a connection the
   platform sends commands down. The second changes the transport section of this page.
-- **Trust on first use** instead of the token, if enrolment is wanted before cloud-init changes: the
-  platform would pin whatever certificate it sees first. Simpler, weaker.
-- Whether the agent should be one static binary or a container, and how it updates itself.
+- How the agent updates itself. Today it does not.
+
+## Install on a new server
+
+`apps/web/lib/server-agent/agent-cloud-init.ts` builds the cloud-config that goes in `user_data`
+when a server is created. It installs `docker.io` and `curl`, writes `config.json` and the systemd
+unit `mcloud-agent.service` (it must match `tools/server-agent/mcloud-agent.service`; a test checks),
+downloads the pinned binary, verifies its SHA-256 and enables the service. The steps are one `&&`
+chain, so a failed download or hash mismatch installs and starts nothing.
+
+It is only for **Debian and Ubuntu** templates (`isAgentTemplate`); other images get no agent and no
+panel. It runs only when all of these hold (`agentInstallConfig`):
+
+- `SERVER_AGENT_INSTALL=1`
+- `SERVER_AGENT_SIGNING_KEY` is set
+- `SERVER_AGENT_PLATFORM_URL` is an `https` URL
+- `AGENT_RELEASE.sha256` is a 64-character hex string (an empty string means install is off)
+
+The UpCloud client passes `user_data` to the machine; `tools/reverb-upcloud` passes it through as
+multipart cloud-init so the stand-in behaves the same.
+
+## Release process
+
+The agent is a single Node 24 single-executable binary, built with
+`npm run build:binary -w @mcloud/server-agent` (esbuild, then Node SEA). It is released by
+`.github/workflows/server-agent-release.yml` on tags named `server-agent-v<version>`:
+
+1. Bump `version` in `tools/server-agent/package.json`. The workflow fails if the tag and the
+   package version differ.
+2. Tag and push: `git tag server-agent-v0.2.0 && git push origin server-agent-v0.2.0`. The workflow
+   runs the agent's tests, builds, and creates a GitHub release with `mcloud-agent-linux-x64` and
+   `mcloud-agent-linux-x64.sha256`.
+3. Update `AGENT_RELEASE` in `agent-cloud-init.ts`: `version`, the `url` of the new release asset and
+   `sha256` (the hex at the start of the release's `.sha256` file). Commit it. Servers created from
+   then on install that version; existing servers keep theirs.
+
+The hash is pinned in the platform, not read from the release at install time, so a tampered release
+asset is refused by the server.
 
 ## Local development
 
