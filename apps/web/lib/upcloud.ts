@@ -126,6 +126,7 @@ export type CreateServerInput = {
   plan: string
   templateUuid: string
   storageSize: number // GB, 10-1024
+  userData?: string // cloud-init user_data, run once on first boot
 }
 
 export async function createServer(input: CreateServerInput) {
@@ -141,6 +142,7 @@ export async function createServer(input: CreateServerInput) {
         zone: input.zone,
         plan: input.plan,
         metadata: 'yes', // required for cloud-init templates (Ubuntu 22.04+, Debian 12+, etc.)
+        ...(input.userData ? { user_data: input.userData } : {}),
         storage_devices: {
           storage_device: [
             {
