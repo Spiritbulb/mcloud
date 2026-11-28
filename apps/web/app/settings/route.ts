@@ -6,10 +6,11 @@ import { getCurrentUser } from '@mcloud/auth/server'
 import { createClient } from '@mcloud/db/server'
 import { LOGIN_URL, SIGNUP_URL } from '@mcloud/auth/routes'
 import { storeSettingsUrl } from '@mcloud/merchant/storefront-url'
+import { localRedirect } from '@/lib/local-redirect'
 
 export async function GET(request: NextRequest) {
     const user = await getCurrentUser()
-    if (!user) return NextResponse.redirect(new URL(LOGIN_URL, request.url))
+    if (!user) return localRedirect(LOGIN_URL)
 
     const supabase = await createClient()
     const { data: memberStore } = await supabase
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
         .eq('user_id', user.id)
         .single()
 
-    if (!memberStore) return NextResponse.redirect(new URL(SIGNUP_URL, request.url))
+    if (!memberStore) return localRedirect(SIGNUP_URL)
 
     const { data: store, error } = await supabase
         .from('stores')
