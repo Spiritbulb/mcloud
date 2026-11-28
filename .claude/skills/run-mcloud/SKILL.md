@@ -106,10 +106,10 @@ pages out of git: they show real people's data.
 
 **Server pages** (`/org/<org>/servers/<uuid>`) need a server the org owns. Locally, `.env.local`
 points `UPCLOUD_API_BASE` at Reverb (`tools/reverb-upcloud`, LXD VMs on the `reverb` tailnet
-host). `apps/web` only honours that variable with `lib/reverb-mode.ts` from the
-`feat/reverb-upcloud` branch; without it the Reverb token goes to real UpCloud and fails with
-`AUTHENTICATION_FAILED ... API token`. With it, servers created in a test org (`spiritb` by default,
-`REVERB_UPCLOUD_ORGS`) are never billed. Set `SERVER_AGENT_MODE=mock` on the dev server to see
+host; `apps/web/lib/reverb-mode.ts` decides, and only allows it under `next dev` or on staging).
+Servers created in a test org (`spiritb` by default, `REVERB_UPCLOUD_ORGS`) are never billed. An
+`AUTHENTICATION_FAILED ... using the API token` error means the request reached real UpCloud
+(Reverb says "using the given token"), so `UPCLOUD_API_BASE` was not picked up. Set `SERVER_AGENT_MODE=mock` on the dev server to see
 the Apps and Domains & network tabs with sample data.
 
 **Health check** (no browser needed):
