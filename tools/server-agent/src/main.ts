@@ -11,7 +11,7 @@ import { authFromEnrolment, enrolUntilDone } from './enrol'
 import { AGENT_VERSION } from './version'
 import type { AgentDeps } from './types'
 
-const DIR = '/var/lib/mcloud/agent'
+const DIR = process.env.MCLOUD_AGENT_DIR || '/var/lib/mcloud/agent'
 const PORT = 7443
 
 const log = (msg: string) => console.log(`[mcloud-agent] ${msg}`)

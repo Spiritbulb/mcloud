@@ -1,6 +1,6 @@
 {
   "name": "@mcloud/server-agent",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -9,12 +9,15 @@
   },
   "scripts": {
     "test": "node ../../scripts/run-tests.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "node build.mjs"
   },
   "dependencies": {
     "@mcloud/agent-protocol": "^0.0.0"
   },
   "devDependencies": {
-    "@mcloud/config": "^0.0.0"
+    "@mcloud/config": "^0.0.0",
+    "esbuild": "^0.28.2",
+    "postject": "^1.0.0-alpha.6"
   }
 }
