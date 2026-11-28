@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./handler": "./src/http.ts"
+    "./handler": "./src/http.ts",
+    "./auth": "./src/auth.ts"
   },
   "scripts": {
     "test": "node ../../scripts/run-tests.mjs",
