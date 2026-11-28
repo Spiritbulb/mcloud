@@ -18,6 +18,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",
     "@material/web": "^2.5.0",
+    "@mcloud/agent-protocol": "^0.0.0",
     "@mcloud/auth": "^0.0.0",
     "@mcloud/db": "^0.0.0",
     "@mcloud/liquid": "^0.0.0",
