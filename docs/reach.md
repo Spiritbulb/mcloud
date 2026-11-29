@@ -41,7 +41,16 @@ Reach is the mobile marketplace (the `reach` Expo app, in its own repo). Its bac
 Platform admins (`users.role = 'admin'`, reported as `isAdmin` by `/api/mobile/me`) get admin screens backed by
 `/api/mobile/reach/admin/*`, all behind `requireReachAdmin` (`lib/reach/admin.ts`): review and decide listing
 requests, manage areas, and see money. Pushes go to admins on a new request, to a store on a decision, a payout
-or a paid order (`lib/reach/notify.ts`, over the existing `device_push_tokens` / `sendPushToUsers`).
+or a paid order (`lib/reach/notify.ts`, over `device_push_tokens` / `sendPushToUsers` from `@mcloud/merchant/send-push`).
+
+Pushes: `device_push_tokens` holds tokens from both the merchant app and Reach, which are separate Expo projects;
+`sendPushToUsers` splits a mixed batch per project (Expo rejects mixed requests) and logs every failed ticket as
+`[push] not delivered`. The app registers its token on the vendor dashboard and the admin home. Tapping a push opens
+the screen for its `data.type` (`order`, `listing`, `payout`, `review`), or `data.path` if one is set (an in-app route).
+Android channels: `default` (orders, payouts, decisions) and `promotions` (feature news and offers, which users can
+mute alone); pass `channelId: 'promotions'` for marketing. The app creates both at launch, and a push for a channel
+the phone doesn't have is dropped. Android delivery needs the Reach project's FCM V1 service-account key uploaded to
+EAS (`eas credentials`); without it every ticket fails with `InvalidCredentials`.
 
 ## Money
 
@@ -84,8 +93,17 @@ Expo SDK 57, expo-router, dark only. Screens use the kit in `src/ui` (tokens, `B
 
 Native modules (changing these needs an EAS build; everything else ships over the air): `expo-location`,
 `expo-camera`, `expo-notifications`, `expo-haptics`, `expo-image-manipulator`, `expo-clipboard`, `expo-blur`,
-plus the camera permission on `expo-image-picker`. Android push also needs `google-services.json` from an FCM
-project (not in the repo).
+`expo-sqlite` (offline store), `expo-network`, plus the camera permission on `expo-image-picker` and the
+notification icon. `google-services.json` (Firebase project `reach-10c78`) is in the app repo; it only lets the
+phone receive pushes, sending needs the FCM key on EAS (above).
+
+Offline: the app saves every GET response on the device (`src/lib/offline/`) and serves it while fresh (30 s for
+orders, 2 min for most screens, 12 h for areas) or whenever mcloud can't be reached, so screen visits don't
+always hit the API. Pull-to-refresh, any successful write, reconnecting and incoming pushes mark everything stale.
+Writes need a connection, except "mark delivered", which is queued offline and sent on reconnect. Saved data is
+cleared on every sign-in and sign-out. Seller sessions refresh through one shared in-flight request (WorkOS
+refresh tokens are single-use), and only a 401 from `/api/mobile/auth/refresh` signs the user out; it answers
+503 when WorkOS itself is unavailable.
 
 ## Rebrand
 
