@@ -6,7 +6,7 @@ import { createClient } from '@mcloud/db/server'
 import { listOrders, shapeOrder } from '@/lib/merchant/store-sections'
 import { requireStoreAccess, canManage } from '@mcloud/merchant/stores'
 import { getStoreManagerUserIds } from '@/lib/merchant/store-managers'
-import { sendPushToUsers } from '@/lib/merchant/send-push'
+import { sendPushToUsers } from '@mcloud/merchant/send-push'
 import { fail, requireMobileUser } from '../../../_lib'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {

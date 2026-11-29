@@ -29,8 +29,15 @@ export async function POST(req: NextRequest) {
             { accessToken: result.accessToken, refreshToken: result.refreshToken },
             { headers: { 'Cache-Control': 'no-store' } },
         )
-    } catch {
-        // Refresh token invalid/revoked/expired — caller must re-authenticate.
-        return fail(401, 'Session expired. Please sign in again.')
+    } catch (e) {
+        // WorkOS answering 4xx means the refresh token is invalid, revoked, expired or already
+        // used: the app must sign in again. Anything else (WorkOS down, a network error) is not
+        // the session's fault, so answer 503 and the app keeps its session and retries later.
+        const status = (e as { status?: unknown }).status
+        if (typeof status === 'number' && status >= 400 && status < 500) {
+            return fail(401, 'Session expired. Please sign in again.')
+        }
+        console.error('[mobile auth refresh] WorkOS unavailable', status ?? e)
+        return fail(503, 'Sign-in service unavailable. Try again shortly.')
     }
 }
