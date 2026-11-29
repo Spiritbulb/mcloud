@@ -105,6 +105,7 @@ export type Database = {
       }
       auth_handoff_tickets: {
         Row: {
+          code_challenge: string | null
           created_at: string
           expires_at: string
           id: string
@@ -113,6 +114,7 @@ export type Database = {
           used_at: string | null
         }
         Insert: {
+          code_challenge?: string | null
           created_at?: string
           expires_at: string
           id: string
@@ -121,6 +123,7 @@ export type Database = {
           used_at?: string | null
         }
         Update: {
+          code_challenge?: string | null
           created_at?: string
           expires_at?: string
           id?: string
@@ -2110,6 +2113,41 @@ export type Database = {
           },
         ]
       }
+      server_agent_enrolments: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          server_id: string
+          token_hash: string
+          used_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          server_id: string
+          token_hash: string
+          used_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          server_id?: string
+          token_hash?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "server_agent_enrolments_server_id_fkey"
+            columns: ["server_id"]
+            isOneToOne: false
+            referencedRelation: "servers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       server_billing: {
         Row: {
           created_at: string
@@ -2157,6 +2195,9 @@ export type Database = {
       }
       servers: {
         Row: {
+          agent_cert_pem: string | null
+          agent_enrolled_at: string | null
+          agent_version: string | null
           created_at: string
           created_by: string | null
           id: string
@@ -2169,6 +2210,9 @@ export type Database = {
           zone: string
         }
         Insert: {
+          agent_cert_pem?: string | null
+          agent_enrolled_at?: string | null
+          agent_version?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -2181,6 +2225,9 @@ export type Database = {
           zone: string
         }
         Update: {
+          agent_cert_pem?: string | null
+          agent_enrolled_at?: string | null
+          agent_version?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -3418,6 +3465,10 @@ export type Database = {
       close_org: { Args: { p_actor: string; p_org_id: string }; Returns: Json }
       delete_store_cascade: { Args: { p_store_id: string }; Returns: undefined }
       delete_user_account: { Args: { p_user_id: string }; Returns: Json }
+      enrol_server_agent: {
+        Args: { p_cert_pem: string; p_token_hash: string; p_version: string }
+        Returns: string
+      }
       expire_store_subscriptions: {
         Args: { p_store_id?: string }
         Returns: number
