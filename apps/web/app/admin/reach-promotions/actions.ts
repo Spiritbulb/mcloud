@@ -32,7 +32,8 @@ export async function sendReachTest(title: string, message: string): Promise<Pro
     if (!me.hasToken) return { ok: false, error: 'You have no Reach device registered. Open Reach on your phone and sign in.' }
     if (me.optedOut) return { ok: false, error: 'You turned off News and offers in Reach, so the test was not sent.' }
 
-    await sendPushToUsers([a.user.id], { title: v.title, body: v.message, channelId: 'promotions', app: 'reach' })
+    const out = await sendPushToUsers([a.user.id], { title: v.title, body: v.message, channelId: 'promotions', app: 'reach' })
+    if (out.failed) return { ok: false, error: 'The test could not be sent. Try again.' }
     return { ok: true, message: 'Test sent to your Reach device.' }
 }
 
@@ -75,14 +76,16 @@ export async function sendReachPromotion(title: string, message: string): Promis
     }
     if (ids.length === 0) return { ok: false, error: 'Nobody to send to.' }
 
-    await sendPushToUsers(ids, { title: v.title, body: v.message, channelId: 'promotions', app: 'reach' })
+    const out = await sendPushToUsers(ids, { title: v.title, body: v.message, channelId: 'promotions', app: 'reach' })
+    // A failed lookup means nobody was sent to: report it, and write no audit row so a retry is not blocked.
+    if (out.failed) return { ok: false, error: 'The send failed before it went out. Nothing was sent; try again.' }
     await recordAudit({
         actor: { id: a.user.id, email: a.user.email },
         action: 'reach.promotion.send',
-        summary: `Sent Reach promotion "${v.title}" to ${ids.length} people`,
+        summary: `Queued Reach promotion "${v.title}" for ${ids.length} people`,
         after: { title: v.title, message: v.message, recipients: ids.length },
         ip: clientIp(await headers()),
     })
     console.info(`[reach-promotions] by=${a.user.id} recipients=${ids.length}`)
-    return { ok: true, message: `Sent to ${ids.length} ${ids.length === 1 ? 'person' : 'people'}.` }
+    return { ok: true, message: `Queued for ${ids.length} ${ids.length === 1 ? 'person' : 'people'}.` }
 }
