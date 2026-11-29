@@ -2,7 +2,7 @@
 // Best effort: it never throws, so a failed push cannot fail the request that triggered it (an
 // order, a payout). Failures are logged with the token and Expo's error code instead.
 import { createClient } from '@mcloud/db/server'
-import { chunk, EXPO_BATCH_SIZE, pushFailures, splitByProject, type PushMessage } from './push-logic'
+import { chunk, EXPO_BATCH_SIZE, pushFailures, selectRecipients, splitByProject, type PushMessage } from './push-logic'
 
 export type PushPayload = {
     title: string
@@ -14,6 +14,11 @@ export type PushPayload = {
      * the phone doesn't have drops the push, so only use ids the app creates.
      */
     channelId?: 'default' | 'promotions'
+}
+
+export type SendPushPayload = PushPayload & {
+    /** 'reach' with channelId 'promotions': only Reach-labelled tokens of users who haven't opted out of News and offers. */
+    app?: 'reach'
 }
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send'
@@ -44,20 +49,36 @@ async function sendBatch(batch: PushMessage[]): Promise<void> {
     }
 }
 
-export async function sendPushToUsers(userIds: string[], payload: PushPayload): Promise<void> {
+export async function sendPushToUsers(userIds: string[], payload: SendPushPayload): Promise<void> {
     if (!userIds.length) return
     try {
         const supabase = await createClient()
         const { data: rows, error } = await supabase
             .from('device_push_tokens')
-            .select('expo_push_token')
+            .select('user_id, expo_push_token, app')
             .in('user_id', userIds)
         if (error) {
             console.error('[push] token lookup failed', error.message)
             return
         }
 
-        const tokens = [...new Set((rows ?? []).map((r) => r.expo_push_token).filter(Boolean))]
+        const reachPromo = payload.channelId === 'promotions' && payload.app === 'reach'
+        const optedOut = new Set<string>()
+        if (reachPromo) {
+            const { data: profiles, error: profileError } = await supabase
+                .from('reach_profiles')
+                .select('user_id')
+                .in('user_id', userIds)
+                .eq('marketing_push_opt_out', true)
+            if (profileError) {
+                // Don't send marketing we can't confirm is wanted.
+                console.error('[push] opt-out lookup failed', profileError.message)
+                return
+            }
+            for (const p of profiles ?? []) optedOut.add(p.user_id)
+        }
+
+        const tokens = selectRecipients(rows ?? [], { app: reachPromo ? 'reach' : undefined, optedOut })
         const messages: PushMessage[] = tokens.map((to) => ({
             to,
             title: payload.title,

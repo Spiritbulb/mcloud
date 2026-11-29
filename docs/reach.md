@@ -48,9 +48,21 @@ Pushes: `device_push_tokens` holds tokens from both the merchant app and Reach, 
 `[push] not delivered`. The app registers its token on the vendor dashboard and the admin home. Tapping a push opens
 the screen for its `data.type` (`order`, `listing`, `payout`, `review`), or `data.path` if one is set (an in-app route).
 Android channels: `default` (orders, payouts, decisions) and `promotions` (feature news and offers, which users can
-mute alone); pass `channelId: 'promotions'` for marketing. The app creates both at launch, and a push for a channel
-the phone doesn't have is dropped. Android delivery needs the Reach project's FCM V1 service-account key uploaded to
+mute alone). Marketing goes only through `sendPushToUsers(ids, { channelId: 'promotions', app: 'reach' })`, which
+skips users who turned off News and offers and tokens from other apps; never send it straight to Expo, which bypasses
+that opt-out. The app creates both channels at launch, and a push for a channel the phone doesn't have is dropped. Android delivery needs the Reach project's FCM V1 service-account key uploaded to
 EAS (`eas credentials`); without it every ticket fails with `InvalidCredentials`.
+
+## Profile and push labels
+
+The Account tab's profile is Reach-only and lives in `reach_profiles` (keyed on the user id; a separate table because
+`reach_users.role` is NOT NULL and drives role resolution). `GET/PATCH /api/mobile/reach/me/profile` read and upsert
+`name` (1-60 chars, empty clears), `avatarUrl` (must sit under this project's public `avatars` bucket, derived
+server-side from `NEXT_PUBLIC_SUPABASE_URL`) and `marketingOptOut` (the "News and offers" switch, stored as
+`marketing_push_opt_out`). Name and photo fall back to the WorkOS values when unset. `POST /api/mobile/reach/me/avatar`
+(multipart `file`, JPEG/PNG/WebP, 5 MB) stores `avatars/reach/<userId>/avatar-<ts>.<ext>` and saves the URL. Rules are in
+`lib/reach/profile-logic.ts`. `POST /api/mobile/push-token` takes an optional `app` (`'reach'`, else null) saved on
+`device_push_tokens.app`.
 
 ## Money
 
@@ -104,6 +116,36 @@ Writes need a connection, except "mark delivered", which is queued offline and s
 cleared on every sign-in and sign-out. Seller sessions refresh through one shared in-flight request (WorkOS
 refresh tokens are single-use), and only a 401 from `/api/mobile/auth/refresh` signs the user out; it answers
 503 when WorkOS itself is unavailable.
+
+## Sign-in through spiritb.uk
+
+The Reach app signs in with a Spiritbulb account (email code or Google on spiritb.uk). The ticket is bound to a PKCE
+challenge, so only the app that started the sign-in can redeem it. Routes: [api.md](api.md#reach-sign-in-through-spiritbuk-pkce-bound-handoff).
+
+```
+Reach app                       spiritb.uk                     mcloud.co.ke
+---------                       ----------                     ------------
+make verifier (random 32B)
+challenge = base64url(sha256(verifier))
+open auth session:
+  https://spiritb.uk/go/reach?challenge=<c>
+                                always a fresh sign-in, never this browser's session:
+                                -> /login?app=reach&challenge=<c>
+                                (email code or Google)
+                                signed in -> POST /api/partner/auth/handoff
+                                   { accessToken, refreshToken, codeChallenge: c, client: 'reach' }
+                                   x-partner-secret             mint ticket, store challenge
+                                                                <- { ticket }
+                                302 reach://auth-callback?ticket=<id>
+auth session returns the URL
+POST /api/mobile/auth/handoff/redeem { ticket, verifier }       sha256(verifier) == stored challenge?
+                                                                consume ticket (single use, 60s)
+                                                                <- { accessToken, refreshToken }
+saveSession(...)
+```
+
+A wrong verifier still consumes the ticket, so a stolen ticket cannot be retried. Older Reach builds keep using
+`/api/mobile/auth/google/*` until it is removed (see CLEANUP.md).
 
 ## Rebrand
 

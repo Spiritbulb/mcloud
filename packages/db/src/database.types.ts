@@ -105,6 +105,7 @@ export type Database = {
       }
       auth_handoff_tickets: {
         Row: {
+          code_challenge: string | null
           created_at: string
           expires_at: string
           id: string
@@ -113,6 +114,7 @@ export type Database = {
           used_at: string | null
         }
         Insert: {
+          code_challenge?: string | null
           created_at?: string
           expires_at: string
           id: string
@@ -121,6 +123,7 @@ export type Database = {
           used_at?: string | null
         }
         Update: {
+          code_challenge?: string | null
           created_at?: string
           expires_at?: string
           id?: string
@@ -553,6 +556,7 @@ export type Database = {
       }
       device_push_tokens: {
         Row: {
+          app: string | null
           expo_push_token: string
           id: string
           platform: string | null
@@ -560,6 +564,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          app?: string | null
           expo_push_token: string
           id?: string
           platform?: string | null
@@ -567,6 +572,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          app?: string | null
           expo_push_token?: string
           id?: string
           platform?: string | null
@@ -1829,6 +1835,30 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      reach_profiles: {
+        Row: {
+          avatar_url: string | null
+          marketing_push_opt_out: boolean
+          name: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          marketing_push_opt_out?: boolean
+          name?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          avatar_url?: string | null
+          marketing_push_opt_out?: boolean
+          name?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       reach_shoppers: {
         Row: {

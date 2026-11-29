@@ -19,7 +19,9 @@ export async function GET(req: NextRequest) {
     if (!ticket) return localRedirect(LOGIN)
 
     const redeemed = await redeemTicket(ticket)
-    if (!redeemed) return localRedirect(LOGIN)
+    // PKCE-bound tickets (minted for the Reach app) must only be redeemed with a verifier,
+    // which this GET cannot check. The ticket is already burned above; treat it as unknown.
+    if (!redeemed || redeemed.codeChallenge) return localRedirect(LOGIN)
 
     // Establish the cookie session FIRST. saveSession (inside createSessionFromTokens)
     // writes the authkit cookie via Next's request-scoped cookies() store, exactly as
