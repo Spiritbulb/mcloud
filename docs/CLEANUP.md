@@ -613,3 +613,7 @@ The panel for apps, domains and the firewall on a running server is built agains
 - ~~**Shared helpers live in a route folder.**~~ **Done 2026-11-28:** `new-server-logic.ts` and its test moved to `apps/web/lib/`.
 - **A server's state reads "Running", not "Started".** The server list and the panel share `servers/server-state.ts` (`stateLabel`); the list used to print the raw state.
 - ~~**No billing panel yet.**~~ **Done 2026-11-28:** the Overview tab shows owners and admins the server's rate (from `server_billing`), when it was last charged or that charging is suspended, and how long the wallet lasts at that rate (`lib/server-billing-logic.ts`). Servers created before hourly billing have no row and say so.
+
+## Reach sign-in through spiritb.uk (2026-11-29)
+
+- **Remove `/api/mobile/auth/google/*`** (`start`, `callback`, `redeem`) once no Reach build below the Spiritbulb-sign-in versionCode is active. Older builds still sign in through it; the new flow uses `/api/mobile/auth/handoff/redeem`. Drop the "refuse challenge-bound tickets" check in the Google redeem route with it.

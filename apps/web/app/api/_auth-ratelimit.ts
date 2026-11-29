@@ -62,6 +62,16 @@ export function allowHandoffMint(key: string, ip: string): boolean {
   return allow('handoff', key, ip, HANDOFF_MAX)
 }
 
+const HANDOFF_REDEEM_MAX = 10
+
+/**
+ * True if a PKCE handoff redeem is allowed (max 10 / 15 min per ip). The caller is unauthenticated
+ * and the ticket id is the only other thing it presents, so only the ip is counted.
+ */
+export function allowHandoffRedeem(ip: string): boolean {
+  return hit(`handoff-redeem:ip:${ip}`, HANDOFF_REDEEM_MAX, Date.now())
+}
+
 const KEY_CHECK_MAX = 10
 
 /**
