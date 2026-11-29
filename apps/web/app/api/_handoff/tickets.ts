@@ -18,7 +18,11 @@ export function safeRedirect(value: unknown): string {
   return sanitizeReturnTo(value, '/')
 }
 
-export async function mintTicket(tokens: HandoffTokens, redirectTo: unknown): Promise<string> {
+export async function mintTicket(
+  tokens: HandoffTokens,
+  redirectTo: unknown,
+  opts?: { codeChallenge?: string },
+): Promise<string> {
   const { createClient } = await import('@mcloud/db/server')
   const supabase = await createClient()
   const id = newTicketId()
@@ -34,6 +38,7 @@ export async function mintTicket(tokens: HandoffTokens, redirectTo: unknown): Pr
     sealed_tokens: sealed,
     redirect_to: safeRedirect(redirectTo),
     expires_at: new Date(now + TTL_MS).toISOString(),
+    code_challenge: opts?.codeChallenge ?? null,
   })
   if (error) throw new Error(`mintTicket insert failed: ${error.message}`)
   return id
@@ -41,7 +46,7 @@ export async function mintTicket(tokens: HandoffTokens, redirectTo: unknown): Pr
 
 export async function redeemTicket(
   id: string,
-): Promise<{ tokens: HandoffTokens; redirectTo: string } | null> {
+): Promise<{ tokens: HandoffTokens; redirectTo: string; codeChallenge: string | null } | null> {
   const { createClient } = await import('@mcloud/db/server')
   const supabase = await createClient()
   // Atomic single-use consume: only rows still unused AND unexpired are updated,
@@ -53,10 +58,10 @@ export async function redeemTicket(
     .eq('id', id)
     .is('used_at', null)
     .gt('expires_at', nowIso)
-    .select('sealed_tokens, redirect_to')
+    .select('sealed_tokens, redirect_to, code_challenge')
     .maybeSingle()
   if (error || !data) return null
   const tokens = await openTokens(data.sealed_tokens)
   if (!tokens) return null
-  return { tokens, redirectTo: data.redirect_to }
+  return { tokens, redirectTo: data.redirect_to, codeChallenge: data.code_challenge }
 }

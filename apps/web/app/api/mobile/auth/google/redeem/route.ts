@@ -17,6 +17,8 @@ export async function POST(req: NextRequest) {
 
     const result = await redeemTicket(ticket)
     if (!result) return fail(400, 'That link has expired. Please try again.')
+    // PKCE-bound tickets (minted for Reach) are redeemable only with a verifier.
+    if (result.codeChallenge) return fail(400, 'That link has expired. Please try again.')
 
     return NextResponse.json(
         { accessToken: result.tokens.accessToken, refreshToken: result.tokens.refreshToken },
