@@ -8,6 +8,7 @@ export const AUDIT_ACTIONS = {
     'subscription.activate': 'Subscription activated',
     'user.role.set': 'User role changed',
     'handoff.recovery.send': 'Recovery emails sent',
+    'reach.promotion.send': 'Reach promotion sent',
 } as const
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS
