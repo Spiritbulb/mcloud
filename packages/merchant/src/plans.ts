@@ -148,3 +148,44 @@ export function planAllowsRequired(plan: Plan, required: 'hobby' | 'pro'): boole
 export function limitMessage(plan: Plan, noun: string, limit: number): string {
   return `You have reached your ${plan} plan limit of ${limit} ${noun}. Upgrade to add more.`
 }
+// ── Monthly orders: a soft nudge, never a block ──────────────────────────────
+// The order cap is advisory: checkout always works. The store Overview shows a
+// notice as a store nears or passes its plan's monthly orders, counted over the
+// Nairobi calendar month (UTC+3, no daylight saving).
+
+const NAIROBI_OFFSET_MS = 3 * 60 * 60 * 1000
+
+/** The UTC instant at which the current Nairobi calendar month began. */
+export function nairobiMonthStart(now: Date = new Date()): Date {
+  const local = new Date(now.getTime() + NAIROBI_OFFSET_MS)
+  return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) - NAIROBI_OFFSET_MS)
+}
+
+/** Share of the monthly cap at which the Overview starts warning. */
+export const ORDER_NUDGE_RATIO = 0.8
+
+export interface OrderNudge {
+  level: 'near' | 'over'
+  count: number
+  limit: number
+}
+
+/** Whether this month's order count warrants a notice. Null below 80% and on unlimited plans. */
+export function monthlyOrderNudge(plan: Plan, count: number): OrderNudge | null {
+  const limit = PLAN_LIMITS[plan].monthlyOrders
+  if (!Number.isFinite(limit)) return null
+  if (isOverLimit(count, limit)) return { level: 'over', count, limit }
+  if (count >= Math.ceil(limit * ORDER_NUDGE_RATIO)) return { level: 'near', count, limit }
+  return null
+}
+
+const PLAN_LABEL: Record<Plan, string> = { free: 'Free', hobby: 'Hobby', pro: 'Pro' }
+
+/** Copy for the Overview notice. `noun` is "orders" for a shop, "donations" for an NGO. No dashes. */
+export function monthlyOrderMessage(nudge: OrderNudge, plan: Plan, noun: string): string {
+  const name = PLAN_LABEL[plan]
+  if (nudge.level === 'near') {
+    return `You've had ${nudge.count} of the ${nudge.limit} ${noun} a month in the ${name} plan. Upgrade before you reach it.`
+  }
+  return `You've had ${nudge.count} ${noun} this month, past the ${nudge.limit} in the ${name} plan. Your checkout still works, but please upgrade to keep within your plan.`
+}
