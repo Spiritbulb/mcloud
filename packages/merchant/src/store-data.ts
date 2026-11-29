@@ -6,7 +6,7 @@
 import { cache } from 'react'
 import { unstable_cache } from 'next/cache'
 import { createClient, createPublicClient } from '@mcloud/db/server'
-import { isPaidPlan } from './plans'
+import { isPaidPlan, monthlyOrderNudge, nairobiMonthStart } from './plans'
 import { getStorePlan } from './plans-server'
 import { getVertical } from '@mcloud/verticals'
 import { dailySeries } from './overview-series'
@@ -216,6 +216,7 @@ async function loadStoreOverview(
         { count: orders7dCount },
         { count: deliveryZoneCount },
         { data: trendOrders },
+        { count: monthOrdersCount },
     ] = await Promise.all([
         getStorePlan(storeId),
         supabase
@@ -273,6 +274,14 @@ async function loadStoreOverview(
             .select('total, status, metadata, created_at')
             .eq('store_id', storeId)
             .gte('created_at', sinceTrend),
+        // This Nairobi month's orders, for the plan's monthly-orders notice (a nudge, never a block).
+        // Same exclusions as the funnel's 7-day count.
+        supabase
+            .from('orders')
+            .select('*', { count: 'exact', head: true })
+            .eq('store_id', storeId)
+            .gte('created_at', nairobiMonthStart(now).toISOString())
+            .not('status', 'in', '(cancelled,refunded)'),
     ])
 
     if (!store) return { error: 'not_found', data: null }
@@ -397,6 +406,7 @@ custom_domain: store.custom_domain ?? null,
             donation_count: donationCount,
             campaign_progress: campaignProgress,
             daily: dailySeries(trendOrders ?? [], { days: 14, now, commerce: getVertical(store.type).commerce }),
+            order_nudge: monthlyOrderNudge(plan, monthOrdersCount ?? 0),
         },
     }
 }
