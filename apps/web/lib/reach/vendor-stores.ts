@@ -6,7 +6,7 @@ import { canManage, createOrgForUser, createStoreForUser, findManageableOrg, req
 import { normalizeSlug, slugFromName } from '@mcloud/merchant/slug'
 import { storeSettingsUrl } from '@mcloud/merchant/storefront-url'
 import { ensureVendor, saveReachLocation, setReachListed, vendorOfStore } from '@mcloud/merchant/reach-listing'
-import { sendPushToUsers } from '@/lib/merchant/send-push'
+import { sendPushToUsers } from '@mcloud/merchant/send-push'
 import { reachDb } from './db'
 import { findPreviousSetupStore, planOneStepSetup, sellingBlockedFor, shouldRequestListing } from './shop-logic'
 import { vendorFor } from './vendor'

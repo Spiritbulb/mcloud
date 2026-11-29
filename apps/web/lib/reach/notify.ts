@@ -1,4 +1,4 @@
-import { sendPushToUsers } from '@/lib/merchant/send-push'
+import { sendPushToUsers } from '@mcloud/merchant/send-push'
 import type { ApprovalStatus } from '@mcloud/merchant/reach-approval'
 import { reachDb } from './db'
 
