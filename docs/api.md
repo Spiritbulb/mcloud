@@ -96,6 +96,11 @@ The mobile apps depend on response shapes in `/api/mobile/*`, and old app versio
 users' hands for months. Add fields freely; do not rename, remove or retype existing ones
 without a versioned route.
 
+### Reach sign-in through spiritb.uk (PKCE-bound handoff)
+
+- `POST /api/partner/auth/handoff` (`partner`): without `client` it is unchanged and returns `{ url }` (spiritb.uk web sign-in to mcloud.co.ke). With `{ accessToken, refreshToken, client: 'reach', codeChallenge }` it checks the challenge (43 chars of base64url, else `400 { error: 'Invalid code challenge' }`), mints a 60 s single-use ticket bound to it and returns `{ ticket }`. Any other `client` is `400`.
+- `POST /api/mobile/auth/handoff/redeem` (`public`): body `{ ticket, verifier }`, answers `{ accessToken, refreshToken }` with `Cache-Control: no-store`. It consumes the ticket first, then requires a stored challenge and `base64url(sha256(verifier))` to match. Every failure is `400 { error: 'That link has expired. Please try again.' }`; rate limited per IP (429). The older `/api/mobile/auth/google/redeem` and web `/auth/handoff` refuse challenge-bound tickets. Flow in [reach.md](reach.md#sign-in-through-spiritbuk).
+
 ### Reach
 
 Reach has two kinds of caller, with different tokens:
@@ -104,6 +109,7 @@ Reach has two kinds of caller, with different tokens:
 |---|---|---|
 | Shoppers | Supabase access token (`requireReachShopper`) | `/api/mobile/reach/shop/*`: `me`, `stores/[slug]`, `stores/[slug]/products`, `orders`, `orders/[orderNumber]`. Also `reach/areas` and `reach/products`. |
 | Vendors, Reach admins | WorkOS (`requireMobileUser`) | `/api/mobile/reach/vendor/*`, `/api/mobile/reach/admin/*`, and the merchant routes `/api/mobile/stores/[slug]/*` for owners |
+| Any Reach user | WorkOS (`requireMobileUser`) | `GET/PATCH /api/mobile/reach/me/profile` (`{ profile: { name, avatarUrl, email, marketingOptOut } }`), `POST /api/mobile/reach/me/avatar` (multipart `file`, JPEG/PNG/WebP, 5 MB, personal key `avatars/reach/<userId>/…`, not store-scoped like `/api/upload`). `POST /api/mobile/push-token` accepts optional `app: 'reach'`. |
 
 - **Shopper routes** take who the shopper is only from the verified token. The store, customer
   and price never come from the body; `shop/_body-trust.test.ts` pins this. Checkout is
