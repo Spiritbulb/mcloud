@@ -374,9 +374,9 @@ storefront proxy lookup cache. Remaining ideas, in order of expected payoff:
   storefront). Longer term, consider serving the whole merchant area from one app, or a
   single origin via rewrites, to remove `webAppOrigin()` and the two helpers.
 - **Storefront domain move.** Checklist in [storefront-domain-move.md](storefront-domain-move.md).
-- **Pricing copy drift.** `apps/web/components/home-client.tsx` lists Hobby KES 1,499, Pro KES 2,999 and
-  "unlimited products"; `packages/merchant/src/plans.ts` says 795 / 2,795 and 20 / 200 products. The storefront
-  marketing page reads `plans.ts`. Reconcile the web copy.
+- ~~**Pricing copy drift.**~~ **resolved**: the web home pricing (`apps/web/components/home-storefront-data.ts`) and
+  the storefront marketing page both build their prices and limits from `PLAN_LIMITS` / `PLAN_PRICE_KES` in
+  `packages/merchant/src/plans.ts`; no hard-coded 1,499 / 2,999 remains.
 - **Org creation is duplicated.** `createOrgForUser` (`@mcloud/merchant/stores`, used by storefront `/start`)
   and web's `completeOnboarding` + `uniqueOrgSlug` do the same thing. Point web at the package function.
 - **TypeScript 6 / Next 16 / Tailwind 4 upgrades** are in flight; keep `tsc --noEmit` in CI.

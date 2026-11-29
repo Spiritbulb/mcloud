@@ -21,7 +21,7 @@ test('tabFromPath reads the first segment after /settings/', () => {
 })
 
 test('every shop tab becomes a link under the store, and the URL finds it again', () => {
-    const sections = settingsSections(shop, 'acme', 'reach', true)
+    const sections = settingsSections(shop, 'acme', 'reach', 'pro')
     const items = sections.flatMap((s) => s.items)
     assert.equal(items.length, shop.flatMap((s) => s.tabs).length)
     for (const item of items) {
@@ -32,25 +32,36 @@ test('every shop tab becomes a link under the store, and the URL finds it again'
 })
 
 test('a tab with sub-tabs links to its first one, and still reads as that tab', () => {
-    const sections = settingsSections(shop, 'acme', 'reach', true)
+    const sections = settingsSections(shop, 'acme', 'reach', 'pro')
     const integrations = findNavItem(sections, 'integrations')
     assert.equal(integrations?.href, '/org/acme/reach/settings/integrations/payments')
     assert.equal(tabFromPath('/org/acme/reach/settings/integrations/social'), 'integrations')
 })
 
-test('Pro badges show only to unpaid stores; Beta always shows', () => {
-    const paid = settingsSections(shop, 'a', 's', true).flatMap((s) => s.items)
-    const free = settingsSections(shop, 'a', 's', false).flatMap((s) => s.items)
-    const badge = (items: typeof paid, id: string) => items.find((i) => i.id === id)?.badge
-    assert.equal(badge(free, 'domain'), 'Pro')
-    assert.equal(badge(paid, 'domain'), undefined)
-    assert.equal(badge(free, 'logistics'), 'Beta')
-    assert.equal(badge(paid, 'logistics'), 'Beta')
-    assert.equal(badge(free, 'orders'), undefined)
+test('plan badges name the plan that unlocks the tab, and only to stores below it', () => {
+    const items = (plan: 'free' | 'hobby' | 'pro', groups = shop) =>
+        settingsSections(groups, 'a', 's', plan).flatMap((s) => s.items)
+    const badge = (list: ReturnType<typeof items>, id: string) => list.find((i) => i.id === id)?.badge
+    // Gated at Hobby (PLAN_LIMITS.hobby): custom domain, team seats, customer accounts, blog.
+    for (const id of ['domain', 'members', 'customers', 'blog']) {
+        assert.equal(badge(items('free'), id), 'Hobby', id)
+        assert.equal(badge(items('hobby'), id), undefined, id)
+        assert.equal(badge(items('pro'), id), undefined, id)
+    }
+    // Mostly free inside (PayPal, payments); the gated parts say so on the page.
+    assert.equal(badge(items('free'), 'integrations'), undefined)
+    assert.equal(badge(items('free'), 'analytics'), undefined)
+    // Not plan-gated: Beta only.
+    assert.equal(badge(items('free'), 'logistics'), 'Beta')
+    assert.equal(badge(items('pro'), 'tracking'), 'Beta')
+    assert.equal(badge(items('free'), 'orders'), undefined)
+    // An NGO's blog is gated the same way (blog-actions.ts checks blogPages for every vertical).
+    const ngo = sectionsFor(getVertical('ngo'))
+    assert.equal(badge(items('free', ngo), 'blog'), 'Hobby')
 })
 
 test('unlisted and full-bleed routes are not nav items', () => {
-    const sections = settingsSections(shop, 'a', 's', true)
+    const sections = settingsSections(shop, 'a', 's', 'pro')
     for (const tab of Object.keys(UNLISTED_LABELS)) assert.equal(findNavItem(sections, tab), undefined, tab)
     assert.ok(BARE_TABS.has('editor'))
     assert.ok(findNavItem(sections, 'editor'), 'the editor is in the nav')

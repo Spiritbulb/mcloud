@@ -8,6 +8,9 @@ import {
   planHasFeature,
   planAllowsRequired,
   limitMessage,
+  monthlyOrderMessage,
+  monthlyOrderNudge,
+  nairobiMonthStart,
 } from './plans.ts'
 
 test('PLAN_LIMITS has the locked tier values', () => {
@@ -100,4 +103,33 @@ test('resolvePlan: best active, unexpired row wins; newer inactive rows do not m
   assert.equal(resolvePlan([{ plan: 'enterprise', status: 'active' }], now), 'free')
   assert.equal(isPaidPlan('free'), false)
   assert.equal(isPaidPlan('hobby'), true)
+})
+
+test('nairobiMonthStart is the first of the Nairobi month, as a UTC instant', () => {
+  // 21:30 UTC on 30 Nov is 00:30 on 1 Dec in Nairobi: December has started there.
+  assert.equal(nairobiMonthStart(new Date('2026-11-30T21:30:00Z')).toISOString(), '2026-11-30T21:00:00.000Z')
+  assert.equal(nairobiMonthStart(new Date('2026-11-15T10:00:00Z')).toISOString(), '2026-10-31T21:00:00.000Z')
+  assert.equal(nairobiMonthStart(new Date('2027-01-01T00:00:00Z')).toISOString(), '2026-12-31T21:00:00.000Z')
+})
+
+test('monthlyOrderNudge is quiet below 80% and on unlimited plans', () => {
+  assert.equal(monthlyOrderNudge('free', 0), null)
+  assert.equal(monthlyOrderNudge('free', 39), null)
+  assert.equal(monthlyOrderNudge('pro', 1_000_000), null)
+})
+
+test('monthlyOrderNudge warns near the cap and flags reaching it', () => {
+  assert.deepEqual(monthlyOrderNudge('free', 40), { level: 'near', count: 40, limit: 50 })
+  assert.deepEqual(monthlyOrderNudge('free', 50), { level: 'over', count: 50, limit: 50 })
+  assert.deepEqual(monthlyOrderNudge('hobby', 600), { level: 'over', count: 600, limit: 500 })
+})
+
+test('monthlyOrderMessage names the plan, counts, and never says checkout stops', () => {
+  const near = monthlyOrderMessage({ level: 'near', count: 42, limit: 50 }, 'free', 'orders')
+  assert.match(near, /42 of the 50 orders/)
+  assert.match(near, /Free plan/)
+  const over = monthlyOrderMessage({ level: 'over', count: 61, limit: 50 }, 'free', 'donations')
+  assert.match(over, /61 donations/)
+  assert.match(over, /still/)
+  for (const m of [near, over]) assert.doesNotMatch(m, /[-–—]/)
 })

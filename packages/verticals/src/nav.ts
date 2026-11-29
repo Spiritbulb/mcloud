@@ -15,7 +15,12 @@ export type NavTab = {
   /** Square image (a path served by the storefront) shown instead of `icon`, for a partner's own mark. */
   readonly image?: string
   readonly beta?: boolean
-  readonly pro?: boolean
+  /**
+   * The lowest plan that unlocks this tab; the nav badges it for stores below that plan. Only for
+   * tabs whose page is gated as a whole (see PLAN_LIMITS in @mcloud/merchant/plans), not for tabs
+   * with a gated part inside, which the page itself explains.
+   */
+  readonly plan?: 'hobby' | 'pro'
   readonly subTabs?: readonly NavSubTab[]
 }
 
@@ -43,13 +48,12 @@ const ADVANCED: NavSection = {
   id: 'advanced',
   label: 'Advanced',
   tabs: [
-    { id: 'members', label: 'Members', icon: 'group', pro: true },
-    { id: 'domain', label: 'Domain', icon: 'language', pro: true },
+    { id: 'members', label: 'Members', icon: 'group', plan: 'hobby' },
+    { id: 'domain', label: 'Domain', icon: 'language', plan: 'hobby' },
     {
       id: 'integrations',
       label: 'Integrations',
       icon: 'link',
-      pro: true,
       subTabs: [
         { id: 'payments', label: 'Payments' },
         { id: 'notifications', label: 'Notifications' },
@@ -78,8 +82,8 @@ const COMMERCE: NavSection = {
     { id: 'reviews', label: 'Reviews', icon: 'reviews' },
     { id: 'analytics', label: 'Analytics', icon: 'bar_chart' },
     { id: 'reach', label: 'Reach marketplace', icon: 'hub', image: '/brand/reach.png' },
-    { id: 'customers', label: 'Customers', icon: 'person', pro: true },
-    { id: 'blog', label: 'Blog', icon: 'article', pro: true },
+    { id: 'customers', label: 'Customers', icon: 'person', plan: 'hobby' },
+    { id: 'blog', label: 'Blog', icon: 'article', plan: 'hobby' },
   ],
 }
 
@@ -87,8 +91,8 @@ const LOGISTICS: NavSection = {
   id: 'logistics',
   label: 'Logistics',
   tabs: [
-    { id: 'logistics', label: 'Delivery Options', icon: 'box', beta: true, pro: true },
-    { id: 'tracking', label: 'Track orders', icon: 'map', beta: true, pro: true },
+    { id: 'logistics', label: 'Delivery Options', icon: 'box', beta: true },
+    { id: 'tracking', label: 'Track orders', icon: 'map', beta: true },
   ]
 }
 
@@ -106,7 +110,7 @@ const DONATIONS: NavSection = {
   tabs: [
     { id: 'orders', label: 'Donations', icon: 'volunteer_activism' },
     { id: 'analytics', label: 'Analytics', icon: 'bar_chart' },
-    { id: 'blog', label: 'Blog', icon: 'article' },
+    { id: 'blog', label: 'Blog', icon: 'article', plan: 'hobby' },
   ],
 }
 
