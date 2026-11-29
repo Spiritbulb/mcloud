@@ -162,9 +162,10 @@ Remove them, and `reach_users` rows with role `buyer`, once analytics show no ol
 their history via `reach_shoppers.legacy_user_id`, so it must stay.
 
 ### 2.6 Duplicate libraries
-`apps/storefront/lib/merchant/{stores,store-managers,send-push}.ts` are older copies
+`apps/storefront/lib/merchant/{stores,store-managers}.ts` are older copies
 that have already **diverged** from `packages/merchant/src/stores.ts` and
-`apps/web/lib/merchant/{store-managers,send-push}.ts` *(verified: files differ)*. Behaviour
+`apps/web/lib/merchant/store-managers.ts` *(verified: files differ)*. (`send-push` is done:
+both apps use `@mcloud/merchant/send-push`.) Behaviour
 now depends on which app handles the request. Consolidate into `@mcloud/merchant`
 (the storefront ones are used by the mpesa callback and mpesa-code checkout routes). Also
 `apps/web/lib/liquid.ts` vs `packages/liquid`; `apps/web/app/api/upload` vs the storefront one.

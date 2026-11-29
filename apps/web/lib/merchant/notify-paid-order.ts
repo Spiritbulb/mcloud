@@ -3,7 +3,7 @@ import { sendEmail } from '@mcloud/mail'
 import { newOrderEmail, orderConfirmationEmail, type OrderSummary } from '@mcloud/mail/templates'
 import { storeSettingsUrl, storefrontUrl } from '@mcloud/merchant/storefront-url'
 import { getStoreManagerUserIds } from '@/lib/merchant/store-managers'
-import { sendPushToUsers } from '@/lib/merchant/send-push'
+import { sendPushToUsers } from '@mcloud/merchant/send-push'
 
 type PaidOrder = { id: string; store_id: string; order_number: string; total: number; currency: string }
 

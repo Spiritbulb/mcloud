@@ -4,7 +4,7 @@
 // caller against the store (see ./access) and hand it the authorized store id.
 import { createClient } from '@mcloud/db/server'
 import * as listing from '@mcloud/merchant/reach-listing'
-import { sendPushToUsers } from '@/lib/merchant/send-push'
+import { sendPushToUsers } from '@mcloud/merchant/send-push'
 import { requireManagedStore, type ActionResult } from './access'
 
 export type { ReachKey, ReachStatus } from '@mcloud/merchant/reach-listing'
