@@ -105,6 +105,35 @@ cleared on every sign-in and sign-out. Seller sessions refresh through one share
 refresh tokens are single-use), and only a 401 from `/api/mobile/auth/refresh` signs the user out; it answers
 503 when WorkOS itself is unavailable.
 
+## Sign-in through spiritb.uk
+
+The Reach app signs in with a Spiritbulb account (email code or Google on spiritb.uk). The ticket is bound to a PKCE
+challenge, so only the app that started the sign-in can redeem it. Routes: [api.md](api.md#reach-sign-in-through-spiritbuk-pkce-bound-handoff).
+
+```
+Reach app                       spiritb.uk                     mcloud.co.ke
+---------                       ----------                     ------------
+make verifier (random 32B)
+challenge = base64url(sha256(verifier))
+open auth session:
+  https://spiritb.uk/go/reach?challenge=<c>
+                                no session -> /login?next=/go/reach?challenge=<c>
+                                (email code or Google)
+                                session -> POST /api/partner/auth/handoff
+                                   { accessToken, refreshToken, codeChallenge: c, client: 'reach' }
+                                   x-partner-secret             mint ticket, store challenge
+                                                                <- { ticket }
+                                302 reach://auth-callback?ticket=<id>
+auth session returns the URL
+POST /api/mobile/auth/handoff/redeem { ticket, verifier }       sha256(verifier) == stored challenge?
+                                                                consume ticket (single use, 60s)
+                                                                <- { accessToken, refreshToken }
+saveSession(...)
+```
+
+A wrong verifier still consumes the ticket, so a stolen ticket cannot be retried. Older Reach builds keep using
+`/api/mobile/auth/google/*` until it is removed (see CLEANUP.md).
+
 ## Rebrand
 
 Not done yet, on purpose. Storefront URLs come from `storefrontUrl()` (`@mcloud/merchant/storefront-url`)
