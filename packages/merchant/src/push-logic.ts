@@ -65,3 +65,15 @@ export function pushFailures(batch: readonly PushMessage[], httpOk: boolean, res
     })
     return failures
 }
+
+export type TokenRow = { user_id: string; expo_push_token: string; app: string | null }
+
+/**
+ * Picks the (deduped) tokens a push goes to. Without `opts.app` every token qualifies (orders,
+ * payouts). With `app: 'reach'` only tokens labelled 'reach' qualify, and not those of users in
+ * `optedOut`; unlabelled tokens (merchant app, old Reach builds) never get Reach promotions.
+ */
+export function selectRecipients(rows: readonly TokenRow[], opts: { app?: 'reach'; optedOut: Set<string> }): string[] {
+    const picked = rows.filter((r) => r.expo_push_token && (!opts.app || (r.app === opts.app && !opts.optedOut.has(r.user_id))))
+    return [...new Set(picked.map((r) => r.expo_push_token))]
+}

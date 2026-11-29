@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chunk, pushFailures, splitByProject, type PushMessage } from './push-logic'
+import { chunk, pushFailures, selectRecipients, splitByProject, type PushMessage } from './push-logic'
 
 const msg = (to: string): PushMessage => ({ to, title: 't', body: 'b', data: {} })
 
@@ -40,3 +40,15 @@ assert.deepEqual(pushFailures(batch, false, mixed), [
 assert.deepEqual(pushFailures(batch, true, null), [{ token: null, error: 'REQUEST_FAILED', message: 'Expo did not return tickets' }])
 
 console.log('push-logic tests passed')
+
+// selectRecipients
+const rows = [
+    { user_id: 'u1', expo_push_token: 'A', app: 'reach' },
+    { user_id: 'u1', expo_push_token: 'B', app: null },
+    { user_id: 'u2', expo_push_token: 'C', app: 'reach' },
+    { user_id: 'u3', expo_push_token: 'A', app: 'reach' },
+]
+assert.deepEqual(selectRecipients(rows, { optedOut: new Set() }), ['A', 'B', 'C'])
+// Reach promotions: unlabelled tokens (B) and opted-out users (u2 -> C) are skipped.
+assert.deepEqual(selectRecipients(rows, { app: 'reach', optedOut: new Set(['u2']) }), ['A'])
+assert.deepEqual(selectRecipients([], { optedOut: new Set() }), [])
