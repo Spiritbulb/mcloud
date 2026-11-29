@@ -48,8 +48,9 @@ Pushes: `device_push_tokens` holds tokens from both the merchant app and Reach, 
 `[push] not delivered`. The app registers its token on the vendor dashboard and the admin home. Tapping a push opens
 the screen for its `data.type` (`order`, `listing`, `payout`, `review`), or `data.path` if one is set (an in-app route).
 Android channels: `default` (orders, payouts, decisions) and `promotions` (feature news and offers, which users can
-mute alone); pass `channelId: 'promotions'` for marketing. The app creates both at launch, and a push for a channel
-the phone doesn't have is dropped. Android delivery needs the Reach project's FCM V1 service-account key uploaded to
+mute alone). Marketing goes only through `sendPushToUsers(ids, { channelId: 'promotions', app: 'reach' })`, which
+skips users who turned off News and offers and tokens from other apps; never send it straight to Expo, which bypasses
+that opt-out. The app creates both channels at launch, and a push for a channel the phone doesn't have is dropped. Android delivery needs the Reach project's FCM V1 service-account key uploaded to
 EAS (`eas credentials`); without it every ticket fails with `InvalidCredentials`.
 
 ## Profile and push labels
@@ -61,7 +62,7 @@ server-side from `NEXT_PUBLIC_SUPABASE_URL`) and `marketingOptOut` (the "News an
 `marketing_push_opt_out`). Name and photo fall back to the WorkOS values when unset. `POST /api/mobile/reach/me/avatar`
 (multipart `file`, JPEG/PNG/WebP, 5 MB) stores `avatars/reach/<userId>/avatar-<ts>.<ext>` and saves the URL. Rules are in
 `lib/reach/profile-logic.ts`. `POST /api/mobile/push-token` takes an optional `app` (`'reach'`, else null) saved on
-`device_push_tokens.app`. Nothing sends by this label or the opt-out yet.
+`device_push_tokens.app`.
 
 ## Money
 
@@ -128,9 +129,10 @@ make verifier (random 32B)
 challenge = base64url(sha256(verifier))
 open auth session:
   https://spiritb.uk/go/reach?challenge=<c>
-                                no session -> /login?next=/go/reach?challenge=<c>
+                                always a fresh sign-in, never this browser's session:
+                                -> /login?app=reach&challenge=<c>
                                 (email code or Google)
-                                session -> POST /api/partner/auth/handoff
+                                signed in -> POST /api/partner/auth/handoff
                                    { accessToken, refreshToken, codeChallenge: c, client: 'reach' }
                                    x-partner-secret             mint ticket, store challenge
                                                                 <- { ticket }
