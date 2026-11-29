@@ -616,4 +616,4 @@ The panel for apps, domains and the firewall on a running server is built agains
 
 ## Reach sign-in through spiritb.uk (2026-11-29)
 
-- **Remove `/api/mobile/auth/google/*`** (`start`, `callback`, `redeem`) once no Reach build below the Spiritbulb-sign-in versionCode is active. Older builds still sign in through it; the new flow uses `/api/mobile/auth/handoff/redeem`. Drop the "refuse challenge-bound tickets" check in the Google redeem route with it.
+- **Remove `/api/mobile/auth/google/*`** (`start`, `callback`, `redeem`) once no active Reach install is below the Spiritbulb-sign-in versionCode (check active installs by version in Play Console). Older builds still sign in through it; the new flow uses `/api/mobile/auth/handoff/redeem`. Until then it is the weaker path: it mints unbound tickets (no PKCE challenge), so whoever catches the `reach://` redirect can redeem one (its start route at least forces Google's account chooser). Drop the "refuse challenge-bound tickets" check in the Google redeem route with it.

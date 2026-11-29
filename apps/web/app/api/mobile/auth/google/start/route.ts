@@ -21,6 +21,9 @@ export async function POST(req: NextRequest) {
         clientId: process.env.WORKOS_CLIENT_ID!,
         redirectUri: `${process.env.NEXT_PUBLIC_API_BASE_URL}/mobile/auth/google/callback`,
         state,
+        // Always show Google's account chooser: only old Reach builds use this route, and a visible
+        // choice stops an app that registers reach:// from passing a one-account phone silently.
+        providerQueryParams: { prompt: 'select_account' },
     })
 
     return NextResponse.json({ url: authorizationUrl }, { headers: { 'Cache-Control': 'no-store' } })
