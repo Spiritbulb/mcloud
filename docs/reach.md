@@ -50,7 +50,7 @@ the screen for its `data.type` (`order`, `listing`, `payout`, `review`), or `dat
 Android channels: `default` (orders, payouts, decisions) and `promotions` (feature news and offers, which users can
 mute alone). Marketing goes only through `sendPushToUsers(ids, { channelId: 'promotions', app: 'reach' })`, which
 skips users who turned off News and offers and tokens from other apps; never send it straight to Expo, which bypasses
-that opt-out. The app creates both channels at launch, and a push for a channel the phone doesn't have is dropped. Android delivery needs the Reach project's FCM V1 service-account key uploaded to
+that opt-out. The only way to send an offer is the admin page **Reach promotions** (`/admin/reach-promotions`, `apps/web/app/admin/reach-promotions/`): title (65) and message (240), a recipient count, "Send test to me", and a confirmed "Send to everyone" that is audited as `reach.promotion.send` and refuses identical text within 10 minutes. It has no "open screen" option: promotions go to every role and no `data.type`/`data.path` target suits all of them. The app creates both channels at launch, and a push for a channel the phone doesn't have is dropped. Android delivery needs the Reach project's FCM V1 service-account key uploaded to
 EAS (`eas credentials`); without it every ticket fails with `InvalidCredentials`.
 
 ## Profile and push labels
