@@ -109,6 +109,7 @@ Reach has two kinds of caller, with different tokens:
 |---|---|---|
 | Shoppers | Supabase access token (`requireReachShopper`) | `/api/mobile/reach/shop/*`: `me`, `stores/[slug]`, `stores/[slug]/products`, `orders`, `orders/[orderNumber]`. Also `reach/areas` and `reach/products`. |
 | Vendors, Reach admins | WorkOS (`requireMobileUser`) | `/api/mobile/reach/vendor/*`, `/api/mobile/reach/admin/*`, and the merchant routes `/api/mobile/stores/[slug]/*` for owners |
+| Any Reach user | WorkOS (`requireMobileUser`) | `GET/PATCH /api/mobile/reach/me/profile` (`{ profile: { name, avatarUrl, email, marketingOptOut } }`), `POST /api/mobile/reach/me/avatar` (multipart `file`, JPEG/PNG/WebP, 5 MB, personal key `avatars/reach/<userId>/…`, not store-scoped like `/api/upload`). `POST /api/mobile/push-token` accepts optional `app: 'reach'`. |
 
 - **Shopper routes** take who the shopper is only from the verified token. The store, customer
   and price never come from the body; `shop/_body-trust.test.ts` pins this. Checkout is

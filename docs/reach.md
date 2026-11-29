@@ -52,6 +52,17 @@ mute alone); pass `channelId: 'promotions'` for marketing. The app creates both 
 the phone doesn't have is dropped. Android delivery needs the Reach project's FCM V1 service-account key uploaded to
 EAS (`eas credentials`); without it every ticket fails with `InvalidCredentials`.
 
+## Profile and push labels
+
+The Account tab's profile is Reach-only and lives in `reach_profiles` (keyed on the user id; a separate table because
+`reach_users.role` is NOT NULL and drives role resolution). `GET/PATCH /api/mobile/reach/me/profile` read and upsert
+`name` (1-60 chars, empty clears), `avatarUrl` (must sit under this project's public `avatars` bucket, derived
+server-side from `NEXT_PUBLIC_SUPABASE_URL`) and `marketingOptOut` (the "News and offers" switch, stored as
+`marketing_push_opt_out`). Name and photo fall back to the WorkOS values when unset. `POST /api/mobile/reach/me/avatar`
+(multipart `file`, JPEG/PNG/WebP, 5 MB) stores `avatars/reach/<userId>/avatar-<ts>.<ext>` and saves the URL. Rules are in
+`lib/reach/profile-logic.ts`. `POST /api/mobile/push-token` takes an optional `app` (`'reach'`, else null) saved on
+`device_push_tokens.app`. Nothing sends by this label or the opt-out yet.
+
 ## Money
 
 

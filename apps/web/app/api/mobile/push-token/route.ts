@@ -10,18 +10,18 @@ export async function POST(req: NextRequest) {
     if (auth instanceof NextResponse) return auth
 
     const body = (await req.json().catch(() => null)) as
-        | { token?: string; platform?: string }
+        | { token?: string; platform?: string; app?: string }
         | null
     const token = body?.token?.trim()
     if (!token) return fail(400, 'Missing token')
 
     const supabase = await createClient()
-    // device_push_tokens isn't in generated types yet — cast (regenerate types later).
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error } = await (supabase as any)
+    // Which app registered the token; only Reach labels itself, old builds send nothing (null).
+    const app = body?.app === 'reach' ? 'reach' : null
+    const { error } = await supabase
         .from('device_push_tokens')
         .upsert(
-            { user_id: auth.user.id, expo_push_token: token, platform: body?.platform ?? null, updated_at: new Date().toISOString() },
+            { user_id: auth.user.id, expo_push_token: token, platform: body?.platform ?? null, app, updated_at: new Date().toISOString() },
             { onConflict: 'expo_push_token' },
         )
     if (error) return fail(500, error.message)
