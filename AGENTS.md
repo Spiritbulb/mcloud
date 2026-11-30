@@ -170,3 +170,7 @@ id. Foreign keys in the database are keyed on that. Do **not** remove the `auth0
   (dynamic imports, scripts, and cross-package relative imports defeat naive scans; this has bitten before).
 - Keep `docs/CLEANUP.md` current: tick items off when done rather than leaving stale TODOs.
 - Commit messages follow `type(scope): summary` (`feat`, `fix`, `chore`, `refactor`, `docs`).
+  **The type sets the version**: CI's `release` job runs semantic-release (`.releaserc.json`) on every
+  green push to `main`, tags `vX.Y.Z` and publishes a GitHub Release. `feat` is a minor bump, `fix`/`perf`
+  a patch, `type!:` or a `BREAKING CHANGE:` footer a major; other types release nothing. Don't tag `v*`
+  or bump `version` by hand. Commit subjects become public release notes.

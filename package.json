@@ -1,6 +1,6 @@
 {
   "name": "mcloud",
-  "version": "1.1.0",
+  "version": "0.0.0-semantically-released",
   "private": true,
   "packageManager": "npm@12.2.0",
   "workspaces": [
@@ -22,8 +22,10 @@
     "db:migrate": "node scripts/migrate.mjs up"
   },
   "devDependencies": {
+    "conventional-changelog-conventionalcommits": "^9.3.1",
     "pg": "^8.23.1",
     "playwright": "^1.65.1",
+    "semantic-release": "^25.0.9",
     "turbo": "^2.11.13"
   },
   "allowScripts": {
