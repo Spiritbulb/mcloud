@@ -16,6 +16,7 @@ page is the contract between the two. Change it together with `apps/web/lib/serv
 | Enrolment and install through cloud-init | Built. See [Enrolment](#enrolment) and [Install](#install-on-a-new-server). Off until a release is pinned and the environment is set. |
 | Apps catalogue, domains, firewall | **Not built** (agent side). The panel hides those tabs for an agent that does not list them in `features`. |
 | Agent self-update | **Not built.** A new version means a new server or a manual replace of the binary. |
+| Release automation | **Manual** (tag by hand). Must move to semantic-release before this merges to main; see [Release process](#release-process). |
 
 The panel is per server. A server shows the panel when its agent has enrolled and an "Installing the
 panel agent…" message while the one-time token is still valid. Otherwise (older servers, non-Debian
@@ -369,6 +370,12 @@ The UpCloud client passes `user_data` to the machine; `tools/reverb-upcloud` pas
 multipart cloud-init so the stand-in behaves the same.
 
 ## Release process
+
+> **Before this merges to main, the agent's release must join semantic-release.** The steps below
+> (hand-bumped version, hand-pushed tag) clash with main's rule that versions and tags come only from
+> semantic-release, and once on main the agent's `feat`/`fix` commits would also bump the platform's
+> version and fill its release notes. What to change is in [CLEANUP.md](CLEANUP.md#server-panel-2026-11-28)
+> ("Agent release joins semantic-release").
 
 The agent is a single Node 24 single-executable binary, built with
 `npm run build:binary -w @mcloud/server-agent` (esbuild, then Node SEA). It is released by
