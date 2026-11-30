@@ -609,6 +609,19 @@ The panel for apps, domains and the firewall on a running server is built agains
 - ~~**Live mode is off.**~~ **Done 2026-11-28 (slice 1):** enrolment, install through cloud-init and per-server panel availability are built ([server-agent.md](server-agent.md#enrolment)). `AGENT_RELEASE` is pinned to `server-agent-v0.1.0`, and install is on in staging (end-to-end run: [test-runs/2026-11-28-server-agent-e2e](test-runs/2026-11-28-server-agent-e2e/README.md)). Production needs the same three env vars and its own signing key.
 - **Install takes about 6 minutes** (17:12:28 create to 17:18:36 enrolled on reverb); the agent's own start and enrolment take 3 seconds, the rest is cloud-init. Two ways to shorten it: ship the release binary gzipped (127 MB raw; roughly halves the download, and the install script checks the hash of the archive before unpacking), and build servers from an image with Docker already installed instead of installing it from apt every time (a custom template on UpCloud and in the reverb stand-in).
 - **No way to delete a server from the panel**, and the API's DELETE on a running server comes back as a bare 502 (UpCloud refuses with 409 until it is stopped). Stop first, or map the 409 to a clear message, and add the button.
+- **Agent release joins semantic-release (do before staging merges to main).** Today the agent is released by
+  bumping `tools/server-agent/package.json` and pushing a `server-agent-v*` tag by hand
+  (`.github/workflows/server-agent-release.yml`), which breaks main's "no hand-made versions or tags" rule. Also, once
+  on main, agent commits would bump the platform's `v*` version and appear in its release notes. To change:
+  - A second semantic-release config with `tagFormat: "server-agent-v${version}"` that counts only commits touching
+    `tools/server-agent` and `packages/agent-protocol`, and the platform's config ignoring those same commits.
+    semantic-release has no path filter of its own, so this needs a monorepo plugin or a custom commit filter.
+  - Build and publish in the same workflow run as the release (the way Reach's `release.yml` calls `ship.yml`):
+    a tag pushed with `GITHUB_TOKEN` does not trigger another workflow's `on: push: tags`, so the current
+    tag-triggered workflow would never run. Take the version from the release, not a hand-edited `package.json`.
+  - Keep the hash pinned in the platform (`AGENT_RELEASE` in `apps/web/lib/server-agent/agent-cloud-init.ts`); the
+    pin is what refuses a tampered release asset. Automate the bump instead: the release opens a PR that sets
+    `version`, `url` and `sha256`.
 - **The agent covers health, stats and containers only.** The apps catalogue, domains and firewall are not built, so the contract for them is still a draft.
 - **Servers behind NAT** (a home server) cannot take inbound connections from the platform. Open question in the spec: a tunnel, or an agent that dials out.
 - **Agent follow-ups (slice 1):** container `cpuPercent` always reads 0 (the agent takes a one-shot stats sample, which has no previous reading to compare with; use a streamed sample or two reads). `restartCount` is always 0 (the list endpoint does not carry it; it needs an inspect per container). The agent has no self-update, so a new version only reaches servers created after `AGENT_RELEASE` is bumped. An expired enrolment token has no re-issue button.
