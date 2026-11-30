@@ -1,0 +1,6 @@
+# Review is requested automatically from these owners.
+*                       @thatbush
+/migrations/            @thatbush
+/apps/web/app/api/      @thatbush
+/packages/auth/         @thatbush
+/packages/merchant/src/payments.ts @thatbush

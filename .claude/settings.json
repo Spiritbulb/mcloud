@@ -1,0 +1,21 @@
+{
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "permissions": {
+    "allow": [
+      "Bash(npx turbo run typecheck*)",
+      "Bash(npx turbo run lint*)",
+      "Bash(npx turbo run test*)",
+      "Bash(npx tsc *)",
+      "Bash(npm test -w *)",
+      "Bash(npm run gen:manifest -w @mcloud/liquid)",
+      "Bash(npm run db:status)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)"
+    ]
+  }
+}
