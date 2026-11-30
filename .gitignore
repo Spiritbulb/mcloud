@@ -30,6 +30,7 @@ dist-check
 
 # production
 build/
+tools/server-agent/dist/
 **/src/lib/theme-manifest
 
 # misc
