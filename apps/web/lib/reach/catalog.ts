@@ -12,14 +12,18 @@ import type { VendorContext } from './vendor'
  * active. Pass `areaId` to keep only the vendors that deliver there.
  */
 export async function loadListedVendors(db: any, areaId?: string | null): Promise<ListedVendor[]> {
-    const { data, error } = await db
-        .from('reach_vendors')
-        .select(
-            'id, name, store_id, area_id, listed, active, approval_status, stores(name, slug, custom_domain, is_active), reach_vendor_areas(area_id)',
-        )
-        .eq('active', true)
-        .eq('listed', true)
-        .eq('approval_status', 'approved')
+    // The areas are needed only to filter by area; load them alongside the vendors, not after.
+    const [{ data, error }, areas] = await Promise.all([
+        db
+            .from('reach_vendors')
+            .select(
+                'id, name, store_id, area_id, listed, active, approval_status, stores(name, slug, custom_domain, is_active), reach_vendor_areas(area_id)',
+            )
+            .eq('active', true)
+            .eq('listed', true)
+            .eq('approval_status', 'approved'),
+        areaId ? loadAreas(db) : Promise.resolve(null),
+    ])
     if (error) throw new Error(error.message)
 
     const vendors: ListedVendor[] = (data ?? [])
@@ -34,9 +38,7 @@ export async function loadListedVendors(db: any, areaId?: string | null): Promis
             areaIds: [...new Set<string>([v.area_id, ...(v.reach_vendor_areas ?? []).map((a: any) => a.area_id)].filter(Boolean))],
             legacy: !v.store_id,
         }))
-    if (!areaId) return vendors
-
-    const areas = await loadAreas(db)
+    if (!areaId || !areas) return vendors
     return vendors.filter((v) => vendorDelivers(v, areas, areaId))
 }
 
@@ -52,8 +54,10 @@ export async function loadAreas(db: any): Promise<Area[]> {
 }
 
 export async function loadVendorIndex(db: any, areaId?: string | null): Promise<VendorIndex> {
-    const vendors = await loadListedVendors(db, areaId)
-    const { data: links, error } = await db.from('reach_product_vendors').select('product_id, vendor_id')
+    const [vendors, { data: links, error }] = await Promise.all([
+        loadListedVendors(db, areaId),
+        db.from('reach_product_vendors').select('product_id, vendor_id'),
+    ])
     if (error) throw new Error(error.message)
     return buildVendorIndex(vendors, links ?? [], REACH_STORE_ID)
 }
