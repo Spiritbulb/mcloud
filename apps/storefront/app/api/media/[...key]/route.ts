@@ -1,7 +1,7 @@
 // @route-kind: public — serves merchant-uploaded store images, which appear on public pages anyway
 // GET /api/media/<bucket>/<storeId>/<path…>: an uploaded image from the private B2 bucket.
 //
-// TEMPORARY (2026-11) while the bucket cannot be made public; see lib/b2.ts. Objects never change
+// TEMPORARY (2026-11) while the bucket cannot be made public; see @mcloud/merchant/b2. Objects never change
 // (each upload gets a unique key), so responses are cached for a year by browsers and the CDN,
 // and most views never reach this function.
 //
@@ -9,8 +9,8 @@
 // served. This is the settings app's origin, so the response is locked down: nosniff and a
 // sandboxing CSP stop a file that is not really an image from running as a page.
 import { NextRequest } from 'next/server'
-import { b2Configured, getObject } from '@/lib/b2'
-import { isServableImageType, parseUploadKey } from '@mcloud/merchant/upload-key'
+import { b2Configured, getObject } from '@mcloud/merchant/b2'
+import { isServableImageType, parseMediaKey } from '@mcloud/merchant/upload-key'
 
 // next.config.ts sets the same CSP for /api/media (config headers win over a route's own).
 const LOCKDOWN = {
@@ -34,7 +34,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ key
   } catch {
     return notFound()
   }
-  const parsed = parseUploadKey(raw)
+  const parsed = parseMediaKey(raw)
   if (!parsed) return notFound()
   if (!b2Configured()) return new Response('Unavailable', { status: 503, headers: LOCKDOWN })
 
