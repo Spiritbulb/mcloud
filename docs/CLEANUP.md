@@ -416,7 +416,9 @@ One line each; git history has the details.
 - **Server panel:** power actions share the panel's checks; helpers moved to `apps/web/lib/`; billing card on the
   Overview; server state labels shared (`stateLabel`); live mode with enrolment and cloud-init install (slice 1).
 - **Store delete** (SPI-80) and **Reach store keys** (SPI-76) done.
-- **§1.7 (2026-12-04):** `POST /api/mobile/upload` now requires a `<storeId>/…` path in a store the caller manages
-  (the parser moved to `@mcloud/merchant/upload-key`; PR #16, `feat/mobile-uploads-b2`, goes further, moving mobile
-  and Reach uploads to B2 with unique keys, and needs the `B2_*` variables on web; rebase it onto this); both org layouts 404 non-members; the dead Pesapal and
-  IntaSend checkout paths are removed. Reach sign-up for a new account confirmed working.
+- **§1.7 (2026-12-04):** `POST /api/mobile/upload` requires a `<storeId>/…` path in a store the caller manages;
+  both org layouts 404 non-members; the dead Pesapal and IntaSend checkout paths are removed. Reach sign-up for a
+  new account confirmed working.
+- **Mobile uploads in B2** (PR #16): `/api/mobile/upload` never overwrites (unique keys), and it, the Reach
+  product-photo and Reach avatar routes store in B2 like the storefront (the B2 client and key rules are in
+  `@mcloud/merchant`). Needs the `B2_*` variables on web.
