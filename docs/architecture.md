@@ -30,6 +30,12 @@ projects and separate origins; the merchant session is shared by a cookie scoped
 `.mcloud.co.ke` (`WORKOS_COOKIE_DOMAIN`), so signing in on web also signs you in on the
 storefront's `/org/*`.
 
+**Regions.** The database is in Frankfurt (Supabase `eu-central-1`), so both apps' functions run in Frankfurt
+too (`"regions": ["fra1"]` in `apps/web/vercel.json` and `apps/storefront/vercel.json`; the Vercel projects are
+`mcloud-web` and `reach-web`). A route makes several database calls one after another, and from Vercel's
+default `iad1` each one crossed the Atlantic (about 90 ms each); the mobile apps felt it most. Keep the
+functions next to the database.
+
 ## Who owns what
 
 | Concern | Lives in |
