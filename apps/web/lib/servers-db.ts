@@ -4,6 +4,18 @@
 // which org, and caches basics for display.
 import { createClient } from '@mcloud/db/server'
 import type { UpcloudServer } from './upcloud'
+import { isReverbUpcloud } from './reverb-mode'
+
+export type ServerBackend = 'upcloud' | 'reverb'
+export type ServerLifecycle = 'creating' | 'active' | 'deleting' | 'gone'
+
+/**
+ * Which "UpCloud" this deployment talks to. Staging and production share the database, so every
+ * lifecycle step and the reconciler act only on rows of this backend.
+ */
+export function serverBackend(): ServerBackend {
+  return isReverbUpcloud() ? 'reverb' : 'upcloud'
+}
 
 export async function getOrgRole(orgId: string, userId: string) {
   const supabase = await createClient()
@@ -22,7 +34,101 @@ export async function listOrgServerUuids(orgId: string) {
     .from('servers')
     .select('upcloud_uuid')
     .eq('org_id', orgId)
-  return (data ?? []).map((s) => s.upcloud_uuid)
+    .in('lifecycle', ['active', 'deleting'])
+    .not('upcloud_uuid', 'is', null)
+  return (data ?? []).flatMap((s) => (s.upcloud_uuid ? [s.upcloud_uuid] : []))
+}
+
+/** The row written before the VM exists, so a VM can never be created without one. */
+export async function createIntentRow(input: {
+  orgId: string
+  title: string
+  zone: string
+  plan: string
+  createdBy: string
+  backend: ServerBackend
+}): Promise<{ id: string }> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('servers')
+    .insert({
+      org_id: input.orgId,
+      title: input.title,
+      zone: input.zone,
+      plan: input.plan,
+      created_by: input.createdBy,
+      backend: input.backend,
+      lifecycle: 'creating',
+      state: 'maintenance',
+    })
+    .select('id')
+    .single()
+  if (error || !data) throw new Error(error?.message ?? 'Could not record the server.')
+  return { id: data.id }
+}
+
+export async function attachUpcloudUuid(id: string, uuid: string, state: string): Promise<void> {
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from('servers')
+    .update({ upcloud_uuid: uuid, state, lifecycle: 'active', updated_at: new Date().toISOString() })
+    .eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
+export async function setLifecycle(id: string, lifecycle: ServerLifecycle, lifecycleError: string | null = null): Promise<void> {
+  const supabase = await createClient()
+  const now = new Date().toISOString()
+  const { error } = await supabase
+    .from('servers')
+    .update({
+      lifecycle,
+      lifecycle_error: lifecycleError,
+      updated_at: now,
+      ...(lifecycle === 'deleting' ? { deleting_since: now } : {}),
+    })
+    .eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
+export async function removeServerRow(id: string): Promise<void> {
+  const supabase = await createClient()
+  const { error } = await supabase.from('servers').delete().eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
+export type ServerRow = {
+  id: string
+  org_id: string
+  upcloud_uuid: string | null
+  backend: string
+  lifecycle: string
+  created_at: string
+  deleting_since: string | null
+}
+
+/** A server row by its UpCloud uuid, scoped to this deployment's backend. */
+export async function getServerRow(upcloudUuid: string): Promise<ServerRow | null> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('servers')
+    .select('id, org_id, upcloud_uuid, backend, lifecycle, created_at, deleting_since')
+    .eq('upcloud_uuid', upcloudUuid)
+    .eq('backend', serverBackend())
+    .maybeSingle()
+  if (error) throw new Error(error.message)
+  return data
+}
+
+export async function listRowsForReconcile(backend: ServerBackend): Promise<ServerRow[]> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('servers')
+    .select('id, org_id, upcloud_uuid, backend, lifecycle, created_at, deleting_since')
+    .eq('backend', backend)
+    .neq('lifecycle', 'gone')
+  if (error) throw new Error(error.message)
+  return data ?? []
 }
 
 export async function recordServer(input: {

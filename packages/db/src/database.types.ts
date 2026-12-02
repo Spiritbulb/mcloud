@@ -2143,6 +2143,7 @@ export type Database = {
       server_agent_enrolments: {
         Row: {
           created_at: string
+          created_by: string | null
           expires_at: string
           id: string
           server_id: string
@@ -2151,6 +2152,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          created_by?: string | null
           expires_at: string
           id?: string
           server_id: string
@@ -2159,6 +2161,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          created_by?: string | null
           expires_at?: string
           id?: string
           server_id?: string
@@ -2224,45 +2227,60 @@ export type Database = {
         Row: {
           agent_cert_pem: string | null
           agent_enrolled_at: string | null
+          agent_last_seen_at: string | null
           agent_version: string | null
+          backend: string
           created_at: string
           created_by: string | null
+          deleting_since: string | null
           id: string
+          lifecycle: string
+          lifecycle_error: string | null
           org_id: string
           plan: string
           state: string
           title: string
-          upcloud_uuid: string
+          upcloud_uuid: string | null
           updated_at: string
           zone: string
         }
         Insert: {
           agent_cert_pem?: string | null
           agent_enrolled_at?: string | null
+          agent_last_seen_at?: string | null
           agent_version?: string | null
+          backend?: string
           created_at?: string
           created_by?: string | null
+          deleting_since?: string | null
           id?: string
+          lifecycle?: string
+          lifecycle_error?: string | null
           org_id: string
           plan: string
           state?: string
           title: string
-          upcloud_uuid: string
+          upcloud_uuid?: string | null
           updated_at?: string
           zone: string
         }
         Update: {
           agent_cert_pem?: string | null
           agent_enrolled_at?: string | null
+          agent_last_seen_at?: string | null
           agent_version?: string | null
+          backend?: string
           created_at?: string
           created_by?: string | null
+          deleting_since?: string | null
           id?: string
+          lifecycle?: string
+          lifecycle_error?: string | null
           org_id?: string
           plan?: string
           state?: string
           title?: string
-          upcloud_uuid?: string
+          upcloud_uuid?: string | null
           updated_at?: string
           zone?: string
         }
