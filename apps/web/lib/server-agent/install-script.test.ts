@@ -48,3 +48,15 @@ test('run without a valid token, the script stops before touching anything', () 
     assert.match(r.stderr, /token/i)
   }
 })
+
+// Finding 4: a failed download or hash check must leave the running agent alone, and a cut-off
+// download of the script must run nothing.
+test('the script downloads and verifies before it stops or wipes anything, and runs only when complete', () => {
+  const s = installScript({ platformUrl: PLATFORM, release: AGENT_RELEASE })
+  const at = (needle: string) => s.indexOf(needle)
+  assert.ok(at('sha256sum -c') > 0)
+  assert.ok(at('sha256sum -c') < at('systemctl stop mcloud-agent'), 'verify before stopping the agent')
+  assert.ok(at('sha256sum -c') < at('rm -rf /var/lib/mcloud/agent/*'), 'verify before wiping its state')
+  assert.match(s, /^main\(\) \{$/m)
+  assert.ok(s.trimEnd().endsWith('main "$@"'), 'the last line runs everything')
+})

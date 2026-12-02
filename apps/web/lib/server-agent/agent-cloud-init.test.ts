@@ -97,8 +97,9 @@ test('the install is one && chain: verify before install, service last', () => {
   assert.ok(at('daemon-reload') < at('enable --now docker mcloud-agent'))
   assert.ok(steps[at('sha256sum -c')].includes(`echo "${SHA}  /tmp/mcloud-agent.download" | sha256sum -c -`))
   assert.ok(steps[at('install -m 0755')].includes('/usr/local/bin/mcloud-agent'))
-  // Nothing outside that one entry may touch the binary or the service.
-  assert.equal(ud.split('sha256sum').length - 1, 1)
+  // Nothing outside that one entry may touch the binary or the service. (The preflight script's
+  // file contents mention sha256sum too, so count in the commands cloud-init runs.)
+  assert.equal(ud.split('runcmd:\n')[1].split('sha256sum').length - 1, 1)
   assert.equal(ud.split('systemctl enable').length - 1, 1)
 })
 

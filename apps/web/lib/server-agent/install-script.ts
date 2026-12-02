@@ -29,41 +29,46 @@ export function installScript(opts: { platformUrl: string; release: Release }): 
   return `#!/bin/sh
 # Menengai Cloud panel agent: install or reinstall. Run as root with MCLOUD_ENROL_TOKEN set to the
 # token the panel showed (single use, valid 24 hours). Wipes the agent's old state, so the server
-# enrols again and the platform pins its new certificate.
+# enrols again and the platform pins its new certificate. The new binary is downloaded and checked
+# before the running agent is touched, and nothing runs until the whole script has arrived.
 set -eu
-token="\${MCLOUD_ENROL_TOKEN:-}"
-case "$token" in
-  ""|*[!A-Za-z0-9_-]*) echo "Set MCLOUD_ENROL_TOKEN to the token from the panel." >&2; exit 1 ;;
-esac
-if [ "\${#token}" -ne 43 ]; then echo "That enrolment token is not valid." >&2; exit 1; fi
-if [ "$(id -u)" -ne 0 ]; then echo "Run this as root." >&2; exit 1; fi
-if ! command -v docker >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; then
-  apt-get update
-  DEBIAN_FRONTEND=noninteractive apt-get install -y docker.io curl
-fi
-systemctl stop mcloud-agent 2>/dev/null || true
-mkdir -p /var/lib/mcloud/agent
-chmod 700 /var/lib/mcloud/agent
-rm -rf /var/lib/mcloud/agent/*
-umask 077
-printf '{"platformUrl":"%s","enrolToken":"%s"}' '${origin}' "$token" > /var/lib/mcloud/agent/config.json
-umask 022
-mkdir -p /usr/local/lib/mcloud
-cat > ${AGENT_PREFLIGHT_PATH} <<'PREFLIGHT'
+main() {
+  token="\${MCLOUD_ENROL_TOKEN:-}"
+  case "$token" in
+    ""|*[!A-Za-z0-9_-]*) echo "Set MCLOUD_ENROL_TOKEN to the token from the panel." >&2; exit 1 ;;
+  esac
+  if [ "\${#token}" -ne 43 ]; then echo "That enrolment token is not valid." >&2; exit 1; fi
+  if [ "$(id -u)" -ne 0 ]; then echo "Run this as root." >&2; exit 1; fi
+  if ! command -v docker >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; then
+    apt-get update
+    DEBIAN_FRONTEND=noninteractive apt-get install -y docker.io curl
+  fi
+  tmp="$(mktemp)"
+  curl -fsSL '${release.url}' -o "$tmp"
+  echo "${release.sha256}  $tmp" | sha256sum -c -
+
+  systemctl stop mcloud-agent 2>/dev/null || true
+  mkdir -p /var/lib/mcloud/agent
+  chmod 700 /var/lib/mcloud/agent
+  rm -rf /var/lib/mcloud/agent/*
+  umask 077
+  printf '{"platformUrl":"%s","enrolToken":"%s"}' '${origin}' "$token" > /var/lib/mcloud/agent/config.json
+  umask 022
+  mkdir -p /usr/local/lib/mcloud
+  cat > ${AGENT_PREFLIGHT_PATH} <<'PREFLIGHT'
 ${AGENT_PREFLIGHT_SCRIPT}PREFLIGHT
-chmod 0755 ${AGENT_PREFLIGHT_PATH}
-cat > /etc/systemd/system/mcloud-agent.service <<'UNIT'
+  chmod 0755 ${AGENT_PREFLIGHT_PATH}
+  cat > /etc/systemd/system/mcloud-agent.service <<'UNIT'
 ${AGENT_SERVICE_UNIT}UNIT
-tmp="$(mktemp)"
-curl -fsSL '${release.url}' -o "$tmp"
-echo "${release.sha256}  $tmp" | sha256sum -c -
-install -m 0755 "$tmp" /usr/local/bin/mcloud-agent
-rm -f "$tmp"
-systemctl daemon-reload
-systemctl enable docker mcloud-agent
-systemctl start docker
-systemctl restart mcloud-agent
-echo "The panel agent is installed. It connects to the panel within a minute."
+  install -m 0755 "$tmp" /usr/local/bin/mcloud-agent
+  rm -f "$tmp" /usr/local/bin/mcloud-agent.previous
+  systemctl daemon-reload
+  systemctl enable docker mcloud-agent
+  systemctl start docker
+  systemctl restart mcloud-agent
+  echo "The panel agent is installed. It connects to the panel within a minute."
+}
+main "$@"
 `
 }
 

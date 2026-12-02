@@ -185,3 +185,52 @@ func TestRouteAppliesAnUpdateAndThenAsksToRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Finding 1: a release that was rolled back must not be installed again from the same offer.
+func TestARejectedReleaseIsRefused(t *testing.T) {
+	p, srv := setup(t, nil)
+	os.WriteFile(filepath.Join(p.StateDir, "update-rejected"), []byte(sum(newBinary)+"\n"), 0o600)
+	err := Apply(context.Background(), Request{Version: "0.3.0", URL: srv.URL + "/a", SHA256: sum(newBinary)}, "0.2.0", p, srv.Client())
+	if httpStatus(t, err) != 409 {
+		t.Fatal(err)
+	}
+	unchanged(t, p)
+	if !Rejected(p, sum(newBinary)) || Rejected(p, sum([]byte("other"))) {
+		t.Fatal("Rejected")
+	}
+}
+
+// Finding 2: a second update while one is running is refused, never interleaved.
+func TestAConcurrentUpdateIsRefused(t *testing.T) {
+	p, srv := setup(t, nil)
+	if !applying.TryLock() {
+		t.Fatal("lock taken")
+	}
+	err := Apply(context.Background(), Request{Version: "0.3.0", URL: srv.URL + "/a", SHA256: sum(newBinary)}, "0.2.0", p, srv.Client())
+	applying.Unlock()
+	if httpStatus(t, err) != 409 {
+		t.Fatal(err)
+	}
+	unchanged(t, p)
+}
+
+// Finding 1: on rollback the preflight script records the rejected binary's hash.
+func TestPreflightRecordsTheRejectedHash(t *testing.T) {
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "mcloud-agent")
+	state := filepath.Join(dir, "state")
+	os.MkdirAll(state, 0o700)
+	os.WriteFile(bin, []byte("broken new"), 0o755)
+	os.WriteFile(bin+".previous", []byte("good old"), 0o755)
+	os.WriteFile(filepath.Join(state, "update-pending"), []byte("3\n"), 0o600)
+	script, _ := filepath.Abs(filepath.Join("..", "..", "agent-preflight.sh"))
+	cmd := exec.Command("sh", script)
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "MCLOUD_AGENT_BIN=" + bin, "MCLOUD_AGENT_DIR=" + state}
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	got, _ := os.ReadFile(filepath.Join(state, "update-rejected"))
+	if strings.TrimSpace(string(got)) != sum([]byte("broken new")) {
+		t.Fatalf("rejected %q", got)
+	}
+}

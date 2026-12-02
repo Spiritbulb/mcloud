@@ -13,6 +13,17 @@ export async function createEnrolment(serverId: string, tokenHash: string, expir
   if (error) throw new Error('Could not record the agent enrolment.')
 }
 
+/** Voids every unused token for this server (a new reinstall command replaces the old ones). */
+export async function expireUnusedEnrolments(serverId: string): Promise<void> {
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from('server_agent_enrolments')
+    .update({ expires_at: new Date().toISOString() })
+    .eq('server_id', serverId)
+    .is('used_at', null)
+  if (error) throw new Error('Could not replace the old enrolment tokens.')
+}
+
 /** Consumes the token and saves the certificate in one step. `null` when nothing matched. */
 export async function enrolServerAgent(tokenHash: string, certPem: string, version: string): Promise<string | null> {
   const supabase = await createClient()
