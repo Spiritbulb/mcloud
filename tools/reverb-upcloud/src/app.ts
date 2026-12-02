@@ -129,7 +129,7 @@ export function createApp(opts: AppOptions): http.RequestListener {
     const taken = new Set([...managed.map(i => i.name), ...[...pending.keys()].map(instanceName)])
     let uuid = randomUUID()
     while (taken.has(instanceName(uuid))) uuid = randomUUID()
-    const pend: Pending = { uuid, title: spec.title, hostname: spec.hostname, zone: ZONE_ID, plan: spec.plan.name }
+    const pend: Pending = { uuid, title: spec.title, hostname: spec.hostname, zone: ZONE_ID, plan: spec.plan.name, labels: spec.labels }
     pending.set(uuid, pend)
     busy.add(uuid)
 

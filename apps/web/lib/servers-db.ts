@@ -131,28 +131,6 @@ export async function listRowsForReconcile(backend: ServerBackend): Promise<Serv
   return data ?? []
 }
 
-export async function recordServer(input: {
-  orgId: string
-  upcloudUuid: string
-  title: string
-  zone: string
-  plan: string
-  state: string
-  createdBy: string
-}) {
-  const supabase = await createClient()
-  const { error } = await supabase.from('servers').insert({
-    org_id: input.orgId,
-    upcloud_uuid: input.upcloudUuid,
-    title: input.title,
-    zone: input.zone,
-    plan: input.plan,
-    state: input.state,
-    created_by: input.createdBy,
-  })
-  if (error) throw new Error(error.message)
-}
-
 export async function syncServerCache(servers: UpcloudServer[]) {
   if (servers.length === 0) return
   const supabase = await createClient()
