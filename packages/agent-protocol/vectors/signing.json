@@ -1,0 +1,255 @@
+{
+  "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAebVWLo/mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ=\n-----END PUBLIC KEY-----\n",
+  "cases": [
+    {
+      "name": "valid GET",
+      "expectedServerUuid": "00aa11bb-2222-4333-8444-555566667777",
+      "now": 1796202000000,
+      "headers": {
+        "x-mcloud-server": "00aa11bb-2222-4333-8444-555566667777",
+        "x-mcloud-timestamp": "1796202000",
+        "x-mcloud-nonce": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+        "x-mcloud-signature": "6FJcygdy9OCyriDoR61VMzruT4wvroUXpRgyosCHD6KlnY7j8BTCwKHS0hUjckVO7sevLJXHz8QouLdiTa76CA"
+      },
+      "method": "GET",
+      "path": "/v1/health",
+      "body": "",
+      "canonical": "mcloud-agent-v1\n00aa11bb-2222-4333-8444-555566667777\n1796202000\na1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6\nGET\n/v1/health\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "ok": true
+    },
+    {
+      "name": "valid POST with a body",
+      "expectedServerUuid": "00aa11bb-2222-4333-8444-555566667777",
+      "now": 1796202000000,
+      "headers": {
+        "x-mcloud-server": "00aa11bb-2222-4333-8444-555566667777",
+        "x-mcloud-timestamp": "1796202000",
+        "x-mcloud-nonce": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+        "x-mcloud-signature": "xCa60aIMy4ykkFSb7awz3emAkYgnhC2bAgNhYA2SJreja0T55cuiZO15YSdQMJZWywrAp37eXvZkAwuu__XiAw"
+      },
+      "method": "POST",
+      "path": "/v1/containers",
+      "body": "{\"image\":\"nginx:alpine\",\"ports\":[{\"host\":8080,\"container\":80}],\"env\":{}}",
+      "canonical": "mcloud-agent-v1\n00aa11bb-2222-4333-8444-555566667777\n1796202000\na1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6\nPOST\n/v1/containers\nc834ed129f939242402864818c5aae71842b748c3079d4d542f421078850da42",
+      "ok": true
+    },
+    {
+      "name": "path with a query string",
+      "expectedServerUuid": "00aa11bb-2222-4333-8444-555566667777",
+      "now": 1796202000000,
+      "headers": {
+        "x-mcloud-server": "00aa11bb-2222-4333-8444-555566667777",
+        "x-mcloud-timestamp": "1796202000",
+        "x-mcloud-nonce": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+        "x-mcloud-signature": "EycJEbd_OnGo70tgl-MoftPiHV2FycQChV0ULEyddskzxbphLIUTDqYl9eiInacnGVeke2xOowYgqpJwwIqhDg"
+      },
+      "method": "GET",
+      "path": "/v1/containers/web/logs?tail=200",
+      "body": "",
+      "canonical": "mcloud-agent-v1\n00aa11bb-2222-4333-8444-555566667777\n1796202000\na1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6\nGET\n/v1/containers/web/logs?tail=200\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "ok": true
+    },
+    {
+      "name": "method signed in lower case verifies",
+      "expectedServerUuid": "00aa11bb-2222-4333-8444-555566667777",
+      "now": 1796202000000,
+      "headers": {
+        "x-mcloud-server": "00aa11bb-2222-4333-8444-555566667777",
+        "x-mcloud-timestamp": "1796202000",
+        "x-mcloud-nonce": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+        "x-mcloud-signature": "6FJcygdy9OCyriDoR61VMzruT4wvroUXpRgyosCHD6KlnY7j8BTCwKHS0hUjckVO7sevLJXHz8QouLdiTa76CA"
+      },
+      "method": "GET",
+      "path": "/v1/health",
+      "body": "",
+      "canonical": "mcloud-agent-v1\n00aa11bb-2222-4333-8444-555566667777\n1796202000\na1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6\nGET\n/v1/health\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "ok": true
+    },
+    {
+      "name": "skew of exactly 60 s is accepted",
+      "expectedServerUuid": "00aa11bb-2222-4333-8444-555566667777",
+      "now": 1796202000000,
+      "headers": {
+        "x-mcloud-server": "00aa11bb-2222-4333-8444-555566667777",
+        "x-mcloud-timestamp": "1796201940",
+        "x-mcloud-nonce": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+        "x-mcloud-signature": "flGXm7b1uiRmvKEDkla0Si9vJozOGoPuepS2t__TpVdu1IbWe3w1Cai2VP_d-KftE9hFXBNRKamgcxHBhixWCA"
+      },
+      "method": "GET",
+      "path": "/v1/health",
+      "body": "",
+      "canonical": "mcloud-agent-v1\n00aa11bb-2222-4333-8444-555566667777\n1796201940\na1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6\nGET\n/v1/health\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "ok": true
+    },
+    {
+      "name": "signed for another server",
+      "expectedServerUuid": "00aa11bb-2222-4333-8444-555566667777",
+      "now": 1796202000000,
+      "headers": {
+        "x-mcloud-server": "99aa11bb-2222-4333-8444-555566667777",
+        "x-mcloud-timestamp": "1796202000",
+        "x-mcloud-nonce": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+        "x-mcloud-signature": "OGmaC3ykMgHW0b9YgPy_8ID-tbcFHMDrwacylaorn4nQCxqGfQKeUBIj9oNruA0KHfAjHKaAmvvCQ-HR_ebLCA"
+      },
+      "method": "GET",
+      "path": "/v1/health",
+      "body": "",
+      "canonical": "mcloud-agent-v1\n99aa11bb-2222-4333-8444-555566667777\n1796202000\na1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6\nGET\n/v1/health\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "ok": false,
+      "reason": "wrong_server"
+    },
+    {
+      "name": "timestamp 61 s in the past",
+      "expectedServerUuid": "00aa11bb-2222-4333-8444-555566667777",
+      "now": 1796202000000,
+      "headers": {
+        "x-mcloud-server": "00aa11bb-2222-4333-8444-555566667777",
+        "x-mcloud-timestamp": "1796201939",
+        "x-mcloud-nonce": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+        "x-mcloud-signature": "kUsTl-nItH_xgyF5AllMTwT3p7Pwt3N2DMHqjqMDVTwYGz9ywjcIizJQsXN16Vx-o5ythG2Vok6oTRHuD6GmAw"
+      },
+      "method": "GET",
+      "path": "/v1/health",
+      "body": "",
+      "canonical": "mcloud-agent-v1\n00aa11bb-2222-4333-8444-555566667777\n1796201939\na1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6\nGET\n/v1/health\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "ok": false,
+      "reason": "stale"
+    },
+    {
+      "name": "timestamp 61 s in the future",
+      "expectedServerUuid": "00aa11bb-2222-4333-8444-555566667777",
+      "now": 1796202000000,
+      "headers": {
+        "x-mcloud-server": "00aa11bb-2222-4333-8444-555566667777",
+        "x-mcloud-timestamp": "1796202061",
+        "x-mcloud-nonce": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+        "x-mcloud-signature": "PLhFiLxRBv6uXBeTjdcx2MxyZlbEScezYvwkbch_Tb9eaEAASB_y8jZ_HBHJjToMSJZA8bpf3lgmj7iuRWroCg"
+      },
+      "method": "GET",
+      "path": "/v1/health",
+      "body": "",
+      "canonical": "mcloud-agent-v1\n00aa11bb-2222-4333-8444-555566667777\n1796202061\na1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6\nGET\n/v1/health\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "ok": false,
+      "reason": "stale"
+    },
+    {
+      "name": "nonce of 15 characters",
+      "expectedServerUuid": "00aa11bb-2222-4333-8444-555566667777",
+      "now": 1796202000000,
+      "headers": {
+        "x-mcloud-server": "00aa11bb-2222-4333-8444-555566667777",
+        "x-mcloud-timestamp": "1796202000",
+        "x-mcloud-nonce": "aaaaaaaaaaaaaaa",
+        "x-mcloud-signature": "YGJSu_iLPnUd7GCxRFfkNFyXPZ7URkow1o_f02v_np9-LeMSDc8L8194G42o4YEongYsvUNS-b8LY0K9_StCDw"
+      },
+      "method": "GET",
+      "path": "/v1/health",
+      "body": "",
+      "canonical": "mcloud-agent-v1\n00aa11bb-2222-4333-8444-555566667777\n1796202000\naaaaaaaaaaaaaaa\nGET\n/v1/health\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "ok": false,
+      "reason": "bad_headers"
+    },
+    {
+      "name": "nonce of 65 characters",
+      "expectedServerUuid": "00aa11bb-2222-4333-8444-555566667777",
+      "now": 1796202000000,
+      "headers": {
+        "x-mcloud-server": "00aa11bb-2222-4333-8444-555566667777",
+        "x-mcloud-timestamp": "1796202000",
+        "x-mcloud-nonce": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "x-mcloud-signature": "SIdalo3mjPjZakrvTQR2b-pNrBY08C18GfpWOrfWc3gr6b8xEKGnGWl5eRXlnMlIEVEJhUxzLaAh1-yIpVSjAQ"
+      },
+      "method": "GET",
+      "path": "/v1/health",
+      "body": "",
+      "canonical": "mcloud-agent-v1\n00aa11bb-2222-4333-8444-555566667777\n1796202000\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nGET\n/v1/health\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "ok": false,
+      "reason": "bad_headers"
+    },
+    {
+      "name": "nonce with a non-alphanumeric character",
+      "expectedServerUuid": "00aa11bb-2222-4333-8444-555566667777",
+      "now": 1796202000000,
+      "headers": {
+        "x-mcloud-server": "00aa11bb-2222-4333-8444-555566667777",
+        "x-mcloud-timestamp": "1796202000",
+        "x-mcloud-nonce": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-",
+        "x-mcloud-signature": "W-OVLIbtdjkaVuC5JSmH7_SF3oiIrCAYNGa9SNzd_lFQPIrcbOwDeX6CmkFh0Sj1ET0KEVTleKLoD_he7paTAw"
+      },
+      "method": "GET",
+      "path": "/v1/health",
+      "body": "",
+      "canonical": "mcloud-agent-v1\n00aa11bb-2222-4333-8444-555566667777\n1796202000\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-\nGET\n/v1/health\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "ok": false,
+      "reason": "bad_headers"
+    },
+    {
+      "name": "body changed after signing",
+      "expectedServerUuid": "00aa11bb-2222-4333-8444-555566667777",
+      "now": 1796202000000,
+      "headers": {
+        "x-mcloud-server": "00aa11bb-2222-4333-8444-555566667777",
+        "x-mcloud-timestamp": "1796202000",
+        "x-mcloud-nonce": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+        "x-mcloud-signature": "Qmexv2Zh1oOxERLaD6X0eISnkkOciWcU_eOBEhYZWad1hhu4MzERwi776Cxj8f1RP5zPyNNHNsWlrRuVnxUfAQ"
+      },
+      "method": "POST",
+      "path": "/v1/containers",
+      "body": "{\"image\":\"nginx:alpine\",\"ports\":[{\"host\":8080,\"container\":80}],\"env\":{}}",
+      "canonical": "mcloud-agent-v1\n00aa11bb-2222-4333-8444-555566667777\n1796202000\na1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6\nPOST\n/v1/containers\nc834ed129f939242402864818c5aae71842b748c3079d4d542f421078850da42",
+      "ok": false,
+      "reason": "bad_signature"
+    },
+    {
+      "name": "path changed after signing",
+      "expectedServerUuid": "00aa11bb-2222-4333-8444-555566667777",
+      "now": 1796202000000,
+      "headers": {
+        "x-mcloud-server": "00aa11bb-2222-4333-8444-555566667777",
+        "x-mcloud-timestamp": "1796202000",
+        "x-mcloud-nonce": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+        "x-mcloud-signature": "eAhZHxtNRDZJnhT9E2PKOi_lPmlG7VR---bUtU-QqKnfiiOpGo6MmUEfjdTZxTa3F23w0aYeOL4ulzZhOtH_Bg"
+      },
+      "method": "GET",
+      "path": "/v1/containers/web/logs?tail=200",
+      "body": "",
+      "canonical": "mcloud-agent-v1\n00aa11bb-2222-4333-8444-555566667777\n1796202000\na1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6\nGET\n/v1/containers/web/logs?tail=200\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "ok": false,
+      "reason": "bad_signature"
+    },
+    {
+      "name": "signed with another key",
+      "expectedServerUuid": "00aa11bb-2222-4333-8444-555566667777",
+      "now": 1796202000000,
+      "headers": {
+        "x-mcloud-server": "00aa11bb-2222-4333-8444-555566667777",
+        "x-mcloud-timestamp": "1796202000",
+        "x-mcloud-nonce": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+        "x-mcloud-signature": "5-6XNgwZ-OLAqALpoDmB8qMJbxzXI_WPrc0QfQC1VtA5h_SvLn5YuWKNmdYtEQvtLsTe6OOVk1p4ZMbPjefDAQ"
+      },
+      "method": "GET",
+      "path": "/v1/health",
+      "body": "",
+      "canonical": "mcloud-agent-v1\n00aa11bb-2222-4333-8444-555566667777\n1796202000\na1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6\nGET\n/v1/health\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "ok": false,
+      "reason": "bad_signature"
+    },
+    {
+      "name": "timestamp that is not a number",
+      "expectedServerUuid": "00aa11bb-2222-4333-8444-555566667777",
+      "now": 1796202000000,
+      "headers": {
+        "x-mcloud-server": "00aa11bb-2222-4333-8444-555566667777",
+        "x-mcloud-timestamp": "17e8",
+        "x-mcloud-nonce": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+        "x-mcloud-signature": "6FJcygdy9OCyriDoR61VMzruT4wvroUXpRgyosCHD6KlnY7j8BTCwKHS0hUjckVO7sevLJXHz8QouLdiTa76CA"
+      },
+      "method": "GET",
+      "path": "/v1/health",
+      "body": "",
+      "canonical": null,
+      "ok": false,
+      "reason": "bad_headers"
+    }
+  ]
+}
