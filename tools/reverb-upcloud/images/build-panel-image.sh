@@ -18,7 +18,8 @@ SHA="$(sed -n "s/^  sha256: '\([0-9a-f]\{64\}\)',$/\1/p" "$CLOUD_INIT")"
 [ -n "$URL" ] && [ -n "$SHA" ] || { echo "could not read AGENT_RELEASE from $CLOUD_INIT" >&2; exit 1; }
 
 scp -q "$ROOT/tools/server-agent/mcloud-agent.service" "$ROOT/tools/server-agent/agent-preflight.sh" "$HOST:/tmp/"
-ssh "$HOST" URL="$URL" SHA="$SHA" bash -s <<'REMOTE'
+# The remote part is copied as a file, not fed on stdin: lxc reads stdin (lxc launch takes YAML there).
+ssh "$HOST" 'cat > /tmp/mcloud-build-panel-image.sh' <<'REMOTE'
 set -euo pipefail
 VM=mcloud-panel-image-build
 ALIAS=mcloud-ubuntu-24.04-panel
@@ -53,3 +54,4 @@ lxc delete "$VM"
 rm -f /tmp/mcloud-agent.service /tmp/agent-preflight.sh
 lxc image info "$ALIAS" | sed -n '1,6p'
 REMOTE
+ssh "$HOST" "URL='$URL' SHA='$SHA' bash /tmp/mcloud-build-panel-image.sh < /dev/null; rc=\$?; rm -f /tmp/mcloud-build-panel-image.sh; exit \$rc"
