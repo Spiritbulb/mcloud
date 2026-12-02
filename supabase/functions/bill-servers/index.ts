@@ -61,9 +61,12 @@ Deno.serve(async (req: Request) => {
 
   const { data: billable, error } = await supabase
     .from("server_billing")
-    .select("server_id, org_id, hourly_rate_cents, last_billed_at, suspended_at, servers!inner(id, upcloud_uuid, state)")
+    .select("server_id, org_id, hourly_rate_cents, last_billed_at, suspended_at, servers!inner(id, upcloud_uuid, state, lifecycle)")
     .is("suspended_at", null)
-    .eq("servers.state", "started");
+    .eq("servers.state", "started")
+    // Billing stops when the person presses Delete (lifecycle 'deleting'), not when UpCloud
+    // confirms it. A server that vanished (lifecycle 'gone') is not billed either.
+    .eq("servers.lifecycle", "active");
 
   if (error) {
     return new Response(JSON.stringify({ error: error.message }), {
