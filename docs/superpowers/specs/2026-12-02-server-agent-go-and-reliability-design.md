@@ -1,6 +1,6 @@
 # Server agent in Go, faster installs, reliable server lifecycle (design)
 
-Date: 2026-12-02. Status: draft for approval. Branch: `staging` (nothing here goes to main until the
+Date: 2026-12-02. Status: approved and built on `staging` (plan: `docs/superpowers/plans/2026-12-02-server-agent-go-and-reliability.md`). Branch: `staging` (nothing here goes to main until the
 agent release joins semantic-release, see "Release").
 
 ## Intent

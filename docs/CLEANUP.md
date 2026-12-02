@@ -233,7 +233,7 @@ lookup cache, web's org layout no longer loads picker data. Remaining, by expect
 1. §1.7: `POST /api/mobile/upload`, the org-layout membership check, the dead Pesapal/IntaSend checkout paths.
 2. [Needs a live check](#needs-a-live-check), payments first; then §1.5's rate limit and §1.6's secrets.
 3. Consolidate payments and `lib/merchant` (§2.5–2.6) once the providers' URLs can move.
-4. Server agent release on semantic-release, before `staging` merges to main ([Server panel](#server-panel-2026-11-28)).
+4. Server agent release on semantic-release, before `staging` merges to main ([Server panel](#server-panel-2026-11-28-updated-2026-12-02)).
 5. Auth0 identity mapping (§4), after counting unlinked users.
 6. Duplication and layering (§2.7, §2.9, §2.11); turbo env split (§3.3); CI build (§3.5).
 7. Naming and docs (§5); flip 307 → 308 (§3.7).
@@ -280,38 +280,39 @@ layout membership check is in §1.7.
 
 ---
 
-## Server panel (2026-11-28)
+## Server panel (2026-11-28, updated 2026-12-02)
 
 The panel for apps, domains and the firewall on a running server is built against a contract
-([server-agent.md](server-agent.md)). Slice 1 (enrolment, install through cloud-init, health, stats and containers)
-is built and runs in staging; production needs the same three env vars and its own signing key. Left, in the order
-it blocks real use:
+([server-agent.md](server-agent.md)). The agent is now Go (about 8 MB, 13.5 MB RSS on a VM), servers made from the
+prepared image enrol 41 seconds after create, and create, delete, heartbeat, reinstall and self-update are built
+(design: `docs/superpowers/specs/2026-12-02-server-agent-go-and-reliability-design.md`; run:
+`docs/test-runs/2026-12-02-go-agent-prepared-image`). All of it is on `staging`. Left, in the order it blocks real use:
 
 - **Agent release joins semantic-release (do before staging merges to main).** Today the agent is released by
-  bumping `tools/server-agent/package.json` and pushing a `server-agent-v*` tag by hand
-  (`.github/workflows/server-agent-release.yml`), which breaks main's "no hand-made versions or tags" rule. Also, once
-  on main, agent commits would bump the platform's `v*` version and appear in its release notes. To change:
+  pushing a `server-agent-v*` tag by hand (`.github/workflows/server-agent-release.yml`; the version comes from the
+  tag), which breaks main's "no hand-made versions or tags" rule. Also, once on main, agent commits would bump the
+  platform's `v*` version and appear in its release notes. To change:
   - A second semantic-release config with `tagFormat: "server-agent-v${version}"` that counts only commits touching
     `tools/server-agent` and `packages/agent-protocol`, and the platform's config ignoring those same commits.
     semantic-release has no path filter of its own, so this needs a monorepo plugin or a custom commit filter.
   - Build and publish in the same workflow run as the release (the way Reach's `release.yml` calls `ship.yml`):
-    a tag pushed with `GITHUB_TOKEN` does not trigger another workflow's `on: push: tags`, so the current
-    tag-triggered workflow would never run. Take the version from the release, not a hand-edited `package.json`.
+    a tag pushed with `GITHUB_TOKEN` does not trigger another workflow's `on: push: tags`.
   - Keep the hash pinned in the platform (`AGENT_RELEASE` in `apps/web/lib/server-agent/agent-cloud-init.ts`); the
     pin is what refuses a tampered release asset. Automate the bump instead: the release opens a PR that sets
     `version`, `url` and `sha256`.
-- **Install takes about 6 minutes** (create to enrolled on reverb); the agent's own start and enrolment take 3
-  seconds, the rest is cloud-init. Ship the release binary gzipped (127 MB raw; the install script checks the
-  archive's hash before unpacking), and build servers from an image with Docker preinstalled (a custom template on
-  UpCloud and in the reverb stand-in).
-- **No way to delete a server from the panel**, and the API's DELETE on a running server is a bare 502 (UpCloud
-  refuses with 409 until it is stopped). Stop first or map the 409 to a clear message, and add the button.
+- **Deploy `bill-servers` with the lifecycle filter.** The repo copy (`supabase/functions/bill-servers`) stops
+  charging once delete starts; the deployed version 7 does not have that yet. Deploying changes production billing.
+- **Reconciler secrets.** `SERVERS_CRON_SECRET` on staging and `SERVERS_CRON_SECRET_STAGING` in GitHub; until both
+  exist the 5-minute job skips. Production gets its own job and secret when this reaches main.
+- **UpCloud prepared template** is written up (`tools/server-agent/images/upcloud-build-template.md`) but not built;
+  first check whether private templates work across zones. Until then production servers take the slow stock install.
+- **Not yet run through the staging UI:** the Delete button, Reinstall agent, an update 0.3.0 → later and a forced
+  rollback. The flows are unit tested and the delete flow was run against reverb.
 - **Apps catalogue, domains and firewall are not built** in the agent, so that part of the contract is a draft.
-- **Servers behind NAT** (a home server) can't take inbound connections. Open question: a tunnel, or an agent that
-  dials out.
-- **Agent gaps from slice 1:** container `cpuPercent` always reads 0 (one-shot stats sample; use a streamed sample or
-  two reads); `restartCount` is always 0 (needs an inspect per container); no self-update, so a new version only
-  reaches servers created after `AGENT_RELEASE` is bumped; an expired enrolment token has no re-issue button.
+- **Servers behind NAT** (a home server) can't take inbound connections. The heartbeat already dials out; commands
+  still need a tunnel or a dial-out channel.
+- **Agents from 0.2.0 or earlier** have no rollback script and so cannot update themselves; Reinstall agent moves them
+  to the current release.
 
 ---
 
