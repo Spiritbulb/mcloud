@@ -33,7 +33,7 @@ export async function getPanelAvailability(uuid: string): Promise<PanelAvailabil
 let cachedKey: KeyObject | null = null
 
 /** `SERVER_AGENT_SIGNING_KEY`: an Ed25519 private key, PKCS#8 DER, base64. See docs/server-agent.md. */
-function loadSigningKey(): KeyObject {
+export function loadSigningKey(): KeyObject {
   if (cachedKey) return cachedKey
   const raw = process.env.SERVER_AGENT_SIGNING_KEY
   if (!raw) throw new AgentError('not_configured', 'The server panel is not set up on this platform yet.')

@@ -17,7 +17,7 @@ test('the canonical string is four lines: protocol, uuid, timestamp, body hash',
 })
 
 test('the fixed vector verifies and yields the server uuid', () => {
-  assert.deepEqual(verifyHeartbeat(V.publicKeyPem, { timestamp: String(V.timestamp), signature: V.signature }, V.body, NOW), { ok: true, serverUuid: V.serverUuid, version: '0.2.0' })
+  assert.deepEqual(verifyHeartbeat(V.publicKeyPem, { timestamp: String(V.timestamp), signature: V.signature }, V.body, NOW), { ok: true, serverUuid: V.serverUuid, version: '0.2.0', features: [] })
 })
 
 test('tampered body, stale or future timestamp, bad headers and another key all fail', () => {

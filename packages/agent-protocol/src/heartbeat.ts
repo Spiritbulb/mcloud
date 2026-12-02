@@ -13,6 +13,7 @@ export type HeartbeatBody = {
   version: string
   uptimeSeconds?: number
   docker?: { running: boolean }
+  features?: string[]
 }
 
 export function heartbeatCanonical(serverUuid: string, timestamp: number, body: string): string {
@@ -38,6 +39,9 @@ export function parseHeartbeatBody(text: string): HeartbeatBody | null {
     version: b.version,
     ...(typeof b.uptimeSeconds === 'number' ? { uptimeSeconds: b.uptimeSeconds } : {}),
     ...(b.docker && typeof (b.docker as { running?: unknown }).running === 'boolean' ? { docker: { running: (b.docker as { running: boolean }).running } } : {}),
+    ...(Array.isArray(b.features) && b.features.length <= 20 && b.features.every((f) => typeof f === 'string' && f.length <= 32)
+      ? { features: b.features as string[] }
+      : {}),
   }
 }
 
@@ -51,7 +55,7 @@ export function verifyHeartbeat(
   headers: { timestamp?: string | null; signature?: string | null },
   body: string,
   now: number = Date.now(),
-): { ok: true; serverUuid: string; version: string } | { ok: false } {
+): { ok: true; serverUuid: string; version: string; features: string[] } | { ok: false } {
   const ts = headers.timestamp ?? ''
   const sig = headers.signature ?? ''
   if (!/^\d{1,12}$/.test(ts) || !sig) return { ok: false }
@@ -61,7 +65,7 @@ export function verifyHeartbeat(
   try {
     const key = createPublicKey(keyOrCertPem)
     const good = verify('sha256', Buffer.from(heartbeatCanonical(parsed.serverUuid, Number(ts), body)), key, Buffer.from(sig, 'base64url'))
-    return good ? { ok: true, serverUuid: parsed.serverUuid, version: parsed.version } : { ok: false }
+    return good ? { ok: true, serverUuid: parsed.serverUuid, version: parsed.version, features: parsed.features ?? [] } : { ok: false }
   } catch {
     return { ok: false }
   }

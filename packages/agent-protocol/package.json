@@ -7,7 +7,8 @@
     "./signing": "./src/signing.ts",
     "./validation": "./src/validation.ts",
     "./features": "./src/features.ts",
-    "./heartbeat": "./src/heartbeat.ts"
+    "./heartbeat": "./src/heartbeat.ts",
+    "./update-offer": "./src/update-offer.ts"
   },
   "devDependencies": {
     "@mcloud/config": "^0.0.0"

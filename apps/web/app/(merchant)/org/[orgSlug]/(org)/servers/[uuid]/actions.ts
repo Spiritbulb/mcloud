@@ -11,7 +11,8 @@ import { hasFeature } from '@mcloud/agent-protocol/features'
 import { getAgentApi, getPanelAvailability } from '@/lib/server-agent'
 import { getServerRow, syncServerCache } from '@/lib/servers-db'
 import { deleteServerNow } from '@/lib/server-lifecycle-deps'
-import { agentInstallConfig } from '@/lib/server-agent/agent-cloud-init'
+import { AGENT_RELEASE, agentInstallConfig } from '@/lib/server-agent/agent-cloud-init'
+import { updateToOffer } from '@/lib/server-agent/update-logic'
 import { createEnrolment } from '@/lib/server-agent/enrolment-db'
 import { hashEnrolToken, newEnrolToken } from '@/lib/server-agent/enrolment-logic'
 import { reinstallCommand } from '@/lib/server-agent/install-script'
@@ -141,6 +142,16 @@ export async function reinstallAgentAction(orgSlug: string, uuid: string): Promi
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000)
     await createEnrolment(row.id, hashEnrolToken(token), expiresAt, session?.user.id ?? null)
     return { command: reinstallCommand(install.platformUrl, token), expiresAt: expiresAt.toISOString() }
+  })
+}
+
+/** Installs the pinned agent release on this server (signed POST /v1/update); the agent restarts. */
+export async function updateAgentAction(orgSlug: string, uuid: string): Promise<ActionResult<{ version: string }>> {
+  return runPanelAction(orgSlug, uuid, 'manage', 'update', async (api) => {
+    const release = updateToOffer(await api.health(), AGENT_RELEASE)
+    if (!release) throw new ShownError('This agent is already up to date.')
+    await api.update(release)
+    return { version: release.version }
   })
 }
 

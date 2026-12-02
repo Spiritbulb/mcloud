@@ -240,5 +240,8 @@ export function createMockAgentApi(serverUuid: string, ip = '203.0.113.24'): Age
       if (rule.locked) throw new AgentError('invalid', 'The server needs this rule, so it cannot be removed.', 400)
       st.rules = st.rules.filter((r) => r !== rule)
     },
+    async update() {
+      // The mock agent has nothing to replace; it reports no `update` feature, so this is never offered.
+    },
   }
 }

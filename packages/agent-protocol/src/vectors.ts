@@ -8,6 +8,7 @@ import { canonicalRequest, signAgentRequest, verifyAgentRequest, type AgentAuthH
 import { isValidEnvName, validateContainerName, validateHostPort, validateImageRef, validateRunInput } from './validation'
 import type { RunContainerInput } from './types'
 import { HEARTBEAT_VECTOR } from './heartbeat'
+import { signUpdateOffer, updateOfferCanonical, VERSION_CASES } from './update-offer'
 
 const PKCS8_ED25519_PREFIX = '302e020100300506032b657004220420'
 
@@ -124,6 +125,17 @@ const RUN_INPUTS: RunContainerInput[] = [
   run({ ports: Array.from({ length: 20 }, (_, i) => ({ host: 9000 + i, container: 80 })) }),
 ]
 
+function updateVectors() {
+  const release = { version: '0.3.0', url: 'https://github.com/Spiritbulb/mcloud/releases/download/server-agent-v0.3.0/mcloud-agent-linux-x64', sha256: 'c'.repeat(64) }
+  return {
+    publicKeyPem: createPublicKey(KEY).export({ type: 'spki', format: 'pem' }).toString(),
+    serverUuid: UUID,
+    canonical: updateOfferCanonical(UUID, release),
+    offer: signUpdateOffer(KEY, UUID, release),
+    versionCases: VERSION_CASES,
+  }
+}
+
 export function buildVectors() {
   return {
     signing: {
@@ -131,6 +143,7 @@ export function buildVectors() {
       cases: signingCases(),
     },
     heartbeat: HEARTBEAT_VECTOR,
+    update: updateVectors(),
     validation: {
       imageRef: IMAGE_INPUTS.map((input) => ({ input, error: validateImageRef(input) })),
       containerName: NAME_INPUTS.map((input) => ({ input, error: validateContainerName(input) })),

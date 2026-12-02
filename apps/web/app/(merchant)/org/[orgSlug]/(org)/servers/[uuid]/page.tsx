@@ -12,6 +12,9 @@ import { Stat, StatStrip } from '@mcloud/ui/kit/stat-strip'
 import { Table, Td, Th, Tr } from '@mcloud/ui/kit/table'
 import { CopyableText } from '@/components/copy'
 import ReinstallAgent from './reinstall-agent'
+import UpdateAgent from './update-agent'
+import { AGENT_RELEASE } from '@/lib/server-agent/agent-cloud-init'
+import { canUpdateFromPanel } from '@/lib/server-agent/update-logic'
 import { loadServerPanel } from '@/lib/server-panel-page'
 import { attentionItems, containerStateLabel, containerTone, formatBytes, formatPorts, percentOf } from '@/lib/server-agent/agent-logic'
 import { hasFeature } from '@mcloud/agent-protocol/features'
@@ -180,7 +183,12 @@ export default async function ServerOverviewPage({ params }: { params: Promise<{
                             <Fact label="Hostname"><span className="font-mono text-[13px]">{server.hostname}</span></Fact>
                             <Fact label="Plan"><span className="font-mono text-[13px]">{server.plan}</span></Fact>
                             <Fact label="Location">{server.zone}</Fact>
-                            {h && <Fact label="Agent">{h.version}</Fact>}
+                            {h && (
+                                <Fact label="Agent">
+                                    {h.version}
+                                    {canUpdateFromPanel(h, AGENT_RELEASE, ctx.canManage) && <UpdateAgent orgSlug={orgSlug} uuid={uuid} to={AGENT_RELEASE.version} />}
+                                </Fact>
+                            )}
                         </dl>
                     </Panel>
                     {billing && (
