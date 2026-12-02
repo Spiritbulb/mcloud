@@ -1,0 +1,18 @@
+name: servers-reconcile
+# Finishes server deletes, attaches VMs whose create was interrupted and marks vanished servers
+# gone (apps/web/app/api/cron/servers/reconcile). Staging only until this work reaches main; each
+# deployment reconciles only its own backend, so production gets its own job then.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch: {}
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reconcile staging servers
+        env:
+          SECRET: ${{ secrets.SERVERS_CRON_SECRET_STAGING }}
+        run: |
+          if [ -z "$SECRET" ]; then echo "SERVERS_CRON_SECRET_STAGING is not set; skipping"; exit 0; fi
+          curl -fsS -X POST -H "Authorization: Bearer $SECRET" https://staging.mcloud.co.ke/api/cron/servers/reconcile
