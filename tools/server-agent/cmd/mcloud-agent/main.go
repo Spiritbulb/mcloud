@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/protocol"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/state"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/stats"
+	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/update"
 )
 
 // version is set at build time: -ldflags "-X main.version=1.2.3".
@@ -77,6 +79,27 @@ func run(ctx context.Context) error {
 			return err
 		}
 		deps.SetAuth(a)
+	}
+
+	// Self-update, only where the rollback script is installed (docs/server-agent.md, "Self-update").
+	exe, err := os.Executable()
+	if err == nil {
+		exe, err = filepath.EvalSymlinks(exe)
+	}
+	if err == nil && update.Available() {
+		paths := update.PathsIn(exe, dir)
+		deps.Features = append(deps.Features, "update")
+		deps.Extra = update.Route(version, paths, nil, func() {
+			logf("[mcloud-agent] updated; restarting")
+			time.AfterFunc(time.Second, func() { os.Exit(0) })
+		})
+		go func() {
+			select {
+			case <-time.After(30 * time.Second):
+				update.ConfirmHealthy(paths)
+			case <-ctx.Done():
+			}
+		}()
 	}
 
 	dockerClient := deps.Docker

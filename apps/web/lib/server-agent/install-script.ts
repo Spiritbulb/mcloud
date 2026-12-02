@@ -2,7 +2,7 @@
 // The script behind "Reinstall agent" (GET /api/agent/install): installs or reinstalls the panel agent
 // on a Debian or Ubuntu server, wiping its old state so it enrols again with a fresh token. It holds
 // no secret: the person passes the token in MCLOUD_ENROL_TOKEN. Pure.
-import { AGENT_SERVICE_UNIT, assertSafeRelease, type AGENT_RELEASE } from './agent-cloud-init'
+import { AGENT_PREFLIGHT_PATH, AGENT_PREFLIGHT_SCRIPT, AGENT_SERVICE_UNIT, assertSafeRelease, type AGENT_RELEASE } from './agent-cloud-init'
 
 type Release = typeof AGENT_RELEASE
 
@@ -48,6 +48,10 @@ rm -rf /var/lib/mcloud/agent/*
 umask 077
 printf '{"platformUrl":"%s","enrolToken":"%s"}' '${origin}' "$token" > /var/lib/mcloud/agent/config.json
 umask 022
+mkdir -p /usr/local/lib/mcloud
+cat > ${AGENT_PREFLIGHT_PATH} <<'PREFLIGHT'
+${AGENT_PREFLIGHT_SCRIPT}PREFLIGHT
+chmod 0755 ${AGENT_PREFLIGHT_PATH}
 cat > /etc/systemd/system/mcloud-agent.service <<'UNIT'
 ${AGENT_SERVICE_UNIT}UNIT
 tmp="$(mktemp)"

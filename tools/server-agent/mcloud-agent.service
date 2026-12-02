@@ -4,6 +4,7 @@ After=network-online.target docker.service
 Wants=network-online.target
 
 [Service]
+ExecStartPre=-/usr/local/lib/mcloud/agent-preflight.sh
 ExecStart=/usr/local/bin/mcloud-agent
 Restart=always
 RestartSec=5

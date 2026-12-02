@@ -56,6 +56,7 @@ After=network-online.target docker.service
 Wants=network-online.target
 
 [Service]
+ExecStartPre=-/usr/local/lib/mcloud/agent-preflight.sh
 ExecStart=/usr/local/bin/mcloud-agent
 Restart=always
 RestartSec=5
@@ -66,6 +67,31 @@ StateDirectoryMode=0700
 [Install]
 WantedBy=multi-user.target
 `
+
+// Must stay byte-identical to tools/server-agent/agent-preflight.sh (a test enforces it). Runs before
+// every start and puts the previous binary back when an update never starts (docs/server-agent.md).
+export const AGENT_PREFLIGHT_SCRIPT = `#!/bin/sh
+# Runs before every start of mcloud-agent (ExecStartPre in mcloud-agent.service). After an update the
+# agent writes update-pending; each start that never reached "healthy" adds one, and on the fourth
+# start the previous binary is put back. A healthy agent removes the marker after 30 seconds.
+BIN="\${MCLOUD_AGENT_BIN:-/usr/local/bin/mcloud-agent}"
+MARK="\${MCLOUD_AGENT_DIR:-/var/lib/mcloud/agent}/update-pending"
+[ -f "$MARK" ] || exit 0
+n="$(cat "$MARK" 2>/dev/null)"
+case "$n" in ''|*[!0-9]*) n=0 ;; esac
+if [ "$n" -ge 3 ]; then
+  if [ -f "$BIN.previous" ]; then
+    mv -f "$BIN.previous" "$BIN"
+    echo "mcloud-agent: the update did not start 3 times; restored the previous version" >&2
+  fi
+  rm -f "$MARK"
+  exit 0
+fi
+echo $((n + 1)) > "$MARK"
+exit 0
+`
+
+export const AGENT_PREFLIGHT_PATH = '/usr/local/lib/mcloud/agent-preflight.sh'
 
 const q = (s: string) => JSON.stringify(s)
 
@@ -97,6 +123,9 @@ export function agentUserData(opts: { platformUrl: string; token: string; releas
     '  - path: "/etc/systemd/system/mcloud-agent.service"',
     "    permissions: '0644'",
     `    content: ${q(AGENT_SERVICE_UNIT)}`,
+    `  - path: ${q(AGENT_PREFLIGHT_PATH)}`,
+    "    permissions: '0755'",
+    `    content: ${q(AGENT_PREFLIGHT_SCRIPT)}`,
     'runcmd:',
     `  - ${JSON.stringify(['sh', '-c', install])}`,
     '',
