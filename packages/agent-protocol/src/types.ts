@@ -2,7 +2,7 @@
 // Shapes of the server agent's HTTP API (v1). The contract is written up in docs/server-agent.md;
 // change both together. Plain types only, so client components can import them.
 
-export type AgentFeature = 'stats' | 'containers' | 'apps' | 'domains' | 'firewall'
+export type AgentFeature = 'stats' | 'containers' | 'apps' | 'domains' | 'firewall' | 'update'
 
 export type AgentHealth = {
   version: string
@@ -121,6 +121,8 @@ export interface AgentApi {
   getFirewall(): Promise<AgentFirewall>
   addFirewallRule(rule: NewFirewallRule): Promise<FirewallRule>
   removeFirewallRule(id: string): Promise<void>
+  /** Asks the agent to install this release; it answers once the binary is in place, then restarts. */
+  update(release: { version: string; url: string; sha256: string }): Promise<void>
 }
 
 /** A failure talking to the agent, with a message that is safe to show the person. */

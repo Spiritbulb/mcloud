@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -34,7 +35,7 @@ const port = ":7443"
 
 func logf(format string, a ...any) { log.Printf(format, a...) }
 
-func authFor(s *state.State) (*api.Authenticator, error) {
+func platformKeys(s *state.State) []ed25519.PublicKey {
 	keys := make([]ed25519.PublicKey, 0, len(s.PlatformPublicKeys))
 	for _, p := range s.PlatformPublicKeys {
 		k, err := protocol.ParsePublicKeyPEM(p)
@@ -43,6 +44,11 @@ func authFor(s *state.State) (*api.Authenticator, error) {
 		}
 		keys = append(keys, k)
 	}
+	return keys
+}
+
+func authFor(s *state.State) (*api.Authenticator, error) {
+	keys := platformKeys(s)
 	if len(keys) == 0 {
 		return nil, &state.ConfigError{Msg: "state.json holds no usable platform key"}
 	}
@@ -82,17 +88,21 @@ func run(ctx context.Context) error {
 	}
 
 	// Self-update, only where the rollback script is installed (docs/server-agent.md, "Self-update").
+	var updatePaths *update.Paths
+	var updating atomic.Bool
+	restartSoon := func() {
+		logf("[mcloud-agent] updated; restarting")
+		time.AfterFunc(time.Second, func() { os.Exit(0) })
+	}
 	exe, err := os.Executable()
 	if err == nil {
 		exe, err = filepath.EvalSymlinks(exe)
 	}
 	if err == nil && update.Available() {
 		paths := update.PathsIn(exe, dir)
+		updatePaths = &paths
 		deps.Features = append(deps.Features, "update")
-		deps.Extra = update.Route(version, paths, nil, func() {
-			logf("[mcloud-agent] updated; restarting")
-			time.AfterFunc(time.Second, func() { os.Exit(0) })
-		})
+		deps.Extra = update.Route(version, paths, nil, restartSoon)
 		go func() {
 			select {
 			case <-time.After(30 * time.Second):
@@ -103,7 +113,30 @@ func run(ctx context.Context) error {
 	}
 
 	dockerClient := deps.Docker
-	startHeartbeat := func(serverUUID string) {
+	// An update offered in the heartbeat answer, signed by the platform, is applied once.
+	applyOffer := func(keys []ed25519.PublicKey, serverUUID string, body []byte) {
+		o := update.OfferFromHeartbeat(body)
+		if o == nil || updatePaths == nil || !update.Newer(o.Version, version) {
+			return
+		}
+		if !update.VerifyOffer(keys, serverUUID, *o) {
+			logf("[mcloud-agent] ignored an update offer with a bad signature")
+			return
+		}
+		if !updating.CompareAndSwap(false, true) {
+			return
+		}
+		go func() {
+			defer updating.Store(false)
+			if err := update.Apply(ctx, o.Request, version, *updatePaths, nil); err != nil {
+				logf("[mcloud-agent] update to %s failed: %v", o.Version, err)
+				return
+			}
+			restartSoon()
+		}()
+	}
+
+	startHeartbeat := func(serverUUID string, keys []ed25519.PublicKey) {
 		c := state.LoadConfig(dir)
 		key, ok := pair.PrivateKey.(crypto.Signer)
 		if c == nil || !ok {
@@ -111,7 +144,8 @@ func run(ctx context.Context) error {
 			return
 		}
 		s := &heartbeat.Sender{
-			PlatformURL: c.PlatformURL, ServerUUID: serverUUID, Key: key, Version: version, StartedAt: deps.StartedAt,
+			PlatformURL: c.PlatformURL, ServerUUID: serverUUID, Key: key, Version: version, Features: deps.Features, StartedAt: deps.StartedAt,
+			OnResponse: func(body []byte) { applyOffer(keys, serverUUID, body) },
 			DockerRunning: func(ctx context.Context) bool {
 				v, err := dockerClient.Version(ctx)
 				return err == nil && v != nil && v.Running
@@ -121,7 +155,7 @@ func run(ctx context.Context) error {
 		go s.Run(ctx, time.Minute)
 	}
 	if saved != nil {
-		startHeartbeat(saved.ServerUUID)
+		startHeartbeat(saved.ServerUUID, platformKeys(saved))
 	}
 
 	srv := &http.Server{
@@ -170,7 +204,7 @@ func run(ctx context.Context) error {
 			}
 			deps.SetAuth(a)
 			logf("[mcloud-agent] enrolled")
-			startHeartbeat(s.ServerUUID)
+			startHeartbeat(s.ServerUUID, platformKeys(&s))
 		}()
 	}
 

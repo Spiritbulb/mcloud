@@ -46,6 +46,7 @@ type Sender struct {
 	ServerUUID    string
 	Key           crypto.Signer
 	Version       string
+	Features      []string
 	StartedAt     time.Time
 	Client        *http.Client
 	DockerRunning func(context.Context) bool
@@ -89,6 +90,7 @@ func (s *Sender) Beat(ctx context.Context) error {
 		"version":       s.Version,
 		"uptimeSeconds": int64(s.now().Sub(s.StartedAt).Seconds()),
 		"docker":        map[string]bool{"running": s.DockerRunning(ctx)},
+		"features":      s.Features,
 	})
 	ts := s.now().Unix()
 	sig, err := Sign(s.Key, s.ServerUUID, ts, body)
