@@ -322,9 +322,13 @@ to `mcloud-agent.previous`, renames the new one into place and writes
 **Rollback.** The unit runs `/usr/local/lib/mcloud/agent-preflight.sh` before every start
 (`ExecStartPre`). While `update-pending` exists it counts starts; on the fourth start that never became
 healthy it puts `mcloud-agent.previous` back. A new agent that has run for 30 seconds removes the marker.
-No platform involvement is needed. A binary that exits with 78 is not restarted by systemd
-(`RestartPreventExitStatus`), so it is not rolled back either; an update must not change what counts
-as a configuration error.
+No platform involvement is needed. While `update-pending` exists the agent exits with 1 instead of 78
+on a configuration error, so systemd keeps restarting it and the rollback still happens.
+
+The script appends the rolled-back binary's sha256 to `update-rejected`; the agent then refuses that
+release, from an offer or from `POST /v1/update` (`409`), so a broken pinned release cannot crash,
+roll back and be re-offered in a loop. Reinstall agent wipes the state directory, which clears the
+list. Only one update runs at a time (`409` "already in progress").
 
 The agent lists `update` in `features` only when the preflight script is installed (servers installed
 by cloud-init, the install script or the prepared image from 0.3.0 on), so the platform never offers

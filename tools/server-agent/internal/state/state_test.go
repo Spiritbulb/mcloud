@@ -171,3 +171,17 @@ func TestConfigProblemsExit78(t *testing.T) {
 		t.Fatal("other errors exit 1")
 	}
 }
+
+// Finding 5: while an update is on probation, a config error must let systemd restart the agent, so
+// the preflight script can count the failed start and roll back.
+func TestExitCodeWhileAnUpdateIsPending(t *testing.T) {
+	if ExitCode(&ConfigError{"x"}, true) != 1 {
+		t.Fatal("a pending update must not exit 78")
+	}
+	if ExitCode(&ConfigError{"x"}, false) != 78 {
+		t.Fatal("without an update, config errors exit 78")
+	}
+	if ExitCode(errors.New("other"), true) != 1 {
+		t.Fatal("other errors exit 1")
+	}
+}

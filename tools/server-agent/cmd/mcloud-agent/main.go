@@ -55,11 +55,15 @@ func authFor(s *state.State) (*api.Authenticator, error) {
 	return api.NewAuthenticator(s.ServerUUID, keys, time.Now), nil
 }
 
-func run(ctx context.Context) error {
-	dir := os.Getenv("MCLOUD_AGENT_DIR")
-	if dir == "" {
-		dir = "/var/lib/mcloud/agent"
+func agentDir() string {
+	if d := os.Getenv("MCLOUD_AGENT_DIR"); d != "" {
+		return d
 	}
+	return "/var/lib/mcloud/agent"
+}
+
+func run(ctx context.Context) error {
+	dir := agentDir()
 	config := state.LoadConfig(dir)
 	saved := state.LoadState(dir, logf)
 	plan := state.StartupPlan(config, saved)
@@ -116,7 +120,7 @@ func run(ctx context.Context) error {
 	// An update offered in the heartbeat answer, signed by the platform, is applied once.
 	applyOffer := func(keys []ed25519.PublicKey, serverUUID string, body []byte) {
 		o := update.OfferFromHeartbeat(body)
-		if o == nil || updatePaths == nil || !update.Newer(o.Version, version) {
+		if o == nil || updatePaths == nil || !update.Newer(o.Version, version) || update.Rejected(*updatePaths, o.SHA256) {
 			return
 		}
 		if !update.VerifyOffer(keys, serverUUID, *o) {
@@ -240,6 +244,7 @@ func main() {
 	defer stop()
 	if err := run(ctx); err != nil {
 		log.Printf("[mcloud-agent] fatal: %v", err)
-		os.Exit(state.ExitCodeFor(err))
+		_, pending := os.Stat(filepath.Join(agentDir(), "update-pending"))
+		os.Exit(state.ExitCode(err, pending == nil))
 	}
 }

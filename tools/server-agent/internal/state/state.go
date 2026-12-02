@@ -45,6 +45,16 @@ func ExitCodeFor(err error) int {
 	return 1
 }
 
+// ExitCode is ExitCodeFor, except that a configuration error exits 1 while an update is on
+// probation (update-pending exists): systemd then restarts the agent and the preflight script can
+// count the failed start and roll back, instead of the new binary stopping for good.
+func ExitCode(err error, updatePending bool) int {
+	if updatePending {
+		return 1
+	}
+	return ExitCodeFor(err)
+}
+
 var uuidRE = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 func configPath(dir string) string { return filepath.Join(dir, "config.json") }

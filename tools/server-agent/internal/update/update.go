@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/api"
@@ -33,13 +34,34 @@ type Request struct {
 type Paths struct {
 	Binary, New, Previous string
 	StateDir, Marker      string
+	// Rejected lists the sha256 of binaries the preflight script rolled back, one per line.
+	Rejected string
 }
 
 func PathsIn(binary, stateDir string) Paths {
 	return Paths{
 		Binary: binary, New: binary + ".new", Previous: binary + ".previous",
 		StateDir: stateDir, Marker: filepath.Join(stateDir, "update-pending"),
+		Rejected: filepath.Join(stateDir, "update-rejected"),
 	}
+}
+
+// applying lets one update run at a time, whether it came from the panel or a heartbeat offer.
+var applying sync.Mutex
+
+// Rejected reports whether a binary with this hash was rolled back here before. Such a release is
+// never installed again from an offer: it would crash, roll back and be offered again, forever.
+func Rejected(p Paths, sha256 string) bool {
+	b, err := os.ReadFile(p.Rejected)
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if strings.TrimSpace(line) == sha256 {
+			return true
+		}
+	}
+	return false
 }
 
 // PreflightScript is installed next to the agent; the agent offers updates only when it is there,
@@ -134,6 +156,13 @@ func Apply(ctx context.Context, req Request, ownVersion string, p Paths, client 
 	if !Newer(req.Version, ownVersion) {
 		return api.Conflict("This agent is already on that version or newer.")
 	}
+	if Rejected(p, req.SHA256) {
+		return api.Conflict("This version failed to start on this server before and was rolled back. Reinstall the agent to try it again.")
+	}
+	if !applying.TryLock() {
+		return api.Conflict("An agent update is already in progress.")
+	}
+	defer applying.Unlock()
 	if err := download(ctx, req, p.New, client); err != nil {
 		os.Remove(p.New)
 		return err
