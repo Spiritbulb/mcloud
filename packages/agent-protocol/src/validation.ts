@@ -45,6 +45,11 @@ export function validateContainerName(input: string): string | null {
   return null
 }
 
+/** Environment variable names the agent accepts for a container. */
+export function isValidEnvName(name: string): boolean {
+  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name)
+}
+
 export function isValidPort(port: unknown): port is number {
   return typeof port === 'number' && Number.isInteger(port) && port >= 1 && port <= 65535
 }

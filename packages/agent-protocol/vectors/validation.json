@@ -1,0 +1,463 @@
+{
+  "imageRef": [
+    {
+      "input": "nginx",
+      "error": null
+    },
+    {
+      "input": "nginx:alpine",
+      "error": null
+    },
+    {
+      "input": "ghcr.io/owner/app:1.2",
+      "error": null
+    },
+    {
+      "input": "reg.example.com:5000/team/app:v1",
+      "error": null
+    },
+    {
+      "input": "nginx@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "error": null
+    },
+    {
+      "input": "library/redis:7.2-alpine",
+      "error": null
+    },
+    {
+      "input": "",
+      "error": "Enter an image name, such as nginx:alpine."
+    },
+    {
+      "input": "   ",
+      "error": "Enter an image name, such as nginx:alpine."
+    },
+    {
+      "input": "NGINX",
+      "error": "That does not look like a Docker image name. Use lowercase names such as nginx:alpine or ghcr.io/owner/app:1.2."
+    },
+    {
+      "input": "nginx:alpine; rm -rf /",
+      "error": "That does not look like a Docker image name. Use lowercase names such as nginx:alpine or ghcr.io/owner/app:1.2."
+    },
+    {
+      "input": "--privileged",
+      "error": "That does not look like a Docker image name. Use lowercase names such as nginx:alpine or ghcr.io/owner/app:1.2."
+    },
+    {
+      "input": "nginx::1",
+      "error": "That does not look like a Docker image name. Use lowercase names such as nginx:alpine or ghcr.io/owner/app:1.2."
+    },
+    {
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "error": "That image name is too long."
+    },
+    {
+      "input": "my_app/web__x",
+      "error": null
+    },
+    {
+      "input": "ns/-bad",
+      "error": "That does not look like a Docker image name. Use lowercase names such as nginx:alpine or ghcr.io/owner/app:1.2."
+    }
+  ],
+  "containerName": [
+    {
+      "input": "web",
+      "error": null
+    },
+    {
+      "input": "Web-1",
+      "error": null
+    },
+    {
+      "input": "a",
+      "error": null
+    },
+    {
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "error": null
+    },
+    {
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "error": "Container names use letters, numbers, dots, dashes and underscores, and start with a letter or number."
+    },
+    {
+      "input": "-web",
+      "error": "Container names use letters, numbers, dots, dashes and underscores, and start with a letter or number."
+    },
+    {
+      "input": ".web",
+      "error": "Container names use letters, numbers, dots, dashes and underscores, and start with a letter or number."
+    },
+    {
+      "input": "web app",
+      "error": "Container names use letters, numbers, dots, dashes and underscores, and start with a letter or number."
+    },
+    {
+      "input": "web/1",
+      "error": "Container names use letters, numbers, dots, dashes and underscores, and start with a letter or number."
+    },
+    {
+      "input": "",
+      "error": "Container names use letters, numbers, dots, dashes and underscores, and start with a letter or number."
+    },
+    {
+      "input": "w_e.b-1",
+      "error": null
+    }
+  ],
+  "hostPort": [
+    {
+      "input": 0,
+      "error": "Ports are numbers from 1 to 65535."
+    },
+    {
+      "input": 1,
+      "error": null
+    },
+    {
+      "input": 22,
+      "error": "Port 22 is used by the server itself. Pick another one."
+    },
+    {
+      "input": 80,
+      "error": "Port 80 is used by the server itself. Pick another one."
+    },
+    {
+      "input": 443,
+      "error": "Port 443 is used by the server itself. Pick another one."
+    },
+    {
+      "input": 7443,
+      "error": "Port 7443 is used by the server itself. Pick another one."
+    },
+    {
+      "input": 8080,
+      "error": null
+    },
+    {
+      "input": 65535,
+      "error": null
+    },
+    {
+      "input": 65536,
+      "error": "Ports are numbers from 1 to 65535."
+    },
+    {
+      "input": 1.5,
+      "error": "Ports are numbers from 1 to 65535."
+    },
+    {
+      "input": -1,
+      "error": "Ports are numbers from 1 to 65535."
+    },
+    {
+      "input": "8080",
+      "error": "Ports are numbers from 1 to 65535."
+    }
+  ],
+  "runInput": [
+    {
+      "input": {
+        "image": "nginx:alpine",
+        "ports": [],
+        "env": {}
+      },
+      "error": null
+    },
+    {
+      "input": {
+        "image": "bad image",
+        "ports": [],
+        "env": {}
+      },
+      "error": "That does not look like a Docker image name. Use lowercase names such as nginx:alpine or ghcr.io/owner/app:1.2."
+    },
+    {
+      "input": {
+        "image": "nginx:alpine",
+        "ports": [],
+        "env": {},
+        "name": "-bad"
+      },
+      "error": "Container names use letters, numbers, dots, dashes and underscores, and start with a letter or number."
+    },
+    {
+      "input": {
+        "image": "nginx:alpine",
+        "ports": [
+          {
+            "host": 8080,
+            "container": 80
+          }
+        ],
+        "env": {}
+      },
+      "error": null
+    },
+    {
+      "input": {
+        "image": "nginx:alpine",
+        "ports": [
+          {
+            "host": 8080,
+            "container": 80
+          },
+          {
+            "host": 8080,
+            "container": 81
+          }
+        ],
+        "env": {}
+      },
+      "error": "Port 8080 is used twice."
+    },
+    {
+      "input": {
+        "image": "nginx:alpine",
+        "ports": [
+          {
+            "host": 22,
+            "container": 22
+          }
+        ],
+        "env": {}
+      },
+      "error": "Port 22 is used by the server itself. Pick another one."
+    },
+    {
+      "input": {
+        "image": "nginx:alpine",
+        "ports": [
+          {
+            "host": 8080,
+            "container": 0
+          }
+        ],
+        "env": {}
+      },
+      "error": "Ports are numbers from 1 to 65535."
+    },
+    {
+      "input": {
+        "image": "nginx:alpine",
+        "ports": [
+          {
+            "host": 9000,
+            "container": 80
+          },
+          {
+            "host": 9001,
+            "container": 80
+          },
+          {
+            "host": 9002,
+            "container": 80
+          },
+          {
+            "host": 9003,
+            "container": 80
+          },
+          {
+            "host": 9004,
+            "container": 80
+          },
+          {
+            "host": 9005,
+            "container": 80
+          },
+          {
+            "host": 9006,
+            "container": 80
+          },
+          {
+            "host": 9007,
+            "container": 80
+          },
+          {
+            "host": 9008,
+            "container": 80
+          },
+          {
+            "host": 9009,
+            "container": 80
+          },
+          {
+            "host": 9010,
+            "container": 80
+          },
+          {
+            "host": 9011,
+            "container": 80
+          },
+          {
+            "host": 9012,
+            "container": 80
+          },
+          {
+            "host": 9013,
+            "container": 80
+          },
+          {
+            "host": 9014,
+            "container": 80
+          },
+          {
+            "host": 9015,
+            "container": 80
+          },
+          {
+            "host": 9016,
+            "container": 80
+          },
+          {
+            "host": 9017,
+            "container": 80
+          },
+          {
+            "host": 9018,
+            "container": 80
+          },
+          {
+            "host": 9019,
+            "container": 80
+          },
+          {
+            "host": 9020,
+            "container": 80
+          }
+        ],
+        "env": {}
+      },
+      "error": "Publish at most 20 ports."
+    },
+    {
+      "input": {
+        "image": "nginx:alpine",
+        "ports": [
+          {
+            "host": 9000,
+            "container": 80
+          },
+          {
+            "host": 9001,
+            "container": 80
+          },
+          {
+            "host": 9002,
+            "container": 80
+          },
+          {
+            "host": 9003,
+            "container": 80
+          },
+          {
+            "host": 9004,
+            "container": 80
+          },
+          {
+            "host": 9005,
+            "container": 80
+          },
+          {
+            "host": 9006,
+            "container": 80
+          },
+          {
+            "host": 9007,
+            "container": 80
+          },
+          {
+            "host": 9008,
+            "container": 80
+          },
+          {
+            "host": 9009,
+            "container": 80
+          },
+          {
+            "host": 9010,
+            "container": 80
+          },
+          {
+            "host": 9011,
+            "container": 80
+          },
+          {
+            "host": 9012,
+            "container": 80
+          },
+          {
+            "host": 9013,
+            "container": 80
+          },
+          {
+            "host": 9014,
+            "container": 80
+          },
+          {
+            "host": 9015,
+            "container": 80
+          },
+          {
+            "host": 9016,
+            "container": 80
+          },
+          {
+            "host": 9017,
+            "container": 80
+          },
+          {
+            "host": 9018,
+            "container": 80
+          },
+          {
+            "host": 9019,
+            "container": 80
+          }
+        ],
+        "env": {}
+      },
+      "error": null
+    }
+  ],
+  "envName": [
+    {
+      "input": "A",
+      "valid": true
+    },
+    {
+      "input": "_x",
+      "valid": true
+    },
+    {
+      "input": "DATABASE_URL",
+      "valid": true
+    },
+    {
+      "input": "a1",
+      "valid": true
+    },
+    {
+      "input": "1A",
+      "valid": false
+    },
+    {
+      "input": "A-B",
+      "valid": false
+    },
+    {
+      "input": "",
+      "valid": false
+    },
+    {
+      "input": "A B",
+      "valid": false
+    },
+    {
+      "input": "É",
+      "valid": false
+    }
+  ]
+}
