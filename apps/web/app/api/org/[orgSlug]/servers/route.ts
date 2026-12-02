@@ -8,7 +8,7 @@ import { createClient } from '@mcloud/db/server'
 import { attachUpcloudUuid, createIntentRow, getOrgRole, listOrgServerUuids, removeServerRow, syncServerCache } from '@/lib/servers-db'
 import { provisionServer, ProvisionError } from '@/lib/server-lifecycle'
 import { listServers, createServer, listTemplates } from '@/lib/upcloud'
-import { agentInstallConfig, agentUserData, AGENT_RELEASE, isAgentTemplate } from '@/lib/server-agent/agent-cloud-init'
+import { agentInstallConfig, agentUserData, AGENT_RELEASE, isAgentTemplate, isPreparedTemplate } from '@/lib/server-agent/agent-cloud-init'
 import { hashEnrolToken, newEnrolToken } from '@/lib/server-agent/enrolment-logic'
 import { createEnrolment } from '@/lib/server-agent/enrolment-db'
 import { isReverbUpcloud, reverbOrgAllowed } from '@/lib/reverb-mode'
@@ -146,7 +146,8 @@ export async function POST(
     try {
       const template = (await listTemplates()).find((t) => t.uuid === templateUuid)
       if (template && isAgentTemplate(template.title)) {
-        agentUserDataFor = (token) => agentUserData({ platformUrl: install.platformUrl, token, release: AGENT_RELEASE })
+        const prepared = isPreparedTemplate(templateUuid, process.env)
+        agentUserDataFor = (token) => agentUserData({ platformUrl: install.platformUrl, token, release: AGENT_RELEASE, prepared })
       } else {
         console.warn('[servers] panel agent skipped: template not found or not Ubuntu/Debian')
       }

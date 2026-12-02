@@ -438,6 +438,20 @@ panel. It runs only when all of these hold (`agentInstallConfig`):
 The UpCloud client passes `user_data` to the machine; `tools/reverb-upcloud` passes it through as
 multipart cloud-init so the stand-in behaves the same.
 
+## Prepared image
+
+Installing Docker through cloud-init is most of the time a new server takes. Servers made from a
+**prepared template** (Ubuntu 24.04 with Docker, the agent binary, its unit and the preflight script
+already installed, the agent not enabled) skip it: cloud-init only writes `config.json` and runs
+`systemctl enable --now mcloud-agent` (`agentUserData({ prepared: true })`). The template uuids are in
+`SERVER_AGENT_PREPARED_TEMPLATES`. The image's agent may be older than the pinned release; it updates
+itself on its first heartbeat, so the image is rebuilt for OS or Docker updates, not agent releases.
+
+- **Reverb (staging):** `tools/reverb-upcloud/images/build-panel-image.sh` builds the LXD image
+  `mcloud-ubuntu-24.04-panel`; the stand-in lists it as "Ubuntu Server 24.04 LTS with Menengai panel"
+  (`e1d5b0a4-7c62-4f39-8a1e-5b9c3d7f2a04`).
+- **UpCloud (production):** `tools/server-agent/images/upcloud-build-template.md`. Not built yet.
+
 ## Release process
 
 > **Before this merges to main, the agent's release must join semantic-release.** The steps below

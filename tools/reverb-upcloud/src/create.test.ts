@@ -221,3 +221,10 @@ test('labels: bad shapes are refused', () => {
   rejects(body({ labels: { label: [{ key: 5, value: 'x' }] } }), 'labels')
   rejects(body({ labels: { label: Array.from({ length: 21 }, (_, i) => ({ key: `k${i}`, value: 'v' })) } }), 'labels')
 })
+
+test('a local image template is launched from the host image store', () => {
+  const panel = TEMPLATES.find(t => !('server' in t.image))!
+  const spec = parseCreate(body({}, [{ action: 'clone', storage: panel.uuid, size: 25 }]))
+  const r = instanceRequest(UUID, spec) as { source: object }
+  assert.deepEqual(r.source, { type: 'image', alias: 'mcloud-ubuntu-24.04-panel' })
+})
