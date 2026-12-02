@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"crypto"
 	"crypto/ed25519"
 	"crypto/tls"
 	"errors"
@@ -18,6 +19,7 @@ import (
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/certs"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/docker"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/enrol"
+	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/heartbeat"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/protocol"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/state"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/stats"
@@ -77,6 +79,28 @@ func run(ctx context.Context) error {
 		deps.SetAuth(a)
 	}
 
+	dockerClient := deps.Docker
+	startHeartbeat := func(serverUUID string) {
+		c := state.LoadConfig(dir)
+		key, ok := pair.PrivateKey.(crypto.Signer)
+		if c == nil || !ok {
+			logf("[mcloud-agent] no platform URL in config.json; not sending heartbeats")
+			return
+		}
+		s := &heartbeat.Sender{
+			PlatformURL: c.PlatformURL, ServerUUID: serverUUID, Key: key, Version: version, StartedAt: deps.StartedAt,
+			DockerRunning: func(ctx context.Context) bool {
+				v, err := dockerClient.Version(ctx)
+				return err == nil && v != nil && v.Running
+			},
+			Logf: logf,
+		}
+		go s.Run(ctx, time.Minute)
+	}
+	if saved != nil {
+		startHeartbeat(saved.ServerUUID)
+	}
+
 	srv := &http.Server{
 		Addr:              port,
 		Handler:           api.NewHandler(deps),
@@ -123,6 +147,7 @@ func run(ctx context.Context) error {
 			}
 			deps.SetAuth(a)
 			logf("[mcloud-agent] enrolled")
+			startHeartbeat(s.ServerUUID)
 		}()
 	}
 

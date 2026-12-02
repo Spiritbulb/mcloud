@@ -26,14 +26,14 @@ export async function enrolServerAgent(tokenHash: string, certPem: string, versi
 
 export async function getAgentRecord(
   upcloudUuid: string,
-): Promise<{ certPem: string | null; enrolledAt: string | null; pendingUntil: string | null }> {
+): Promise<{ certPem: string | null; enrolledAt: string | null; pendingUntil: string | null; lastSeenAt: string | null; version: string | null }> {
   const supabase = await createClient()
   const { data: server } = await supabase
     .from('servers')
-    .select('id, agent_cert_pem, agent_enrolled_at')
+    .select('id, agent_cert_pem, agent_enrolled_at, agent_last_seen_at, agent_version')
     .eq('upcloud_uuid', upcloudUuid)
     .maybeSingle()
-  if (!server) return { certPem: null, enrolledAt: null, pendingUntil: null }
+  if (!server) return { certPem: null, enrolledAt: null, pendingUntil: null, lastSeenAt: null, version: null }
   const { data: pending } = await supabase
     .from('server_agent_enrolments')
     .select('expires_at')
@@ -46,5 +46,28 @@ export async function getAgentRecord(
     certPem: server.agent_cert_pem,
     enrolledAt: server.agent_enrolled_at,
     pendingUntil: pending?.expires_at ?? null,
+    lastSeenAt: server.agent_last_seen_at,
+    version: server.agent_version,
   }
+}
+
+/** The pinned certificate of an enrolled agent on this deployment's backend, for checking its heartbeat. */
+export async function agentCertFor(upcloudUuid: string, backend: string): Promise<string | null> {
+  const supabase = await createClient()
+  const { data } = await supabase
+    .from('servers')
+    .select('agent_cert_pem')
+    .eq('upcloud_uuid', upcloudUuid)
+    .eq('backend', backend)
+    .maybeSingle()
+  return data?.agent_cert_pem ?? null
+}
+
+export async function recordHeartbeat(upcloudUuid: string, version: string): Promise<void> {
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from('servers')
+    .update({ agent_last_seen_at: new Date().toISOString(), agent_version: version })
+    .eq('upcloud_uuid', upcloudUuid)
+  if (error) throw new Error('Could not record the heartbeat.')
 }

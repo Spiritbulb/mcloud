@@ -11,6 +11,7 @@ test('the committed vector files match the generator', () => {
   const v = buildVectors()
   assert.deepEqual(read('signing.json'), v.signing, HINT)
   assert.deepEqual(read('validation.json'), v.validation, HINT)
+  assert.deepEqual(read('heartbeat.json'), v.heartbeat, HINT)
 })
 
 test('every signing vector verifies the way it says', () => {

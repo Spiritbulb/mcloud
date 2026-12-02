@@ -273,6 +273,38 @@ by hand. An identical rule is `409`. The agent must not let a change lock out th
 should refuse ones that would close SSH without the caller having confirmed it; the panel already
 warns before removing any rule.
 
+## Heartbeat
+
+Once enrolled, the agent posts its status to the platform every 60 seconds, so the platform knows it
+is alive even when it cannot reach port 7443 (a customer firewall, a network problem).
+
+`POST <platform>/api/agent/heartbeat`, body (at most 4 KB):
+
+```json
+{ "serverUuid": "…", "version": "0.3.0", "uptimeSeconds": 3600, "docker": { "running": true } }
+```
+
+Headers: `x-mcloud-agent-timestamp` (unix seconds) and `x-mcloud-agent-signature`, the base64url
+ASN.1 ECDSA-SHA256 signature by the agent's **TLS key** of these four lines joined by `\n`:
+
+```
+mcloud-agent-heartbeat-v1
+<server uuid>
+<timestamp>
+<sha256 of the raw body as lowercase hex>
+```
+
+The platform verifies it with the public key of the certificate it pinned at enrolment, refuses
+timestamps more than 60 seconds off, and records `servers.agent_last_seen_at` and `agent_version`.
+Any failure is the same `401`. A replay inside the window only refreshes "last seen", so nonces are
+not tracked. Code: `packages/agent-protocol/src/heartbeat.ts` (platform) and
+`tools/server-agent/internal/heartbeat` (agent); the shared vector is `vectors/heartbeat.json`. The
+agent logs a failing heartbeat at most once every 10 minutes and refuses redirects.
+
+The panel combines it with its own health check (`heartbeat-logic.ts`): the server is stopped; the
+agent answered (ok); it checked in within 3 minutes but could not be reached (`unreachable`: "check the
+server's firewall"); or it has not checked in (`silent`).
+
 ## What the panel does with it
 
 - **Reading** is open to every member of the org (the same rule as the server list).

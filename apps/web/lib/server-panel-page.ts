@@ -14,6 +14,8 @@ import { showUnavailableNotice, type PanelAvailability } from './server-agent/en
 import { agentInstallConfig } from './server-agent/agent-cloud-init'
 import { AgentError, type AgentApi, type AgentHealth } from './server-agent/types'
 import { publicIpv4 } from './new-server-logic'
+import { getAgentRecord } from './server-agent/enrolment-db'
+import { agentLiveness, livenessMessage, type AgentLiveness } from './server-agent/heartbeat-logic'
 
 export type ServerPanel = {
   orgSlug: string
@@ -37,6 +39,12 @@ export type ServerPanel = {
   health: AgentHealth | null
   /** Customer-safe reason the agent could not be reached, when it should have been. */
   agentError: string | null
+  /** Whether the agent is alive, from the health check and its heartbeat; null when there is no agent. */
+  liveness: AgentLiveness | null
+  /** Says which problem it is (dead agent or blocked port), or null. */
+  livenessNote: string | null
+  /** The version the agent last reported. */
+  agentVersion: string | null
 }
 
 /** The layout waits on the health check, so an unreachable agent must not hold the page for 15 s. */
@@ -71,11 +79,20 @@ export const loadServerPanel = cache(async (orgSlug: string, uuid: string): Prom
       agentError = e instanceof AgentError ? e.message : "Couldn't reach this server's agent."
     }
   }
+  let liveness: AgentLiveness | null = null
+  let livenessNote: string | null = null
+  let agentVersion: string | null = health?.version ?? null
+  if (panelState === 'on' && agentMode() !== 'mock') {
+    const rec = await getAgentRecord(uuid)
+    agentVersion = health?.version ?? rec.version
+    liveness = agentLiveness({ serverState: server?.state, lastSeenAt: rec.lastSeenAt, healthOk: health !== null, now: Date.now() })
+    livenessNote = livenessMessage(liveness, rec.lastSeenAt, Date.now())
+  }
   const installConfigured = agentMode() === 'mock' || agentInstallConfig(process.env) !== null
   return {
     orgSlug, uuid, basePath, ctx, server, loadError, ip, panelState,
     panelEnabled: panelState === 'on',
     showPanelUnavailable: showUnavailableNotice(panelState, installConfigured),
-    now: Date.now(), api, health, agentError,
+    now: Date.now(), api, health, agentError, liveness, livenessNote, agentVersion,
   }
 })

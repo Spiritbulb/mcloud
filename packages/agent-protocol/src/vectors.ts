@@ -4,9 +4,10 @@
 // both test suites read those files. A rule that changes here without the Go side following fails
 // the Go tests. Deterministic: Ed25519 signatures depend only on the key and the message.
 import { createPrivateKey, createPublicKey, type KeyObject } from 'node:crypto'
-import { canonicalRequest, signAgentRequest, verifyAgentRequest, type AgentAuthHeaders } from './signing.ts'
-import { isValidEnvName, validateContainerName, validateHostPort, validateImageRef, validateRunInput } from './validation.ts'
-import type { RunContainerInput } from './types.ts'
+import { canonicalRequest, signAgentRequest, verifyAgentRequest, type AgentAuthHeaders } from './signing'
+import { isValidEnvName, validateContainerName, validateHostPort, validateImageRef, validateRunInput } from './validation'
+import type { RunContainerInput } from './types'
+import { HEARTBEAT_VECTOR } from './heartbeat'
 
 const PKCS8_ED25519_PREFIX = '302e020100300506032b657004220420'
 
@@ -129,6 +130,7 @@ export function buildVectors() {
       publicKeyPem: createPublicKey(KEY).export({ type: 'spki', format: 'pem' }).toString(),
       cases: signingCases(),
     },
+    heartbeat: HEARTBEAT_VECTOR,
     validation: {
       imageRef: IMAGE_INPUTS.map((input) => ({ input, error: validateImageRef(input) })),
       containerName: NAME_INPUTS.map((input) => ({ input, error: validateContainerName(input) })),
