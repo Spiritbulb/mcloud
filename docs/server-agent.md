@@ -8,12 +8,13 @@ page is the contract between the two. Change it together with `apps/web/lib/serv
 
 | Piece | State |
 |---|---|
-| The contract (this page), v1 | Draft. Health, stats and containers have now been used by a real agent; the rest is still untested. |
+| The contract (this page), v1 | Draft. Health, stats, containers, heartbeat and update have been used by a real agent; apps, domains and firewall are still untested. |
 | Platform side: client, request signing, validation, panel UI | Built. `apps/web/lib/server-agent/`, `apps/web/app/(merchant)/org/[orgSlug]/(org)/servers/[uuid]/` |
-| Shared contract package | Built. `packages/agent-protocol` (types, signing, validation, features), used by the platform and the agent |
+| Shared contract package | Built. `packages/agent-protocol` (types, signing, validation, features, heartbeat, update offers), used by the platform; its `vectors/*.json` are read by the Go agent's tests |
 | In-memory mock agent | Built. `SERVER_AGENT_MODE=mock` |
-| The real agent | Built in Go (`tools/server-agent`, standard library only): health, stats and containers. `GET /v1/apps` returns an empty list. Domains and firewall answer `404`. About 8 MB, about 5 MB of memory at idle. |
-| Enrolment and install through cloud-init | Built. See [Enrolment](#enrolment) and [Install](#install-on-a-new-server). Off until a release is pinned and the environment is set. |
+| The real agent | Built in Go (`tools/server-agent`, standard library only): health, stats and containers. `GET /v1/apps` returns an empty list. Domains and firewall answer `404`. About 8 MB, about 13.5 MB of memory on a VM. |
+| Enrolment and install through cloud-init | Built. See [Enrolment](#enrolment) and [Install](#install-on-a-new-server). Off until a release is pinned and the environment is set. The [prepared image](#prepared-image) enrols 41 s after create on reverb. |
+| Heartbeat, Reinstall agent | Built. See [Heartbeat](#heartbeat) and [Enrolment](#enrolment). |
 | Apps catalogue, domains, firewall | **Not built** (agent side). The panel hides those tabs for an agent that does not list them in `features`. |
 | Agent self-update | Built. `POST /v1/update` with a platform-pinned hash, automatic rollback by `agent-preflight.sh`. See [Self-update](#self-update). |
 | Release automation | **Manual** (tag by hand). Must move to semantic-release before this merges to main; see [Release process](#release-process). |
@@ -457,7 +458,7 @@ itself on its first heartbeat, so the image is rebuilt for OS or Docker updates,
 > **Before this merges to main, the agent's release must join semantic-release.** The steps below
 > (hand-bumped version, hand-pushed tag) clash with main's rule that versions and tags come only from
 > semantic-release, and once on main the agent's `feat`/`fix` commits would also bump the platform's
-> version and fill its release notes. What to change is in [CLEANUP.md](CLEANUP.md#server-panel-2026-11-28)
+> version and fill its release notes. What to change is in [CLEANUP.md](CLEANUP.md#server-panel-2026-11-28-updated-2026-12-02)
 > ("Agent release joins semantic-release").
 
 The agent is a static Go binary (linux/amd64, `CGO_ENABLED=0`), built with
