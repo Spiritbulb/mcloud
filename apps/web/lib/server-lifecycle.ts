@@ -110,3 +110,67 @@ export async function provisionServer<V extends CreatedVm>(
   }
   return created
 }
+
+// ---- Delete ----
+
+export type DeleteStep = 'stop' | 'wait' | 'delete' | 'done'
+
+/** What to do next given the VM's UpCloud state; null means UpCloud no longer has it. */
+export function nextDeleteStep(vmState: string | null): DeleteStep {
+  if (vmState === null) return 'done'
+  if (vmState === 'stopped') return 'delete'
+  if (vmState === 'maintenance') return 'wait'
+  return 'stop' // started, error, anything else: UpCloud deletes only stopped servers
+}
+
+export type DeleteDeps = {
+  /** The VM's state, or null when UpCloud answers 404. */
+  getVmState(uuid: string): Promise<string | null>
+  /** A hard stop. */
+  stopServer(uuid: string): Promise<void>
+  /** Deletes the VM with its storage. */
+  deleteServer(uuid: string): Promise<void>
+  /** lifecycle = 'deleting' and deleting_since = now: billing stops here. Idempotent. */
+  markDeleting(id: string): Promise<void>
+  removeRow(id: string): Promise<void>
+  sleep(ms: number): Promise<void>
+  now(): number
+}
+
+const isNotFound = (e: unknown) => (e as { status?: unknown })?.status === 404
+
+/**
+ * Stops and deletes a server, then removes its row. Every step is safe to repeat, so a second click,
+ * a retry or the reconciler converge on the same end. Returns 'deleting' when the VM has not
+ * stopped within `waitMs`; the reconciler finishes it.
+ */
+export async function deleteServerFlow(
+  deps: DeleteDeps,
+  row: { id: string; upcloudUuid: string },
+  opts: { waitMs?: number; pollMs?: number } = {},
+): Promise<'deleted' | 'deleting'> {
+  const waitMs = opts.waitMs ?? 60_000
+  const pollMs = opts.pollMs ?? 3_000
+  await deps.markDeleting(row.id)
+  const deadline = deps.now() + waitMs
+  const gone = async () => {
+    await deps.removeRow(row.id)
+    return 'deleted' as const
+  }
+  for (;;) {
+    const step = nextDeleteStep(await deps.getVmState(row.upcloudUuid))
+    try {
+      if (step === 'done') return await gone()
+      if (step === 'delete') {
+        await deps.deleteServer(row.upcloudUuid)
+        return await gone()
+      }
+      if (step === 'stop') await deps.stopServer(row.upcloudUuid)
+    } catch (e) {
+      if (isNotFound(e)) return await gone()
+      throw e
+    }
+    if (deps.now() >= deadline) return 'deleting'
+    await deps.sleep(pollMs)
+  }
+}

@@ -16,6 +16,7 @@ export function ConfirmDialog({
     confirmLabel = 'Confirm',
     tone = 'danger',
     busy,
+    confirmDisabled,
     onConfirm,
     onCancel,
     children,
@@ -26,6 +27,8 @@ export function ConfirmDialog({
     confirmLabel?: string
     tone?: 'danger' | 'primary'
     busy?: boolean
+    /** Disables only the confirm button, e.g. until the person has typed the name. */
+    confirmDisabled?: boolean
     onConfirm: () => void
     onCancel: () => void
     /** Extra content between the text and the buttons, such as a "type the name to confirm" field. */
@@ -57,7 +60,7 @@ export function ConfirmDialog({
             </div>
             <div className="flex justify-end gap-2 border-t border-border bg-muted/30 px-5 py-3">
                 <Button onClick={onCancel} disabled={busy}>Cancel</Button>
-                <Button variant={tone === 'danger' ? 'danger' : 'primary'} onClick={onConfirm} disabled={busy}>
+                <Button variant={tone === 'danger' ? 'danger' : 'primary'} onClick={onConfirm} disabled={busy || confirmDisabled}>
                     {busy && <Spinner size={13} />}
                     {confirmLabel}
                 </Button>

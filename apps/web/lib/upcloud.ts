@@ -14,6 +14,15 @@ function getToken() {
   return token
 }
 
+/** An UpCloud API refusal; `status` is the HTTP status (404 when the server no longer exists). */
+export class UpcloudError extends Error {
+  readonly status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
 async function upcloudFetch<T>(
   path: string,
   init?: RequestInit,
@@ -37,7 +46,7 @@ async function upcloudFetch<T>(
     const message =
       body?.error?.error_message ?? `UpCloud request failed (${res.status})`
     const code = body?.error?.error_code
-    throw new Error(code ? `${code}: ${message}` : message)
+    throw new UpcloudError(res.status, code ? `${code}: ${message}` : message)
   }
 
   return body as T
@@ -220,6 +229,16 @@ export async function renameServer(uuid: string, title: string) {
     body: JSON.stringify({ server: { title } }),
   })
   return data.server
+}
+
+/** The server's UpCloud state, or null when UpCloud has no such server. */
+export async function getServerState(uuid: string): Promise<string | null> {
+  try {
+    return (await getServerDetail(uuid)).state
+  } catch (e) {
+    if (e instanceof UpcloudError && e.status === 404) return null
+    throw e
+  }
 }
 
 // Server must be in `stopped` state before this succeeds (UpCloud requirement).
