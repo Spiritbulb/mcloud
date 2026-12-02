@@ -132,3 +132,99 @@ test('labels round-trip through UpCloud shape', () => {
   assert.deepEqual(labelsOf({}), {})
   assert.deepEqual(labelsOf({ labels: { label: [{ key: 5, value: 'x' }] } as never }), {})
 })
+
+import { deleteServerFlow, nextDeleteStep, type DeleteDeps } from './server-lifecycle.ts'
+
+test('nextDeleteStep', () => {
+  assert.equal(nextDeleteStep('started'), 'stop')
+  assert.equal(nextDeleteStep('error'), 'stop')
+  assert.equal(nextDeleteStep('maintenance'), 'wait')
+  assert.equal(nextDeleteStep('stopped'), 'delete')
+  assert.equal(nextDeleteStep(null), 'done')
+})
+
+/** A fake UpCloud VM that moves started → maintenance → stopped → gone as it is told to. */
+function deleteFakes(initial: string | null, over: Partial<DeleteDeps> = {}) {
+  let vm: string | null = initial
+  let clock = 0
+  const calls: string[] = []
+  let polls = 0
+  const deps: DeleteDeps = {
+    getVmState: async () => {
+      polls++
+      if (vm === 'maintenance' && polls > 2) vm = 'stopped'
+      return vm
+    },
+    stopServer: async () => {
+      calls.push('stop')
+      vm = 'maintenance'
+    },
+    deleteServer: async () => {
+      calls.push('delete')
+      vm = null
+    },
+    markDeleting: async () => {
+      calls.push('deleting')
+    },
+    removeRow: async () => {
+      calls.push('remove')
+    },
+    sleep: async (ms) => {
+      clock += ms
+    },
+    now: () => clock,
+    ...over,
+  }
+  return { deps, calls }
+}
+
+const ROW = { id: 'row-1', upcloudUuid: '00aa11bb-2222-4333-8444-555566667777' }
+
+test('a running server is marked deleting, stopped, waited for, deleted and its row removed', async () => {
+  const { deps, calls } = deleteFakes('started')
+  assert.equal(await deleteServerFlow(deps, ROW), 'deleted')
+  assert.deepEqual(calls, ['deleting', 'stop', 'delete', 'remove'])
+})
+
+test('a VM that is already gone only removes the row', async () => {
+  const { deps, calls } = deleteFakes(null)
+  assert.equal(await deleteServerFlow(deps, ROW), 'deleted')
+  assert.deepEqual(calls, ['deleting', 'remove'])
+})
+
+test('running the flow twice converges: the second run only removes the row again', async () => {
+  const { deps, calls } = deleteFakes('stopped')
+  await deleteServerFlow(deps, ROW)
+  await deleteServerFlow(deps, ROW)
+  assert.deepEqual(calls, ['deleting', 'delete', 'remove', 'deleting', 'remove'])
+})
+
+test('UpCloud answering 404 to stop or delete counts as gone', async () => {
+  const notFound = Object.assign(new Error('NOT_FOUND'), { status: 404 })
+  let vm: string | null = 'started'
+  const { deps, calls } = deleteFakes('started', {
+    getVmState: async () => vm,
+    stopServer: async () => {
+      vm = null
+      throw notFound
+    },
+  })
+  assert.equal(await deleteServerFlow(deps, ROW), 'deleted')
+  assert.deepEqual(calls, ['deleting', 'remove'])
+})
+
+test('a stop that never finishes in time leaves the row deleting for the reconciler', async () => {
+  const { deps, calls } = deleteFakes('started', { getVmState: async () => 'maintenance' })
+  assert.equal(await deleteServerFlow(deps, ROW, { waitMs: 10_000, pollMs: 3_000 }), 'deleting')
+  assert.ok(!calls.includes('remove'))
+})
+
+test('other UpCloud errors propagate and the row stays deleting', async () => {
+  const { deps, calls } = deleteFakes('stopped', {
+    deleteServer: async () => {
+      throw Object.assign(new Error('SERVER_LOCKED'), { status: 409 })
+    },
+  })
+  await assert.rejects(deleteServerFlow(deps, ROW), /SERVER_LOCKED/)
+  assert.ok(!calls.includes('remove'))
+})

@@ -45,7 +45,7 @@ export default async function ServerLayout({
                         </span>
                     )
                 }
-                actions={server && ctx.canManage ? <PowerActions orgSlug={orgSlug} uuid={uuid} state={server.state} /> : undefined}
+                actions={server && ctx.canManage ? <PowerActions orgSlug={orgSlug} uuid={uuid} state={server.state} title={server.title} /> : undefined}
             />
 
             {loadError && <Notice tone="error">{loadError}</Notice>}

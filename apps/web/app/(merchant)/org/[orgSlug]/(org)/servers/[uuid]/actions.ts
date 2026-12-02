@@ -9,7 +9,8 @@ import { getSession } from '@mcloud/auth/server'
 import { loadPanelContext } from '@/lib/server-panel-access'
 import { hasFeature } from '@mcloud/agent-protocol/features'
 import { getAgentApi, getPanelAvailability } from '@/lib/server-agent'
-import { syncServerCache } from '@/lib/servers-db'
+import { getServerRow, syncServerCache } from '@/lib/servers-db'
+import { deleteServerNow } from '@/lib/server-lifecycle-deps'
 import { getServerDetail, restartServer, startServer, stopServer } from '@/lib/upcloud'
 import {
   checkFirewallRule,
@@ -97,6 +98,28 @@ export async function powerAction(orgSlug: string, uuid: string, action: string)
 }
 
 // ---- Containers ----
+
+/**
+ * Deletes the server: stops it if needed, deletes the VM and its disk, removes it from the org.
+ * `confirmTitle` must be the server's name, typed by the person. Billing stops at once.
+ */
+export async function deleteServerAction(
+  orgSlug: string,
+  uuid: string,
+  confirmTitle: string,
+): Promise<ActionResult<{ status: 'deleted' | 'deleting' }>> {
+  return runServerAction(orgSlug, uuid, 'manage', async () => {
+    const row = await getServerRow(String(uuid))
+    if (!row?.upcloud_uuid) throw new ShownError('This server was not found.')
+    if (String(confirmTitle).trim() !== row.title) throw new ShownError("The name you typed doesn't match this server's name.")
+    try {
+      return { status: await deleteServerNow({ id: row.id, upcloudUuid: row.upcloud_uuid }) }
+    } catch (e) {
+      console.error('[servers] delete failed', uuid, e)
+      throw new ShownError("Couldn't delete the server just now. Try again in a minute.")
+    }
+  })
+}
 
 export async function containerAction(orgSlug: string, uuid: string, name: string, action: string): Promise<ActionResult> {
   const nameError = validateContainerName(String(name))

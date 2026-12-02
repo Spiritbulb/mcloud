@@ -6,7 +6,7 @@ import { Button } from '@mcloud/ui/kit/button'
 import { ConfirmDialog } from '@mcloud/ui/kit/confirm-dialog'
 import { Notice } from '@mcloud/ui/kit/notice'
 import { Spinner } from '@mcloud/ui/kit/skeleton'
-import { powerAction } from './actions'
+import { deleteServerAction, powerAction } from './actions'
 
 type Power = 'start' | 'stop' | 'restart'
 
@@ -23,12 +23,32 @@ const COPY: Record<Exclude<Power, 'start'>, { title: string; body: string; confi
     },
 }
 
-/** Start, stop and restart, through the powerAction server action. */
-export default function PowerActions({ orgSlug, uuid, state }: { orgSlug: string; uuid: string; state: string }) {
+/** Start, stop, restart and delete, through the powerAction and deleteServerAction server actions. */
+export default function PowerActions({ orgSlug, uuid, state, title }: { orgSlug: string; uuid: string; state: string; title: string }) {
     const router = useRouter()
     const [confirm, setConfirm] = useState<Exclude<Power, 'start'> | null>(null)
-    const [busy, setBusy] = useState<Power | null>(null)
+    const [busy, setBusy] = useState<Power | 'delete' | null>(null)
     const [error, setError] = useState<string | null>(null)
+    const [deleting, setDeleting] = useState(false)
+    const [typed, setTyped] = useState('')
+
+    async function remove() {
+        setBusy('delete')
+        setError(null)
+        try {
+            const res = await deleteServerAction(orgSlug, uuid, typed)
+            if (res.ok) {
+                router.push(`/org/${orgSlug}/servers`)
+                router.refresh()
+                return
+            }
+            setError(res.error)
+        } catch {
+            setError('That did not work. Try again.')
+        }
+        setDeleting(false)
+        setBusy(null)
+    }
 
     // UpCloud changes state in the background. Keep checking while it is working on it.
     useEffect(() => {
@@ -75,6 +95,11 @@ export default function PowerActions({ orgSlug, uuid, state }: { orgSlug: string
                         Start
                     </Button>
                 )}
+                {!working && (
+                    <Button variant="danger" onClick={() => { setTyped(''); setDeleting(true) }} disabled={busy !== null}>
+                        Delete
+                    </Button>
+                )}
             </div>
             {error && <Notice tone="error">{error}</Notice>}
             <ConfirmDialog
@@ -87,6 +112,28 @@ export default function PowerActions({ orgSlug, uuid, state }: { orgSlug: string
                 onConfirm={() => confirm && send(confirm)}
                 onCancel={() => setConfirm(null)}
             />
+            <ConfirmDialog
+                open={deleting}
+                title="Delete this server?"
+                description="The server and its disk are deleted for good, along with everything on it. Billing stops now. This can't be undone."
+                confirmLabel={busy === 'delete' ? 'Deleting…' : 'Delete server'}
+                tone="danger"
+                busy={busy === 'delete'}
+                confirmDisabled={typed.trim() !== title}
+                onConfirm={remove}
+                onCancel={() => setDeleting(false)}
+            >
+                <label className="block text-[13px] text-muted-foreground">
+                    Type <span className="font-medium text-foreground">{title}</span> to confirm
+                    <input
+                        className="mt-1.5 block w-full rounded-md border border-border bg-background px-3 py-2 text-[14px] text-foreground"
+                        value={typed}
+                        onChange={(e) => setTyped(e.target.value)}
+                        autoComplete="off"
+                        spellCheck={false}
+                    />
+                </label>
+            </ConfirmDialog>
         </div>
     )
 }
