@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const FILE = 'app/(merchant)/org/[orgSlug]/(org)/servers/[uuid]/actions.ts'
+const FILE = 'app/(merchant)/org/[orgSlug]/servers/[uuid]/actions.ts'
 const src = readFileSync(FILE, 'utf8')
 
 test('the actions file is a server-actions module', () => {

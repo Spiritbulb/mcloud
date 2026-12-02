@@ -16,6 +16,8 @@ import { AgentError, type AgentApi, type AgentHealth } from './server-agent/type
 import { publicIpv4 } from './new-server-logic'
 import { getAgentRecord } from './server-agent/enrolment-db'
 import { agentLiveness, livenessMessage, type AgentLiveness } from './server-agent/heartbeat-logic'
+import { panelSources, type PanelSources } from './server-agent/panel-gate'
+import { isReverbUpcloud } from './reverb-mode'
 
 export type ServerPanel = {
   orgSlug: string
@@ -45,6 +47,10 @@ export type ServerPanel = {
   livenessNote: string | null
   /** The version the agent last reported. */
   agentVersion: string | null
+  /** A preview deployment (staging on reverb, or the mock agent): sample sections are shown. Never the live site. */
+  preview: boolean
+  /** Which sections the panel shows and whether each is live or sample. The sidebar and every page read this. */
+  sources: PanelSources
 }
 
 /** The layout waits on the health check, so an unreachable agent must not hold the page for 15 s. */
@@ -88,11 +94,13 @@ export const loadServerPanel = cache(async (orgSlug: string, uuid: string): Prom
     liveness = agentLiveness({ serverState: server?.state, lastSeenAt: rec.lastSeenAt, healthOk: health !== null, now: Date.now() })
     livenessNote = livenessMessage(liveness, rec.lastSeenAt, Date.now())
   }
+  const preview = agentMode() === 'mock' || isReverbUpcloud()
   const installConfigured = agentMode() === 'mock' || agentInstallConfig(process.env) !== null
   return {
     orgSlug, uuid, basePath, ctx, server, loadError, ip, panelState,
     panelEnabled: panelState === 'on',
     showPanelUnavailable: showUnavailableNotice(panelState, installConfigured),
     now: Date.now(), api, health, agentError, liveness, livenessNote, agentVersion,
+    preview, sources: panelSources({ panelEnabled: panelState === 'on', health, preview }),
   }
 })

@@ -1,5 +1,5 @@
 'use server'
-// apps/web/app/(merchant)/org/[orgSlug]/(org)/servers/[uuid]/actions.ts
+// apps/web/app/(merchant)/org/[orgSlug]/servers/[uuid]/actions.ts
 // Everything the server page changes. Each action goes through runServerAction (session, org
 // membership, server ownership, owner/admin for changes) and re-validates what the browser sent (it
 // is untrusted). Actions that talk to the server's agent use runPanelAction, which adds the agent on

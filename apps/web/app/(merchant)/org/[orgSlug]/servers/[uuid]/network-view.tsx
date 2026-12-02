@@ -12,8 +12,8 @@ import { Spinner } from '@mcloud/ui/kit/skeleton'
 import { Table, Td, Th, Tr } from '@mcloud/ui/kit/table'
 import { dnsStatusView, formatDay, httpsStatusView, sourceLabel } from '@/lib/server-agent/agent-logic'
 import type { AgentContainer, AgentDomain, FirewallRule } from '@/lib/server-agent/types'
-import { addDomain, addFirewallRule, checkDomain, removeDomain, removeFirewallRule } from '../actions'
-import { usePanelRunner } from '../use-panel-runner'
+import { addDomain, addFirewallRule, checkDomain, removeDomain, removeFirewallRule } from './actions'
+import { usePanelRunner } from './use-panel-runner'
 
 type Removal = { kind: 'domain'; id: string } | { kind: 'rule'; id: string; label: string }
 
@@ -25,6 +25,8 @@ export default function NetworkView({
     domains,
     containers,
     rules,
+    show,
+    sample = false,
 }: {
     orgSlug: string
     uuid: string
@@ -33,6 +35,10 @@ export default function NetworkView({
     domains: AgentDomain[]
     containers: AgentContainer[]
     rules: FirewallRule[]
+    /** The Domains page and the Firewall page each show their half. */
+    show: 'domains' | 'firewall'
+    /** Sample data: everything is shown, nothing can be changed. */
+    sample?: boolean
 }) {
     const { busyKey, error, setError, run } = usePanelRunner()
     const firstTarget = containers[0]
@@ -41,6 +47,7 @@ export default function NetworkView({
     const [removal, setRemoval] = useState<Removal | null>(null)
     const [message, setMessage] = useState<string | null>(null)
     const busy = busyKey !== null
+    const off = busy || sample
 
     function chooseContainer(name: string) {
         const c = containers.find((x) => x.name === name)
@@ -49,6 +56,7 @@ export default function NetworkView({
 
     async function submitDomain(e: React.FormEvent) {
         e.preventDefault()
+        if (sample) return
         setMessage(null)
         const r = await run('add-domain', () => addDomain(orgSlug, uuid, domainForm))
         if (r.ok) {
@@ -59,6 +67,7 @@ export default function NetworkView({
 
     async function submitRule(e: React.FormEvent) {
         e.preventDefault()
+        if (sample) return
         setMessage(null)
         const source = ruleForm.scope === 'anywhere' ? 'anywhere' : ruleForm.addresses
         const r = await run('add-rule', () => addFirewallRule(orgSlug, uuid, { port: ruleForm.port, protocol: ruleForm.protocol, source }))
@@ -81,6 +90,8 @@ export default function NetworkView({
             {error && <Notice tone="error">{error}</Notice>}
             {message && !error && <Notice tone="info">{message}</Notice>}
 
+            {show === 'domains' && (
+                <>
             <Panel title="Domains" description="Visitors who open a domain are sent to one of your apps. HTTPS is set up for you." flush>
                 {domains.length === 0 ? (
                     <EmptyState icon="language" title="No domains yet" description={canManage ? 'Add one below to put an app on its own address.' : 'An owner or admin can add a domain.'} />
@@ -116,10 +127,10 @@ export default function NetworkView({
                                         {canManage && (
                                             <Td align="right">
                                                 <div className="flex flex-wrap justify-end gap-1.5 max-md:justify-start max-md:pt-1">
-                                                    <Button size="sm" onClick={() => run(`check:${d.domain}`, () => checkDomain(orgSlug, uuid, d.domain))} disabled={busy}>
+                                                    <Button size="sm" onClick={() => run(`check:${d.domain}`, () => checkDomain(orgSlug, uuid, d.domain))} disabled={off}>
                                                         {busyKey === `check:${d.domain}` && <Spinner size={12} />}Check
                                                     </Button>
-                                                    <Button size="sm" variant="danger" onClick={() => setRemoval({ kind: 'domain', id: d.domain })} disabled={busy}>Remove</Button>
+                                                    <Button size="sm" variant="danger" onClick={() => setRemoval({ kind: 'domain', id: d.domain })} disabled={off}>Remove</Button>
                                                 </div>
                                             </Td>
                                         )}
@@ -137,7 +148,7 @@ export default function NetworkView({
                         title="Add a domain"
                         footer={
                             <FormActions>
-                                <Button type="submit" variant="primary" disabled={busy || !domainForm.domain.trim() || !domainForm.container}>
+                                <Button type="submit" variant="primary" disabled={off || !domainForm.domain.trim() || !domainForm.container}>
                                     {busyKey === 'add-domain' && <Spinner size={13} />}
                                     Add domain
                                 </Button>
@@ -177,6 +188,11 @@ export default function NetworkView({
                 </form>
             )}
 
+                </>
+            )}
+
+            {show === 'firewall' && (
+                <>
             <Panel title="Firewall" description="Only the ports listed here are open to the internet. Everything else is blocked." flush>
                 <Table busy={busy}>
                     <thead>
@@ -198,7 +214,7 @@ export default function NetworkView({
                                         {r.locked ? (
                                             <span className="text-[13px] text-muted-foreground">Managed for you</span>
                                         ) : (
-                                            <Button size="sm" variant="danger" onClick={() => setRemoval({ kind: 'rule', id: r.id, label: `${r.port}/${r.protocol}` })} disabled={busy}>Remove</Button>
+                                            <Button size="sm" variant="danger" onClick={() => setRemoval({ kind: 'rule', id: r.id, label: `${r.port}/${r.protocol}` })} disabled={off}>Remove</Button>
                                         )}
                                     </Td>
                                 )}
@@ -215,7 +231,7 @@ export default function NetworkView({
                         description="Useful for a database or another service that is not a website."
                         footer={
                             <FormActions>
-                                <Button type="submit" variant="primary" disabled={busy || !ruleForm.port.trim()}>
+                                <Button type="submit" variant="primary" disabled={off || !ruleForm.port.trim()}>
                                     {busyKey === 'add-rule' && <Spinner size={13} />}
                                     Add rule
                                 </Button>
@@ -246,6 +262,9 @@ export default function NetworkView({
                         </FormGrid>
                     </Panel>
                 </form>
+            )}
+
+                </>
             )}
 
             {canManage && (

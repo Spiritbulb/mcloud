@@ -309,6 +309,10 @@ prepared image enrol 41 seconds after create, and create, delete, heartbeat, rei
 - **Not yet run through the staging UI:** the Delete button, Reinstall agent, an update 0.3.0 → later and a forced
   rollback. The flows are unit tested and the delete flow was run against reverb.
 - **Apps catalogue, domains and firewall are not built** in the agent, so that part of the contract is a draft.
+- **Sample sections in the panel shell.** Metrics, Logs, Console, Backups, rename and resize (and Domains and
+  Firewall on the Go agent) are screens on sample data, shown only on staging/reverb and with the mock agent
+  (`panelSources()` in `apps/web/lib/server-agent/panel-gate.ts`). Each needs an agent feature or an UpCloud call
+  before it is live; until then production shows Overview, Apps and Settings.
 - **Servers behind NAT** (a home server) can't take inbound connections. The heartbeat already dials out; commands
   still need a tunnel or a dial-out channel.
 - **Agents from 0.2.0 or earlier** have no rollback script and so cannot update themselves; Reinstall agent moves them

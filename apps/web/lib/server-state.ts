@@ -1,4 +1,4 @@
-// How a server's state reads everywhere it is shown: the list, and the panel header.
+// How a server's state reads everywhere it is shown: the list, and the panel.
 import type { BadgeTone } from '@mcloud/ui/kit/badge'
 
 export const STATE_TONE: Record<string, BadgeTone> = {

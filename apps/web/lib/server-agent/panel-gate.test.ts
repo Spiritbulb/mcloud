@@ -1,32 +1,72 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { ALL_FEATURES } from '@mcloud/agent-protocol/features'
-import { panelTabs } from './panel-gate.ts'
+import { panelSources, sectionPath, serverNav, type PanelSources } from './panel-gate.ts'
 
 const health = (features?: readonly string[]) =>
   ({ version: 't', uptimeSeconds: 1, docker: { installed: true, running: true, version: '27' }, ...(features ? { features } : {}) }) as never
 
-test("this agent's features (stats, containers) offer the apps tab only", () => {
-  assert.deepEqual(panelTabs(health(['stats', 'containers'])), { apps: true, network: false })
+const GO_AGENT = health(['stats', 'containers', 'update'])
+const BASE = '/org/acme/servers/u-1'
+const ids = (s: PanelSources) => serverNav(BASE, s).flatMap((sec) => sec.items.map((i) => i.id))
+
+test('production with the Go agent: Overview, Apps and Settings only, nothing sample', () => {
+  const s = panelSources({ panelEnabled: true, health: GO_AGENT, preview: false })
+  assert.deepEqual(ids(s), ['overview', 'apps', 'settings'])
+  assert.ok(serverNav(BASE, s).every((sec) => sec.items.every((i) => !i.badge)))
 })
 
-test('mock health (every feature) offers both tabs', () => {
-  assert.deepEqual(panelTabs(health([...ALL_FEATURES])), { apps: true, network: true })
+test('preview (staging) fills what the agent cannot back with sample sections, badged', () => {
+  const s = panelSources({ panelEnabled: true, health: GO_AGENT, preview: true })
+  assert.equal(s.apps, 'live')
+  assert.equal(s.domains, 'sample')
+  assert.equal(s.firewall, 'sample')
+  assert.deepEqual(ids(s), ['overview', 'metrics', 'logs', 'console', 'apps', 'domains', 'firewall', 'backups', 'settings'])
+  const items = serverNav(BASE, s).flatMap((sec) => sec.items)
+  assert.equal(items.find((i) => i.id === 'apps')?.badge, undefined)
+  for (const id of ['metrics', 'logs', 'console', 'domains', 'firewall', 'backups']) {
+    assert.equal(items.find((i) => i.id === id)?.badge, 'Sample', id)
+  }
 })
 
-test('a health reply without features means everything', () => {
-  assert.deepEqual(panelTabs(health()), { apps: true, network: true })
+test('an agent that backs domains and firewall makes them live, in preview or not', () => {
+  for (const preview of [true, false]) {
+    const s = panelSources({ panelEnabled: true, health: health([...ALL_FEATURES]), preview })
+    assert.equal(s.domains, 'live')
+    assert.equal(s.firewall, 'live')
+  }
 })
 
-test('each feature opens only its own tab', () => {
-  assert.deepEqual(panelTabs(health(['apps'])), { apps: true, network: false })
-  assert.deepEqual(panelTabs(health(['domains'])), { apps: false, network: true })
-  assert.deepEqual(panelTabs(health(['firewall'])), { apps: false, network: true })
-  assert.deepEqual(panelTabs(health(['stats'])), { apps: false, network: false })
+test('a health reply without features means everything is live', () => {
+  const s = panelSources({ panelEnabled: true, health: health(), preview: false })
+  assert.deepEqual([s.apps, s.domains, s.firewall], ['live', 'live', 'live'])
 })
 
-test('no health (agent unreachable) offers no tabs', () => {
-  assert.deepEqual(panelTabs(null), { apps: false, network: false })
+test('an unreachable or stopped agent keeps Apps (the page explains), domains and firewall drop to sample or hide', () => {
+  assert.equal(panelSources({ panelEnabled: true, health: null, preview: false }).apps, 'live')
+  assert.equal(panelSources({ panelEnabled: true, health: null, preview: false }).domains, null)
+  assert.equal(panelSources({ panelEnabled: true, health: null, preview: true }).domains, 'sample')
 })
 
-console.log('panel gate: passed')
+test('an agent without containers or apps has no Apps section', () => {
+  assert.equal(panelSources({ panelEnabled: true, health: health(['stats']), preview: true }).apps, null)
+})
+
+test('no agent: no Apps, and only the preview shows the sample sections', () => {
+  assert.deepEqual(ids(panelSources({ panelEnabled: false, health: null, preview: false })), ['overview', 'settings'])
+  assert.ok(ids(panelSources({ panelEnabled: false, health: null, preview: true })).includes('firewall'))
+})
+
+test('every item links under the server, and the overview is the server itself', () => {
+  const s = panelSources({ panelEnabled: true, health: GO_AGENT, preview: true })
+  for (const item of serverNav(BASE, s).flatMap((sec) => sec.items)) {
+    assert.equal(item.href, sectionPath(BASE, item.id as never))
+  }
+  assert.equal(sectionPath(BASE, 'overview'), BASE)
+  assert.equal(sectionPath(BASE, 'firewall'), `${BASE}/firewall`)
+})
+
+test('empty groups are dropped', () => {
+  const nav = serverNav(BASE, panelSources({ panelEnabled: false, health: null, preview: false }))
+  assert.ok(nav.every((sec) => sec.items.length > 0))
+})

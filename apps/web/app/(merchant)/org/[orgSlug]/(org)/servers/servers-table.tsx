@@ -4,7 +4,7 @@ import { Status } from '@mcloud/ui/kit/badge'
 import { Table, Td, Th, Tr } from '@mcloud/ui/kit/table'
 import type { UpcloudServerDetail } from '@/lib/upcloud'
 import { CopyableIp } from '@/components/copy'
-import { STATE_TONE, stateLabel } from './server-state'
+import { STATE_TONE, stateLabel } from '@/lib/server-state'
 
 type ServerRow = UpcloudServerDetail
 

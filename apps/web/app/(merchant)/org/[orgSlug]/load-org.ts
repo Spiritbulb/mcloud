@@ -40,3 +40,16 @@ export const loadMembership = cache(async (orgId: string, userId: string): Promi
     if (error) throw new Error(`Loading membership for org "${orgId}" failed: ${error.message}`)
     return data
 })
+
+export type ShellUserInfo = { name: string; email: string; avatarUrl?: string }
+
+/** Name, email and avatar for a shell's account menu, falling back to the session's values. */
+export async function loadShellUser(user: { id: string; name?: string | null; email?: string | null }): Promise<ShellUserInfo> {
+    const supabase = await createClient()
+    const { data: row } = await supabase.from('users').select('name, email, avatar_url').eq('id', user.id).maybeSingle()
+    return {
+        name: row?.name ?? user.name ?? 'Account',
+        email: row?.email ?? user.email ?? '',
+        avatarUrl: row?.avatar_url ?? undefined,
+    }
+}
