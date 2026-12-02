@@ -5,9 +5,9 @@
 import { osFamilyOf } from '../new-server-logic'
 
 export const AGENT_RELEASE: { version: string; url: string; sha256: string } = {
-  version: '0.2.0',
-  url: 'https://github.com/Spiritbulb/mcloud/releases/download/server-agent-v0.2.0/mcloud-agent-linux-x64',
-  sha256: 'bdb024c8b7e2e0190e722ec8afa9ca62a52addb93128293aea46fc1a014642ee',
+  version: '0.3.0',
+  url: 'https://github.com/Spiritbulb/mcloud/releases/download/server-agent-v0.3.0/mcloud-agent-linux-x64',
+  sha256: '9bbb02deeee9a92a488ba21c8b7a2639df40fed23f3fb8e5ca8669189ef72aef',
 }
 
 type Release = typeof AGENT_RELEASE
@@ -42,6 +42,14 @@ export function agentInstallConfig(
   }
   if (url.protocol !== 'https:') return null
   return { platformUrl: url.origin }
+}
+
+/**
+ * Templates with Docker and the agent already installed (the prepared image, docs/server-agent.md):
+ * comma-separated template uuids in SERVER_AGENT_PREPARED_TEMPLATES.
+ */
+export function isPreparedTemplate(templateUuid: string, env: Record<string, string | undefined>): boolean {
+  return (env.SERVER_AGENT_PREPARED_TEMPLATES ?? '').split(',').map((s) => s.trim()).filter(Boolean).includes(templateUuid)
 }
 
 export function isAgentTemplate(title: string): boolean {
@@ -95,9 +103,24 @@ export const AGENT_PREFLIGHT_PATH = '/usr/local/lib/mcloud/agent-preflight.sh'
 
 const q = (s: string) => JSON.stringify(s)
 
-export function agentUserData(opts: { platformUrl: string; token: string; release: Release }): string {
+export function agentUserData(opts: { platformUrl: string; token: string; release: Release; prepared?: boolean }): string {
   const { platformUrl, token, release } = opts
   assertSafeRelease(release)
+  const config = JSON.stringify({ platformUrl, enrolToken: token })
+  if (opts.prepared) {
+    // Docker, the binary, the unit and the preflight script are in the image; the agent updates
+    // itself to the pinned release on its first heartbeat.
+    return [
+      '#cloud-config',
+      'write_files:',
+      '  - path: "/var/lib/mcloud/agent/config.json"',
+      "    permissions: '0600'",
+      `    content: ${q(config)}`,
+      'runcmd:',
+      `  - ${JSON.stringify(['sh', '-c', 'chmod 700 /var/lib/mcloud/agent && systemctl enable --now mcloud-agent'])}`,
+      '',
+    ].join('\n')
+  }
   const tmp = '/tmp/mcloud-agent.download'
   // One entry, one && chain: a failed download or hash check stops everything after it, so no
   // binary is installed and the service is never started. (Separate runcmd entries would each run.)
@@ -111,7 +134,6 @@ export function agentUserData(opts: { platformUrl: string; token: string; releas
     'systemctl daemon-reload',
     'systemctl enable --now docker mcloud-agent',
   ].join(' && ')
-  const config = JSON.stringify({ platformUrl, enrolToken: token })
 
   return [
     '#cloud-config',

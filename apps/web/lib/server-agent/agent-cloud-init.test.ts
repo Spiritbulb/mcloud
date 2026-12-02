@@ -9,6 +9,7 @@ import {
   agentInstallConfig,
   agentUserData,
   isAgentTemplate,
+  isPreparedTemplate,
 } from './agent-cloud-init.ts'
 
 const SHA = 'a'.repeat(64)
@@ -127,4 +128,22 @@ test('isAgentTemplate accepts Ubuntu and Debian only', () => {
   assert.equal(isAgentTemplate('Ubuntu Server 24.04 LTS (Noble Numbat)'), true)
   assert.equal(isAgentTemplate('Debian 12 (Bookworm)'), true)
   assert.equal(isAgentTemplate('Rocky Linux 9'), false)
+})
+
+test('a prepared template only writes the config and starts the agent', () => {
+  const token = 'A'.repeat(43)
+  const ud = agentUserData({ platformUrl: 'https://mcloud.example', token, release: AGENT_RELEASE, prepared: true })
+  assert.ok(!ud.includes('packages:'), 'no apt install')
+  assert.ok(!ud.includes('curl'), 'no download')
+  assert.ok(!ud.includes(AGENT_RELEASE.url))
+  assert.ok(ud.includes('/var/lib/mcloud/agent/config.json'))
+  assert.match(ud, /systemctl enable --now mcloud-agent/)
+  assert.equal(JSON.parse(contents(ud)[0]).enrolToken, token)
+})
+
+test('isPreparedTemplate reads SERVER_AGENT_PREPARED_TEMPLATES', () => {
+  const uuid = 'e1d5b0a4-7c62-4f39-8a1e-5b9c3d7f2a04'
+  assert.equal(isPreparedTemplate(uuid, { SERVER_AGENT_PREPARED_TEMPLATES: ` ${uuid} , other ` }), true)
+  assert.equal(isPreparedTemplate(uuid, { SERVER_AGENT_PREPARED_TEMPLATES: 'other' }), false)
+  assert.equal(isPreparedTemplate(uuid, {}), false)
 })

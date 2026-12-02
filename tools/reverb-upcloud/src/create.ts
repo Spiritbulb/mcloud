@@ -144,7 +144,7 @@ export function instanceRequest(uuid: string, spec: CreateSpec): object {
   return {
     name: instanceName(uuid),
     type: 'virtual-machine',
-    source: { type: 'image', mode: 'pull', ...spec.template.image },
+    source: 'server' in spec.template.image ? { type: 'image', mode: 'pull', ...spec.template.image } : { type: 'image', alias: spec.template.image.alias },
     config: {
       'limits.cpu': limits.cpu,
       'limits.memory': `${limits.memoryMiB}MiB`,
