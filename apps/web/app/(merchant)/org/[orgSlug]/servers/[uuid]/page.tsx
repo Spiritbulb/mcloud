@@ -1,4 +1,4 @@
-// apps/web/app/(merchant)/org/[orgSlug]/(org)/servers/[uuid]/page.tsx
+// apps/web/app/(merchant)/org/[orgSlug]/servers/[uuid]/page.tsx
 // One server at a glance: what it is made of, how it is doing, what is running, how to connect.
 import Link from 'next/link'
 import { AttentionList } from '@mcloud/ui/kit/attention-list'
@@ -6,6 +6,7 @@ import { Status } from '@mcloud/ui/kit/badge'
 import { buttonClass } from '@mcloud/ui/kit/button'
 import { EmptyState } from '@mcloud/ui/kit/empty-state'
 import { Notice } from '@mcloud/ui/kit/notice'
+import { PageHeader } from '@mcloud/ui/kit/page-header'
 import { Panel } from '@mcloud/ui/kit/panel'
 import { Sparkline } from '@mcloud/ui/kit/sparkline'
 import { Stat, StatStrip } from '@mcloud/ui/kit/stat-strip'
@@ -19,7 +20,7 @@ import { loadServerPanel } from '@/lib/server-panel-page'
 import { attentionItems, containerStateLabel, containerTone, formatBytes, formatPorts, percentOf } from '@/lib/server-agent/agent-logic'
 import { hasFeature } from '@mcloud/agent-protocol/features'
 import { AgentError } from '@/lib/server-agent/types'
-import { sshCommand } from '@/lib/new-server-logic'
+import { sshCommand, ZONE_META } from '@/lib/new-server-logic'
 import { isReverbUpcloud } from '@/lib/upcloud'
 import { formatKes, formatWalletHours, serverBillingSummary, timeAgo, type ServerBillingSummary } from '@/lib/server-billing-logic'
 import { getServerBilling, getWalletBalanceCents } from '@/lib/wallet'
@@ -80,8 +81,20 @@ export default async function ServerOverviewPage({ params }: { params: Promise<{
         ? attentionItems({ health: h, containers: c ?? [], domains: d ?? [], now, basePath })
         : []
 
+    const zone = ZONE_META[server.zone]
+
     return (
         <div className="space-y-6">
+            <PageHeader
+                title={server.title}
+                description={
+                    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span>{zone ? `${zone.city}, ${zone.country}` : server.zone}</span>
+                        <span>{server.core_number} vCPU, {Math.round(Number(server.memory_amount) / 1024)} GB RAM</span>
+                        {ip && <span className="font-mono text-[13px]">{ip}</span>}
+                    </span>
+                }
+            />
             {panelEnabled && server.state !== 'started' && (
                 <Notice tone="info">Live details appear here once the server is running.</Notice>
             )}

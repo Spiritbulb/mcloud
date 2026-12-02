@@ -9,7 +9,7 @@ page is the contract between the two. Change it together with `apps/web/lib/serv
 | Piece | State |
 |---|---|
 | The contract (this page), v1 | Draft. Health, stats, containers, heartbeat and update have been used by a real agent; apps, domains and firewall are still untested. |
-| Platform side: client, request signing, validation, panel UI | Built. `apps/web/lib/server-agent/`, `apps/web/app/(merchant)/org/[orgSlug]/(org)/servers/[uuid]/` |
+| Platform side: client, request signing, validation, panel UI | Built. `apps/web/lib/server-agent/`, `apps/web/app/(merchant)/org/[orgSlug]/servers/[uuid]/` (its own shell, outside the org's `(org)` group) |
 | Shared contract package | Built. `packages/agent-protocol` (types, signing, validation, features, heartbeat, update offers), used by the platform; its `vectors/*.json` are read by the Go agent's tests |
 | In-memory mock agent | Built. `SERVER_AGENT_MODE=mock` |
 | The real agent | Built in Go (`tools/server-agent`, standard library only): health, stats and containers. `GET /v1/apps` returns an empty list. Domains and firewall answer `404`. About 8 MB, about 13.5 MB of memory on a VM. |
@@ -343,6 +343,14 @@ an update that could not be rolled back.
   `actions-auth.test.ts` fails if an action skips `runPanelAction`.
 - Each server page authorizes itself (`loadServerPanel`). It does not rely on the layout.
 - Actions only run while the server is `started`.
+- **Sections and sample data.** The panel has its own sidebar (`server-shell.tsx`). Which sections it shows,
+  and whether each is `live` (the agent backs it) or `sample`, comes from `panelSources()` in
+  `apps/web/lib/server-agent/panel-gate.ts`, computed once in `loadServerPanel` so the sidebar and every page agree.
+  Sample sections (Metrics, Logs, Console, Backups, rename and resize; Domains and Firewall until the agent has
+  those features) run on `apps/web/lib/server-samples.ts` or the mock agent, carry a "Sample" badge and a notice,
+  and have every change switched off. They appear only in a preview (reverb or `SERVER_AGENT_MODE=mock`), never
+  on the live site, where the panel shows only what the agent backs. When the agent gains a feature, its
+  section turns live on its own; replace the sample loader on that page with the agent call.
 
 ## Not in v1
 

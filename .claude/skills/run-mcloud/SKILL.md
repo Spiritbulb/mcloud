@@ -110,7 +110,8 @@ host; `apps/web/lib/reverb-mode.ts` decides, and only allows it under `next dev`
 Servers created in a test org (`spiritb` by default, `REVERB_UPCLOUD_ORGS`) are never billed. An
 `AUTHENTICATION_FAILED ... using the API token` error means the request reached real UpCloud
 (Reverb says "using the given token"), so `UPCLOUD_API_BASE` was not picked up. Set `SERVER_AGENT_MODE=mock` on the dev server to see
-the Apps and Domains & network tabs with sample data.
+the Apps, Domains and Firewall sections with mock-agent data. Under `next dev` with Reverb the panel also
+shows its sample sections (Metrics, Logs, Console, Backups), badged "Sample".
 
 **Health check** (no browser needed):
 

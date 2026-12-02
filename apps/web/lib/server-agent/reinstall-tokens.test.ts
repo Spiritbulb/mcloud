@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
-const actions = readFileSync(path.join(import.meta.dirname, '../../app/(merchant)/org/[orgSlug]/(org)/servers/[uuid]/actions.ts'), 'utf8')
+const actions = readFileSync(path.join(import.meta.dirname, '../../app/(merchant)/org/[orgSlug]/servers/[uuid]/actions.ts'), 'utf8')
 
 test('reinstallAgentAction expires the unused tokens before it mints a new one', () => {
   const body = actions.slice(actions.indexOf('export async function reinstallAgentAction'))

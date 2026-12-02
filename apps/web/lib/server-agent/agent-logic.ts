@@ -140,7 +140,7 @@ export function attentionItems(input: {
 }): AttentionEntry[] {
   const items: AttentionEntry[] = []
   const apps = `${input.basePath}/apps`
-  const network = `${input.basePath}/network`
+  const domains = `${input.basePath}/domains`
 
   if (input.health && !input.health.docker.running) {
     items.push({
@@ -158,7 +158,7 @@ export function attentionItems(input: {
   }
   for (const d of input.domains) {
     if (d.https.status === 'failed') {
-      items.push({ id: `https-${d.domain}`, icon: 'lock_open', title: `HTTPS is failing for ${d.domain}`, detail: d.https.error, href: network, action: 'Fix' })
+      items.push({ id: `https-${d.domain}`, icon: 'lock_open', title: `HTTPS is failing for ${d.domain}`, detail: d.https.error, href: domains, action: 'Fix' })
     } else if (d.https.status === 'active' && d.https.expiresAt) {
       const days = Math.floor((Date.parse(d.https.expiresAt) - input.now) / DAY_MS)
       if (Number.isFinite(days) && days <= CERT_WARNING_DAYS) {
@@ -167,7 +167,7 @@ export function attentionItems(input: {
           icon: 'event_busy',
           title: days < 0 ? `The certificate for ${d.domain} has expired` : `The certificate for ${d.domain} expires in ${days} ${days === 1 ? 'day' : 'days'}`,
           detail: 'It renews on its own. If it has not, check the domain.',
-          href: network,
+          href: domains,
         })
       }
     }
@@ -177,7 +177,7 @@ export function attentionItems(input: {
         icon: 'dns',
         title: `${d.domain} points somewhere else`,
         detail: d.dns.foundIps.length > 0 ? `It resolves to ${d.dns.foundIps.join(', ')}, not ${d.dns.expectedIp}.` : `It should point to ${d.dns.expectedIp}.`,
-        href: network,
+        href: domains,
       })
     }
   }

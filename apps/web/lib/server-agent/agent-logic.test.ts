@@ -109,7 +109,7 @@ test('a restarting container, a stopped Docker and a failing certificate are fla
   })
   assert.deepEqual(items.map((i) => i.id), ['docker-down', 'restarting-n8n', 'https-shop.example.co.ke'])
   assert.equal(items[1].href, `${BASE}/apps`)
-  assert.equal(items[2].href, `${BASE}/network`)
+  assert.equal(items[2].href, `${BASE}/domains`)
   assert.equal(items[2].detail, 'Let’s Encrypt could not reach the server')
 })
 

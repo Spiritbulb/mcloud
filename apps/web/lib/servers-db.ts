@@ -157,3 +157,20 @@ export async function billedServerIds(ids: string[]): Promise<Set<string>> {
   if (error) throw new Error(error.message)
   return new Set((data ?? []).map((b) => b.server_id))
 }
+
+export type SwitcherServer = { uuid: string; title: string; state: string }
+
+/** The org's servers on this deployment's backend, for the panel's server switcher. Cached fields only: no UpCloud call. */
+export async function listOrgServersForSwitcher(orgId: string): Promise<SwitcherServer[]> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('servers')
+    .select('upcloud_uuid, title, state')
+    .eq('org_id', orgId)
+    .eq('backend', serverBackend())
+    .in('lifecycle', ['active', 'deleting'])
+    .not('upcloud_uuid', 'is', null)
+    .order('title')
+  if (error) throw error
+  return (data ?? []).flatMap((s) => (s.upcloud_uuid ? [{ uuid: s.upcloud_uuid, title: s.title, state: s.state }] : []))
+}
