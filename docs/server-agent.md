@@ -370,8 +370,21 @@ Before reading a request body the agent refuses, with the same `401` or `400` it
 a request when it is not enrolled, when `content-length` is over 1 MB, or when the auth headers are
 missing, malformed, for another server or outside the clock skew window. The signature is checked
 after the body is read.
-A token that was used or expired needs a new row in `server_agent_enrolments` and a new
-`enrolToken` in `config.json`; there is no panel button for that yet.
+A token that was used or expired is replaced from the panel: **Reinstall agent** (owners and admins,
+shown when the agent is silent, unreachable or was never installed) mints a fresh 24-hour token, stores
+its hash with who asked (`server_agent_enrolments.created_by`) and shows one command to run on the
+server as root:
+
+```sh
+curl -fsSL <platform>/api/agent/install | MCLOUD_ENROL_TOKEN=<token> sh
+```
+
+`GET /api/agent/install` serves `install-script.ts`: it installs Docker and curl if missing, stops the
+agent, **wipes `/var/lib/mcloud/agent`**, writes `config.json`, installs the unit and the pinned binary
+(hash checked first) and starts it. The agent then enrols again and `enrol_server_agent` replaces the
+pinned certificate, which is only ever possible with a valid token. The same command puts the agent on
+a server created before it existed. The token is on the command line for the run, so it can end up in
+the shell history; it is single use and expires in 24 hours.
 
 The migration is `migrations/20261128_server_agent_enrolment.sql`.
 

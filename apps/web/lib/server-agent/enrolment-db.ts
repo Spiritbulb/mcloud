@@ -4,11 +4,12 @@
 import 'server-only'
 import { createClient } from '@mcloud/db/server'
 
-export async function createEnrolment(serverId: string, tokenHash: string, expiresAt: Date): Promise<void> {
+/** `createdBy` is the person who asked for a reinstall; null for the token minted at create. */
+export async function createEnrolment(serverId: string, tokenHash: string, expiresAt: Date, createdBy: string | null = null): Promise<void> {
   const supabase = await createClient()
   const { error } = await supabase
     .from('server_agent_enrolments')
-    .insert({ server_id: serverId, token_hash: tokenHash, expires_at: expiresAt.toISOString() })
+    .insert({ server_id: serverId, token_hash: tokenHash, expires_at: expiresAt.toISOString(), created_by: createdBy })
   if (error) throw new Error('Could not record the agent enrolment.')
 }
 

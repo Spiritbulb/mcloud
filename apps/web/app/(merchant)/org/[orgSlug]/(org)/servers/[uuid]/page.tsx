@@ -11,6 +11,7 @@ import { Sparkline } from '@mcloud/ui/kit/sparkline'
 import { Stat, StatStrip } from '@mcloud/ui/kit/stat-strip'
 import { Table, Td, Th, Tr } from '@mcloud/ui/kit/table'
 import { CopyableText } from '@/components/copy'
+import ReinstallAgent from './reinstall-agent'
 import { loadServerPanel } from '@/lib/server-panel-page'
 import { attentionItems, containerStateLabel, containerTone, formatBytes, formatPorts, percentOf } from '@/lib/server-agent/agent-logic'
 import { hasFeature } from '@mcloud/agent-protocol/features'
@@ -48,7 +49,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 
 export default async function ServerOverviewPage({ params }: { params: Promise<{ orgSlug: string; uuid: string }> }) {
     const { orgSlug, uuid } = await params
-    const { server, api, ip, basePath, panelState, panelEnabled, showPanelUnavailable, health: h, agentError: healthError, livenessNote, now, ctx } = await loadServerPanel(orgSlug, uuid)
+    const { server, api, ip, basePath, panelState, panelEnabled, showPanelUnavailable, health: h, agentError: healthError, liveness, livenessNote, now, ctx } = await loadServerPanel(orgSlug, uuid)
     if (!server) return null // the layout is already showing why
     // Reverb test VMs (docs/environment.md) are never billed and have private addresses, so ssh
     // goes through the reverb host.
@@ -86,6 +87,9 @@ export default async function ServerOverviewPage({ params }: { params: Promise<{
                 <p className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-[13px] text-muted-foreground">
                     {panelState === 'installing' ? 'Installing the panel agent…' : "The panel isn't available for this server"}
                 </p>
+            )}
+            {ctx.canManage && server.state === 'started' && (liveness === 'silent' || liveness === 'unreachable' || showPanelUnavailable) && (
+                <ReinstallAgent orgSlug={orgSlug} uuid={uuid} />
             )}
 
             {api && !agentError && (
