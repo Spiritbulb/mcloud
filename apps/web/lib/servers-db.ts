@@ -101,6 +101,7 @@ export type ServerRow = {
   id: string
   org_id: string
   title: string
+  plan: string
   upcloud_uuid: string | null
   backend: string
   lifecycle: string
@@ -113,7 +114,7 @@ export async function getServerRow(upcloudUuid: string): Promise<ServerRow | nul
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('servers')
-    .select('id, org_id, title, upcloud_uuid, backend, lifecycle, created_at, deleting_since')
+    .select('id, org_id, title, plan, upcloud_uuid, backend, lifecycle, created_at, deleting_since')
     .eq('upcloud_uuid', upcloudUuid)
     .eq('backend', serverBackend())
     .maybeSingle()
@@ -125,7 +126,7 @@ export async function listRowsForReconcile(backend: ServerBackend): Promise<Serv
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('servers')
-    .select('id, org_id, title, upcloud_uuid, backend, lifecycle, created_at, deleting_since')
+    .select('id, org_id, title, plan, upcloud_uuid, backend, lifecycle, created_at, deleting_since')
     .eq('backend', backend)
     .neq('lifecycle', 'gone')
   if (error) throw new Error(error.message)
@@ -146,4 +147,13 @@ export async function syncServerCache(servers: UpcloudServer[]) {
         .eq('upcloud_uuid', s.uuid),
     ),
   )
+}
+
+/** Ids of the given servers that have a server_billing row. */
+export async function billedServerIds(ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set()
+  const supabase = await createClient()
+  const { data, error } = await supabase.from('server_billing').select('server_id').in('server_id', ids)
+  if (error) throw new Error(error.message)
+  return new Set((data ?? []).map((b) => b.server_id))
 }
