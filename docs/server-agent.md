@@ -15,7 +15,7 @@ page is the contract between the two. Change it together with `apps/web/lib/serv
 | The real agent | Built in Go (`tools/server-agent`, standard library only): health, stats and containers. `GET /v1/apps` returns an empty list. Domains and firewall answer `404`. About 8 MB, about 5 MB of memory at idle. |
 | Enrolment and install through cloud-init | Built. See [Enrolment](#enrolment) and [Install](#install-on-a-new-server). Off until a release is pinned and the environment is set. |
 | Apps catalogue, domains, firewall | **Not built** (agent side). The panel hides those tabs for an agent that does not list them in `features`. |
-| Agent self-update | **Not built.** A new version means a new server or a manual replace of the binary. |
+| Agent self-update | Built. `POST /v1/update` with a platform-pinned hash, automatic rollback by `agent-preflight.sh`. See [Self-update](#self-update). |
 | Release automation | **Manual** (tag by hand). Must move to semantic-release before this merges to main; see [Release process](#release-process). |
 
 The panel is per server. A server shows the panel when its agent has enrolled and an "Installing the
@@ -304,6 +304,30 @@ agent logs a failing heartbeat at most once every 10 minutes and refuses redirec
 The panel combines it with its own health check (`heartbeat-logic.ts`): the server is stopped; the
 agent answered (ok); it checked in within 3 minutes but could not be reached (`unreachable`: "check the
 server's firewall"); or it has not checked in (`silent`).
+
+## Self-update
+
+`POST /v1/update` `{ "version", "url", "sha256" }`, signed like every request, answers `202` and the
+agent restarts a second later. The agent refuses a non-`https` URL or a redirect to one, a hash that
+is not 64 lowercase hex (`400 invalid`), a version that is not newer than its own (`409 conflict`),
+and a download over 50 MB or with another hash (`502 internal`, "Couldn't download the agent
+update."). In every refusal the installed binary is untouched.
+
+It downloads to `mcloud-agent.new` next to the binary, checks the hash, renames the current binary
+to `mcloud-agent.previous`, renames the new one into place and writes
+`/var/lib/mcloud/agent/update-pending`. The platform is the only source of `url` and `sha256`
+(`AGENT_RELEASE`), so a tampered release asset is refused.
+
+**Rollback.** The unit runs `/usr/local/lib/mcloud/agent-preflight.sh` before every start
+(`ExecStartPre`). While `update-pending` exists it counts starts; on the fourth start that never became
+healthy it puts `mcloud-agent.previous` back. A new agent that has run for 30 seconds removes the marker.
+No platform involvement is needed. A binary that exits with 78 is not restarted by systemd
+(`RestartPreventExitStatus`), so it is not rolled back either; an update must not change what counts
+as a configuration error.
+
+The agent lists `update` in `features` only when the preflight script is installed (servers installed
+by cloud-init, the install script or the prepared image from 0.3.0 on), so the platform never offers
+an update that could not be rolled back.
 
 ## What the panel does with it
 

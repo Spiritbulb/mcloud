@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import {
+  AGENT_PREFLIGHT_SCRIPT,
   AGENT_RELEASE,
   AGENT_SERVICE_UNIT,
   agentInstallConfig,
@@ -103,8 +104,8 @@ test('the install is one && chain: verify before install, service last', () => {
 test('a token with quotes and newlines cannot break out of its scalar', () => {
   const token = 'x"\n  - path: "/etc/evil"\n#\\'
   const ud = agentUserData({ platformUrl: 'https://mcloud.example', token, release })
-  assert.equal(ud.split('\n').length, 12)
-  assert.equal(ud.split('\n').filter((l) => l.startsWith('  - path:')).length, 2)
+  assert.equal(ud.split('\n').length, 15)
+  assert.equal(ud.split('\n').filter((l) => l.startsWith('  - path:')).length, 3)
   assert.ok(!ud.includes('/etc/evil"\n'))
   assert.equal(JSON.parse(contents(ud)[0]).enrolToken, token)
 })
@@ -112,6 +113,14 @@ test('a token with quotes and newlines cannot break out of its scalar', () => {
 test('the embedded unit is byte-identical to the agent package unit', () => {
   const file = path.join(import.meta.dirname, '../../../../tools/server-agent/mcloud-agent.service')
   assert.equal(AGENT_SERVICE_UNIT, readFileSync(file, 'utf8'))
+})
+
+test('the embedded preflight script is byte-identical to the agent package script and is installed executable', () => {
+  const file = path.join(import.meta.dirname, '../../../../tools/server-agent/agent-preflight.sh')
+  assert.equal(AGENT_PREFLIGHT_SCRIPT, readFileSync(file, 'utf8'))
+  assert.match(AGENT_SERVICE_UNIT, /^ExecStartPre=-\/usr\/local\/lib\/mcloud\/agent-preflight\.sh$/m)
+  const ud = agentUserData({ platformUrl: 'https://mcloud.example', token: 'A'.repeat(43), release: AGENT_RELEASE })
+  assert.match(ud, /path: "\/usr\/local\/lib\/mcloud\/agent-preflight\.sh"\n    permissions: '0755'/)
 })
 
 test('isAgentTemplate accepts Ubuntu and Debian only', () => {

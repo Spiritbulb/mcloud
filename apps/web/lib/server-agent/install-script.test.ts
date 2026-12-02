@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { installScript, reinstallCommand } from './install-script.ts'
-import { AGENT_RELEASE, AGENT_SERVICE_UNIT } from './agent-cloud-init.ts'
+import { AGENT_PREFLIGHT_SCRIPT, AGENT_RELEASE, AGENT_SERVICE_UNIT } from './agent-cloud-init.ts'
 
 const PLATFORM = 'https://staging.mcloud.co.ke'
 const TOKEN = 'A'.repeat(20) + '_-' + 'b'.repeat(21)
@@ -16,6 +16,8 @@ test('the install script is valid sh, stops on the first failure and reads the t
   assert.ok(s.includes(AGENT_RELEASE.url) && s.includes(AGENT_RELEASE.sha256))
   assert.match(s, /sha256sum -c -/)
   assert.ok(s.includes(AGENT_SERVICE_UNIT), 'installs the same unit as cloud-init')
+  assert.ok(s.includes(AGENT_PREFLIGHT_SCRIPT), 'installs the rollback script')
+  assert.match(s, /chmod 0755 \/usr\/local\/lib\/mcloud\/agent-preflight\.sh/)
   assert.match(s, /rm -rf \/var\/lib\/mcloud\/agent\/\*/, 'wipes the old state so the agent enrols again')
   assert.ok(s.indexOf('sha256sum -c') < s.indexOf('install -m 0755'), 'checks the hash before installing')
 })
