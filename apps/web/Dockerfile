@@ -9,7 +9,6 @@ COPY apps/web/package.json ./apps/web/
 COPY apps/storefront/package.json ./apps/storefront/
 COPY apps/nuru/package.json ./apps/nuru/
 COPY tools/reverb-upcloud/package.json ./tools/reverb-upcloud/
-COPY tools/server-agent/package.json ./tools/server-agent/
 COPY packages ./packages
 RUN npm ci --include=dev
 

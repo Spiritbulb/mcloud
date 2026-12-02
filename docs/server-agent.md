@@ -12,7 +12,7 @@ page is the contract between the two. Change it together with `apps/web/lib/serv
 | Platform side: client, request signing, validation, panel UI | Built. `apps/web/lib/server-agent/`, `apps/web/app/(merchant)/org/[orgSlug]/(org)/servers/[uuid]/` |
 | Shared contract package | Built. `packages/agent-protocol` (types, signing, validation, features), used by the platform and the agent |
 | In-memory mock agent | Built. `SERVER_AGENT_MODE=mock` |
-| The real agent | Built, slice 1. `tools/server-agent`: health, stats and containers. `GET /v1/apps` returns an empty list. Domains and firewall answer `404`. |
+| The real agent | Built in Go (`tools/server-agent`, standard library only): health, stats and containers. `GET /v1/apps` returns an empty list. Domains and firewall answer `404`. About 8 MB, about 5 MB of memory at idle. |
 | Enrolment and install through cloud-init | Built. See [Enrolment](#enrolment) and [Install](#install-on-a-new-server). Off until a release is pinned and the environment is set. |
 | Apps catalogue, domains, firewall | **Not built** (agent side). The panel hides those tabs for an agent that does not list them in `features`. |
 | Agent self-update | **Not built.** A new version means a new server or a manual replace of the binary. |
@@ -377,16 +377,15 @@ multipart cloud-init so the stand-in behaves the same.
 > version and fill its release notes. What to change is in [CLEANUP.md](CLEANUP.md#server-panel-2026-11-28)
 > ("Agent release joins semantic-release").
 
-The agent is a single Node 24 single-executable binary, built with
-`npm run build:binary -w @mcloud/server-agent` (esbuild, then Node SEA). It is released by
+The agent is a static Go binary (linux/amd64, `CGO_ENABLED=0`), built with
+`tools/server-agent/build.sh <version>`, which fails if the binary reaches 15 MB. The version is set
+at build time from the tag (`-X main.version=…`); nothing in the repo holds it. It is released by
 `.github/workflows/server-agent-release.yml` on tags named `server-agent-v<version>`:
 
-1. Bump `version` in `tools/server-agent/package.json`. The workflow fails if the tag and the
-   package version differ.
-2. Tag and push: `git tag server-agent-v0.2.0 && git push origin server-agent-v0.2.0`. The workflow
+1. Tag and push: `git tag server-agent-v0.2.0 && git push origin server-agent-v0.2.0`. The workflow
    runs the agent's tests, builds, and creates a GitHub release with `mcloud-agent-linux-x64` and
    `mcloud-agent-linux-x64.sha256`.
-3. Pin it: in `apps/web/lib/server-agent/agent-cloud-init.ts`, set `AGENT_RELEASE.version` to the new
+2. Pin it: in `apps/web/lib/server-agent/agent-cloud-init.ts`, set `AGENT_RELEASE.version` to the new
    version, `url` to
    `https://github.com/Spiritbulb/mcloud/releases/download/server-agent-v<version>/mcloud-agent-linux-x64`
    and `sha256` to the 64 lowercase hex characters at the start of the release's `.sha256` file.
@@ -410,6 +409,21 @@ sample data. **Never set it in production.**
 To try the real client against a fake agent, serve the endpoints above, verify requests with
 `verifyAgentRequest()`, and point an `AgentTarget` at it. `agent-transport.test.ts` does exactly
 this on a loopback port.
+
+### Keeping the Go agent and the platform in step
+
+The platform is TypeScript and the agent is Go, so the contract is checked from both sides:
+
+- **Vectors.** `packages/agent-protocol/src/vectors.ts` builds signing and validation cases from the
+  platform's own rules; `npm run gen:vectors -w @mcloud/agent-protocol` writes them to
+  `packages/agent-protocol/vectors/*.json`. The TypeScript tests fail when the files are stale, and the
+  Go tests (`internal/protocol`) read the same files, so a rule changed on one side fails the other.
+- **Contract test.** `apps/web/lib/server-agent/agent-contract.test.ts` runs the platform's real client
+  against `cmd/contract-agent` (the agent's real pipeline and certificate code with an in-memory Docker)
+  over HTTPS with the certificate pinned. Build it with
+  `go build -o bin/contract-agent ./cmd/contract-agent` in `tools/server-agent`; without the binary the
+  test skips. CI (`server-agent-go.yml`) builds it and runs the test.
+- Go is not part of `turbo run`: run `go vet ./... && go test -race ./...` in `tools/server-agent`.
 
 ## Versioning
 

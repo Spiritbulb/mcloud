@@ -1,0 +1,163 @@
+// Command mcloud-agent is the server agent: it enrols once, then serves the signed HTTPS API on
+// 7443 (docs/server-agent.md).
+package main
+
+import (
+	"context"
+	"crypto/ed25519"
+	"crypto/tls"
+	"errors"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/api"
+	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/certs"
+	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/docker"
+	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/enrol"
+	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/protocol"
+	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/state"
+	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/stats"
+)
+
+// version is set at build time: -ldflags "-X main.version=1.2.3".
+var version = "dev"
+
+const port = ":7443"
+
+func logf(format string, a ...any) { log.Printf(format, a...) }
+
+func authFor(s *state.State) (*api.Authenticator, error) {
+	keys := make([]ed25519.PublicKey, 0, len(s.PlatformPublicKeys))
+	for _, p := range s.PlatformPublicKeys {
+		k, err := protocol.ParsePublicKeyPEM(p)
+		if err != nil {
+			continue // an unusable key never authenticates anything
+		}
+		keys = append(keys, k)
+	}
+	if len(keys) == 0 {
+		return nil, &state.ConfigError{Msg: "state.json holds no usable platform key"}
+	}
+	return api.NewAuthenticator(s.ServerUUID, keys, time.Now), nil
+}
+
+func run(ctx context.Context) error {
+	dir := os.Getenv("MCLOUD_AGENT_DIR")
+	if dir == "" {
+		dir = "/var/lib/mcloud/agent"
+	}
+	config := state.LoadConfig(dir)
+	saved := state.LoadState(dir, logf)
+	plan := state.StartupPlan(config, saved)
+	if plan == "nothing" {
+		return &state.ConfigError{Msg: "no enrolment token and no usable saved state; nothing to do until config.json has a token"}
+	}
+	pair, certPEM, err := certs.Ensure(dir, saved != nil)
+	if err != nil {
+		return err
+	}
+
+	sampler := stats.NewSampler(stats.HostIO{Dir: dir, Logf: logf})
+	deps := &api.Deps{
+		Version:   version,
+		StartedAt: time.Now(),
+		Features:  []string{"stats", "containers"},
+		Docker:    docker.New("/var/run/docker.sock"),
+		Stats:     sampler,
+	}
+	if saved != nil {
+		a, err := authFor(saved)
+		if err != nil {
+			return err
+		}
+		deps.SetAuth(a)
+	}
+
+	srv := &http.Server{
+		Addr:              port,
+		Handler:           api.NewHandler(deps),
+		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS12},
+		ReadHeaderTimeout: 15 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- srv.ListenAndServeTLS("", "") }()
+	logf("[mcloud-agent] %s listening on %s", version, port)
+
+	if plan == "enrol" {
+		go func() {
+			res, err := enrol.UntilDone(ctx, enrol.Options{PlatformURL: config.PlatformURL, Token: config.EnrolToken, CertPEM: certPEM, Version: version},
+				func(d time.Duration) {
+					select {
+					case <-time.After(d):
+					case <-ctx.Done():
+					}
+				},
+				func(f string, a ...any) { logf("[mcloud-agent] "+f, a...) },
+				func() string {
+					if c := state.LoadConfig(dir); c != nil {
+						return c.EnrolToken
+					}
+					return ""
+				})
+			if err != nil {
+				return
+			}
+			s := state.State{ServerUUID: res.ServerUUID, PlatformPublicKeys: res.PublicKeys}
+			if err := state.SaveState(dir, s); err != nil {
+				serveErr <- err
+				return
+			}
+			if err := state.ClearToken(dir); err != nil {
+				logf("[mcloud-agent] could not clear the token from config.json: %v", err)
+			}
+			a, err := authFor(&s)
+			if err != nil {
+				serveErr <- err
+				return
+			}
+			deps.SetAuth(a)
+			logf("[mcloud-agent] enrolled")
+		}()
+	}
+
+	go func() {
+		tick := time.NewTicker(time.Minute)
+		defer tick.Stop()
+		for {
+			sampler.Sample(ctx)
+			select {
+			case <-tick.C:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+
+	select {
+	case err := <-serveErr:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	case <-ctx.Done():
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return srv.Shutdown(shutdown)
+	}
+}
+
+func main() {
+	log.SetFlags(0)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx); err != nil {
+		log.Printf("[mcloud-agent] fatal: %v", err)
+		os.Exit(state.ExitCodeFor(err))
+	}
+}
