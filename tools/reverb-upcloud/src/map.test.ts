@@ -109,3 +109,10 @@ test('pendingToServer', () => {
   assert.deepEqual(s.ip_addresses, { ip_address: [] })
   assert.equal(pendingToServer({ ...p, failed: 'boom' }).state, 'error')
 })
+
+test('labels come back in UpCloud shape; a server without them has an empty list', () => {
+  assert.deepEqual(toServer(inst(), false).labels, { label: [] })
+  const broken = inst({ config: { ...inst().config, 'user.upcloud.labels': '{not json' } })
+  assert.deepEqual(toServer(broken, false).labels, { label: [] })
+  assert.deepEqual(pendingToServer({ uuid: UUID, title: 't', hostname: 'h', zone: 'z', plan: 'p', labels: { a: 'b' } }).labels, { label: [{ key: 'a', value: 'b' }] })
+})

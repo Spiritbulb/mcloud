@@ -4,6 +4,7 @@
 
 import { upcloudBase } from './reverb-mode'
 import { withoutUserData } from './new-server-logic'
+import { toUpcloudLabels } from './server-lifecycle'
 
 export { isReverbUpcloud } from './reverb-mode'
 
@@ -79,6 +80,7 @@ export type UpcloudServer = {
   core_number: string
   memory_amount: string
   tags?: { tag: string[] }
+  labels?: { label: { key: string; value: string }[] }
   ip_addresses?: { ip_address: { address: string; family: string; access: string }[] }
 }
 
@@ -128,6 +130,7 @@ export type CreateServerInput = {
   templateUuid: string
   storageSize: number // GB, 10-1024
   userData?: string // cloud-init user_data, run once on first boot
+  labels?: Record<string, string> // e.g. mcloud-server-id, so the reconciler can find the VM
 }
 
 export async function createServer(input: CreateServerInput) {
@@ -144,6 +147,7 @@ export async function createServer(input: CreateServerInput) {
         plan: input.plan,
         metadata: 'yes', // required for cloud-init templates (Ubuntu 22.04+, Debian 12+, etc.)
         ...(input.userData ? { user_data: input.userData } : {}),
+        ...(input.labels ? { labels: toUpcloudLabels(input.labels) } : {}),
         storage_devices: {
           storage_device: [
             {

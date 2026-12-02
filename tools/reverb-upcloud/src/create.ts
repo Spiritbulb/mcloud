@@ -13,6 +13,7 @@ export type CreateSpec = {
   sizeGb: number
   sshKeys: string[]
   userData?: string
+  labels: Record<string, string>
 }
 
 const MIN_GB = 10
@@ -67,7 +68,23 @@ export function parseCreate(body: unknown): CreateSpec {
     throw invalid('user_data must be a string of at most 64 KB')
   }
 
-  return { title: title.trim(), hostname, plan, template, sizeGb: size, sshKeys, userData }
+  return { title: title.trim(), hostname, plan, template, sizeGb: size, sshKeys, userData, labels: parseLabels(server.labels) }
+}
+
+// UpCloud's shape: { label: [{ key, value }] }. The platform tags each VM with its row id.
+function parseLabels(raw: unknown): Record<string, string> {
+  if (raw === undefined) return {}
+  const list = obj(raw)?.label
+  if (!Array.isArray(list) || list.length > 20) throw invalid('labels must be { label: [{ key, value }] } with at most 20 labels')
+  const out: Record<string, string> = {}
+  for (const l of list) {
+    const e = obj(l)
+    if (!e || typeof e.key !== 'string' || typeof e.value !== 'string' || !e.key || e.key.length > 255 || e.value.length > 255) {
+      throw invalid('labels must be { label: [{ key, value }] } with string keys and values')
+    }
+    out[e.key] = e.value
+  }
+  return out
 }
 
 function memoryMiB(value: string | undefined): number {
@@ -137,6 +154,7 @@ export function instanceRequest(uuid: string, spec: CreateSpec): object {
       'user.upcloud.hostname': spec.hostname,
       'user.upcloud.zone': ZONE_ID,
       'user.upcloud.plan': spec.plan.name,
+      'user.upcloud.labels': JSON.stringify(spec.labels),
     },
     devices: {
       root: { type: 'disk', path: '/', pool: 'default', size: `${spec.sizeGb}GiB` },

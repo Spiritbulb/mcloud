@@ -205,3 +205,19 @@ test('toServer never echoes the cloud-init user data', () => {
   assert.ok(!json.includes('secret'))
   assert.ok(!json.includes('cloud-init'))
 })
+
+test('labels: parsed, stored on the instance and listed back like UpCloud', () => {
+  const s = parseCreate(body({ labels: { label: [{ key: 'mcloud-server-id', value: 'row-1' }] } }))
+  assert.deepEqual(s.labels, { 'mcloud-server-id': 'row-1' })
+  const req = instanceRequest(UUID, s) as { config: Record<string, string> }
+  assert.equal(req.config['user.upcloud.labels'], '{"mcloud-server-id":"row-1"}')
+  const listed = toServer({ name: 'up-x', status: 'Running', config: req.config } as LxdInstance, false)
+  assert.deepEqual(listed.labels, { label: [{ key: 'mcloud-server-id', value: 'row-1' }] })
+  assert.deepEqual(parseCreate(body()).labels, {})
+})
+
+test('labels: bad shapes are refused', () => {
+  rejects(body({ labels: 'x' }), 'labels')
+  rejects(body({ labels: { label: [{ key: 5, value: 'x' }] } }), 'labels')
+  rejects(body({ labels: { label: Array.from({ length: 21 }, (_, i) => ({ key: `k${i}`, value: 'v' })) } }), 'labels')
+})

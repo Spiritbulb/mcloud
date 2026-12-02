@@ -17,6 +17,7 @@ export type UpcloudServer = {
   core_number: string
   memory_amount: string
   tags?: { tag: string[] }
+  labels?: { label: { key: string; value: string }[] }
   ip_addresses?: { ip_address: { address: string; family: string; access: string }[] }
 }
 
@@ -26,5 +27,6 @@ export type Pending = {
   hostname: string
   zone: string
   plan: string
+  labels?: Record<string, string>
   failed?: string
 }
