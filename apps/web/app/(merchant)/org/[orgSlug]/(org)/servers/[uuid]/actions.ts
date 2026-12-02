@@ -11,6 +11,10 @@ import { hasFeature } from '@mcloud/agent-protocol/features'
 import { getAgentApi, getPanelAvailability } from '@/lib/server-agent'
 import { getServerRow, syncServerCache } from '@/lib/servers-db'
 import { deleteServerNow } from '@/lib/server-lifecycle-deps'
+import { agentInstallConfig } from '@/lib/server-agent/agent-cloud-init'
+import { createEnrolment } from '@/lib/server-agent/enrolment-db'
+import { hashEnrolToken, newEnrolToken } from '@/lib/server-agent/enrolment-logic'
+import { reinstallCommand } from '@/lib/server-agent/install-script'
 import { getServerDetail, restartServer, startServer, stopServer } from '@/lib/upcloud'
 import {
   checkFirewallRule,
@@ -118,6 +122,25 @@ export async function deleteServerAction(
       console.error('[servers] delete failed', uuid, e)
       throw new ShownError("Couldn't delete the server just now. Try again in a minute.")
     }
+  })
+}
+
+/**
+ * Mints a fresh enrolment token and returns the one-line command that reinstalls the panel agent
+ * over SSH. Works on a server whose agent never connected and on one whose agent went quiet: the
+ * agent enrols again and the platform pins its new certificate. The token is single use, 24 hours.
+ */
+export async function reinstallAgentAction(orgSlug: string, uuid: string): Promise<ActionResult<{ command: string; expiresAt: string }>> {
+  return runServerAction(orgSlug, uuid, 'manage', async () => {
+    const install = agentInstallConfig(process.env)
+    if (!install) throw new ShownError("The panel agent can't be installed from this platform yet.")
+    const row = await getServerRow(String(uuid))
+    if (!row) throw new ShownError('This server was not found.')
+    const session = await getSession()
+    const token = newEnrolToken()
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000)
+    await createEnrolment(row.id, hashEnrolToken(token), expiresAt, session?.user.id ?? null)
+    return { command: reinstallCommand(install.platformUrl, token), expiresAt: expiresAt.toISOString() }
   })
 }
 
