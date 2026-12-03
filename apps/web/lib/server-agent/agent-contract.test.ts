@@ -67,6 +67,7 @@ test('health reports the agent features through the relay', { skip }, async () =
   assert.deepEqual(h.features, ['stats', 'containers'])
   assert.equal(h.docker.running, true)
   assert.equal(h.version, 'contract')
+  assert.deepEqual(h.machine, { hostname: 'contract-host', os: 'Contract Linux', cores: 4, memoryBytes: 4096 * 1024 * 1024, ip: '192.0.2.10' })
 })
 
 test('stats has the contract shape', { skip }, async () => {

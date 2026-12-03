@@ -21,6 +21,7 @@ import (
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/docker"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/enrol"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/heartbeat"
+	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/machine"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/protocol"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/relay"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/state"
@@ -89,6 +90,7 @@ func run(ctx context.Context) error {
 		Features:  []string{"stats", "containers"},
 		Docker:    docker.New("/var/run/docker.sock"),
 		Stats:     sampler,
+		Machine:   func() protocol.Machine { return machine.Read(machine.System{}) },
 	}
 	if config != nil {
 		deps.Protected = config.Protected

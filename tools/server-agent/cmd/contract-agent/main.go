@@ -137,7 +137,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	deps := &api.Deps{Version: "contract", StartedAt: time.Now(), Features: []string{"stats", "containers"}, Docker: &memDocker{}, Stats: fixedStats{}}
+	deps := &api.Deps{Version: "contract", StartedAt: time.Now(), Features: []string{"stats", "containers"}, Docker: &memDocker{}, Stats: fixedStats{},
+		Machine: func() protocol.Machine {
+			return protocol.Machine{Hostname: "contract-host", OS: "Contract Linux", Cores: 4, MemoryBytes: 4096 << 20, IP: "192.0.2.10"}
+		}}
 	deps.SetAuth(api.NewAuthenticator(*uuid, []ed25519.PublicKey{pub}, time.Now))
 	c := &relay.Client{
 		URL: *relayURL, ServerID: *uuid, Key: pair.PrivateKey.(crypto.Signer), Logf: log.Printf,

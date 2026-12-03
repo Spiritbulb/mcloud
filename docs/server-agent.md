@@ -144,8 +144,14 @@ All paths start with `/v1`. Lists are wrapped in an object so fields can be adde
 `GET /v1/health`
 
 ```json
-{ "version": "1.0.0", "uptimeSeconds": 12345, "docker": { "installed": true, "running": true, "version": "27.0.0" }, "features": ["stats", "containers"] }
+{ "version": "1.0.0", "uptimeSeconds": 12345, "docker": { "installed": true, "running": true, "version": "27.0.0" }, "features": ["stats", "containers"],
+  "machine": { "hostname": "reverb", "os": "Ubuntu 24.04.1 LTS", "cores": 8, "memoryBytes": 16777216000, "ip": "192.168.1.20" } }
 ```
+
+`machine` is what the host is: `os.Hostname`, `/etc/os-release` `PRETTY_NAME` (else the Go OS name),
+the CPU count, `/proc/meminfo` `MemTotal`, and `ip`, the first global IPv4 that is not on loopback or
+a Docker interface (left out when there is none; private addresses count). The panel shows these for
+own servers, which have no UpCloud record. Agents before it leave `machine` out.
 
 `features` lists what this agent can do: `stats`, `containers`, and later `apps`, `domains`,
 `firewall`. The panel shows only the tabs whose feature is listed, so an older agent never sees a

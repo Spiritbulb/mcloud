@@ -177,6 +177,33 @@ func TestHealth(t *testing.T) {
 	}
 }
 
+func TestHealthReportsMachine(t *testing.T) {
+	s := newServer(t, true, nil)
+	// Without a machine source the field is left out, as older agents do.
+	_, b := s.do(t, "GET", "/v1/health", "")
+	var raw map[string]json.RawMessage
+	json.Unmarshal(b, &raw)
+	if _, ok := raw["machine"]; ok {
+		t.Fatalf("machine without a source: %s", b)
+	}
+	s.deps.Machine = func() protocol.Machine {
+		return protocol.Machine{Hostname: "reverb", OS: "Ubuntu 24.04.1 LTS", Cores: 8, MemoryBytes: 16 << 30, IP: "192.168.1.20"}
+	}
+	_, b = s.do(t, "GET", "/v1/health", "")
+	json.Unmarshal(b, &raw)
+	want := `{"hostname":"reverb","os":"Ubuntu 24.04.1 LTS","cores":8,"memoryBytes":17179869184,"ip":"192.168.1.20"}`
+	if string(raw["machine"]) != want {
+		t.Fatalf("machine = %s, want %s", raw["machine"], want)
+	}
+	// No IP: the field is omitted.
+	s.deps.Machine = func() protocol.Machine { return protocol.Machine{Hostname: "h", OS: "linux", Cores: 1, MemoryBytes: 1} }
+	_, b = s.do(t, "GET", "/v1/health", "")
+	json.Unmarshal(b, &raw)
+	if string(raw["machine"]) != `{"hostname":"h","os":"linux","cores":1,"memoryBytes":1}` {
+		t.Fatalf("machine = %s", raw["machine"])
+	}
+}
+
 func TestContainerRoutesAreWiredIn(t *testing.T) {
 	s := newServer(t, true, nil)
 	status, b := s.do(t, "GET", "/v1/containers", "")

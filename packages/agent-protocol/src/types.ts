@@ -10,6 +10,11 @@ export type AgentHealth = {
   features?: AgentFeature[]
   uptimeSeconds: number
   docker: { installed: boolean; running: boolean; version?: string }
+  /**
+   * What the host is. The panel shows it for own servers, which have no UpCloud record. Absent on
+   * older agents. `ip` is the first non-loopback, non-Docker global IPv4, absent when there is none.
+   */
+  machine?: { hostname: string; os: string; cores: number; memoryBytes: number; ip?: string }
 }
 
 export type AgentStats = {
