@@ -314,7 +314,9 @@ prepared image enrol 41 seconds after create, and create, delete, heartbeat, rei
   (`panelSources()` in `apps/web/lib/server-agent/panel-gate.ts`). Each needs an agent feature or an UpCloud call
   before it is live; until then production shows Overview, Apps and Settings.
 - **Agent relay and own servers are built, not deployed** (`docs/superpowers/specs/2026-12-03-agent-relay-design.md`).
-  Next, by hand: deploy the Worker for staging and production (`tools/agent-relay/README.md`), set
+  Next, by hand, in the order of "Relay rollout order" in `server-agent.md` (production relay and its env vars
+  before staging merges to main; rate-limit rule; count enrolled production agents): deploy the Worker for staging
+  and production (`tools/agent-relay/README.md`), set
   `SERVER_AGENT_RELAY_URL` and `SERVER_AGENT_RELAY_SECRET` on each platform deployment, release the relay agent and
   pin it only once the production relay is live, update the reverb test VMs, enrol reverb as an own server with
   production, and try stopping Dokploy from the panel (must be refused). Write the run up under `docs/test-runs/`.
@@ -323,8 +325,10 @@ prepared image enrol 41 seconds after create, and create, delete, heartbeat, rei
   - The panel is not scoped to this deployment's backend: staging can open production's own (and cloud) servers, which
     fails safe but shows a misleading "isn't answering" (`listOrgServerUuids`, `loadPanelContext`, `getAgentRecord` in
     `apps/web/lib/servers-db.ts`, `server-agent/index.ts`). Answer 404 for another backend's rows.
-  - Unauthenticated `/v1/connect` calls with any uuid make the relay fetch a certificate from the platform; only a 5 s
-    per-object throttle limits it (`tools/agent-relay/src/relay-logic.ts`). Rate limit, or answer a cheap 404.
+  - Unauthenticated `/v1/connect` calls: the Worker now refuses a bad timestamp or malformed signature before touching
+    a Durable Object (`gateRequest`), but a well-formed connect with any uuid still makes the relay fetch a
+    certificate (5 s per-object throttle). The Cloudflare rate-limiting rule on `/v1/connect` is a rollout step
+    ("Relay rollout order" in `server-agent.md`); tick this once it is in place.
   - The platform transport reads the relay's answer whole before checking its size, and `relayFailure` reads error
     bodies unbounded (`apps/web/lib/server-agent/agent-transport.ts`).
   - Agent: a relay URL change cancels in-flight requests (`cmd/mcloud-agent/main.go`), requests have no concurrency
