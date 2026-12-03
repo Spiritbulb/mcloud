@@ -11,6 +11,8 @@ export const KINDS = {
     mobile: [/requireMobileUser(OrShopper)?\(|requireReachAdmin\(|getMobileSession\(/],
     partner: [/requirePartnerSecret\(/],
     cron: [/CRON_SECRET/],
+    // secret-gated calls from the agent relay Worker (x-relay-secret)
+    relay: [/requireRelaySecret\(/],
     // signed-in AND a member of the store/org the route touches
     member: [/requireStoreAccess(ById)?\(|getStoreSettingsData\(|getStoreOverview\(|canManage\(|getOrgRole\(|getStoreRole\(|store_members|org_members/],
     // Nuru: cookie session or bearer token, the caller's own data

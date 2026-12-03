@@ -3,6 +3,7 @@
 // must already have decided the request is allowed (the enrol route matches a token hash).
 import 'server-only'
 import { createClient } from '@mcloud/db/server'
+import type { ServerBackend } from '@/lib/servers-db'
 
 /** `createdBy` is the person who asked for a reinstall; null for the token minted at create. */
 export async function createEnrolment(serverId: string, tokenHash: string, expiresAt: Date, createdBy: string | null = null): Promise<void> {
@@ -82,4 +83,25 @@ export async function recordHeartbeat(upcloudUuid: string, version: string): Pro
     .update({ agent_last_seen_at: new Date().toISOString(), agent_version: version })
     .eq('upcloud_uuid', upcloudUuid)
   if (error) throw new Error('Could not record the heartbeat.')
+}
+
+/**
+ * What the relay needs to check an agent's signature: the pinned certificate, or why there is none.
+ * `removed` is no row on this backend or a server that is gone; the relay turns it into 410.
+ */
+export async function relayCertFor(
+  upcloudUuid: string,
+  backend: ServerBackend,
+): Promise<{ status: 'ok'; certPem: string } | { status: 'removed' } | { status: 'not_enrolled' }> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('servers')
+    .select('agent_cert_pem, lifecycle')
+    .eq('upcloud_uuid', upcloudUuid)
+    .eq('backend', backend)
+    .maybeSingle()
+  if (error) throw new Error('Could not read the agent certificate.')
+  if (!data || data.lifecycle === 'gone') return { status: 'removed' }
+  if (!data.agent_cert_pem) return { status: 'not_enrolled' }
+  return { status: 'ok', certPem: data.agent_cert_pem }
 }

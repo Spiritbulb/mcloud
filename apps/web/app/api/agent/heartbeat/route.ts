@@ -12,6 +12,7 @@ import { signUpdateOffer } from '@mcloud/agent-protocol/update-offer'
 import { AGENT_RELEASE } from '@/lib/server-agent/agent-cloud-init'
 import { updateToOffer } from '@/lib/server-agent/update-logic'
 import { loadSigningKey } from '@/lib/server-agent'
+import { relayUrl } from '@/lib/server-agent/relay-secret'
 
 export const dynamic = 'force-dynamic'
 
@@ -51,13 +52,14 @@ export async function POST(request: Request) {
   }
   // An older agent that can update itself is offered the pinned release, signed with the platform
   // key; it verifies the signature before installing (docs/server-agent.md, "Self-update").
+  const relay = relayUrl()
   const release = updateToOffer(result, AGENT_RELEASE)
   if (release) {
     try {
-      return NextResponse.json({ ok: true, update: signUpdateOffer(loadSigningKey(), result.serverUuid, release) })
+      return NextResponse.json({ ok: true, update: signUpdateOffer(loadSigningKey(), result.serverUuid, release), ...(relay ? { relayUrl: relay } : {}) })
     } catch {
       // no usable platform key: no offer
     }
   }
-  return NextResponse.json({ ok: true })
+  return NextResponse.json({ ok: true, ...(relay ? { relayUrl: relay } : {}) })
 }
