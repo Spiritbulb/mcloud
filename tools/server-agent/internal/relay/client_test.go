@@ -500,3 +500,30 @@ func TestClientSignsTheNonceTheHandlerVerified(t *testing.T) {
 		t.Fatal("no reply")
 	}
 }
+
+// Remove from mcloud: the relay closes the socket with 4410 and forgets the certificate. The agent
+// must reconnect at once (normal backoff), get 410 removed and stop.
+func TestClientReconnectsAfterRemovedCloseAndStopsOn410(t *testing.T) {
+	r := newRelay(t, func(n int32) (int, string) {
+		if n >= 2 {
+			return 410, `{"code":"removed"}`
+		}
+		return 0, ""
+	}, func(ctx context.Context, c *websocket.Conn) {
+		c.Close(websocket.StatusCode(4410), "removed")
+	})
+	done, _ := start(t, newClient(t, r.srv.URL, newKey(t), nil))
+	select {
+	case err := <-done:
+		var ce *state.ConfigError
+		if !errors.As(err, &ce) {
+			t.Fatalf("Run returned %v, want a *state.ConfigError", err)
+		}
+		done <- nil // for the cleanup
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run kept going after the removed close and 410")
+	}
+	if n := r.connects.Load(); n != 2 {
+		t.Fatalf("%d connects, want 2 (the closed socket, then the 410)", n)
+	}
+}

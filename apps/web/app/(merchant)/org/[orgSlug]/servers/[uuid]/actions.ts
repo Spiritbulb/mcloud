@@ -8,7 +8,7 @@ import { revalidatePath } from 'next/cache'
 import { getSession } from '@mcloud/auth/server'
 import { loadPanelContext } from '@/lib/server-panel-access'
 import { hasFeature } from '@mcloud/agent-protocol/features'
-import { getAgentApi, getPanelAvailability } from '@/lib/server-agent'
+import { disconnectAgent, getAgentApi, getPanelAvailability } from '@/lib/server-agent'
 import { getServerKind, getServerRow, removeOwnServerRow, syncServerCache } from '@/lib/servers-db'
 import { deleteServerNow } from '@/lib/server-lifecycle-deps'
 import { AGENT_RELEASE, agentInstallConfig } from '@/lib/server-agent/agent-cloud-init'
@@ -146,6 +146,8 @@ export async function removeOwnServerAction(orgSlug: string, uuid: string, confi
     if (row.kind !== 'own') throw new ShownError('Only servers you added yourself can be removed from mcloud. Delete this one instead.')
     if (String(confirmTitle).trim() !== row.title) throw new ShownError("The name you typed doesn't match this server's name.")
     await removeOwnServerRow(row.id)
+    // After the row is gone, so the agent's reconnect is answered 410 removed. Never fails the removal.
+    await disconnectAgent(row.upcloud_uuid ?? String(uuid))
     revalidatePath(`/org/${orgSlug}/servers`)
     return null
   })

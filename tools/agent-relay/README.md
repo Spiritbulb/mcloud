@@ -24,10 +24,21 @@ ASN.1 ECDSA-SHA256 by the agent's TLS key over `mcloud-agent-connect-v1\n<server
 | `410 {code:'removed'}` | The platform says the server no longer exists. The agent stops for good. |
 | `400` / `426` | Not a uuid / not a WebSocket upgrade. |
 
+The Worker refuses a connect before touching any Durable Object when the timestamp is missing or
+outside the 60 s window or the signature is not well-formed base64url DER ECDSA (`gateRequest` in
+`src/relay-logic.ts`), so junk connects cost no Durable Object request. It lowercases the server id
+once; that value names the object and is the id the signature is checked over and the platform is asked
+about.
+
 The certificate comes from `GET <PLATFORM_ORIGIN>/api/agent/relay/cert?server=<id>` (with
-`x-relay-secret`) and is cached in the object's storage. When a connect fails against the cache
-(Reinstall agent pins a new certificate) the relay fetches it again, at most once every 5 s per server.
-Each accepted connect signature is remembered for 120 s and refused if it is sent again (replay).
+`x-relay-secret`) and is cached in the object's storage with the time it was fetched. For 5 minutes a
+connect that verifies against the cache is accepted without asking the platform. After that the
+platform is asked again: a certificate replaces the cache (so an old key stops working), `404 removed`
+drops it and the agent gets `410`, and any other answer (409, 401, 5xx, network) falls back to the
+stale cached certificate, so a platform outage never strands an agent. When a connect fails against
+the cache (Reinstall agent pins a new certificate) the relay fetches it again too. Fetches happen at
+most once every 5 s per server. Each accepted connect signature is remembered for 120 s and refused
+if it is sent again (replay).
 
 **`POST /v1/servers/<id>/request`** (from the platform) with `x-relay-secret` and a `RelayRequest`
 body (at most 1.5 MB; `timeoutMs` is capped at 180 s).
@@ -42,6 +53,12 @@ body (at most 1.5 MB; `timeoutMs` is capped at 180 s).
 | `504 {code:'timeout'}` | No reply within `timeoutMs`. |
 | `502 {code:'reply_too_large'}` / `{code:'bad_reply'}` | Reply body over 5 MB, or a malformed chunked reply. |
 | `409 {code:'duplicate_id'}` | A request with that id is already in flight. |
+
+**`POST /v1/servers/<id>/disconnect`** (from the platform, when it removes a server) with
+`x-relay-secret`: the object closes the agent's socket (code 4410, reason `removed`), fails its
+in-flight requests (`503 no_agent`) and forgets the cached certificate, then answers `204`. The agent
+reconnects, the platform's cert route answers `404 removed` and the agent gets `410` and stops. Bad
+secret `401`; not a uuid `400`.
 
 ### Frames on the socket
 

@@ -7,16 +7,17 @@ import {
   PONG_FRAME,
   RelayError,
   RelaySession,
-  base64urlToBytes,
-  checkConnectTimestamp,
   checkReplay,
+  connectCredentials,
   decideConnect,
+  disconnectAgent,
   errorResponse,
   interpretCertResponse,
   mayFetchCert,
   onRequest,
+  readCachedCert,
   readRelayRequest,
-  signatureId,
+  routeRequest,
   verifyConnectSignature,
   type CertLookup,
   type SeenConnect,
@@ -28,6 +29,7 @@ export type Env = {
   RELAY_SECRET: string
 }
 
+/** `{ pem, fetchedAt }` (a bare PEM string in objects from before fetch times were kept). */
 const CERT_KEY = 'certPem'
 const SEEN_KEY = 'seenConnects'
 /** Sent to an agent whose socket a newer connect replaced. */
@@ -48,22 +50,32 @@ export class ServerRelay extends DurableObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING_FRAME, PONG_FRAME))
   }
 
+  // The Worker has already routed, checked the secret and lowercased the server id.
   async fetch(request: Request): Promise<Response> {
-    const serverId = request.headers.get('x-mcloud-server') ?? ''
-    const path = new URL(request.url).pathname
-    if (path === '/v1/connect') return this.acceptAgent(request, serverId)
+    const route = routeRequest(request.method, new URL(request.url).pathname)
+    if (route.kind === 'connect') return this.acceptAgent(request, request.headers.get('x-mcloud-server') ?? '')
+    if (route.kind === 'disconnect') return this.disconnect()
     return this.relay(request)
   }
 
-  private async acceptAgent(request: Request, serverId: string): Promise<Response> {
-    const timestamp = checkConnectTimestamp(request.headers.get('x-mcloud-agent-timestamp'), Date.now())
-    const signature = base64urlToBytes(request.headers.get('x-mcloud-agent-signature') ?? '')
-    const sigId = signature ? signatureId(signature) : null
-    if (timestamp === null || !signature || !sigId) return json(401, { code: 'unauthorized' })
+  private disconnect(): Response {
+    const answer = disconnectAgent(this.ctx.getWebSockets(), this.session, () => {
+      this.ctx.storage.kv.delete(CERT_KEY)
+      // The agent reconnects at once; let that connect ask the platform rather than hit the throttle.
+      this.lastCertFetchAt = null
+    })
+    return new Response(null, { status: answer.status })
+  }
 
-    const cached = this.ctx.storage.kv.get<string>(CERT_KEY) ?? null
+  private async acceptAgent(request: Request, serverId: string): Promise<Response> {
+    const creds = connectCredentials(request.headers, Date.now())
+    if (!creds) return json(401, { code: 'unauthorized' })
+    const { timestamp, signature, sigId } = creds
+
+    const cached = readCachedCert(this.ctx.storage.kv.get(CERT_KEY))
     const decision = await decideConnect(
       cached,
+      Date.now(),
       () => this.fetchCert(serverId),
       (pem) => verifyConnectSignature(pem, serverId, timestamp, signature),
     )

@@ -93,3 +93,10 @@ test('Add your own server gates on session, platform admin and org membership, i
 })
 
 console.log('server actions guard: passed')
+
+test('Remove from mcloud tells the relay after the row is deleted, best effort', () => {
+  const body = src.slice(src.indexOf('export async function removeOwnServerAction')).split(/^}\s*$/m)[0]
+  const removed = body.indexOf('removeOwnServerRow(')
+  const told = body.indexOf('disconnectAgent(')
+  assert.ok(removed > 0 && told > removed, 'disconnectAgent runs after removeOwnServerRow')
+})
