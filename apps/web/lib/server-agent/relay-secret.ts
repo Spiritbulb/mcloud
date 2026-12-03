@@ -13,7 +13,10 @@ export function requireRelaySecret(req: Request): boolean {
   return timingSafeEqual(a, b)
 }
 
-/** The relay's https URL without a trailing slash; null when unset, unparsable or not https. */
+/**
+ * The relay's https origin without a trailing slash; null when unset, unparsable, not https, or
+ * carrying a path (other than "/"), query or hash, since request paths are resolved against it.
+ */
 export function relayUrl(env: Record<string, string | undefined> = process.env): string | null {
   const raw = env.SERVER_AGENT_RELAY_URL
   if (!raw) return null
@@ -24,5 +27,6 @@ export function relayUrl(env: Record<string, string | undefined> = process.env):
     return null
   }
   if (u.protocol !== 'https:') return null
+  if ((u.pathname !== '/' && u.pathname !== '') || u.search || u.hash || raw.includes('?') || raw.includes('#')) return null
   return raw.replace(/\/+$/, '')
 }

@@ -37,6 +37,11 @@ const (
 	pingInterval = 60 * time.Second
 	dialTimeout  = 30 * time.Second
 	writeTimeout = 30 * time.Second
+	// A request runs at most its envelope's timeoutMs (capped like the relay caps it, defaulted like the
+	// platform defaults it) plus this grace: past that nobody is waiting for its reply.
+	maxRequestTimeout     = 180 * time.Second
+	defaultRequestTimeout = 15 * time.Second
+	requestGrace          = 5 * time.Second
 )
 
 // The relay answers this exact text with a pong without waking up (WebSocket auto-response), so it
@@ -60,6 +65,17 @@ type Client struct {
 
 	delay     func(attempt int) time.Duration // reconnect wait; Backoff when nil
 	pingEvery time.Duration                   // pingInterval when zero
+	grace     time.Duration                   // requestGrace when zero
+}
+
+// requestDeadline is how long a request with this timeoutMs may run: min(timeoutMs, 180 s) (15 s when
+// it is not positive) plus grace.
+func requestDeadline(timeoutMs int, grace time.Duration) time.Duration {
+	d := defaultRequestTimeout
+	if timeoutMs > 0 {
+		d = min(time.Duration(timeoutMs)*time.Millisecond, maxRequestTimeout)
+	}
+	return d + grace
 }
 
 func (c *Client) logf(format string, a ...any) {
@@ -216,7 +232,13 @@ func removed(body io.Reader) bool {
 }
 
 func (c *Client) answer(ctx context.Context, req protocol.RelayRequest, write func([]byte) error) {
-	status, body, nonce := c.Handle(ctx, req)
+	grace := c.grace
+	if grace == 0 {
+		grace = requestGrace
+	}
+	rctx, cancel := context.WithTimeout(ctx, requestDeadline(req.TimeoutMs, grace))
+	defer cancel()
+	status, body, nonce := c.Handle(rctx, req)
 	sig, err := sign(c.Key, protocol.ReplyCanonical(c.ServerID, nonce, status, body))
 	if err != nil {
 		c.logf("[mcloud-agent] relay: could not sign a reply: %v", err)

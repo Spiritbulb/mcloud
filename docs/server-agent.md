@@ -98,9 +98,12 @@ agent ──wss GET /v1/connect (signed with its TLS key)───────�
 - **Agent reconnects.** Everything except `410 removed` is retried with backoff from 1 s doubling to
   60 s (with jitter), so a platform or relay outage never strands an agent. A keep-alive
   `{"type":"ping"}` goes every 60 s; the relay answers it without waking the object, and an agent whose
-  socket has gone silent reconnects. The HTTPS [heartbeat](#heartbeat) stays as it was.
+  socket has gone silent reconnects. The HTTPS [heartbeat](#heartbeat) stays as it was. Each request
+  the agent runs has a deadline: its `timeoutMs` (capped at 180 s, 15 s when unset) plus 5 s, after
+  which nobody waits for the reply and its context is cancelled.
 - **Where the agent learns the relay URL.** From the platform: the enrolment answer and every
-  heartbeat answer carry `relayUrl` (`SERVER_AGENT_RELAY_URL`, `https` only; left out when unset). The
+  heartbeat answer carry `relayUrl` (`SERVER_AGENT_RELAY_URL`: an `https` origin with no path, query
+  or hash; left out when unset or not that). The
   agent keeps it in `/var/lib/mcloud/agent/relay.json`, so agents enrolled before the relay learn it
   from their first heartbeat after updating. An agent with no relay URL does not connect.
 - **A request.** The platform builds the v1 request exactly as before (all four `x-mcloud-*` headers)
@@ -563,7 +566,7 @@ server as root:
 curl -fsSL <platform>/api/agent/install | MCLOUD_ENROL_TOKEN=<token> sh
 ```
 
-`GET /api/agent/install` serves `install-script.ts`: it installs Docker and curl if missing, stops the
+`GET /api/agent/install` serves `install-script.ts`: it installs whichever of Docker and curl is missing, stops the
 agent, **wipes `/var/lib/mcloud/agent`** (keeping the `protected` list from `config.json`), writes
 `config.json`, installs the unit and the pinned binary
 (hash checked first) and starts it. The agent then enrols again and `enrol_server_agent` replaces the
@@ -571,8 +574,9 @@ pinned certificate, which is only ever possible with a valid token. The same com
 a server created before it existed. The token is on the command line for the run, so it can end up in
 the shell history; it is single use and expires in 24 hours.
 
-The install script installs Docker only when `docker` or `curl` is missing, so it is safe on a machine
-that already runs containers. It opens no port and touches no firewall.
+The install script installs `docker.io` (with curl) only when `docker` is missing, and curl alone when
+only curl is missing, so it is safe on a machine that already runs containers (whatever Docker package
+it has). It opens no port and touches no firewall.
 
 The migration is `migrations/20261128_server_agent_enrolment.sql`.
 
