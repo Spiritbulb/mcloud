@@ -8,23 +8,29 @@ import {
   PendingRequests,
   RelayError,
   RelaySession,
+  CERT_TTL_MS,
+  CLOSE_REMOVED,
   base64urlToBytes,
   checkConnectTimestamp,
   checkReplay,
   decideConnect,
   derToRawSignature,
+  disconnectAgent,
   errorResponse,
+  gateRequest,
   interpretCertResponse,
   isUuid,
   mayFetchCert,
   onRequest,
   pemToSpki,
+  readCachedCert,
   readRelayRequest,
   requestTimeoutMs,
   routeRequest,
   secretMatches,
   signatureId,
   verifyConnectSignature,
+  type CachedCert,
   type CertLookup,
 } from './relay-logic'
 
@@ -277,6 +283,11 @@ test('replaces the old socket and fails its pending requests', async () => {
 
 // --- connect decisions ------------------------------------------------------------------------
 
+const NOW = 1_800_000_000_000
+const freshCert = (pem: string): CachedCert => ({ pem, fetchedAt: NOW - 1000 })
+const staleCert = (pem: string): CachedCert => ({ pem, fetchedAt: NOW - CERT_TTL_MS - 1 })
+const noFetch = async (): Promise<CertLookup> => assert.fail('the platform was asked')
+
 test('refetches the certificate after a failed check', async () => {
   let fetches = 0
   const fetchCert = async (): Promise<CertLookup> => {
@@ -284,24 +295,161 @@ test('refetches the certificate after a failed check', async () => {
     return { kind: 'cert', certPem: 'NEW' }
   }
   const verify = async (pem: string) => pem === 'NEW'
-  assert.deepEqual(await decideConnect('OLD', fetchCert, verify), { action: 'accept', cache: 'NEW' })
+  assert.deepEqual(await decideConnect(freshCert('OLD'), NOW, fetchCert, verify), { action: 'accept', cache: { pem: 'NEW', fetchedAt: NOW } })
   assert.equal(fetches, 1)
   // With the new certificate cached, the next connect needs no fetch.
-  assert.deepEqual(await decideConnect('NEW', fetchCert, verify), { action: 'accept', cache: undefined })
+  assert.deepEqual(await decideConnect({ pem: 'NEW', fetchedAt: NOW }, NOW + 1000, fetchCert, verify), { action: 'accept', cache: undefined })
   assert.equal(fetches, 1)
 })
 
 test('connect with nothing cached fetches, and a bad signature is 401 with the fetched cert kept', async () => {
   const fetchCert = async (): Promise<CertLookup> => ({ kind: 'cert', certPem: 'PINNED' })
-  assert.deepEqual(await decideConnect(null, fetchCert, async () => true), { action: 'accept', cache: 'PINNED' })
-  assert.deepEqual(await decideConnect(null, fetchCert, async () => false), { action: 'reject', status: 401, cache: 'PINNED' })
-  assert.deepEqual(await decideConnect('PINNED', fetchCert, async () => false), { action: 'reject', status: 401, cache: undefined })
+  const pinned = { pem: 'PINNED', fetchedAt: NOW }
+  assert.deepEqual(await decideConnect(null, NOW, fetchCert, async () => true), { action: 'accept', cache: pinned })
+  assert.deepEqual(await decideConnect(null, NOW, fetchCert, async () => false), { action: 'reject', status: 401, cache: pinned })
+  assert.deepEqual(await decideConnect(freshCert('PINNED'), NOW, fetchCert, async () => false), { action: 'reject', status: 401, cache: pinned })
 })
 
 test('a removed server is 410 and drops the cache; a failing platform is a retryable 401', async () => {
-  assert.deepEqual(await decideConnect('OLD', async () => ({ kind: 'removed' }), async () => false), { action: 'reject', status: 410, cache: null })
-  assert.deepEqual(await decideConnect('OLD', async () => ({ kind: 'unavailable' }), async () => false), { action: 'reject', status: 401, cache: undefined })
-  assert.deepEqual(await decideConnect(null, async () => { throw new Error('network') }, async () => true), { action: 'reject', status: 401, cache: undefined })
+  assert.deepEqual(await decideConnect(freshCert('OLD'), NOW, async () => ({ kind: 'removed' }), async () => false), { action: 'reject', status: 410, cache: null })
+  assert.deepEqual(await decideConnect(freshCert('OLD'), NOW, async () => ({ kind: 'unavailable' }), async () => false), { action: 'reject', status: 401, cache: undefined })
+  assert.deepEqual(await decideConnect(null, NOW, async () => { throw new Error('network') }, async () => true), { action: 'reject', status: 401, cache: undefined })
+})
+
+test('cached cert within TTL accepts without a fetch', async () => {
+  assert.deepEqual(await decideConnect(freshCert('PINNED'), NOW, noFetch, async (pem) => pem === 'PINNED'), { action: 'accept', cache: undefined })
+  const edge = { pem: 'PINNED', fetchedAt: NOW - CERT_TTL_MS + 1 }
+  assert.deepEqual(await decideConnect(edge, NOW, noFetch, async () => true), { action: 'accept', cache: undefined })
+})
+
+test('cached cert past TTL and platform says removed → 410 and cache dropped', async () => {
+  let fetches = 0
+  const removed = async (): Promise<CertLookup> => {
+    fetches++
+    return { kind: 'removed' }
+  }
+  // The signature still verifies against the cache, but a stale cache is not enough.
+  assert.deepEqual(await decideConnect(staleCert('PINNED'), NOW, removed, async () => true), { action: 'reject', status: 410, cache: null })
+  assert.equal(fetches, 1)
+})
+
+test('cached cert past TTL and platform unavailable → accept with the stale cert', async () => {
+  const verify = async (pem: string) => pem === 'PINNED'
+  for (const fetchCert of [async (): Promise<CertLookup> => ({ kind: 'unavailable' }), async (): Promise<CertLookup> => { throw new Error('network') }]) {
+    assert.deepEqual(await decideConnect(staleCert('PINNED'), NOW, fetchCert, verify), { action: 'accept', cache: undefined })
+  }
+  // A stale cert is a fallback for the platform's outage, not a pass: a bad signature is still refused.
+  assert.deepEqual(await decideConnect(staleCert('PINNED'), NOW, async () => ({ kind: 'unavailable' }), async () => false), { action: 'reject', status: 401, cache: undefined })
+})
+
+test('cached cert past TTL and platform returns a new cert → old key refused', async () => {
+  const signedWithOldKey = async (pem: string) => pem === 'OLD'
+  assert.deepEqual(await decideConnect(staleCert('OLD'), NOW, async () => ({ kind: 'cert', certPem: 'NEW' }), signedWithOldKey), {
+    action: 'reject',
+    status: 401,
+    cache: { pem: 'NEW', fetchedAt: NOW },
+  })
+  // and the refreshed cache keeps refusing it without another fetch
+  let fetches = 0
+  const again = async (): Promise<CertLookup> => {
+    fetches++
+    return { kind: 'unavailable' }
+  }
+  assert.deepEqual(await decideConnect({ pem: 'NEW', fetchedAt: NOW }, NOW + 1000, again, signedWithOldKey), { action: 'reject', status: 401, cache: undefined })
+  assert.equal(fetches, 1) // only the throttled refetch after the failed check, which cannot fall back to a fresh cache
+})
+
+test('readCachedCert reads what storage holds, treating a bare PEM as stale', () => {
+  assert.deepEqual(readCachedCert({ pem: 'P', fetchedAt: 5 }), { pem: 'P', fetchedAt: 5 })
+  assert.deepEqual(readCachedCert('P'), { pem: 'P', fetchedAt: 0 })
+  for (const v of [undefined, null, '', 7, { pem: 'P' }, { pem: '', fetchedAt: 1 }]) assert.equal(readCachedCert(v), null)
+})
+
+// --- removing a server ------------------------------------------------------------------------
+
+test('disconnect closes the agent socket as removed, fails pending requests and clears the cached cert', async () => {
+  const session = new RelaySession()
+  const inFlight = session.pending.add('r1', 10_000)
+  session.onMessage(JSON.stringify({ type: 'chunk', id: 'r1', seq: 0, last: false, data: 'AA==' }))
+  const closed: Array<[number | undefined, string | undefined]> = []
+  const sockets = [
+    { close: (code?: number, reason?: string) => void closed.push([code, reason]) },
+    { close: () => { throw new Error('already closed') } },
+  ]
+  let forgot = 0
+  assert.deepEqual(disconnectAgent(sockets, session, () => void forgot++), { status: 204 })
+  assert.deepEqual(closed, [[CLOSE_REMOVED, 'removed']])
+  assert.equal(CLOSE_REMOVED, 4410)
+  assert.equal((await rejection(inFlight)).code, 'closed')
+  assert.equal(session.pending.size, 0)
+  assert.equal(session.chunks.size, 0)
+  assert.equal(forgot, 1)
+  // With the cache gone, the agent's reconnect asks the platform and gets 410.
+  assert.deepEqual(await decideConnect(null, NOW, async () => ({ kind: 'removed' }), async () => true), { action: 'reject', status: 410, cache: null })
+})
+
+test('the disconnect endpoint needs the platform secret', () => {
+  const path = `/v1/servers/${FIXTURE_SERVER.toUpperCase()}/disconnect`
+  assert.deepEqual(gateRequest('POST', path, new Headers({ 'x-relay-secret': 's3cret' }), 's3cret', NOW), { kind: 'disconnect', serverId: FIXTURE_SERVER })
+  for (const h of [{}, { 'x-relay-secret': 'wrong' }] as Record<string, string>[]) {
+    assert.deepEqual(gateRequest('POST', path, new Headers(h), 's3cret', NOW), { kind: 'answer', answer: { status: 401, body: { code: 'unauthorized' } } })
+  }
+  assert.deepEqual(gateRequest('POST', path, new Headers({ 'x-relay-secret': '' }), undefined, NOW).kind, 'answer')
+  assert.deepEqual(gateRequest('GET', path, new Headers({ 'x-relay-secret': 's3cret' }), 's3cret', NOW), { kind: 'answer', answer: { status: 405, body: { code: 'method_not_allowed' } } })
+})
+
+// --- the Worker's gate on connects --------------------------------------------------------------
+
+const connectHeaders = (over: Record<string, string | null> = {}): Headers => {
+  const h = new Headers({
+    upgrade: 'websocket',
+    'x-mcloud-server': FIXTURE_SERVER,
+    'x-mcloud-agent-timestamp': String(FIXTURE_TIMESTAMP),
+    'x-mcloud-agent-signature': FIXTURE_CONNECT_SIGNATURE,
+  })
+  for (const [k, v] of Object.entries(over)) {
+    if (v === null) h.delete(k)
+    else h.set(k, v)
+  }
+  return h
+}
+const AT = FIXTURE_TIMESTAMP * 1000
+const refused = (status: number, code: string) => ({ kind: 'answer', answer: { status, body: { code } } })
+
+test('the Worker passes a well-formed connect to the object, with the server id lowercased', () => {
+  assert.deepEqual(gateRequest('GET', '/v1/connect', connectHeaders(), undefined, AT), { kind: 'connect', serverId: FIXTURE_SERVER })
+  const upper = gateRequest('GET', '/v1/connect', connectHeaders({ 'x-mcloud-server': FIXTURE_SERVER.toUpperCase() }), undefined, AT)
+  assert.deepEqual(upper, { kind: 'connect', serverId: FIXTURE_SERVER })
+  // The lowercased id is the one the signature is checked over (the agent signs its id as enrolled).
+  assert.equal(connectCanonical(FIXTURE_SERVER, FIXTURE_TIMESTAMP), `mcloud-agent-connect-v1\n${FIXTURE_SERVER}\n${FIXTURE_TIMESTAMP}`)
+})
+
+test('the Worker refuses a connect with a bad timestamp before touching an object', () => {
+  for (const ts of [null, '', 'abc', '1.5', '-1', String(FIXTURE_TIMESTAMP + 61), String(FIXTURE_TIMESTAMP - 61)]) {
+    assert.deepEqual(gateRequest('GET', '/v1/connect', connectHeaders({ 'x-mcloud-agent-timestamp': ts }), undefined, AT), refused(401, 'unauthorized'), String(ts))
+  }
+  assert.equal(gateRequest('GET', '/v1/connect', connectHeaders({ 'x-mcloud-agent-timestamp': String(FIXTURE_TIMESTAMP + 60) }), undefined, AT).kind, 'connect')
+})
+
+test('the Worker refuses a connect whose signature is not base64url DER ECDSA', () => {
+  const notDer = Buffer.from('hello world, not a signature').toString('base64url')
+  for (const sig of [null, '', 'not+base64url/', notDer, FIXTURE_CONNECT_SIGNATURE.slice(0, 20)]) {
+    assert.deepEqual(gateRequest('GET', '/v1/connect', connectHeaders({ 'x-mcloud-agent-signature': sig }), undefined, AT), refused(401, 'unauthorized'), String(sig))
+  }
+})
+
+test('the Worker refuses a connect that is not an upgrade or names no server', () => {
+  assert.deepEqual(gateRequest('GET', '/v1/connect', connectHeaders({ upgrade: null }), undefined, AT), refused(426, 'upgrade_required'))
+  assert.deepEqual(gateRequest('GET', '/v1/connect', connectHeaders({ 'x-mcloud-server': 'nope' }), undefined, AT), refused(400, 'invalid'))
+  assert.deepEqual(gateRequest('GET', '/v1/connect', connectHeaders({ 'x-mcloud-server': null }), undefined, AT), refused(400, 'invalid'))
+  assert.deepEqual(gateRequest('GET', '/nope', connectHeaders(), undefined, AT), refused(404, 'not_found'))
+})
+
+test('the Worker lowercases a request path server id and checks the secret', () => {
+  const path = `/v1/servers/${FIXTURE_SERVER.toUpperCase()}/request`
+  assert.deepEqual(gateRequest('POST', path, new Headers({ 'x-relay-secret': 's' }), 's', NOW), { kind: 'request', serverId: FIXTURE_SERVER })
+  assert.deepEqual(gateRequest('POST', path, new Headers({}), 's', NOW), refused(401, 'unauthorized'))
+  assert.deepEqual(gateRequest('POST', '/v1/servers/nope/request', new Headers({ 'x-relay-secret': 's' }), 's', NOW), refused(400, 'invalid'))
 })
 
 test('interpretCertResponse maps the platform route', () => {
@@ -346,9 +494,11 @@ test('errorResponse maps relay errors to statuses', () => {
 
 // --- the Worker's routing ---------------------------------------------------------------------
 
-test('routeRequest recognises the two endpoints and only uuids', () => {
+test('routeRequest recognises the three endpoints and only uuids', () => {
   assert.deepEqual(routeRequest('GET', '/v1/connect'), { kind: 'connect' })
   assert.deepEqual(routeRequest('POST', `/v1/servers/${FIXTURE_SERVER}/request`), { kind: 'request', serverId: FIXTURE_SERVER })
+  assert.deepEqual(routeRequest('POST', `/v1/servers/${FIXTURE_SERVER.toUpperCase()}/disconnect`), { kind: 'disconnect', serverId: FIXTURE_SERVER })
+  assert.deepEqual(routeRequest('POST', `/v1/servers/${FIXTURE_SERVER}/other`), { kind: 'not_found' })
   assert.deepEqual(routeRequest('POST', '/v1/servers/not-a-uuid/request'), { kind: 'bad_server' })
   assert.deepEqual(routeRequest('GET', `/v1/servers/${FIXTURE_SERVER}/request`), { kind: 'method_not_allowed' })
   assert.deepEqual(routeRequest('POST', '/v1/connect'), { kind: 'method_not_allowed' })

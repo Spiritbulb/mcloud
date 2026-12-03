@@ -74,9 +74,13 @@ agent ──wss GET /v1/connect (signed with its TLS key)───────�
 - **Agent connects.** `GET /v1/connect` (WebSocket upgrade) with `x-mcloud-server`,
   `x-mcloud-agent-timestamp` and `x-mcloud-agent-signature`: base64url ASN.1 ECDSA-SHA256 by the
   agent's **TLS key** over `mcloud-agent-connect-v1\n<server id>\n<timestamp>`, timestamp within 60
-  seconds. The object checks it against the certificate pinned at enrolment, fetched from the platform
-  at `GET /api/agent/relay/cert?server=<id>` (sent with `x-relay-secret`; route kind `relay`,
-  `requireRelaySecret()`) and cached. When a connect fails against the cache (Reinstall agent pins a new
+  seconds. The Worker refuses a bad timestamp or a signature that is not well-formed DER before any
+  Durable Object is touched. The object checks it against the certificate pinned at enrolment, fetched
+  from the platform at `GET /api/agent/relay/cert?server=<id>` (sent with `x-relay-secret`; route kind
+  `relay`, `requireRelaySecret()`) and cached with its fetch time. For 5 minutes a cached certificate
+  is used without asking; after that the platform is asked again, and its new certificate replaces the
+  cache, `404 removed` drops it (the agent gets `410`), and any other answer keeps the stale one, so an
+  outage never strands an agent. When a connect fails against the cache (Reinstall agent pins a new
   certificate) it is fetched again, at most once every 5 s per server. A connect signature is accepted
   once; replaying it is refused. A newer connection for a server replaces the older socket.
 
@@ -589,9 +593,12 @@ has no UpCloud record.
   **online** when the agent has sent a heartbeat within the last 3 minutes and **offline** otherwise;
   there is no UpCloud state to fall back on.
 - **Remove from mcloud.** Replaces Delete, on the server's Settings page, behind a dialog that needs the
-  server's name typed. It forgets the row and the pinned certificate (and the enrolment rows). The
-  agent on the machine then gets `410 removed` from the relay and exits 78 until reinstalled. It does
-  not touch the machine.
+  server's name typed. It forgets the row and the pinned certificate (and the enrolment rows), then
+  (best effort; a failure is logged and never fails the removal) posts `/v1/servers/<id>/disconnect` to
+  the relay (`disconnectAgent()` in `lib/server-agent/index.ts`), which closes the agent's socket with
+  code 4410 and forgets its cached certificate. The agent reconnects, gets `410 removed` and exits 78
+  until reinstalled; if the disconnect call failed, the relay's 5-minute certificate TTL gets it there
+  on its next reconnect. It does not touch the machine.
 - **Who can act.** The normal panel rules: every org member can read, owners and admins can change
   things and read logs. Only adding one is platform-admin only. Anyone made owner or admin of the
   org holding reverb can therefore act on reverb's containers, apart from the

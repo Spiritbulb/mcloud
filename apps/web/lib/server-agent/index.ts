@@ -6,7 +6,7 @@ import { createPrivateKey, type KeyObject } from 'node:crypto'
 import { createAgentApi } from './agent-api'
 import { createMockAgentApi } from './mock'
 import { AgentError, type AgentApi } from './types'
-import type { AgentTarget } from './agent-transport'
+import { relayDisconnect, type AgentTarget } from './agent-transport'
 import { relayUrl } from './relay-secret'
 import { getAgentRecord } from './enrolment-db'
 import { panelAvailability, type PanelAvailability } from './enrolment-logic'
@@ -61,4 +61,20 @@ export async function getAgentApi(server: { uuid: string }): Promise<AgentApi> {
   const key = loadSigningKey()
   const target = await resolveAgentTarget(server)
   return createAgentApi(target, { serverUuid: server.uuid, key })
+}
+
+/**
+ * Best effort, after a server is removed: asks the relay to drop its agent's socket and cached
+ * certificate, so the agent gets `410 removed` at once instead of within the relay's certificate TTL.
+ * Never throws; skipped when the relay is not configured.
+ */
+export async function disconnectAgent(serverUuid: string): Promise<void> {
+  const url = relayUrl()
+  const secret = process.env.SERVER_AGENT_RELAY_SECRET
+  if (!url || !secret) return
+  try {
+    await relayDisconnect(url, secret, serverUuid)
+  } catch (e) {
+    console.error('[server-agent] could not tell the relay a server was removed', serverUuid, e instanceof Error ? e.message : e)
+  }
 }

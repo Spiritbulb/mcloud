@@ -164,3 +164,21 @@ async function relayFailure(res: Response, serverUuid: string): Promise<never> {
   console.error('[server-agent] relay error', res.status, relayCode, serverUuid)
   throw new AgentError('unreachable', UNREACHABLE)
 }
+
+/**
+ * Tells the relay the platform removed this server (`POST /v1/servers/<id>/disconnect`): it closes the
+ * agent's socket and forgets its certificate, so the agent's reconnect gets `410 removed` and stops.
+ * Throws when the relay does not answer 204; callers treat it as best effort.
+ */
+export async function relayDisconnect(relayUrl: string, relaySecret: string, serverUuid: string): Promise<void> {
+  const url = new URL(`/v1/servers/${encodeURIComponent(serverUuid)}/disconnect`, relayUrl)
+  if (!(url.protocol === 'https:' || (url.protocol === 'http:' && isLoopback(url.hostname)))) throw new Error('relay must be https')
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'x-relay-secret': relaySecret, 'user-agent': 'mcloud-web' },
+    signal: AbortSignal.timeout(10_000),
+    redirect: 'error',
+  })
+  await res.body?.cancel()
+  if (res.status !== 204) throw new Error(`relay answered ${res.status}`)
+}

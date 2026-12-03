@@ -6,7 +6,7 @@ import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto'
 import WebSocket from 'ws'
 import { connectCanonical, replyCanonical, type RelayReply, type RelayRequest } from '@mcloud/agent-protocol/relay'
 import { verifyAgentRequest } from './agent-signing.ts'
-import { agentRequest, type AgentTarget } from './agent-transport.ts'
+import { agentRequest, relayDisconnect, type AgentTarget } from './agent-transport.ts'
 import { createAgentApi } from './agent-api.ts'
 import { startRelayStandin } from './relay-standin.ts'
 import { AgentError } from './types.ts'
@@ -267,3 +267,24 @@ test('reply over 5 MB is refused', async () => {
 })
 
 console.log('server-agent transport: passed')
+
+test('relayDisconnect posts to the disconnect endpoint with the secret and needs a 204', async () => {
+  const got: Array<{ method?: string; url?: string; secret?: string | string[] }> = []
+  let status = 204
+  const stub = http.createServer((req, res) => {
+    got.push({ method: req.method, url: req.url, secret: req.headers['x-relay-secret'] })
+    res.writeHead(status)
+    res.end(status === 204 ? undefined : '{"code":"unauthorized"}')
+  })
+  await new Promise<void>((r) => stub.listen(0, '127.0.0.1', r))
+  const url = `http://127.0.0.1:${(stub.address() as AddressInfo).port}`
+  try {
+    await relayDisconnect(url, SECRET, UUID)
+    assert.deepEqual(got, [{ method: 'POST', url: `/v1/servers/${UUID}/disconnect`, secret: SECRET }])
+    status = 401
+    await assert.rejects(relayDisconnect(url, SECRET, UUID))
+    await assert.rejects(relayDisconnect('http://example.com', SECRET, UUID))
+  } finally {
+    stub.close()
+  }
+})

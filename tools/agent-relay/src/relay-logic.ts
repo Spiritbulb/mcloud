@@ -22,6 +22,10 @@ export const MAX_TIMEOUT_MS = 180_000
 export const MAX_CLOCK_SKEW_SECONDS = 60
 /** At most one certificate fetch per server this often, however many connects fail. */
 export const CERT_REFETCH_INTERVAL_MS = 5_000
+/** A cached certificate is trusted without asking the platform for this long after it was fetched. */
+export const CERT_TTL_MS = 5 * 60_000
+/** The close code an agent's socket gets when the platform removes its server. */
+export const CLOSE_REMOVED = 4410
 
 export type RelayErrorCode = 'timeout' | 'replaced' | 'closed' | 'duplicate' | 'too_large' | 'bad_chunk'
 
@@ -39,7 +43,7 @@ export type JsonAnswer = { status: number; body: Record<string, unknown> }
 // --- Worker routing ---------------------------------------------------------------------------
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const REQUEST_PATH = /^\/v1\/servers\/([^/]+)\/request$/
+const SERVER_PATH = /^\/v1\/servers\/([^/]+)\/(request|disconnect)$/
 
 export function isUuid(s: string | null | undefined): s is string {
   return typeof s === 'string' && UUID.test(s)
@@ -48,16 +52,19 @@ export function isUuid(s: string | null | undefined): s is string {
 export type Route =
   | { kind: 'connect' }
   | { kind: 'request'; serverId: string }
+  | { kind: 'disconnect'; serverId: string }
   | { kind: 'bad_server' }
   | { kind: 'method_not_allowed' }
   | { kind: 'not_found' }
 
+/** The endpoint a request is for. A server id in the path comes back lowercased. */
 export function routeRequest(method: string, pathname: string): Route {
   if (pathname === '/v1/connect') return method === 'GET' ? { kind: 'connect' } : { kind: 'method_not_allowed' }
-  const m = REQUEST_PATH.exec(pathname)
+  const m = SERVER_PATH.exec(pathname)
   if (!m) return { kind: 'not_found' }
   if (method !== 'POST') return { kind: 'method_not_allowed' }
-  return isUuid(m[1]) ? { kind: 'request', serverId: m[1] } : { kind: 'bad_server' }
+  const kind = m[2] === 'request' ? 'request' : 'disconnect'
+  return isUuid(m[1]) ? { kind, serverId: m[1].toLowerCase() } : { kind: 'bad_server' }
 }
 
 /** Compares the platform's `x-relay-secret` without an early exit. An unset secret matches nothing. */
@@ -200,6 +207,63 @@ export function checkReplay(seen: SeenConnect[], r: string, nowMs: number): { fr
   return { fresh: true, seen: [...kept, { r, at: nowMs }] }
 }
 
+// --- the Worker's gate ------------------------------------------------------------------------
+
+type HeaderSource = { get(name: string): string | null }
+
+export type ConnectCredentials = { timestamp: number; signature: Uint8Array<ArrayBuffer>; sigId: string }
+
+/**
+ * An agent connect's timestamp (within the skew window) and signature (base64url of a well-formed DER
+ * ECDSA signature), or null. Says nothing about whether the signature verifies.
+ */
+export function connectCredentials(headers: HeaderSource, nowMs: number): ConnectCredentials | null {
+  const timestamp = checkConnectTimestamp(headers.get('x-mcloud-agent-timestamp'), nowMs)
+  if (timestamp === null) return null
+  const signature = base64urlToBytes(headers.get('x-mcloud-agent-signature') ?? '')
+  const sigId = signature ? signatureId(signature) : null
+  return signature && sigId ? { timestamp, signature, sigId } : null
+}
+
+export type WorkerDecision =
+  | { kind: 'answer'; answer: JsonAnswer }
+  | { kind: 'connect'; serverId: string }
+  | { kind: 'request'; serverId: string }
+  | { kind: 'disconnect'; serverId: string }
+
+function answer(status: number, code: string): WorkerDecision {
+  return { kind: 'answer', answer: { status, body: { code } } }
+}
+
+/**
+ * Everything the Worker decides before it touches a Durable Object: the endpoint, the platform's
+ * secret on its two endpoints, and for an agent's connect the upgrade, the server id, a timestamp in
+ * the skew window and a well-formed signature. Junk connects are refused here, so they cost no Durable
+ * Object request (the Free plan's daily quota). The server id comes back lowercased: it names the
+ * object and is the id the object checks the signature over and asks the platform about.
+ */
+export function gateRequest(method: string, pathname: string, headers: HeaderSource, secret: string | undefined, nowMs: number): WorkerDecision {
+  const route = routeRequest(method, pathname)
+  switch (route.kind) {
+    case 'not_found':
+      return answer(404, 'not_found')
+    case 'method_not_allowed':
+      return answer(405, 'method_not_allowed')
+    case 'bad_server':
+      return answer(400, 'invalid')
+    case 'request':
+    case 'disconnect':
+      return secretMatches(headers.get('x-relay-secret'), secret) ? route : answer(401, 'unauthorized')
+    case 'connect': {
+      if (headers.get('upgrade')?.toLowerCase() !== 'websocket') return answer(426, 'upgrade_required')
+      const serverId = headers.get('x-mcloud-server')
+      if (!isUuid(serverId)) return answer(400, 'invalid')
+      if (!connectCredentials(headers, nowMs)) return answer(401, 'unauthorized')
+      return { kind: 'connect', serverId: serverId.toLowerCase() }
+    }
+  }
+}
+
 // --- the connect decision ---------------------------------------------------------------------
 
 export type CertLookup = { kind: 'cert'; certPem: string } | { kind: 'removed' } | { kind: 'unavailable' }
@@ -216,23 +280,39 @@ export function mayFetchCert(lastFetchAt: number | null, now: number): boolean {
   return lastFetchAt === null || now - lastFetchAt >= CERT_REFETCH_INTERVAL_MS
 }
 
-/** `cache`: a PEM to store, null to delete the cached one, undefined to leave it. */
+/** The certificate the object keeps, and when the platform gave it (ms). */
+export type CachedCert = { pem: string; fetchedAt: number }
+
+/** What storage holds under the certificate key. A bare PEM (before fetch times were kept) counts as stale. */
+export function readCachedCert(stored: unknown): CachedCert | null {
+  if (typeof stored === 'string' && stored) return { pem: stored, fetchedAt: 0 }
+  if (!stored || typeof stored !== 'object') return null
+  const { pem, fetchedAt } = stored as Record<string, unknown>
+  return typeof pem === 'string' && pem && typeof fetchedAt === 'number' ? { pem, fetchedAt } : null
+}
+
+/** `cache`: a certificate to store, null to delete the cached one, undefined to leave it. */
 export type ConnectDecision =
-  | { action: 'accept'; cache: string | undefined }
-  | { action: 'reject'; status: 401 | 410; cache: string | null | undefined }
+  | { action: 'accept'; cache: CachedCert | undefined }
+  | { action: 'reject'; status: 401 | 410; cache: CachedCert | null | undefined }
 
 /**
- * Whether to take an agent's connect. The cached certificate is tried first; when it is missing or
- * the check fails (Reinstall agent pins a new one), the platform is asked again and its answer is
- * cached even if the check still fails, so a stale cache never outlives one fetch. Only a removed
- * server is a 410; a platform that cannot answer is a retryable 401.
+ * Whether to take an agent's connect. A certificate fetched within CERT_TTL_MS is trusted without
+ * asking the platform. Otherwise, or when the check against it fails (Reinstall agent pins a new one),
+ * the platform is asked: a certificate replaces the cache and is what the signature must verify
+ * against (so an old key stops working within the TTL); `removed` drops the cache and is a 410, which
+ * stops the agent. When the platform cannot answer (or the fetch is throttled), a stale cached
+ * certificate is still used, so an outage never strands an agent; with nothing usable it is a
+ * retryable 401.
  */
 export async function decideConnect(
-  cached: string | null,
+  cached: CachedCert | null,
+  now: number,
   fetchCert: () => Promise<CertLookup>,
   verify: (pem: string) => Promise<boolean>,
 ): Promise<ConnectDecision> {
-  if (cached && (await verify(cached))) return { action: 'accept', cache: undefined }
+  const fresh = cached !== null && now - cached.fetchedAt < CERT_TTL_MS
+  if (cached && fresh && (await verify(cached.pem))) return { action: 'accept', cache: undefined }
   let found: CertLookup
   try {
     found = await fetchCert()
@@ -240,10 +320,35 @@ export async function decideConnect(
     found = { kind: 'unavailable' }
   }
   if (found.kind === 'removed') return { action: 'reject', status: 410, cache: null }
-  if (found.kind === 'unavailable') return { action: 'reject', status: 401, cache: undefined }
-  const cache = found.certPem === cached ? undefined : found.certPem
+  if (found.kind === 'unavailable') {
+    if (cached && !fresh && (await verify(cached.pem))) return { action: 'accept', cache: undefined }
+    return { action: 'reject', status: 401, cache: undefined }
+  }
+  const cache = { pem: found.certPem, fetchedAt: now }
   if (await verify(found.certPem)) return { action: 'accept', cache }
   return { action: 'reject', status: 401, cache }
+}
+
+// --- removing a server --------------------------------------------------------------------------
+
+type Closable = { close(code?: number, reason?: string): void }
+
+/**
+ * `POST /v1/servers/<id>/disconnect` (the Worker has checked the secret): the platform removed this
+ * server. Closes the agent's socket with CLOSE_REMOVED, fails what was sent down it and forgets the
+ * certificate, so the agent's reconnect asks the platform and gets `410 removed`.
+ */
+export function disconnectAgent(sockets: Closable[], session: RelaySession, forgetCert: () => void): { status: 204 } {
+  for (const ws of sockets) {
+    try {
+      ws.close(CLOSE_REMOVED, 'removed')
+    } catch {
+      // already closing
+    }
+  }
+  session.reset('closed')
+  forgetCert()
+  return { status: 204 }
 }
 
 // --- requests from the platform ---------------------------------------------------------------
