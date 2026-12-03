@@ -1,7 +1,8 @@
 // @route-kind: relay
 // The agent relay Worker asks for the certificate pinned at an agent's enrolment, to check the
-// signature on its connect (docs/server-agent.md). `404 removed` makes the relay answer the agent
-// 410, which stops it for good; every other answer is a retryable refusal there.
+// signature on its connect (docs/server-agent.md); certAnswerFor decides. `404 removed` (no row, or a
+// cloud server that is gone) makes the relay answer the agent 410, which stops it for good; every
+// other answer is a retryable refusal there.
 import { NextResponse } from 'next/server'
 import { relayCertFor } from '@/lib/server-agent/enrolment-db'
 import { requireRelaySecret } from '@/lib/server-agent/relay-secret'

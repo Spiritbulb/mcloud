@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { X509Certificate, createPublicKey, generateKeyPairSync } from 'node:crypto'
 import {
+  certAnswerFor,
   hashEnrolToken,
   normaliseCertificate,
   newEnrolToken,
@@ -171,4 +172,25 @@ test('readBodyLimited stops at the first chunk past the limit instead of bufferi
   assert.equal(await readBodyLimited(endless, 16 * 1024), null)
   assert.ok(pulls <= 20, `pulled ${pulls} chunks`)
   assert.equal(await readBodyLimited(streamOf(['x'.repeat(10), 'x'.repeat(10)]), 16), null)
+})
+
+// The relay's cert route (R14): `gone` stops the agent only for cloud servers.
+test('certAnswerFor: no row → removed (404)', () => {
+  assert.deepEqual(certAnswerFor(null), { status: 'removed' })
+})
+
+test('certAnswerFor: cloud gone → removed', () => {
+  assert.deepEqual(certAnswerFor({ kind: 'cloud', lifecycle: 'gone', agent_cert_pem: 'PEM' }), { status: 'removed' })
+  assert.deepEqual(certAnswerFor({ kind: 'cloud', lifecycle: 'gone', agent_cert_pem: null }), { status: 'removed' })
+})
+
+test('certAnswerFor: own gone → ok/not_enrolled per cert', () => {
+  assert.deepEqual(certAnswerFor({ kind: 'own', lifecycle: 'gone', agent_cert_pem: 'PEM' }), { status: 'ok', certPem: 'PEM' })
+  assert.deepEqual(certAnswerFor({ kind: 'own', lifecycle: 'gone', agent_cert_pem: null }), { status: 'not_enrolled' })
+})
+
+test('certAnswerFor: no cert → not_enrolled (409)', () => {
+  assert.deepEqual(certAnswerFor({ kind: 'cloud', lifecycle: 'active', agent_cert_pem: null }), { status: 'not_enrolled' })
+  assert.deepEqual(certAnswerFor({ kind: 'own', lifecycle: 'active', agent_cert_pem: null }), { status: 'not_enrolled' })
+  assert.deepEqual(certAnswerFor({ kind: 'cloud', lifecycle: 'active', agent_cert_pem: 'PEM' }), { status: 'ok', certPem: 'PEM' })
 })

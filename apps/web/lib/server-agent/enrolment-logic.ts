@@ -118,3 +118,18 @@ export async function readBodyLimited(body: ReadableStream<Uint8Array> | null, m
   }
   return Buffer.concat(chunks).toString('utf8')
 }
+
+export type RelayCertAnswer = { status: 'ok'; certPem: string } | { status: 'removed' } | { status: 'not_enrolled' }
+
+/**
+ * What the relay's cert route answers for a server row on this backend. `removed` (the relay's 410,
+ * which stops the agent for good) is an absent row, or a cloud server that is gone. An own row is never
+ * removed by its lifecycle: only Remove from mcloud (which deletes the row) stops its agent, so an older
+ * deployment marking it `gone` after a rollback cannot strand it.
+ */
+export function certAnswerFor(row: { kind: string | null; lifecycle: string | null; agent_cert_pem: string | null } | null): RelayCertAnswer {
+  if (!row) return { status: 'removed' }
+  if (row.kind !== 'own' && row.lifecycle === 'gone') return { status: 'removed' }
+  if (!row.agent_cert_pem) return { status: 'not_enrolled' }
+  return { status: 'ok', certPem: row.agent_cert_pem }
+}
