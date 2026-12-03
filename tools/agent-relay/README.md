@@ -111,3 +111,14 @@ npm run deploy:production
 ```
 
 Then set `SERVER_AGENT_RELAY_URL` and `SERVER_AGENT_RELAY_SECRET` on the matching platform deployment.
+
+Production order (full runbook: "Relay rollout order" in `docs/server-agent.md`):
+
+1. Deploy the production relay, set its `RELAY_SECRET`, and set `SERVER_AGENT_RELAY_URL` /
+   `SERVER_AGENT_RELAY_SECRET` on Vercel production **before** merging staging into main:
+   `AGENT_RELEASE` and the relay transport travel with the code.
+2. Add a Cloudflare rate-limiting rule on `/v1/connect` for each relay hostname (the Free plan includes
+   one rule; match both hosts) before enrolling anything in production.
+3. Before merging, check production for enrolled agents
+   (`select count(*) from servers where backend='upcloud' and agent_cert_pem is not null`): each loses
+   its panel until its agent self-updates to the relay release.

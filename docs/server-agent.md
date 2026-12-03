@@ -681,6 +681,34 @@ asset is refused by the server.
 **Relay rollout order.** `AGENT_RELEASE` is one pin shared by staging and production, and the agent
 from the relay release only connects to a relay. Do not pin it while a deployment installs agents
 (`SERVER_AGENT_INSTALL=1`) and has no relay deployed (`SERVER_AGENT_RELAY_URL` set and the Worker live).
+In order:
+
+1. **Production relay first, before merging staging into main.** `AGENT_RELEASE` and the new
+   transport (the platform reaches agents only through the relay) travel with the code, so production
+   must already have them on the day it deploys. Deploy the production Worker
+   (`tools/agent-relay/README.md`), set its `RELAY_SECRET` with `wrangler secret put RELAY_SECRET --env
+   production`, and set `SERVER_AGENT_RELAY_URL` (`https://relay.mcloud.co.ke`) and
+   `SERVER_AGENT_RELAY_SECRET` (the same value) on the Vercel production project.
+2. **Rate limit connects before enrolling anything in production.** In the Cloudflare dashboard add a
+   rate-limiting rule on path `/v1/connect` for each relay hostname (`relay.mcloud.co.ke`,
+   `relay-staging.mcloud.co.ke`); the Free plan includes one rule, so make it match both hosts. The
+   Worker already refuses malformed connects without touching a Durable Object, but a well-formed
+   connect with a made-up signature still costs one Durable Object request and one certificate fetch.
+3. **Check production for enrolled agents before merging.** Run
+   `select count(*) from servers where backend='upcloud' and agent_cert_pem is not null`. Each such
+   server loses its panel when production switches to the relay, until its agent self-updates to the
+   relay release (or is reinstalled); tell its owner, or update it first.
+4. **Merge staging into main.**
+
+**Rolling production back past this release.** An older deployment does not know `servers.kind`: its
+reconciler can mark own servers `lifecycle='gone'` (it finds no UpCloud server for them). The relay's
+cert route now treats `gone` as removed only for cloud servers, so that no longer stops their agents,
+but after rolling forward set those rows back:
+
+```sql
+update servers set lifecycle = 'active', updated_at = now()
+where kind = 'own' and lifecycle = 'gone';
+```
 
 ## Local development
 
