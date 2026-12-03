@@ -12,6 +12,7 @@ import { Sparkline } from '@mcloud/ui/kit/sparkline'
 import { Stat, StatStrip } from '@mcloud/ui/kit/stat-strip'
 import { Table, Td, Th, Tr } from '@mcloud/ui/kit/table'
 import { CopyableText } from '@/components/copy'
+import InstallingAgent from './installing-agent'
 import ReinstallAgent from './reinstall-agent'
 import UpdateAgent from './update-agent'
 import { AGENT_RELEASE } from '@/lib/server-agent/agent-cloud-init'
@@ -82,6 +83,9 @@ export default async function ServerOverviewPage({ params }: { params: Promise<{
         : []
 
     const zone = ZONE_META[server.zone]
+    // While the agent installs, the page keeps its usual shape with empty values until it enrols.
+    const installing = panelState === 'installing'
+    const showRunning = (panelEnabled && c) || installing
 
     return (
         <div className="space-y-6">
@@ -99,9 +103,10 @@ export default async function ServerOverviewPage({ params }: { params: Promise<{
                 <Notice tone="info">Live details appear here once the server is running.</Notice>
             )}
             {agentError && <Notice tone="error">{livenessNote ?? agentError}</Notice>}
-            {(panelState === 'installing' || showPanelUnavailable) && (
+            {installing && <InstallingAgent />}
+            {showPanelUnavailable && (
                 <p className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-[13px] text-muted-foreground">
-                    {panelState === 'installing' ? 'Installing the panel agent…' : "The panel isn't available for this server"}
+                    The panel isn&apos;t available for this server
                 </p>
             )}
             {ctx.canManage && server.state === 'started' && (liveness === 'silent' || liveness === 'unreachable' || showPanelUnavailable) && (
@@ -138,15 +143,29 @@ export default async function ServerOverviewPage({ params }: { params: Promise<{
                     <Stat label="Traffic out" value={formatBytes(s.network.outBytesMonth)} hint="this month" />
                 </StatStrip>
             )}
+            {installing && (
+                <StatStrip className="grid-cols-2 lg:grid-cols-4">
+                    <Stat label="CPU" value="—" />
+                    <Stat label="Memory" value="—" />
+                    <Stat label="Disk" value="—" />
+                    <Stat label="Traffic out" value="—" hint="this month" />
+                </StatStrip>
+            )}
 
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
-                {panelEnabled && c && (
+                {showRunning && (
                     <Panel
                         title="Running now"
                         flush
-                        action={<Link href={`${basePath}/apps`} className="text-primary hover:underline">Manage apps</Link>}
+                        action={c ? <Link href={`${basePath}/apps`} className="text-primary hover:underline">Manage apps</Link> : undefined}
                     >
-                        {c.length === 0 ? (
+                        {!c ? (
+                            <EmptyState
+                                icon="deployed_code"
+                                title="Nothing to show yet"
+                                description="Your apps appear here once the panel agent is installed."
+                            />
+                        ) : c.length === 0 ? (
                             <EmptyState
                                 icon="deployed_code"
                                 title="Nothing is running yet"
@@ -178,7 +197,7 @@ export default async function ServerOverviewPage({ params }: { params: Promise<{
                     </Panel>
                 )}
 
-                <div className={`space-y-6 ${panelEnabled && c ? '' : 'lg:col-span-2 lg:max-w-xl'}`}>
+                <div className={`space-y-6 ${showRunning ? '' : 'lg:col-span-2 lg:max-w-xl'}`}>
                     <Panel title="Connect">
                         {ip ? (
                             <div className="space-y-3">

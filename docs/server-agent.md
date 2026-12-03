@@ -19,8 +19,10 @@ page is the contract between the two. Change it together with `apps/web/lib/serv
 | Agent self-update | Built. `POST /v1/update` with a platform-pinned hash, automatic rollback by `agent-preflight.sh`. See [Self-update](#self-update). |
 | Release automation | **Manual** (tag by hand). Must move to semantic-release before this merges to main; see [Release process](#release-process). |
 
-The panel is per server. A server shows the panel when its agent has enrolled and an "Installing the
-panel agent…" message while the one-time token is still valid. Otherwise (older servers, non-Debian
+The panel is per server. A server shows the panel when its agent has enrolled. While the one-time
+token is still valid and the agent has not enrolled, the overview keeps its usual layout with empty
+values, says "Give us a moment to install the panel agent" with a Refresh button, and refreshes itself
+every 5 seconds for 5 minutes (`installing-agent.tsx`). Otherwise (older servers, non-Debian
 images, an expired token) it shows "The panel isn't available for this server" only when the
 platform can install agents (`agentInstallConfig` is not null) or in mock mode; with install switched
 off it shows nothing, so existing servers look as they did before the agent (`showUnavailableNotice`). Tabs follow the agent's `features` (see Health). In mock mode every
@@ -430,7 +432,6 @@ Open questions:
 - **Servers behind NAT.** A home server (Reverb) cannot accept inbound connections from the platform.
   Options: a tunnel in front of the agent, or an agent that dials out and holds a connection the
   platform sends commands down. The second changes the transport section of this page.
-- How the agent updates itself. Today it does not.
 
 ## Install on a new server
 
