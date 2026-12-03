@@ -8,7 +8,7 @@ const U1 = '00aa11bb-2222-4333-8444-000000000001'
 const U2 = '00aa11bb-2222-4333-8444-000000000002'
 
 function row(over: Partial<ReconcileRow>): ReconcileRow {
-  return { id: 'r1', upcloud_uuid: U1, backend: 'upcloud', lifecycle: 'active', created_at: ago(60), billed: true, ...over }
+  return { id: 'r1', upcloud_uuid: U1, backend: 'upcloud', kind: 'cloud', lifecycle: 'active', created_at: ago(60), billed: true, ...over }
 }
 const vm = (uuid: string, labels: Record<string, string> = {}, state = 'started'): ReconcileVm => ({ uuid, state, labels })
 
@@ -60,4 +60,9 @@ test("rows of the other backend are never touched, even if their VM is missing h
 
 test('gone rows are ignored', () => {
   assert.deepEqual(reconcilePlan([row({ lifecycle: 'gone' })], [], NOW, 'upcloud'), [])
+})
+
+test('own servers are never reconciled', () => {
+  const own = [row({ kind: 'own', upcloud_uuid: U2 }), row({ id: 'r2', kind: 'own', lifecycle: 'deleting' }), row({ id: 'r3', kind: 'own', lifecycle: 'creating', upcloud_uuid: null, created_at: ago(99) })]
+  assert.deepEqual(reconcilePlan(own, [], NOW, 'upcloud'), [])
 })
