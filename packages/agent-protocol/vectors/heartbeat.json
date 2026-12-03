@@ -1,0 +1,8 @@
+{
+  "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJhyTgZILN82xSF2XveNNUL7iq6Gb\n76isSMGfi8qdMhEj5JkRqRmyETdoYequhqPAYOA+yRDGHS1DLsKt0vPF2Q==\n-----END PUBLIC KEY-----\n",
+  "serverUuid": "00aa11bb-2222-4333-8444-555566667777",
+  "timestamp": 1796202000,
+  "body": "{\"serverUuid\":\"00aa11bb-2222-4333-8444-555566667777\",\"version\":\"0.2.0\",\"uptimeSeconds\":3600,\"docker\":{\"running\":true}}",
+  "canonical": "mcloud-agent-heartbeat-v1\n00aa11bb-2222-4333-8444-555566667777\n1796202000\nec8b045a380bafeffbac3216af97edea6b7578825a23620e240114ee050134ef",
+  "signature": "MEUCIFdqkcII-BxPrEC-CvFNeeDHRblAs8Z6vVeweL0M6SFvAiEA8RPZhQYs9pIIrme1xv12X4EzwNE-_fabzcEjeZHZQ-Y"
+}

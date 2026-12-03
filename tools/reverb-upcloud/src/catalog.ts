@@ -1,4 +1,5 @@
-export type ImageSource = { server: string; protocol: 'simplestreams'; alias: string }
+/** A remote simplestreams image, or (no server) an image already in reverb's LXD image store. */
+export type ImageSource = { server: string; protocol: 'simplestreams'; alias: string } | { alias: string }
 
 export type Plan = {
   name: string
@@ -53,10 +54,18 @@ function template(uuid: string, title: string, os: string, server: string, alias
   return { uuid, title, os, type: 'template', zone: ZONE_ID, state: 'online', image: { server, protocol: 'simplestreams', alias } }
 }
 
+/**
+ * Built on reverb by images/build-panel-image.sh: Ubuntu 24.04 with Docker and the panel agent
+ * installed, so a new server only has to start the agent. Always listed; launching it before the
+ * image is built fails with LXD's "image not found".
+ */
+export const PANEL_TEMPLATE_UUID = 'e1d5b0a4-7c62-4f39-8a1e-5b9c3d7f2a04'
+
 export const TEMPLATES: Template[] = [
   template('7f3c2a1e-5b84-4d6a-9c10-2e8a4b6d1f01', 'Ubuntu Server 24.04 LTS (Noble Numbat)', 'ubuntu', UBUNTU, '24.04'),
   template('0b9d6e42-3a17-4f58-8e2c-6d5c1a9b7f02', 'Ubuntu Server 22.04 LTS (Jammy Jellyfish)', 'ubuntu', UBUNTU, '22.04'),
   template('c4a81d97-6e20-4b3f-a5d9-1f7e3c8b2a03', 'Debian GNU/Linux 12 (Bookworm)', 'debian', CANONICAL, 'debian/12/cloud'),
+  { uuid: PANEL_TEMPLATE_UUID, title: 'Ubuntu Server 24.04 LTS with Menengai panel', os: 'ubuntu', type: 'template', zone: ZONE_ID, state: 'online', image: { alias: 'mcloud-ubuntu-24.04-panel' } },
 ]
 
 export function findPlan(name: string): Plan | undefined {

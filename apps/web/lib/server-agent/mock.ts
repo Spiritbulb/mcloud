@@ -4,6 +4,7 @@
 // including its failure cases, so the panel's error handling gets exercised too. State lives per
 // server uuid for the life of the process and resets on restart.
 import { AGENT_PORT_DEFAULT, RESERVED_HOST_PORTS } from './agent-logic'
+import { ALL_FEATURES } from '@mcloud/agent-protocol/features'
 import {
   AgentError,
   type AgentApi,
@@ -63,6 +64,7 @@ function seed(ip: string, now: number): MockState {
     containers: [
       c('c-1', 'storefront', 'node:22-alpine', 3000, 3000, 'running', { cpuPercent: 6, memoryBytes: 312 * MB }),
       c('c-2', 'postgres', 'postgres:17', 5432, 5432, 'running', { cpuPercent: 2, memoryBytes: 410 * MB, app: 'postgres' }),
+      c('c-0', 'dokploy', 'dokploy/dokploy:latest', 3001, 3000, 'running', { cpuPercent: 3, memoryBytes: 280 * MB, protected: true }),
       c('c-3', 'n8n', 'n8nio/n8n', 5678, 5678, 'restarting', { cpuPercent: 9, memoryBytes: 504 * MB, restartCount: 6, app: 'n8n' }),
     ],
     domains: [
@@ -91,6 +93,8 @@ function stateFor(uuid: string, ip: string): MockState {
 export function resetMockAgents(): void {
   store.__mcloudAgentMock?.clear()
 }
+
+const PROTECTED_MESSAGE = "This container keeps the server running and can't be changed from the panel."
 
 function find(s: MockState, name: string): AgentContainer {
   const c = s.containers.find((x) => x.name === name)
@@ -133,7 +137,7 @@ export function createMockAgentApi(serverUuid: string, ip = '203.0.113.24'): Age
 
   return {
     async health() {
-      return { version: 'mock-1', uptimeSeconds: Math.floor((Date.now() - s().startedAt) / 1000), docker: { installed: true, running: true, version: '27.0.0 (mock)' } }
+      return { version: 'mock-1', features: [...ALL_FEATURES], uptimeSeconds: Math.floor((Date.now() - s().startedAt) / 1000), docker: { installed: true, running: true, version: '27.0.0 (mock)' } }
     },
     async stats() {
       const st = s()
@@ -158,6 +162,7 @@ export function createMockAgentApi(serverUuid: string, ip = '203.0.113.24'): Age
     async containerAction(name: string, action: ContainerAction) {
       const st = s()
       const c = find(st, name)
+      if (c.protected && action !== 'start') throw new AgentError('conflict', PROTECTED_MESSAGE, 409)
       if (action === 'remove') {
         if (st.domains.some((d) => d.target.container === name)) throw new AgentError('conflict', `"${name}" still receives traffic for a domain. Remove or move the domain first.`, 409)
         st.containers = st.containers.filter((x) => x !== c)
@@ -238,6 +243,9 @@ export function createMockAgentApi(serverUuid: string, ip = '203.0.113.24'): Age
       if (!rule) throw new AgentError('not_found', 'That rule was not found.', 404)
       if (rule.locked) throw new AgentError('invalid', 'The server needs this rule, so it cannot be removed.', 400)
       st.rules = st.rules.filter((r) => r !== rule)
+    },
+    async update() {
+      // The mock agent has nothing to replace; it reports no `update` feature, so this is never offered.
     },
   }
 }

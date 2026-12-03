@@ -57,9 +57,9 @@ export default function SettingsShell({
 
     // The nav is a function of the vertical: an NGO has no catalog or customer accounts, but does
     // have Donations. store.type comes through because getStoreSettingsData selects stores.*.
-    // store.is_pro is recomputed from the subscription rows there, not the legacy column.
+    // store.plan is resolved from the subscription rows there (resolvePlan), not the legacy is_pro column.
     const isPaid = !!store.is_pro
-    const sections = settingsSections(sectionsFor(getVertical(store.type)), orgSlug, slug, isPaid)
+    const sections = settingsSections(sectionsFor(getVertical(store.type)), orgSlug, slug, store.plan ?? 'free')
     const tab = tabFromPath(pathname)
     const active = findNavItem(sections, tab)
     const activeId = active?.id

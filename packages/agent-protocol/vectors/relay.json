@@ -1,0 +1,18 @@
+{
+  "connect": {
+    "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEqW/H3TuzoxEhrFFENvqZ2VplzqxL\nIVkQPzGLq18sK6AD2vTUY9KDiKhBJza4XDG8momvGBYy0kllVj1f9Oy34w==\n-----END PUBLIC KEY-----\n",
+    "serverId": "00aa11bb-2222-4333-8444-555566667777",
+    "timestamp": 1796202000,
+    "canonical": "mcloud-agent-connect-v1\n00aa11bb-2222-4333-8444-555566667777\n1796202000",
+    "signature": "MEUCIQDf17XrO8MU9KY-D8coVWJgNF3EaM3OPbf07IZxU76H8AIgahdM-95mgTIBkyBsanN_4JFzfgbtJQWK_yVHT16jwew"
+  },
+  "reply": {
+    "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEqW/H3TuzoxEhrFFENvqZ2VplzqxL\nIVkQPzGLq18sK6AD2vTUY9KDiKhBJza4XDG8momvGBYy0kllVj1f9Oy34w==\n-----END PUBLIC KEY-----\n",
+    "serverId": "00aa11bb-2222-4333-8444-555566667777",
+    "nonce": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+    "status": 200,
+    "body": "eyJvayI6dHJ1ZSwiY29udGFpbmVycyI6W119",
+    "canonical": "mcloud-agent-reply-v1\n00aa11bb-2222-4333-8444-555566667777\na1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6\n200\ne046fa908f25de9f6eb41a46584b5616e1c01c30b58b4ce3c308006812b857f7",
+    "signature": "MEYCIQCMvPx1D22jIVqSSNALow1cjtugZQL0MRWBIdJ1JTS1-wIhAKBoVOilLyFqRv8kv0svZq36Ryp7PCzMHIA68VZOXRU4"
+  }
+}

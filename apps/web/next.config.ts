@@ -11,7 +11,7 @@ const withMDX = createMDX({
 
 const nextConfig: NextConfig = {
     output: 'standalone',
-    transpilePackages: ['@mcloud/db', '@mcloud/ui', '@mcloud/auth', '@mcloud/themes', '@mcloud/merchant', '@mcloud/mail', '@mcloud/whatsapp'],
+    transpilePackages: ['@mcloud/agent-protocol', '@mcloud/db', '@mcloud/ui', '@mcloud/auth', '@mcloud/themes', '@mcloud/merchant', '@mcloud/mail', '@mcloud/whatsapp'],
     turbopack: {},
     agentRules: false,
     experimental: { agentUpgrade: 'security' },
@@ -47,13 +47,16 @@ const nextConfig: NextConfig = {
         if (process.env.NODE_ENV !== 'production') return docs
         const notFailed = [{ type: 'query' as const, key: 'handoff' }]
         const go = 'https://spiritb.uk/go/mcloud'
+        // Staging asks spiritb.uk to fetch its ticket from staging, so sign-in lands back there.
+        // Same rule as spiritbulbSignInUrl (@mcloud/merchant/deploy-env), which the config can't import.
+        const env = process.env.NEXT_PUBLIC_DEPLOY_ENV === 'staging' ? '&env=staging' : ''
         return [
             ...docs,
             ...(['returnTo', 'next'] as const).map((key) => ({
                 source: '/auth/login',
                 has: [{ type: 'query' as const, key, value: '(?<to>.+)' }],
                 missing: notFailed,
-                destination: `${go}?to=:to`,
+                destination: `${go}?to=:to${env}`,
                 permanent: false,
             })),
             {
@@ -63,7 +66,7 @@ const nextConfig: NextConfig = {
                     { type: 'query' as const, key: 'returnTo' },
                     { type: 'query' as const, key: 'next' },
                 ],
-                destination: `${go}?to=%2Forg`,
+                destination: `${go}?to=%2Forg${env}`,
                 permanent: false,
             },
         ]

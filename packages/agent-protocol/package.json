@@ -1,0 +1,23 @@
+{
+  "name": "@mcloud/agent-protocol",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    "./types": "./src/types.ts",
+    "./signing": "./src/signing.ts",
+    "./validation": "./src/validation.ts",
+    "./features": "./src/features.ts",
+    "./heartbeat": "./src/heartbeat.ts",
+    "./relay": "./src/relay.ts",
+    "./relay-wire": "./src/relay-wire.ts",
+    "./update-offer": "./src/update-offer.ts"
+  },
+  "devDependencies": {
+    "@mcloud/config": "^0.0.0"
+  },
+  "scripts": {
+    "test": "node ../../scripts/run-tests.mjs",
+    "typecheck": "tsc --noEmit",
+    "gen:vectors": "node --import ../../scripts/ts-resolve.mjs scripts/gen-vectors.ts"
+  }
+}

@@ -1,0 +1,41 @@
+name: Server agent (Go)
+
+on:
+  pull_request:
+    paths: ['tools/server-agent/**', 'packages/agent-protocol/**', 'apps/web/lib/server-agent/**', '.github/workflows/server-agent-go.yml']
+  push:
+    branches: [main, staging]
+    paths: ['tools/server-agent/**', 'packages/agent-protocol/**', 'apps/web/lib/server-agent/**', '.github/workflows/server-agent-go.yml']
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/server-agent
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/server-agent/go.mod
+          cache-dependency-path: tools/server-agent/go.sum
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - run: go vet ./...
+      - run: go test -race ./...
+      - name: Release build stays under 15 MB
+        run: ./build.sh 0.0.0-ci
+      - run: go build -o bin/contract-agent ./cmd/contract-agent
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Platform client against the Go agent
+        working-directory: .
+        run: |
+          npm ci
+          cd apps/web
+          MCLOUD_CONTRACT_AGENT="$GITHUB_WORKSPACE/tools/server-agent/bin/contract-agent" \
+            node --import ../../scripts/ts-resolve.mjs lib/server-agent/agent-contract.test.ts

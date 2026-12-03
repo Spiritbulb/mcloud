@@ -6,7 +6,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import Link from 'next/link'
 import { getVertical } from '@mcloud/verticals'
-import { PLAN_PRICE_KES } from '@mcloud/merchant/plans'
+import { PLAN_PRICE_KES, monthlyOrderMessage, type OrderNudge, type Plan } from '@mcloud/merchant/plans'
 import { isRetiredImageUrl } from '@mcloud/merchant/retired-images'
 import { storefrontUrl, storefrontDisplayUrl, openExternal } from '@mcloud/merchant/storefront-url'
 import { Status, type BadgeTone } from '@mcloud/ui/kit/badge'
@@ -15,6 +15,7 @@ import { EmptyState } from '@mcloud/ui/kit/empty-state'
 import { Icon } from '@mcloud/ui/kit/icon'
 import { Illustration } from '@mcloud/ui/kit/illustrations'
 import { LoadError } from '@mcloud/ui/kit/load-error'
+import { Notice } from '@mcloud/ui/kit/notice'
 import { PageHeader } from '@mcloud/ui/kit/page-header'
 import { Panel } from '@mcloud/ui/kit/panel'
 import { Skeleton, SkeletonLines } from '@mcloud/ui/kit/skeleton'
@@ -54,6 +55,7 @@ type StoreOverview = {
     revenue_total: number
     currency: string
     is_pro?: boolean
+    plan?: Plan
     payments_enabled?: boolean
     mpesa_enabled?: boolean
     paypal_enabled?: boolean
@@ -99,6 +101,8 @@ type OverviewData = {
     donation_count?: number
     campaign_progress?: CampaignProgress[]
     daily?: DailyPoint[]
+    /** Set when this month's orders are near or past the plan's monthly orders (a nudge, never a block). */
+    order_nudge?: OrderNudge | null
 }
 
 const STATUS_TONE: Record<Order['status'], BadgeTone> = {
@@ -316,6 +320,15 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
                 <p className="max-w-2xl text-[14px] text-muted-foreground">
                     {overviewSummary({ commerce, revenue: store.revenue_total, raised, currency })}
                 </p>
+            )}
+
+            {store?.plan && data?.order_nudge && (
+                <Notice tone={data.order_nudge.level === 'over' ? 'warning' : 'info'}>
+                    {monthlyOrderMessage(data.order_nudge, store.plan, commerce ? 'orders' : 'donations')}{' '}
+                    <a href={webUrl(`/org/${orgSlug}/billing`)} className="font-medium text-primary underline-offset-2 hover:underline">
+                        See plans
+                    </a>
+                </Notice>
             )}
 
             <StatStrip className="grid-cols-1 sm:grid-cols-3">

@@ -1,0 +1,29 @@
+{
+  "branches": ["main", { "name": "staging", "prerelease": "rc" }],
+  "tagFormat": "server-agent-v${version}",
+  "plugins": [
+    [
+      "../../scripts/release/scoped-commits.mjs",
+      { "preset": "conventionalcommits", "include": ["tools/server-agent/", "packages/agent-protocol/"] }
+    ],
+    [
+      "@semantic-release/exec",
+      {
+        "verifyConditionsCmd": "go version",
+        "prepareCmd": "./build.sh ${nextRelease.version} && cd bin && sha256sum -c mcloud-agent-linux-x64.sha256",
+        "successCmd": "if [ -n \"$GITHUB_OUTPUT\" ]; then echo \"version=${nextRelease.version}\" >> \"$GITHUB_OUTPUT\"; fi"
+      }
+    ],
+    [
+      "@semantic-release/github",
+      {
+        "assets": [
+          { "path": "bin/mcloud-agent-linux-x64", "label": "mcloud-agent-linux-x64" },
+          { "path": "bin/mcloud-agent-linux-x64.sha256", "label": "mcloud-agent-linux-x64.sha256" }
+        ],
+        "successComment": false,
+        "releasedLabels": false
+      }
+    ]
+  ]
+}
