@@ -8,6 +8,7 @@ import { activeNavId, findNavItem, type ShellNavSection } from '@mcloud/ui/kit/n
 import type { ShellUserInfo } from '../../load-org'
 import type { SwitcherServer } from '@/lib/servers-db'
 import { STATE_TONE, stateLabel } from '@/lib/server-state'
+import { ownStateLabel } from '@/lib/own-server-logic'
 import PowerActions from './power-actions'
 
 /** The server panel's frame: the shared AppShell with this server's sections and a server switcher. */
@@ -22,6 +23,7 @@ export default function ServerShell({
     server,
     servers,
     canManage,
+    own,
 }: {
     children: React.ReactNode
     orgSlug: string
@@ -34,6 +36,8 @@ export default function ServerShell({
     server: { title: string; state: string; location: string } | null
     servers: SwitcherServer[]
     canManage: boolean
+    /** An own server: online or offline, and no power actions (mcloud does not control its power). */
+    own: boolean
 }) {
     const pathname = usePathname()
     const { resolvedTheme, setTheme } = useTheme()
@@ -41,16 +45,17 @@ export default function ServerShell({
     const active = findNavItem(sections, activeId)
     const org = `/org/${orgSlug}`
     const title = server?.title ?? 'Server'
+    const label = (state: string, isOwn?: boolean) => (isOwn ? ownStateLabel(state) : stateLabel(state))
 
     const context = (
         <ContextSwitcher
             name={title}
-            detail={server ? `${stateLabel(server.state)} · ${server.location}` : undefined}
+            detail={server ? `${label(server.state, own)} · ${server.location}` : undefined}
             menuLabel="Switch server"
             options={servers.map((s) => ({
                 key: s.uuid,
                 name: s.title,
-                detail: stateLabel(s.state),
+                detail: label(s.state, s.own),
                 // Keep the section when switching, so Firewall on one server opens Firewall on the next.
                 href: pathname.replace(basePath, `${org}/servers/${s.uuid}`),
             }))}
@@ -83,9 +88,9 @@ export default function ServerShell({
                 server && (
                     <div className="flex items-center gap-2">
                         <span className="max-sm:hidden">
-                            <Status tone={STATE_TONE[server.state] ?? 'neutral'}>{stateLabel(server.state)}</Status>
+                            <Status tone={STATE_TONE[server.state] ?? 'neutral'}>{label(server.state, own)}</Status>
                         </span>
-                        {canManage && <PowerActions orgSlug={orgSlug} uuid={uuid} state={server.state} />}
+                        {canManage && !own && <PowerActions orgSlug={orgSlug} uuid={uuid} state={server.state} />}
                     </div>
                 )
             }

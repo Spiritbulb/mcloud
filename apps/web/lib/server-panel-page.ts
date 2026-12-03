@@ -1,6 +1,7 @@
 // apps/web/lib/server-panel-page.ts
 // What every server panel page needs, loaded once per request: the person, their access, the live
-// UpCloud record and (when the panel is on) the agent. Pages call this themselves instead of trusting
+// UpCloud record and (when the panel is on) the agent. Own servers (kind 'own') have no UpCloud
+// record: their facts come from the agent's health answer and their state from its heartbeat. Pages call this themselves instead of trusting
 // the layout: a layout does not guard a page that is rendered or refreshed on its own.
 import 'server-only'
 import { cache } from 'react'
@@ -18,12 +19,16 @@ import { getAgentRecord } from './server-agent/enrolment-db'
 import { agentLiveness, livenessMessage, type AgentLiveness } from './server-agent/heartbeat-logic'
 import { panelSources, type PanelSources } from './server-agent/panel-gate'
 import { isReverbUpcloud } from './reverb-mode'
+import { getServerKind, type ServerKind } from './servers-db'
+import { ownServerDetail, ownServerOnline } from './own-server-logic'
 
 export type ServerPanel = {
   orgSlug: string
   uuid: string
   basePath: string
   ctx: PanelContext
+  /** 'own' for a machine the person already runs: no power, billing, resize or delete. */
+  kind: ServerKind
   /** Null when UpCloud could not be reached; `loadError` says why. */
   server: UpcloudServerDetail | null
   loadError: string | null
@@ -63,20 +68,28 @@ export const loadServerPanel = cache(async (orgSlug: string, uuid: string): Prom
   const ctx = await loadPanelContext(orgSlug, uuid, session.user.id)
   if (!ctx) notFound()
 
+  const now = Date.now()
+  const row = await getServerKind(uuid)
+  const kind: ServerKind = row?.kind ?? 'cloud'
   let server: UpcloudServerDetail | null = null
   let loadError: string | null = null
-  try {
-    server = await getServerDetail(uuid)
-  } catch (e) {
-    loadError = e instanceof Error ? e.message : 'Failed to load this server'
+  // An own server's uuid is not an UpCloud uuid, so UpCloud is never asked about it.
+  const rec = kind === 'own' ? await getAgentRecord(uuid) : null
+  const online = kind === 'own' && ownServerOnline(rec?.lastSeenAt ?? null, now)
+  if (kind === 'cloud') {
+    try {
+      server = await getServerDetail(uuid)
+    } catch (e) {
+      loadError = e instanceof Error ? e.message : 'Failed to load this server'
+    }
   }
 
-  const ip = server ? publicIpv4(server) : undefined
   const panelState = await getPanelAvailability(uuid)
+  const running = kind === 'own' ? online : server?.state === 'started'
   let api: AgentApi | null = null
   let health: AgentHealth | null = null
   let agentError: string | null = null
-  if (panelState === 'on' && server?.state === 'started') {
+  if (panelState === 'on' && running) {
     try {
       const candidate = await getAgentApi({ uuid })
       health = await candidate.health({ timeoutMs: HEALTH_TIMEOUT_MS })
@@ -85,22 +98,28 @@ export const loadServerPanel = cache(async (orgSlug: string, uuid: string): Prom
       agentError = e instanceof AgentError ? e.message : "Couldn't reach this server's agent."
     }
   }
+  if (kind === 'own' && row) server = ownServerDetail({ upcloud_uuid: uuid, title: row.title }, health, online || health !== null)
+  const ip = server ? publicIpv4(server) : undefined
+
   let liveness: AgentLiveness | null = null
   let livenessNote: string | null = null
   let agentVersion: string | null = health?.version ?? null
   if (panelState === 'on' && agentMode() !== 'mock') {
-    const rec = await getAgentRecord(uuid)
-    agentVersion = health?.version ?? rec.version
-    liveness = agentLiveness({ serverState: server?.state, lastSeenAt: rec.lastSeenAt, healthOk: health !== null, now: Date.now() })
-    livenessNote = livenessMessage(liveness, rec.lastSeenAt, Date.now())
+    const r = rec ?? (await getAgentRecord(uuid))
+    agentVersion = health?.version ?? r.version
+    // An own server is never "stopped" on purpose: when its agent is quiet, say so.
+    const serverState = kind === 'own' ? 'started' : server?.state
+    liveness = agentLiveness({ serverState, lastSeenAt: r.lastSeenAt, healthOk: health !== null, now })
+    livenessNote = livenessMessage(liveness, r.lastSeenAt, now)
+    if (kind === 'own' && !health && !agentError) agentError = 'This server is offline.'
   }
   const preview = agentMode() === 'mock' || isReverbUpcloud()
   const installConfigured = agentMode() === 'mock' || agentInstallConfig(process.env) !== null
   return {
-    orgSlug, uuid, basePath, ctx, server, loadError, ip, panelState,
+    orgSlug, uuid, basePath, ctx, kind, server, loadError, ip, panelState,
     panelEnabled: panelState === 'on',
     showPanelUnavailable: showUnavailableNotice(panelState, installConfigured),
-    now: Date.now(), api, health, agentError, liveness, livenessNote, agentVersion,
+    now, api, health, agentError, liveness, livenessNote, agentVersion,
     preview, sources: panelSources({ panelEnabled: panelState === 'on', health, preview }),
   }
 })

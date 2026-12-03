@@ -22,7 +22,7 @@ export default async function ServerLayout({
     params: Promise<{ orgSlug: string; uuid: string }>
 }) {
     const { orgSlug, uuid } = await params
-    const { server, loadError, ctx, sources, basePath } = await loadServerPanel(orgSlug, uuid)
+    const { server, loadError, ctx, sources, basePath, kind } = await loadServerPanel(orgSlug, uuid)
     const session = await getSession()
     const [user, servers] = await Promise.all([
         loadShellUser(session!.user), // loadServerPanel has already redirected when there is no session
@@ -44,8 +44,9 @@ export default async function ServerLayout({
             server={server && {
                 title: server.title,
                 state: server.state,
-                location: zone ? `${zone.city}, ${zone.country}` : server.zone,
+                location: kind === 'own' ? 'Own server' : zone ? `${zone.city}, ${zone.country}` : server.zone,
             }}
+            own={kind === 'own'}
             servers={servers}
             canManage={ctx.canManage}
         >

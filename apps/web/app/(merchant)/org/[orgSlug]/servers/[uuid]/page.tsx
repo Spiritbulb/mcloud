@@ -54,8 +54,10 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 
 export default async function ServerOverviewPage({ params }: { params: Promise<{ orgSlug: string; uuid: string }> }) {
     const { orgSlug, uuid } = await params
-    const { server, api, ip, basePath, panelState, panelEnabled, showPanelUnavailable, health: h, agentError: healthError, liveness, livenessNote, now, ctx } = await loadServerPanel(orgSlug, uuid)
+    const { server, kind, api, ip, basePath, panelState, panelEnabled, showPanelUnavailable, health: h, agentError: healthError, liveness, livenessNote, now, ctx } = await loadServerPanel(orgSlug, uuid)
     if (!server) return null // the layout is already showing why
+    // An own server is a machine the person already runs: not billed, not in an UpCloud zone.
+    const own = kind === 'own'
     // Reverb test VMs (docs/environment.md) are never billed and have private addresses, so ssh
     // goes through the reverb host.
     const reverb = isReverbUpcloud()
@@ -69,7 +71,7 @@ export default async function ServerOverviewPage({ params }: { params: Promise<{
                 hasFeature(h, 'domains') ? api.listDomains() : Promise.resolve(null),
             ])
             : Promise.resolve([]),
-        ctx.canManage ? loadBilling(ctx.org.id, uuid) : Promise.resolve(null),
+        ctx.canManage && !own ? loadBilling(ctx.org.id, uuid) : Promise.resolve(null),
     ])
     const failure = [stats, containers, domains].find((r) => r?.status === 'rejected')
     const agentError = healthError ?? (failure?.status === 'rejected' ? messageOf(failure.reason) : null)
@@ -82,7 +84,10 @@ export default async function ServerOverviewPage({ params }: { params: Promise<{
         ? attentionItems({ health: h, containers: c ?? [], domains: d ?? [], now, basePath })
         : []
 
-    const zone = ZONE_META[server.zone]
+    const zone = own ? undefined : ZONE_META[server.zone]
+    const location = own ? 'Own server' : zone ? `${zone.city}, ${zone.country}` : server.zone
+    // An own server's agent may not have reported its size yet (or be too old to).
+    const knownSize = server.core_number !== '0'
     // While the agent installs, the page keeps its usual shape with empty values until it enrols.
     const installing = panelState === 'installing'
     const showRunning = (panelEnabled && c) || installing
@@ -93,13 +98,13 @@ export default async function ServerOverviewPage({ params }: { params: Promise<{
                 title={server.title}
                 description={
                     <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span>{zone ? `${zone.city}, ${zone.country}` : server.zone}</span>
-                        <span>{server.core_number} vCPU, {Math.round(Number(server.memory_amount) / 1024)} GB RAM</span>
+                        <span>{location}</span>
+                        {knownSize && <span>{server.core_number} vCPU, {Math.round(Number(server.memory_amount) / 1024)} GB RAM</span>}
                         {ip && <span className="font-mono text-[13px]">{ip}</span>}
                     </span>
                 }
             />
-            {panelEnabled && server.state !== 'started' && (
+            {panelEnabled && !own && server.state !== 'started' && (
                 <Notice tone="info">Live details appear here once the server is running.</Notice>
             )}
             {agentError && <Notice tone="error">{livenessNote ?? agentError}</Notice>}
@@ -109,7 +114,7 @@ export default async function ServerOverviewPage({ params }: { params: Promise<{
                     The panel isn&apos;t available for this server
                 </p>
             )}
-            {ctx.canManage && server.state === 'started' && (liveness === 'silent' || liveness === 'unreachable' || showPanelUnavailable) && (
+            {ctx.canManage && (own || server.state === 'started') && (liveness === 'silent' || liveness === 'unreachable' || showPanelUnavailable) && (
                 <ReinstallAgent orgSlug={orgSlug} uuid={uuid} />
             )}
 
@@ -199,7 +204,11 @@ export default async function ServerOverviewPage({ params }: { params: Promise<{
 
                 <div className={`space-y-6 ${showRunning ? '' : 'lg:col-span-2 lg:max-w-xl'}`}>
                     <Panel title="Connect">
-                        {ip ? (
+                        {own ? (
+                            <p className="text-[14px] text-muted-foreground">
+                                {ip ? <>Connect the way you usually do. Its address is <span className="font-mono text-[13px]">{ip}</span>.</> : 'Connect the way you usually do.'}
+                            </p>
+                        ) : ip ? (
                             <div className="space-y-3">
                                 <CopyableText text={sshCommand(server.hostname, ip, sshJump)} />
                                 <p className="text-[13px] text-muted-foreground">
@@ -213,8 +222,12 @@ export default async function ServerOverviewPage({ params }: { params: Promise<{
                     <Panel title="About this server">
                         <dl className="divide-y divide-border">
                             <Fact label="Hostname"><span className="font-mono text-[13px]">{server.hostname}</span></Fact>
-                            <Fact label="Plan"><span className="font-mono text-[13px]">{server.plan}</span></Fact>
-                            <Fact label="Location">{server.zone}</Fact>
+                            {own ? (
+                                h?.machine?.os && <Fact label="System">{h.machine.os}</Fact>
+                            ) : (
+                                <Fact label="Plan"><span className="font-mono text-[13px]">{server.plan}</span></Fact>
+                            )}
+                            <Fact label="Location">{own ? 'Own server' : server.zone}</Fact>
                             {h && (
                                 <Fact label="Agent">
                                     {h.version}
