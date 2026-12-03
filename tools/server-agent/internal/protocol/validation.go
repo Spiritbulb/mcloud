@@ -7,7 +7,8 @@ import (
 	"strings"
 )
 
-// Port 7443 is the agent's; with 22, 80 and 443 these belong to the server, never to a container.
+// Port 7443 was the agent's before it dialled out to the relay and stays reserved; with 22, 80 and
+// 443 these belong to the server, never to a container.
 const AgentPort = 7443
 
 var ReservedHostPorts = []int{22, 80, 443, AgentPort}

@@ -98,3 +98,9 @@ test('install script writes no protected key when there was none, or it is unsaf
     assert.deepEqual(w, { platformUrl: PLATFORM, enrolToken: TOKEN }, String(old))
   }
 })
+
+test('install script opens no port 7443: the agent dials out and listens on nothing', () => {
+  const s = installScript({ platformUrl: PLATFORM, release: AGENT_RELEASE })
+  assert.ok(!s.includes('7443'))
+  assert.doesNotMatch(s, /ufw|iptables|firewall-cmd|nft /)
+})

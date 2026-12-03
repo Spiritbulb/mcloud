@@ -1,18 +1,22 @@
 # Server agent
 
 The panel on a server's page (apps, domains, firewall) does not SSH into customers' machines. Each
-server runs a small **agent**, and the platform talks to it over HTTPS with signed requests. This
-page is the contract between the two. Change it together with `apps/web/lib/server-agent/`.
+server runs a small **agent**. The agent dials out to a relay and the platform sends it signed
+requests through that relay, so no server needs an open port. This page is the contract between the
+two. Change it together with `apps/web/lib/server-agent/`.
 
 ## Status
 
 | Piece | State |
 |---|---|
-| The contract (this page), v1 | Draft. Health, stats, containers, heartbeat and update have been used by a real agent; apps, domains and firewall are still untested. |
+| The contract (this page), v1 | Draft. Health, stats, containers, heartbeat and update have been used by a real agent; apps, domains and firewall are still untested. The relay changed how the bytes travel, not the contract. |
 | Platform side: client, request signing, validation, panel UI | Built. `apps/web/lib/server-agent/`, `apps/web/app/(merchant)/org/[orgSlug]/servers/[uuid]/` (its own shell, outside the org's `(org)` group) |
 | Shared contract package | Built. `packages/agent-protocol` (types, signing, validation, features, heartbeat, update offers), used by the platform; its `vectors/*.json` are read by the Go agent's tests |
 | In-memory mock agent | Built. `SERVER_AGENT_MODE=mock` |
-| The real agent | Built in Go (`tools/server-agent`, standard library plus `github.com/coder/websocket`): health, stats and containers. It dials out to the relay (`tools/agent-relay`) and listens on no port. `GET /v1/apps` returns an empty list. Domains and firewall answer `404`. About 8 MB, about 13.5 MB of memory on a VM. |
+| The relay | Built, not deployed. A Cloudflare Worker plus one Durable Object per server (`tools/agent-relay`); the platform transport is `apps/web/lib/server-agent/agent-transport.ts` and the in-process stand-in used by tests is `relay-standin.ts`. Rollout (Worker deployed for staging and production, secrets set, agents updated) is the next, manual step. See [Transport](#transport). |
+| Reply signing, protected containers, machine facts in health | Built, not deployed. See [Authentication](#authentication), [Containers](#containers) and [Health and stats](#health-and-stats). |
+| Own servers | Built, not deployed. `servers.kind = 'own'`, Add your own server (platform admins), Remove from mcloud. See [Own servers](#own-servers). |
+| The real agent | Built in Go (`tools/server-agent`, standard library plus `github.com/coder/websocket`): health, stats and containers. It dials out to the relay (`tools/agent-relay`) and listens on no port. The relay build is not deployed yet; agents already on servers are the older, direct-HTTPS version until they update. `GET /v1/apps` returns an empty list. Domains and firewall answer `404`. About 8 MB, about 13.5 MB of memory on a VM. |
 | Enrolment and install through cloud-init | Built. See [Enrolment](#enrolment) and [Install](#install-on-a-new-server). Off until a release is pinned and the environment is set. The [prepared image](#prepared-image) enrols 41 s after create on reverb. |
 | Heartbeat, Reinstall agent | Built. See [Heartbeat](#heartbeat) and [Enrolment](#enrolment). |
 | Apps catalogue, domains, firewall | **Not built** (agent side). The panel hides those tabs for an agent that does not list them in `features`. |
@@ -33,9 +37,12 @@ server has the full panel.
 ```
  browser ──► apps/web page or server action          (session, org membership, owner/admin)
                   │
-                  │  validate input (agent-logic.ts), then a signed HTTPS request
+                  │  validate input (agent-logic.ts), then a signed v1 request in an envelope
                   ▼
-            server agent  :7443  on the customer's server   (checks the signature, then acts)
+            relay Worker (Cloudflare) + one Durable Object per server, holding the agent's socket
+                  │  down the WebSocket the agent opened (the agent dials out; no inbound port)
+                  ▼
+            server agent  on the customer's server   (checks the signature, acts, signs its reply)
                   │
                   ├── Docker      containers, images, logs
                   ├── mcloud-proxy  (Caddy)  domains and HTTPS on 80 and 443
@@ -44,25 +51,90 @@ server has the full panel.
 
 UpCloud stays the source of truth for the machine itself (create, start, stop, delete, IP). The
 agent is the source of truth for what runs *on* it. The agent can only be reached while the
-server is running, so the panel shows a "start the server" message otherwise.
+server is running and connected to the relay, so the panel shows a "start the server" or "isn't
+answering" message otherwise. An [own server](#own-servers) has no UpCloud record at all.
 
 ## Transport
 
-- HTTPS on port **7443**, JSON bodies, UTF-8. Plain HTTP is accepted by the platform client only
-  for loopback addresses (local fakes and tests).
-- The agent presents a **self-signed certificate**. The platform stores that certificate when the
-  server is enrolled and trusts exactly it for that server (`AgentTarget.caPem`). Certificate
-  checks are never switched off.
-- Requests and responses are capped at 5 MB on the platform side. The agent should cap request
-  bodies at 1 MB.
-- Timeouts on the platform side: 15 s by default, 5 s for the health check the panel pages wait on, 180 s for installing an app or running an image
-  (the image may need to download).
+The agent opens an outbound WebSocket to the relay and the platform reaches it through that. The v1
+requests, signatures, JSON and errors below are unchanged; only how the bytes travel is described here.
+The relay's own README (`tools/agent-relay/README.md`) has the wire detail.
+
+```
+panel ──POST /v1/servers/<id>/request, x-relay-secret──► relay Worker ──► Durable Object "<id>"
+                                                                           │ the agent's WebSocket
+agent ──wss GET /v1/connect (signed with its TLS key)───────────────────────┘
+```
+
+- **The relay.** One Worker per platform deployment (`relay.mcloud.co.ke` for production,
+  `relay-staging.mcloud.co.ke` for staging), with one SQLite-backed Durable Object per server, named
+  by the server's id. It runs on the Workers Free plan and uses the WebSocket Hibernation API, so an
+  idle connected agent costs nothing. It only checks who connects; it never reads or changes the v1
+  payload.
+- **Agent connects.** `GET /v1/connect` (WebSocket upgrade) with `x-mcloud-server`,
+  `x-mcloud-agent-timestamp` and `x-mcloud-agent-signature`: base64url ASN.1 ECDSA-SHA256 by the
+  agent's **TLS key** over `mcloud-agent-connect-v1\n<server id>\n<timestamp>`, timestamp within 60
+  seconds. The object checks it against the certificate pinned at enrolment, fetched from the platform
+  at `GET /api/agent/relay/cert?server=<id>` (sent with `x-relay-secret`; route kind `relay`,
+  `requireRelaySecret()`) and cached. When a connect fails against the cache (Reinstall agent pins a new
+  certificate) it is fetched again, at most once every 5 s per server. A connect signature is accepted
+  once; replaying it is refused. A newer connection for a server replaces the older socket.
+
+  | Answer | When |
+  |---|---|
+  | `101` | Connected. |
+  | `401 unauthorized` | Bad timestamp or signature, server not enrolled, or the platform's cert route failing. The agent retries. |
+  | `410 removed` | The cert route said `404 removed` (the server no longer exists). The agent **exits 78** and systemd leaves it stopped. |
+  | `400`, `426` | Not a uuid; not a WebSocket upgrade. |
+
+  The cert route answers `404 {code:'removed'}` for a deleted server, `409 {code:'not_enrolled'}` for
+  one with no pinned certificate, `401` for a bad relay secret and `500` on a database failure.
+- **Agent reconnects.** Everything except `410 removed` is retried with backoff from 1 s doubling to
+  60 s (with jitter), so a platform or relay outage never strands an agent. A keep-alive
+  `{"type":"ping"}` goes every 60 s; the relay answers it without waking the object, and an agent whose
+  socket has gone silent reconnects. The HTTPS [heartbeat](#heartbeat) stays as it was.
+- **Where the agent learns the relay URL.** From the platform: the enrolment answer and every
+  heartbeat answer carry `relayUrl` (`SERVER_AGENT_RELAY_URL`, `https` only; left out when unset). The
+  agent keeps it in `/var/lib/mcloud/agent/relay.json`, so agents enrolled before the relay learn it
+  from their first heartbeat after updating. An agent with no relay URL does not connect.
+- **A request.** The platform builds the v1 request exactly as before (all four `x-mcloud-*` headers)
+  and posts an envelope `{ id, method, path, headers, body (base64), timeoutMs }` to
+  `<relay>/v1/servers/<id>/request` with `x-relay-secret` (`SERVER_AGENT_RELAY_SECRET`). The object
+  sends it down the socket and holds the HTTP request open until the agent's reply with the same `id`
+  arrives or `timeoutMs` passes (capped at 180 s). The agent answers
+  `{ id, status, body (base64), signature }`. The relay passes it back unchanged.
+
+  | Relay answer | Platform maps it to |
+  |---|---|
+  | `200` + reply | The agent's answer, once its signature verifies |
+  | `503 no_agent` (none connected, or the socket closed mid-request) | `unreachable` |
+  | `504 timeout` | `timeout` |
+  | `401 unauthorized` (the relay refused the platform's secret) | `not_configured`, and the server logs it |
+  | `400`, `409 duplicate_id`, `413 too_large`, `502 reply_too_large` or `bad_reply` | `unreachable`, logged |
+- **Sizes.** The envelope is at most 1.5 MB. Replies are capped at 5 MB on the platform side and the
+  agent should cap request bodies at 1 MB. A reply frame over 512 KB is split into chunks
+  (`{type:'chunk',id,seq,last,data}`); the relay joins them (the concatenated decoded data is the
+  JSON of the reply) and answers the platform with the whole reply, or `502 bad_reply` when the chunks
+  are malformed. One WebSocket message from the agent is at most
+  1 MiB.
+- **Timeouts on the platform side:** 15 s by default, 5 s for the health check the panel pages wait on,
+  180 s for installing an app or running an image (the image may need to download). The platform
+  waits 2 s longer than the envelope's `timeoutMs`, so the relay's own `504` arrives first.
+- **Plain HTTP** is accepted for the relay URL only on loopback addresses (tests and local dev).
+- **Configuration.** The platform reads `SERVER_AGENT_RELAY_URL` and `SERVER_AGENT_RELAY_SECRET`
+  ([environment.md](environment.md)). The Worker has `PLATFORM_ORIGIN` (a var in `wrangler.jsonc`) and
+  `RELAY_SECRET` (a secret, the same value as the platform's `SERVER_AGENT_RELAY_SECRET`). One relay
+  deployment serves one platform deployment, each with its own secret. Deploy steps are in the relay's
+  README.
 
 ## Authentication
 
 Every request carries a signature made with the **platform's Ed25519 private key**. The agent is
 given the matching public key when the server is created and refuses anything it cannot verify.
 One platform key serves all servers; nothing secret is stored per server.
+
+The relay checks only who connects (above); it cannot sign for an agent, and every signature below
+is checked by the agent or the platform themselves, not by the relay.
 
 Headers on every request:
 
@@ -93,6 +165,30 @@ The agent must:
 3. Remember the nonces it saw inside that window and refuse repeats. This stops replays.
 4. Verify the signature against every public key it trusts (more than one allows key rotation).
 5. Answer `401` with `unauthorized` for all of the above, without saying which check failed.
+
+**Replies are signed too.** Because a relay sits in the middle, the agent signs every reply with its
+**TLS key** (ECDSA P-256, the key whose certificate the platform pinned at enrolment): base64url ASN.1
+ECDSA-SHA256 over these five lines joined by `\n`:
+
+```
+mcloud-agent-reply-v1
+<server id>
+<request nonce>
+<status>
+<sha256 of the reply body as lowercase hex>
+```
+
+The platform verifies it against the pinned certificate **before** it reads the body. A bad or
+missing signature is treated as an unreachable agent and logged, so the relay cannot forge or alter an
+answer, and binding the request's nonce stops a recorded reply being replayed as the answer to another
+request. The nonce is the request's single `x-mcloud-nonce` header value. A request whose header names
+collide case-insensitively (two `x-mcloud-nonce` spellings) is refused, and the reply to it is signed
+over an empty nonce. Code and vectors: `packages/agent-protocol/src/relay.ts`, `vectors/relay.json`.
+
+**`unauthorized` from an agent does not prove the request did not run.** A relay (or anything on the
+path) can drop an agent's success reply and replay the request, and the agent then answers a genuine,
+signed `401` because it has seen the nonce. So the panel never retries a create blindly on
+`unauthorized`; it shows the error and lets the person look at the list again.
 
 `verifyAgentRequest()` in `agent-signing.ts` is a working reference verifier (it does 1, 2 and 4;
 nonce memory is the agent's job). The tests sign with one implementation and verify with the other,
@@ -132,7 +228,8 @@ characters), so write it for a customer, not for a log. Never put secrets, paths
 | 5xx | `internal` |
 
 The platform adds its own codes for failures that never reach the agent: `not_configured`,
-`unreachable` and `timeout`.
+`unreachable` and `timeout`. Relay failures map as in [Transport](#transport); a reply with a bad
+signature is `unreachable`.
 
 ## Endpoints (v1)
 
@@ -153,10 +250,9 @@ the CPU count, `/proc/meminfo` `MemTotal`, and `ip`, the first global IPv4 that 
 a Docker interface (left out when there is none; private addresses count). The panel shows these for
 own servers, which have no UpCloud record. Agents before it leave `machine` out.
 
-`features` lists what this agent can do: `stats`, `containers`, and later `apps`, `domains`,
-`firewall`. The panel shows only the tabs whose feature is listed, so an older agent never sees a
-tab that would fail. A health answer without `features` is read as none. The slice 1 agent reports
-`["stats", "containers"]`.
+`features` lists what this agent can do: `stats`, `containers`, `update` (see Self-update), and
+later `apps`, `domains`, `firewall`. The panel shows only the tabs whose feature is listed, so an older agent never sees a
+tab that would fail. A health answer without `features` is read as none.
 
 `GET /v1/stats`: percentages are 0 to 100; `history` is one sample per minute, oldest first, 30 samples.
 
@@ -179,12 +275,13 @@ tab that would fail. A health answer without `features` is read as none. The sli
   "id": "c-1", "name": "storefront", "image": "node:22-alpine",
   "state": "running", "status": "Up 3 hours",
   "ports": [{ "host": 3000, "container": 3000, "protocol": "tcp" }],
-  "cpuPercent": 6, "memoryBytes": 327155712, "restartCount": 0, "app": "postgres"
+  "cpuPercent": 6, "memoryBytes": 327155712, "restartCount": 0, "app": "postgres", "protected": true
 }
 ```
 
 `state` is `running`, `restarting`, `exited`, `paused` or `created`. `app` is present when the
-container was installed from the catalogue.
+container was installed from the catalogue. `protected` is present and `true` for a
+[protected container](#protected-containers); the panel shows a lock and hides its actions.
 
 | Request | Does | Answer |
 |---|---|---|
@@ -200,12 +297,39 @@ Rules the agent enforces (the platform checks them first, but must not be the on
 - `image` is a plain image reference. No flags, no shell. The agent runs `docker` with an argument
   list, never through a shell string.
 - Names match `^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$`. A taken name is `409`.
-- Host ports 22, 80, 443 and 7443 belong to the server (`400 invalid`); a port already published
-  by another container is `409`.
+- Host ports 22, 80, 443 and 7443 are reserved (`400 invalid`). 7443 was the agent's own port before
+  the relay and stays reserved so no container takes it; the agent now listens on nothing. A port
+  already published by another container is `409`.
 - No privileged mode, no host networking, no host path mounts, no extra capabilities. The v1 request
   has no field for any of these on purpose.
 - `DELETE` refuses with `409` while a domain still sends visitors to the container.
+- `stop`, `restart` and `DELETE` refuse a [protected container](#protected-containers) with `409`.
 - Removing keeps an app's data directory (below). Only what was written inside the container is lost.
+
+### Protected containers
+
+Some containers keep the server itself running (on reverb: Dokploy, its Postgres, staging). The agent
+refuses `stop`, `restart` and `DELETE` for a container that is either:
+
+- **Swarm-managed**: it has the label `com.docker.swarm.service.name`. Swarm names change on every
+  redeploy, so the label is what counts, and it covers whatever Dokploy deploys later; or
+- **named in `protected`** in the agent's `/var/lib/mcloud/agent/config.json`, for containers started
+  outside Swarm:
+
+  ```json
+  { "platformUrl": "https://mcloud.co.ke", "enrolToken": "…", "protected": ["my-database"] }
+  ```
+
+The check is made through Docker inspect, whatever the caller used to address the container (a name,
+an id or an id prefix), and the agent then acts on the full id it inspected, so the check and the
+action cannot resolve to different containers. If inspect fails, the change is refused. The answer is
+`409 conflict` with exactly `This container keeps the server running and can't be changed from the
+panel.` `start` and logs still work. The list is edited by hand on the machine; there is no
+platform-side setting.
+
+The `protected` list is read **when the agent starts**: edit `config.json`, then
+`systemctl restart mcloud-agent`. The install script keeps the list across a reinstall (it keeps
+only a list of plain quoted names and drops anything else).
 
 ### Apps (the catalogue)
 
@@ -265,8 +389,7 @@ at boot.
 
 ```json
 { "defaultPolicy": "deny", "rules": [
-  { "id": "r-ssh", "port": 22, "protocol": "tcp", "source": "anywhere", "label": "SSH" },
-  { "id": "r-agent", "port": 7443, "protocol": "tcp", "source": "anywhere", "label": "Mcloud server agent", "locked": true }
+  { "id": "r-ssh", "port": 22, "protocol": "tcp", "source": "anywhere", "label": "SSH" }
 ] }
 ```
 
@@ -277,15 +400,17 @@ at boot.
 | `POST /v1/firewall/rules` `{ "port", "protocol": "tcp" or "udp", "source" }` | Open a port | `{ "rule": {...} }` |
 | `DELETE /v1/firewall/rules/{id}` | Close it | `204` |
 
-Rules marked `locked` (the agent's own port) cannot be removed (`400 invalid`) and cannot be added
-by hand. An identical rule is `409`. The agent must not let a change lock out the agent itself, and
-should refuse ones that would close SSH without the caller having confirmed it; the panel already
-warns before removing any rule.
+Rules marked `locked` are the ones the agent needs to keep working; they cannot be removed (`400
+invalid`) and cannot be added by hand. Today there are none inbound: the agent dials out and needs no
+open port. An identical rule is `409`. The agent should refuse a change that would close SSH without
+the caller having confirmed it; the panel already warns before removing any rule. (The firewall is
+not built on the agent yet.)
 
 ## Heartbeat
 
 Once enrolled, the agent posts its status to the platform every 60 seconds, so the platform knows it
-is alive even when its relay socket is down (a network problem, a relay outage).
+is alive even when its relay socket is down (a network problem, a relay outage). The heartbeat goes
+straight to the platform over HTTPS, not through the relay.
 
 `POST <platform>/api/agent/heartbeat`, body (at most 4 KB):
 
@@ -306,13 +431,15 @@ mcloud-agent-heartbeat-v1
 The platform verifies it with the public key of the certificate it pinned at enrolment, refuses
 timestamps more than 60 seconds off, and records `servers.agent_last_seen_at` and `agent_version`.
 Any failure is the same `401`. A replay inside the window only refreshes "last seen", so nonces are
-not tracked. Code: `packages/agent-protocol/src/heartbeat.ts` (platform) and
+not tracked. The answer carries `relayUrl` (and update offers), so an agent that has not got a relay URL
+yet learns it here. Code: `packages/agent-protocol/src/heartbeat.ts` (platform) and
 `tools/server-agent/internal/heartbeat` (agent); the shared vector is `vectors/heartbeat.json`. The
 agent logs a failing heartbeat at most once every 10 minutes and refuses redirects.
 
 The panel combines it with its own health check (`heartbeat-logic.ts`): the server is stopped; the
-agent answered (ok); it checked in within 3 minutes but could not be reached (`unreachable`: "check the
-server's firewall"); or it has not checked in (`silent`).
+agent answered (ok); it checked in within 3 minutes but could not be reached (`unreachable`: the agent is
+running but not connected to the relay); or it has not checked in (`silent`). The health check goes
+through the relay, so `unreachable` means "no agent connected", not a firewall problem.
 
 ## Self-update
 
@@ -364,7 +491,7 @@ an update that could not be rolled back.
 
 No terminal, no file manager, no backups, no "deploy from Git", no apps that need two containers
 (WordPress needs a database next to it), no volume management, no IPv6 rules, no per-container
-resource limits, no metrics older than 30 minutes. The design had tabs for Files, Backups and
+resource limits, no metrics older than 30 minutes, no direct (non-relay) connection to an agent. The design had tabs for Files, Backups and
 Settings; they are left out until something sits behind them.
 
 ## Enrolment
@@ -376,7 +503,8 @@ to learn the platform's public keys. This is built as a one-time token.
    SHA-256 in `server_agent_enrolments`, valid for **24 hours** and single use. The token goes to
    the server in cloud-init, in `/var/lib/mcloud/agent/config.json` (mode 0600) with the platform
    URL.
-2. On first boot the agent generates its self-signed certificate and calls
+2. On first boot the agent generates its self-signed certificate (ECDSA P-256; the platform pins it
+   and uses it to verify the agent's connect, heartbeats and replies) and calls
    `POST /api/agent/enrol` with `{ token, certPem, version }`. It refuses redirects (a redirect
    would re-send the token) and requires an `https` platform URL.
 3. The route (kind `public`; the token is the stored identifier it must match) re-encodes the
@@ -385,16 +513,18 @@ to learn the platform's public keys. This is built as a one-time token.
    `enrol_server_agent(token_hash, cert, version)`. In one statement it consumes the token and sets
    `servers.agent_cert_pem`, `agent_enrolled_at` and `agent_version`. An unknown, used or expired
    token is `401`.
-4. The answer is `{ serverUuid, publicKeys }`: the server's UpCloud uuid and the platform's Ed25519
+4. The answer is `{ serverUuid, publicKeys, relayUrl? }`: the server's id (the UpCloud uuid, or for
+   an [own server](#own-servers) the id the platform generated) and the platform's Ed25519
    public keys (derived from `SERVER_AGENT_SIGNING_KEY`, plus any in `SERVER_AGENT_EXTRA_PUBLIC_KEYS`
    for rotation). The agent saves them in `state.json` and from then on checks signatures against
-   them.
-5. `resolveAgentTarget()` returns `{ baseUrl: https://<public ip>:7443, caPem }` for an enrolled
-   server.
+   them. `relayUrl` is `SERVER_AGENT_RELAY_URL` when set; the agent saves it in `relay.json` and
+   connects to it.
+5. `resolveAgentTarget()` returns the relay URL, the relay secret and the pinned certificate
+   (`certPem`, used to verify replies) for an enrolled server. It needs no IP address.
 
 The agent keeps its state in `/var/lib/mcloud/agent`: `tls.key` and `tls.crt`, `config.json` (platform
-URL and enrolment token), `state.json` (server uuid and public keys, written once at enrolment) and
-`net.json` (the month's outbound traffic counter, rewritten every minute; an older agent kept it in
+URL and enrolment token), `state.json` (server uuid and public keys, written once at enrolment), `relay.json` (the relay URL,
+rewritten when the platform's answer changes it) and `net.json` (the month's outbound traffic counter, rewritten every minute; an older agent kept it in
 `state.json`, and that value is read once as the starting point). Every write goes to a temp file
 that is fsynced and renamed, then the directory is fsynced. Once `state.json` exists the agent never
 enrols again, and it refuses to regenerate its certificate (the platform has pinned it). A
@@ -415,6 +545,7 @@ Before reading a request body the agent refuses, with the same `401` or `400` it
 a request when it is not enrolled, when `content-length` is over 1 MB, or when the auth headers are
 missing, malformed, for another server or outside the clock skew window. The signature is checked
 after the body is read.
+
 A token that was used or expired is replaced from the panel: **Reinstall agent** (owners and admins,
 shown when the agent is silent, unreachable or was never installed) mints a fresh 24-hour token, stores
 its hash with who asked (`server_agent_enrolments.created_by`) and shows one command to run on the
@@ -425,19 +556,49 @@ curl -fsSL <platform>/api/agent/install | MCLOUD_ENROL_TOKEN=<token> sh
 ```
 
 `GET /api/agent/install` serves `install-script.ts`: it installs Docker and curl if missing, stops the
-agent, **wipes `/var/lib/mcloud/agent`**, writes `config.json`, installs the unit and the pinned binary
+agent, **wipes `/var/lib/mcloud/agent`** (keeping the `protected` list from `config.json`), writes
+`config.json`, installs the unit and the pinned binary
 (hash checked first) and starts it. The agent then enrols again and `enrol_server_agent` replaces the
 pinned certificate, which is only ever possible with a valid token. The same command puts the agent on
 a server created before it existed. The token is on the command line for the run, so it can end up in
 the shell history; it is single use and expires in 24 hours.
 
+The install script installs Docker only when `docker` or `curl` is missing, so it is safe on a machine
+that already runs containers. It opens no port and touches no firewall.
+
 The migration is `migrations/20261128_server_agent_enrolment.sql`.
 
-Open questions:
+## Own servers
 
-- **Servers behind NAT.** A home server (Reverb) cannot accept inbound connections from the platform.
-  Options: a tunnel in front of the agent, or an agent that dials out and holds a connection the
-  platform sends commands down. The second changes the transport section of this page.
+An **own server** is a machine the person already runs (the first is reverb, Bentley's home server). It
+has no UpCloud record.
+
+- **Data.** `servers.kind` is `'cloud'` (default) or `'own'` (`migrations/20261203_servers_kind.sql`).
+  `backend` keeps meaning which deployment manages the row, so reverb enrolled with production has
+  `backend = 'upcloud'`, `kind = 'own'`. For an own server the platform generates the id that the rest
+  of the code reads from `upcloud_uuid` (a random uuid UpCloud has never seen), so the agent protocol,
+  enrolment and the panel routes stay keyed the same way. The reconciler and everything that calls
+  UpCloud skip `kind = 'own'`. Pure helpers: `apps/web/lib/own-server-logic.ts`.
+- **Add your own server.** A page in an org's Servers area
+  (`app/(merchant)/org/[orgSlug]/(org)/servers/own/`), for **platform admins only** for now. It takes
+  a name, creates the row and a one-time enrolment token (the usual 24-hour, single-use one) and shows
+  the install command, the same `curl … /api/agent/install | MCLOUD_ENROL_TOKEN=… sh` as Reinstall
+  agent. The write is audited (`recordAudit()`).
+- **Panel differences.** No power actions, billing, rename, resize or machine delete. Machine facts
+  (hostname, cores, memory, IP) come from the agent's health `machine` field, not UpCloud. State is
+  **online** when the agent has sent a heartbeat within the last 3 minutes and **offline** otherwise;
+  there is no UpCloud state to fall back on.
+- **Remove from mcloud.** Replaces Delete, on the server's Settings page, behind a dialog that needs the
+  server's name typed. It forgets the row and the pinned certificate (and the enrolment rows). The
+  agent on the machine then gets `410 removed` from the relay and exits 78 until reinstalled. It does
+  not touch the machine.
+- **Who can act.** The normal panel rules: every org member can read, owners and admins can change
+  things and read logs. Only adding one is platform-admin only. Anyone made owner or admin of the
+  org holding reverb can therefore act on reverb's containers, apart from the
+  [protected containers](#protected-containers).
+- **Which deployment.** The agent trusts the signing key of the deployment it enrolled with, so an own
+  server belongs to exactly one deployment. Production and staging share a database, and rows are
+  scoped by `backend`.
 
 ## Install on a new server
 
@@ -455,7 +616,8 @@ panel. It runs only when all of these hold (`agentInstallConfig`):
 - `SERVER_AGENT_PLATFORM_URL` is an `https` URL
 - `AGENT_RELEASE.sha256` is a 64-character hex string (an empty string means install is off)
 
-The UpCloud client passes `user_data` to the machine; `tools/reverb-upcloud` passes it through as
+No port is opened: the cloud-config adds no firewall rule, because the agent dials out
+(tests: "cloud-init opens no port 7443"). The UpCloud client passes `user_data` to the machine; `tools/reverb-upcloud` passes it through as
 multipart cloud-init so the stand-in behaves the same.
 
 ## Prepared image
@@ -477,7 +639,7 @@ itself on its first heartbeat, so the image is rebuilt for OS or Docker updates,
 > **Before this merges to main, the agent's release must join semantic-release.** The steps below
 > (hand-bumped version, hand-pushed tag) clash with main's rule that versions and tags come only from
 > semantic-release, and once on main the agent's `feat`/`fix` commits would also bump the platform's
-> version and fill its release notes. What to change is in [CLEANUP.md](CLEANUP.md#server-panel-2026-11-28-updated-2026-12-02)
+> version and fill its release notes. What to change is in [CLEANUP.md](CLEANUP.md#server-panel-2026-11-28-updated-2026-12-03)
 > ("Agent release joins semantic-release").
 
 The agent is a static Go binary (linux/amd64, `CGO_ENABLED=0`), built with
@@ -501,6 +663,10 @@ at build time from the tag (`-X main.version=…`); nothing in the repo holds it
 The hash is pinned in the platform, not read from the release at install time, so a tampered release
 asset is refused by the server.
 
+**Relay rollout order.** `AGENT_RELEASE` is one pin shared by staging and production, and the agent
+from the relay release only connects to a relay. Do not pin it while a deployment installs agents
+(`SERVER_AGENT_INSTALL=1`) and has no relay deployed (`SERVER_AGENT_RELAY_URL` set and the Worker live).
+
 ## Local development
 
 Set `SERVER_AGENT_MODE=mock`. The panel then uses `lib/server-agent/mock.ts`: an in-memory agent
@@ -510,8 +676,9 @@ locked rules), so the error handling gets exercised. Every page shows a banner s
 sample data. **Never set it in production.**
 
 To try the real client against a fake agent, serve the endpoints above, verify requests with
-`verifyAgentRequest()`, and point an `AgentTarget` at it. `agent-transport.test.ts` does exactly
-this on a loopback port.
+`verifyAgentRequest()`, sign replies with the agent's key, and put them behind `relay-standin.ts`
+(an in-process stand-in for the relay Worker); point an `AgentTarget` at it. `agent-transport.test.ts`
+does exactly this on a loopback port.
 
 ### Keeping the Go agent and the platform in step
 

@@ -1,7 +1,7 @@
 // packages/agent-protocol/src/heartbeat.ts
 // The agent's heartbeat (docs/server-agent.md, "Heartbeat"): every 60 s the agent posts its status to
-// the platform, signed with its TLS key, so the platform knows it is alive even when port 7443 cannot
-// be reached. The platform verifies with the public key of the certificate it pinned at enrolment.
+// the platform, signed with its TLS key, so the platform knows it is alive even when its relay
+// socket is down. The platform verifies with the public key of the certificate it pinned at enrolment.
 // Uses node:crypto, so server code only.
 import { createHash, createPublicKey, verify } from 'node:crypto'
 import { MAX_CLOCK_SKEW_SECONDS } from './signing'
