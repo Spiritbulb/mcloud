@@ -31,16 +31,22 @@ type RelayReply struct {
 	Signature string `json:"signature"`
 }
 
-// RelayFrame is one WebSocket message. Type is request, reply, chunk, ping or pong; only the fields
-// of that type are set.
+// RelayChunk is the payload of a chunk frame. Its fields are never omitted: seq 0 and last false
+// are real values, and the TypeScript side requires them.
+type RelayChunk struct {
+	ID   string `json:"id"`
+	Seq  int    `json:"seq"`
+	Last bool   `json:"last"`
+	Data string `json:"data"`
+}
+
+// RelayFrame is one WebSocket message. Type is request, reply, chunk, ping or pong; only the payload
+// of that type is set. The embedded chunk is flattened into the frame's JSON.
 type RelayFrame struct {
 	Type    string        `json:"type"`
 	Request *RelayRequest `json:"request,omitempty"`
 	Reply   *RelayReply   `json:"reply,omitempty"`
-	ID      string        `json:"id,omitempty"`
-	Seq     int           `json:"seq,omitempty"`
-	Last    bool          `json:"last,omitempty"`
-	Data    string        `json:"data,omitempty"`
+	*RelayChunk
 }
 
 // ConnectCanonical is what the agent signs, with its TLS key, to open the relay socket.

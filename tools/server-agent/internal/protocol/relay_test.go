@@ -97,3 +97,25 @@ func TestRelayFrameJSONTags(t *testing.T) {
 		t.Fatalf("ping marshals as %s", b)
 	}
 }
+
+func TestChunkFrameAlwaysCarriesSeqAndLast(t *testing.T) {
+	const wire = `{"type":"chunk","id":"r1","seq":0,"last":false,"data":"AA=="}`
+	b, err := json.Marshal(RelayFrame{Type: "chunk", RelayChunk: &RelayChunk{ID: "r1", Seq: 0, Last: false, Data: "AA=="}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(b) != wire {
+		t.Fatalf("got %s, want %s", b, wire)
+	}
+	var f RelayFrame
+	if err := json.Unmarshal([]byte(wire), &f); err != nil {
+		t.Fatal(err)
+	}
+	if f.Type != "chunk" || f.RelayChunk == nil || f.ID != "r1" || f.Seq != 0 || f.Last || f.Data != "AA==" {
+		t.Fatalf("round trip lost fields: %+v", f)
+	}
+	again, _ := json.Marshal(f)
+	if string(again) != wire {
+		t.Fatalf("re-marshal %s, want %s", again, wire)
+	}
+}
