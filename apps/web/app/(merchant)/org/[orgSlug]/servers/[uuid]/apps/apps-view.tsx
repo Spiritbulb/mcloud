@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { Lock } from 'lucide-react'
 import { BrandLogo } from '@/components/brand-logo'
 import { Badge, Status } from '@mcloud/ui/kit/badge'
 import { Button } from '@mcloud/ui/kit/button'
@@ -160,7 +161,11 @@ export default function AppsView({
                                             <Td align="right">
                                                 <div className="flex flex-wrap justify-end gap-1.5 max-md:justify-start max-md:pt-1">
                                                     <Button size="sm" onClick={() => openLogs(c.name)} disabled={busy}>Logs</Button>
-                                                    {up ? (
+                                                    {c.protected ? (
+                                                        <span title="Keeps the server running" className="inline-flex items-center px-1.5 text-muted-foreground">
+                                                            <Lock size={14} aria-label="Keeps the server running" role="img" />
+                                                        </span>
+                                                    ) : up ? (
                                                         <>
                                                             <Button size="sm" onClick={() => act(c.name, 'restart')} disabled={busy}>
                                                                 {busyKey === `restart:${c.name}` && <Spinner size={12} />}Restart
@@ -174,7 +179,7 @@ export default function AppsView({
                                                             {busyKey === `start:${c.name}` && <Spinner size={12} />}Start
                                                         </Button>
                                                     )}
-                                                    <Button size="sm" variant="danger" onClick={() => setRemoving(c.name)} disabled={busy}>Remove</Button>
+                                                    {!c.protected && <Button size="sm" variant="danger" onClick={() => setRemoving(c.name)} disabled={busy}>Remove</Button>}
                                                 </div>
                                             </Td>
                                         )}

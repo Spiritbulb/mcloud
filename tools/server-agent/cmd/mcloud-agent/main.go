@@ -90,6 +90,9 @@ func run(ctx context.Context) error {
 		Docker:    docker.New("/var/run/docker.sock"),
 		Stats:     sampler,
 	}
+	if config != nil {
+		deps.Protected = config.Protected
+	}
 	if saved != nil {
 		a, err := authFor(saved)
 		if err != nil {

@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { installScript, reinstallCommand } from './install-script.ts'
 import { AGENT_PREFLIGHT_SCRIPT, AGENT_RELEASE, AGENT_SERVICE_UNIT } from './agent-cloud-init.ts'
 
@@ -59,4 +62,39 @@ test('the script downloads and verifies before it stops or wipes anything, and r
   assert.ok(at('sha256sum -c') < at('rm -rf /var/lib/mcloud/agent/*'), 'verify before wiping its state')
   assert.match(s, /^main\(\) \{$/m)
   assert.ok(s.trimEnd().endsWith('main "$@"'), 'the last line runs everything')
+})
+
+// The script cannot run whole in a test (root, docker, systemd), so run the part that carries the
+// protected list: the read before the wipe and the printf that writes the new config.json.
+function roundTrip(oldConfig: string | null): string {
+  const s = installScript({ platformUrl: PLATFORM, release: AGENT_RELEASE })
+  const read = s.slice(s.indexOf('# protected:begin'), s.indexOf('# protected:end'))
+  const write = s.split('\n').find((l) => l.includes('printf \'{"platformUrl"'))!
+  assert.ok(read && write)
+  const dir = mkdtempSync(join(tmpdir(), 'agent-'))
+  try {
+    if (oldConfig !== null) writeFileSync(join(dir, 'config.json'), oldConfig)
+    const program = `token=${TOKEN}\n${read}\n${write.replace(/\/var\/lib\/mcloud\/agent/g, dir)}`.replace(/\/var\/lib\/mcloud\/agent/g, dir)
+    const r = spawnSync('sh', ['-eu'], { input: program, encoding: 'utf8' })
+    assert.equal(r.status, 0, r.stderr)
+    return readFileSync(join(dir, 'config.json'), 'utf8')
+  } finally {
+    rmSync(dir, { recursive: true })
+  }
+}
+
+test('install script keeps protected across a reinstall', () => {
+  const written = roundTrip('{"platformUrl":"https://old.example","enrolToken":"x","protected":["dokploy","dokploy-postgres"]}')
+  assert.deepEqual(JSON.parse(written), { platformUrl: PLATFORM, enrolToken: TOKEN, protected: ['dokploy', 'dokploy-postgres'] })
+  // a hand-edited, multi-line file
+  const pretty = roundTrip('{\n  "platformUrl": "https://old.example",\n  "protected": [\n    "staging-web",\n    "a.b_c-1"\n  ]\n}\n')
+  assert.deepEqual(JSON.parse(pretty).protected, ['staging-web', 'a.b_c-1'])
+  assert.deepEqual(JSON.parse(roundTrip('{"protected":[]}')).protected, [])
+})
+
+test('install script writes no protected key when there was none, or it is unsafe', () => {
+  for (const old of [null, '{"platformUrl":"https://x.example"}', '{"protected":["a\\"b"]}', '{"protected":["$(id)"]}', '{"protected":"web"}', 'not json']) {
+    const w = JSON.parse(roundTrip(old))
+    assert.deepEqual(w, { platformUrl: PLATFORM, enrolToken: TOKEN }, String(old))
+  }
 })

@@ -39,6 +39,8 @@ export type AgentContainer = {
   restartCount: number
   /** The catalogue app this container was installed from, if any. */
   app?: string
+  /** The agent refuses stop, restart and remove for this container (Swarm-managed or listed in its config). */
+  protected?: boolean
 }
 
 export type RunContainerInput = {

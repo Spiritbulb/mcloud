@@ -179,8 +179,40 @@ func checkName(encoded string) (string, error) {
 	return name, nil
 }
 
+const swarmLabel = "com.docker.swarm.service.name"
+
+// isProtected is true for a container Docker Swarm manages (the server's own Dokploy and its
+// database) and for any name listed in config.json. The agent decides this at request time from
+// Docker's live labels; the platform never does.
+func isProtected(c protocol.Container, labels map[string]string, protected []string) bool {
+	if _, ok := labels[swarmLabel]; ok {
+		return true
+	}
+	for _, name := range protected {
+		if name == c.Name {
+			return true
+		}
+	}
+	return false
+}
+
+// refuseIfProtected stops, restarts and removals of a protected container. A name Docker does not
+// list falls through, so Docker answers 404 as before.
+func refuseIfProtected(ctx context.Context, docker DockerClient, protected []string, name string) error {
+	list, err := docker.List(ctx)
+	if err != nil {
+		return err
+	}
+	for _, c := range list {
+		if c.Name == name && isProtected(c, c.Labels, protected) {
+			return Conflict("This container keeps the server running and can't be changed from the panel.")
+		}
+	}
+	return nil
+}
+
 // containerRoutes returns (nil, nil) for paths it does not handle.
-func containerRoutes(ctx context.Context, docker DockerClient, method, path string, q url.Values, body []byte) (*Result, error) {
+func containerRoutes(ctx context.Context, docker DockerClient, protected []string, method, path string, q url.Values, body []byte) (*Result, error) {
 	if path == "/v1/containers" {
 		switch method {
 		case "GET":
@@ -188,8 +220,9 @@ func containerRoutes(ctx context.Context, docker DockerClient, method, path stri
 			if err != nil {
 				return nil, err
 			}
-			if list == nil {
-				list = []protocol.Container{}
+			list = append([]protocol.Container{}, list...)
+			for i := range list {
+				list[i].Protected = isProtected(list[i], list[i].Labels, protected)
 			}
 			return &Result{200, map[string]any{"containers": list}}, nil
 		case "POST":
@@ -207,11 +240,19 @@ func containerRoutes(ctx context.Context, docker DockerClient, method, path stri
 	}
 	switch sub := m[2]; {
 	case sub == "" && method == "DELETE":
+		if err := refuseIfProtected(ctx, docker, protected, name); err != nil {
+			return nil, err
+		}
 		if err := docker.Remove(ctx, name); err != nil {
 			return nil, err
 		}
 		return &Result{Status: 204}, nil
 	case (sub == "start" || sub == "stop" || sub == "restart") && method == "POST":
+		if sub != "start" {
+			if err := refuseIfProtected(ctx, docker, protected, name); err != nil {
+				return nil, err
+			}
+		}
 		if err := docker.Action(ctx, name, sub); err != nil {
 			return nil, err
 		}

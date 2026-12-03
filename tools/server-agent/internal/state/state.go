@@ -15,6 +15,9 @@ import (
 type Config struct {
 	PlatformURL string `json:"platformUrl"`
 	EnrolToken  string `json:"enrolToken,omitempty"`
+	// Protected names containers the panel may not stop, restart or remove, for ones started
+	// outside Swarm. Edited by hand on the server; the install script keeps it across reinstalls.
+	Protected []string `json:"protected,omitempty"`
 }
 
 type State struct {

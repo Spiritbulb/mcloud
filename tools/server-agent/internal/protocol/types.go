@@ -53,6 +53,10 @@ type Container struct {
 	MemoryBytes  int64   `json:"memoryBytes"`
 	RestartCount int     `json:"restartCount"`
 	App          string  `json:"app,omitempty"`
+	// Protected marks a container the panel may not stop, restart or remove (see api.isProtected).
+	Protected bool `json:"protected,omitempty"`
+	// Labels are Docker's labels, kept for the protection check; never sent to the platform.
+	Labels map[string]string `json:"-"`
 }
 
 type PortMapping struct {
