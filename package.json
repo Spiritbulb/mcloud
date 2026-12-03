@@ -23,6 +23,7 @@
     "db:migrate": "node scripts/migrate.mjs up"
   },
   "devDependencies": {
+    "@semantic-release/exec": "7.1.0",
     "conventional-changelog-conventionalcommits": "^9.3.1",
     "pg": "^8.23.1",
     "playwright": "^1.65.1",
