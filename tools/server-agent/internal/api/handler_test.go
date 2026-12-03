@@ -184,8 +184,8 @@ func TestContainerRoutesAreWiredIn(t *testing.T) {
 		t.Fatalf("list: %d %s", status, b)
 	}
 	status, b = s.do(t, "DELETE", "/v1/containers/web", "")
-	if status != 204 || len(b) != 0 {
-		t.Fatalf("delete: %d %q", status, b)
+	if status != 404 {
+		t.Fatalf("delete of an unknown container: %d %q", status, b)
 	}
 	if status, _ = s.do(t, "GET", "/v1/containers/web/logs?tail=5000", ""); status != 400 {
 		t.Fatalf("logs: %d", status)

@@ -103,7 +103,7 @@ func TestActionsAndDelete(t *testing.T) {
 	if r, err := routes("DELETE", "/v1/containers/web", "", ""); err != nil || r.Status != 204 {
 		t.Fatalf("delete: %+v %v", r, err)
 	}
-	if !reflect.DeepEqual(d.calls, []string{"start web", "stop web", "restart web", "remove web"}) {
+	if !reflect.DeepEqual(d.calls, []string{"start web", "stop abc", "restart abc", "remove abc"}) {
 		t.Fatalf("calls %v", d.calls)
 	}
 }
@@ -136,6 +136,64 @@ const protectedMessage = "This container keeps the server running and can't be c
 var swarmContainer = protocol.Container{
 	ID: "s1", Name: "dokploy", Image: "dokploy/dokploy", State: "running", Ports: []protocol.Port{},
 	Labels: map[string]string{"com.docker.swarm.service.name": "dokploy"},
+}
+
+var listedContainer = protocol.Container{ID: "f00dfeedcafe0123456789", Name: "stagingweb", Ports: []protocol.Port{}}
+
+func TestProtectedIsRefusedHoweverItIsAddressed(t *testing.T) {
+	swarm := swarmContainer
+	swarm.ID = "8dfafdbc3a40deadbeef0123"
+	refs := map[string][]string{
+		"dokploy":    {swarm.Name, swarm.ID, swarm.ID[:12], swarm.ID[:3]},
+		"stagingweb": {listedContainer.Name, listedContainer.ID, listedContainer.ID[:12], listedContainer.ID[:4]},
+	}
+	for name, list := range refs {
+		for _, ref := range list {
+			for _, req := range [][2]string{{"POST", "/stop"}, {"POST", "/restart"}, {"DELETE", ""}} {
+				d, routes := routesProtecting([]string{"stagingweb"}, swarm, listedContainer)
+				_, err := routes(req[0], "/v1/containers/"+ref+req[1], "", "")
+				if he := wantHTTPError(t, err, 409, "conflict"); he.Message != protectedMessage {
+					t.Fatalf("%s via %q %v: %q", name, ref, req, he.Message)
+				}
+				if len(d.calls) != 0 {
+					t.Fatalf("%s via %q %v: docker was called: %v", name, ref, req, d.calls)
+				}
+			}
+		}
+	}
+}
+
+func TestInspectErrorFailsClosed(t *testing.T) {
+	d, routes := routesProtecting(nil, webContainer)
+	d.inspectErr = errors.New("socket closed")
+	for _, req := range [][2]string{{"POST", "/stop"}, {"POST", "/restart"}, {"DELETE", ""}} {
+		if _, err := routes(req[0], "/v1/containers/web"+req[1], "", ""); err == nil {
+			t.Fatalf("%v acted without being able to check", req)
+		}
+	}
+	if len(d.calls) != 0 {
+		t.Fatalf("docker was called: %v", d.calls)
+	}
+}
+
+func TestUnprotectedByPrefixActsOnTheFullID(t *testing.T) {
+	c := protocol.Container{ID: "abcdef0123456789abcdef", Name: "plain", Ports: []protocol.Port{}}
+	d, routes := routesProtecting([]string{"other"}, c)
+	if _, err := routes("POST", "/v1/containers/abcdef/stop", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := routes("DELETE", "/v1/containers/abcd", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(d.calls, []string{"stop " + c.ID, "remove " + c.ID}) {
+		t.Fatalf("calls %v", d.calls)
+	}
+}
+
+func TestChangeOfUnknownContainerIs404(t *testing.T) {
+	_, routes := routesWith()
+	_, err := routes("POST", "/v1/containers/nope/stop", "", "")
+	wantHTTPError(t, err, 404, "not_found")
 }
 
 func TestSwarmContainerIsProtected(t *testing.T) {
@@ -219,7 +277,7 @@ func TestUnprotectedStopStillWorks(t *testing.T) {
 	if r, err := routes("POST", "/v1/containers/web/stop", "", ""); err != nil || r.Status != 204 {
 		t.Fatalf("%+v %v", r, err)
 	}
-	if !reflect.DeepEqual(d.calls, []string{"stop web"}) {
+	if !reflect.DeepEqual(d.calls, []string{"stop abc"}) {
 		t.Fatalf("calls %v", d.calls)
 	}
 }
