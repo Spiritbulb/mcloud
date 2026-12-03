@@ -61,27 +61,37 @@ type Result struct {
 
 // Dispatch runs one platform request carried by the relay: the same checks the HTTPS server ran
 // (enrolled, headers, 1 MB body cap, signature and nonce), then the route. It always answers; the
-// body is empty for 204 (and for a 202 with nothing to say), otherwise JSON.
-func Dispatch(ctx context.Context, d *Deps, req protocol.RelayRequest) (status int, body []byte) {
+// body is empty for 204 (and for a 202 with nothing to say), otherwise JSON. nonce is the
+// x-mcloud-nonce that passed verification, "" when the request was refused before that: the reply
+// is signed over exactly this value, never one read again from the envelope.
+func Dispatch(ctx context.Context, d *Deps, req protocol.RelayRequest) (status int, body []byte, nonce string) {
 	defer func() {
 		if p := recover(); p != nil {
 			log.Printf("agent: panic: %v", p)
 			status, body = errorReply(errors.New("panic"))
 		}
 	}()
-	res, err := dispatch(ctx, d, req)
+	res, err := dispatch(ctx, d, req, &nonce)
 	if err != nil {
-		return errorReply(err)
+		status, body = errorReply(err)
+		return status, body, nonce
 	}
 	if res.Status == http.StatusNoContent || res.Status == http.StatusAccepted && res.Body == nil {
-		return res.Status, nil
+		return res.Status, nil, nonce
 	}
-	return jsonReply(res.Status, res.Body)
+	status, body = jsonReply(res.Status, res.Body)
+	return status, body, nonce
 }
 
-func dispatch(ctx context.Context, d *Deps, req protocol.RelayRequest) (*Result, error) {
+// dispatch sets *verified to the nonce once the request has verified.
+func dispatch(ctx context.Context, d *Deps, req protocol.RelayRequest, verified *string) (*Result, error) {
+	// Header names that differ only in case are refused: which value would win depends on map
+	// order, so the nonce that was verified could differ from the one the relay meant.
 	h := http.Header{}
 	for k, v := range req.Headers {
+		if _, dup := h[http.CanonicalHeaderKey(k)]; dup {
+			return nil, errUnauthorized
+		}
 		h.Set(k, v)
 	}
 	// Refuse what can be refused from the headers before decoding a byte of the body.
@@ -103,6 +113,7 @@ func dispatch(ctx context.Context, d *Deps, req protocol.RelayRequest) (*Result,
 	if !auth.Verify(req.Method, req.Path, h, body) {
 		return nil, errUnauthorized
 	}
+	*verified = h.Get("x-mcloud-nonce")
 	return route(ctx, d, req.Method, req.Path, body)
 }
 

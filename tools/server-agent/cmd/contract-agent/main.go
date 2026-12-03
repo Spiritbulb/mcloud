@@ -131,7 +131,7 @@ func main() {
 	deps.SetAuth(api.NewAuthenticator(*uuid, []ed25519.PublicKey{pub}, time.Now))
 	c := &relay.Client{
 		URL: *relayURL, ServerID: *uuid, Key: pair.PrivateKey.(crypto.Signer), Logf: log.Printf,
-		Handle: func(ctx context.Context, req protocol.RelayRequest) (int, []byte) {
+		Handle: func(ctx context.Context, req protocol.RelayRequest) (int, []byte, string) {
 			return api.Dispatch(ctx, deps, req)
 		},
 	}
