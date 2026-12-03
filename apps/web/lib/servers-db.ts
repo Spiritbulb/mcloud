@@ -5,6 +5,7 @@
 import { createClient } from '@mcloud/db/server'
 import type { UpcloudServer } from './upcloud'
 import { isReverbUpcloud } from './reverb-mode'
+import { ownServerOnline } from './own-server-logic'
 
 export type ServerBackend = 'upcloud' | 'reverb'
 export type ServerKind = 'cloud' | 'own'
@@ -140,6 +141,29 @@ export type ServerRow = {
   deleting_since: string | null
 }
 
+/** `online`: its agent checked in within the liveness window. */
+export type OwnServerListRow = { uuid: string; title: string; online: boolean }
+
+/**
+ * The org's own servers on this deployment's backend, for the servers list. From the database
+ * only: they have no UpCloud record, and they are never passed to UpCloud or syncServerCache.
+ */
+export async function listOrgOwnServers(orgId: string): Promise<OwnServerListRow[]> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('servers')
+    .select('upcloud_uuid, title, agent_last_seen_at')
+    .eq('org_id', orgId)
+    .eq('backend', serverBackend())
+    .eq('kind', 'own')
+    .in('lifecycle', ['active', 'deleting'])
+    .not('upcloud_uuid', 'is', null)
+    .order('title')
+  if (error) throw new Error(error.message)
+  const now = Date.now()
+  return (data ?? []).flatMap((s) => (s.upcloud_uuid ? [{ uuid: s.upcloud_uuid, title: s.title, online: ownServerOnline(s.agent_last_seen_at, now) }] : []))
+}
+
 /** A server row by its UpCloud uuid, scoped to this deployment's backend. */
 export async function getServerRow(upcloudUuid: string): Promise<ServerRow | null> {
   const supabase = await createClient()
@@ -151,6 +175,35 @@ export async function getServerRow(upcloudUuid: string): Promise<ServerRow | nul
     .maybeSingle()
   if (error) throw new Error(error.message)
   return data as ServerRow | null
+}
+
+/**
+ * A server's kind and title by its uuid, on any backend. Every UpCloud call is guarded by this: an
+ * own server's uuid is not UpCloud's, whichever deployment it was enrolled with, so this is not
+ * scoped to this deployment's backend the way getServerRow is.
+ */
+export async function getServerKind(upcloudUuid: string): Promise<{ kind: ServerKind; title: string } | null> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('servers')
+    .select('kind, title')
+    .eq('upcloud_uuid', upcloudUuid)
+    .maybeSingle()
+  if (error) throw new Error(error.message)
+  return data ? { kind: data.kind as ServerKind, title: data.title } : null
+}
+
+/**
+ * Removes an own server from mcloud: its enrolment tokens and its row, which holds the pinned
+ * certificate, so its agent can no longer connect. Refuses any other kind of server. Nothing on the
+ * machine is touched.
+ */
+export async function removeOwnServerRow(id: string): Promise<void> {
+  const supabase = await createClient()
+  const { error: enrolError } = await supabase.from('server_agent_enrolments').delete().eq('server_id', id)
+  if (enrolError) throw new Error(enrolError.message)
+  const { error } = await supabase.from('servers').delete().eq('id', id).eq('kind', 'own')
+  if (error) throw new Error(error.message)
 }
 
 export async function listRowsForReconcile(backend: ServerBackend): Promise<ServerRow[]> {
@@ -190,19 +243,25 @@ export async function billedServerIds(ids: string[]): Promise<Set<string>> {
   return new Set((data ?? []).map((b) => b.server_id))
 }
 
-export type SwitcherServer = { uuid: string; title: string; state: string }
+/** `own`: state is 'started' while its agent checks in, else 'stopped' (shown as Online / Offline). */
+export type SwitcherServer = { uuid: string; title: string; state: string; own?: boolean }
 
 /** The org's servers on this deployment's backend, for the panel's server switcher. Cached fields only: no UpCloud call. */
 export async function listOrgServersForSwitcher(orgId: string): Promise<SwitcherServer[]> {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('servers')
-    .select('upcloud_uuid, title, state')
+    .select('upcloud_uuid, title, state, kind, agent_last_seen_at')
     .eq('org_id', orgId)
     .eq('backend', serverBackend())
     .in('lifecycle', ['active', 'deleting'])
     .not('upcloud_uuid', 'is', null)
     .order('title')
   if (error) throw error
-  return (data ?? []).flatMap((s) => (s.upcloud_uuid ? [{ uuid: s.upcloud_uuid, title: s.title, state: s.state }] : []))
+  const now = Date.now()
+  return (data ?? []).flatMap((s) => {
+    if (!s.upcloud_uuid) return []
+    if (s.kind !== 'own') return [{ uuid: s.upcloud_uuid, title: s.title, state: s.state }]
+    return [{ uuid: s.upcloud_uuid, title: s.title, state: ownServerOnline(s.agent_last_seen_at, now) ? 'started' : 'stopped', own: true }]
+  })
 }

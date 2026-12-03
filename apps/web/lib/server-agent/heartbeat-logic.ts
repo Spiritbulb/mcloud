@@ -8,7 +8,7 @@ export const SILENT_AFTER_MS = 3 * 60_000
 
 /**
  * stopped: the server is not running. ok: the health check answered. unreachable: the agent checked
- * in recently but the platform cannot reach it on 7443. silent: no recent heartbeat either.
+ * in recently but did not answer through the relay. silent: no recent heartbeat either.
  */
 export function agentLiveness(i: { serverState: string | undefined; lastSeenAt: string | null; healthOk: boolean; now: number }): AgentLiveness {
   if (i.serverState !== 'started') return 'stopped'
@@ -20,7 +20,7 @@ export function agentLiveness(i: { serverState: string | undefined; lastSeenAt: 
 /** A message for the person, or null when there is nothing to say. */
 export function livenessMessage(l: AgentLiveness, lastSeenAt: string | null, now: number): string | null {
   if (l === 'unreachable') {
-    return "The panel agent is running, but the platform can't reach it on port 7443. Check the server's firewall."
+    return "The panel agent is checking in, but it isn't answering the panel right now. It may be reconnecting; try again in a minute."
   }
   if (l === 'silent') {
     if (!lastSeenAt) return "The panel agent hasn't checked in yet."

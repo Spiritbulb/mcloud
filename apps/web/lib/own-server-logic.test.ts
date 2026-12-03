@@ -1,0 +1,58 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { ownServerDetail, ownServerOnline, ownStateLabel } from './own-server-logic'
+import { publicIpv4 } from './new-server-logic'
+import type { AgentHealth } from './server-agent/types'
+
+const NOW = Date.parse('2026-12-03T12:00:00Z')
+const ago = (ms: number) => new Date(NOW - ms).toISOString()
+const row = { upcloud_uuid: '0b7f0d6a-1111-4222-8333-444455556666', title: 'reverb' }
+
+test('online within 3 minutes of the last heartbeat', () => {
+  assert.equal(ownServerOnline(ago(10_000), NOW), true)
+  assert.equal(ownServerOnline(ago(3 * 60_000), NOW), true)
+})
+
+test('offline after 3 minutes', () => {
+  assert.equal(ownServerOnline(ago(3 * 60_000 + 1), NOW), false)
+  assert.equal(ownServerOnline(null, NOW), false)
+  assert.equal(ownServerOnline('not a date', NOW), false)
+})
+
+test('detail takes hostname, cores and memory from health.machine', () => {
+  const health: AgentHealth = {
+    version: '0.4.0',
+    uptimeSeconds: 10,
+    docker: { installed: true, running: true },
+    machine: { hostname: 'reverb.lan', os: 'Ubuntu 24.04.1 LTS', cores: 8, memoryBytes: 16 * 1024 ** 3, ip: '192.168.1.20' },
+  }
+  const d = ownServerDetail(row, health, true)
+  assert.equal(d.uuid, row.upcloud_uuid)
+  assert.equal(d.title, 'reverb')
+  assert.equal(d.hostname, 'reverb.lan')
+  assert.equal(d.state, 'started')
+  assert.equal(d.zone, 'own')
+  assert.equal(d.plan, 'own')
+  assert.equal(d.core_number, '8')
+  assert.equal(d.memory_amount, String(16 * 1024))
+  assert.equal(publicIpv4(d), '192.168.1.20')
+})
+
+test('detail without health keeps the row title and empty facts', () => {
+  const d = ownServerDetail(row, null, false)
+  assert.equal(d.hostname, 'reverb')
+  assert.equal(d.state, 'stopped')
+  assert.equal(d.core_number, '0')
+  assert.equal(d.memory_amount, '0')
+  assert.equal(publicIpv4(d), undefined)
+  // An older agent answers health without machine facts.
+  const old = ownServerDetail(row, { version: '0.3.0', uptimeSeconds: 1, docker: { installed: false, running: false } }, true)
+  assert.equal(old.state, 'started')
+  assert.equal(old.hostname, 'reverb')
+  assert.equal(old.core_number, '0')
+})
+
+test('an own server reads as online or offline, never running or stopped', () => {
+  assert.equal(ownStateLabel('started'), 'Online')
+  assert.equal(ownStateLabel('stopped'), 'Offline')
+})

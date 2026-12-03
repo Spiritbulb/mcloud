@@ -9,7 +9,7 @@ import { getSession } from '@mcloud/auth/server'
 import { loadPanelContext } from '@/lib/server-panel-access'
 import { hasFeature } from '@mcloud/agent-protocol/features'
 import { getAgentApi, getPanelAvailability } from '@/lib/server-agent'
-import { getServerRow, syncServerCache } from '@/lib/servers-db'
+import { getServerKind, getServerRow, removeOwnServerRow, syncServerCache } from '@/lib/servers-db'
 import { deleteServerNow } from '@/lib/server-lifecycle-deps'
 import { AGENT_RELEASE, agentInstallConfig } from '@/lib/server-agent/agent-cloud-init'
 import { updateToOffer } from '@/lib/server-agent/update-logic'
@@ -39,6 +39,11 @@ const fail = (error: string): ActionResult<never> => ({ ok: false, error })
 
 /** A failure whose message is written for the person and safe to show them. */
 class ShownError extends Error {}
+
+/** Own servers have no UpCloud record (their uuid is not UpCloud's), so nothing here may send one there. */
+async function isOwnServer(uuid: string): Promise<boolean> {
+  return (await getServerKind(String(uuid)))?.kind === 'own'
+}
 
 async function runServerAction<T>(
   orgSlug: string,
@@ -75,8 +80,11 @@ async function runPanelAction<T>(
 ): Promise<ActionResult<T>> {
   return runServerAction(orgSlug, uuid, level, async () => {
     if ((await getPanelAvailability(uuid)) !== 'on') throw new ShownError('The server panel is not available for this server.')
-    const server = await getServerDetail(uuid)
-    if (server.state !== 'started') throw new ShownError('Start the server first. It has to be running for this.')
+    // An own server is running whenever its agent answers; the health check below finds out.
+    if (!(await isOwnServer(uuid))) {
+      const server = await getServerDetail(uuid)
+      if (server.state !== 'started') throw new ShownError('Start the server first. It has to be running for this.')
+    }
     const api = await getAgentApi({ uuid })
     if (!hasFeature(await api.health(), feature)) throw new ShownError("This server's panel agent can't do that yet.")
     return fn(api)
@@ -88,6 +96,7 @@ async function runPanelAction<T>(
 export async function powerAction(orgSlug: string, uuid: string, action: string): Promise<ActionResult> {
   if (!POWER_ACTIONS.includes(action as (typeof POWER_ACTIONS)[number])) return fail('That action is not available.')
   return runServerAction(orgSlug, uuid, 'manage', async () => {
+    if (await isOwnServer(uuid)) throw new ShownError("Your own servers can't be started or stopped from mcloud.")
     let server
     try {
       server = action === 'start' ? await startServer(uuid) : action === 'stop' ? await stopServer(uuid) : await restartServer(uuid)
@@ -115,6 +124,7 @@ export async function deleteServerAction(
   return runServerAction(orgSlug, uuid, 'manage', async () => {
     const row = await getServerRow(String(uuid))
     if (!row?.upcloud_uuid) throw new ShownError('This server was not found.')
+    if (row.kind === 'own' || (await isOwnServer(uuid))) throw new ShownError('Remove it from Settings instead.')
     if (String(confirmTitle).trim() !== row.title) throw new ShownError("The name you typed doesn't match this server's name.")
     try {
       return { status: await deleteServerNow({ id: row.id, upcloudUuid: row.upcloud_uuid }) }
@@ -122,6 +132,23 @@ export async function deleteServerAction(
       console.error('[servers] delete failed', uuid, e)
       throw new ShownError("Couldn't delete the server just now. Try again in a minute.")
     }
+  })
+}
+
+/**
+ * Removes an own server from mcloud: forgets its row (and with it the pinned certificate) and its
+ * enrolment tokens, so its agent stops connecting. Nothing on the machine is deleted and UpCloud is
+ * never called. `confirmTitle` must be the server's name, typed by the person.
+ */
+export async function removeOwnServerAction(orgSlug: string, uuid: string, confirmTitle: string): Promise<ActionResult> {
+  return runServerAction(orgSlug, uuid, 'manage', async () => {
+    const row = await getServerRow(String(uuid))
+    if (!row) throw new ShownError('This server was not found.')
+    if (row.kind !== 'own') throw new ShownError('Only servers you added yourself can be removed from mcloud. Delete this one instead.')
+    if (String(confirmTitle).trim() !== row.title) throw new ShownError("The name you typed doesn't match this server's name.")
+    await removeOwnServerRow(row.id)
+    revalidatePath(`/org/${orgSlug}/servers`)
+    return null
   })
 }
 

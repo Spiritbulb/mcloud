@@ -53,4 +53,25 @@ test('agent calls are never made with an unvalidated name or id', () => {
   assert.match(src, /SAFE_ID/)
 })
 
+function body(name: string): string {
+  const start = src.indexOf(`export async function ${name}(`)
+  assert.ok(start >= 0, `expected ${name}`)
+  return src.slice(start).split(/^}\s*$/m)[0]
+}
+
+test('own servers never reach UpCloud from an action (their uuid is not UpCloud\'s)', () => {
+  assert.match(body('powerAction'), /if \(await isOwnServer\(uuid\)\) throw/)
+  assert.match(body('deleteServerAction'), /isOwnServer\(uuid\)\)\) throw new ShownError\('Remove it from Settings instead\.'\)/)
+  const panel = src.slice(src.indexOf('async function runPanelAction')).split(/^}\s*$/m)[0]
+  assert.match(panel, /if \(!\(await isOwnServer\(uuid\)\)\) \{\s*const server = await getServerDetail\(uuid\)/)
+})
+
+test('Remove from mcloud is for own servers only, needs a manager and the typed name, and never calls UpCloud', () => {
+  const remove = body('removeOwnServerAction')
+  assert.match(remove, /runServerAction\(orgSlug, uuid, 'manage'/)
+  assert.match(remove, /row\.kind !== 'own'\) throw/)
+  assert.match(remove, /confirmTitle\)\.trim\(\) !== row\.title/)
+  assert.doesNotMatch(remove, /deleteServerNow|getServerDetail|startServer|stopServer|restartServer/)
+})
+
 console.log('server actions guard: passed')

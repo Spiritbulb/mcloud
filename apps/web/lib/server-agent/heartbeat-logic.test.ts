@@ -16,7 +16,10 @@ test('agentLiveness', () => {
 test('livenessMessage says which problem it is', () => {
   assert.equal(livenessMessage('ok', null, NOW), null)
   assert.equal(livenessMessage('stopped', null, NOW), null)
-  assert.match(livenessMessage('unreachable', ago(1), NOW) ?? '', /port 7443/)
+  // Every agent is reached through the relay, so there is no port to open (an own server may be behind NAT).
+  const unreachable = livenessMessage('unreachable', ago(1), NOW) ?? ''
+  assert.match(unreachable, /checking in/)
+  assert.doesNotMatch(unreachable, /7443|firewall/)
   assert.match(livenessMessage('silent', ago(12), NOW) ?? '', /hasn't checked in for 12 minutes/)
   assert.match(livenessMessage('silent', null, NOW) ?? '', /hasn't checked in yet/)
 })

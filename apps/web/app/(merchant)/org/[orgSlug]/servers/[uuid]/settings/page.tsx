@@ -1,6 +1,7 @@
 // apps/web/app/(merchant)/org/[orgSlug]/servers/[uuid]/settings/page.tsx
 // The server's settings: name and size (sample until they are wired to UpCloud), the panel agent,
-// and Delete. Changing anything needs owner or admin; the actions re-check that on the server.
+// and Delete. An own server has no name or size to change here and is removed from mcloud instead
+// of deleted. Changing anything needs owner or admin; the actions re-check that on the server.
 import { Button } from '@mcloud/ui/kit/button'
 import { Field, FormActions, FormGrid, TextInput } from '@mcloud/ui/kit/form'
 import { PageHeader } from '@mcloud/ui/kit/page-header'
@@ -14,6 +15,7 @@ import ReinstallAgent from '../reinstall-agent'
 import UpdateAgent from '../update-agent'
 import SampleNotice from '../sample-notice'
 import DeleteServer from './delete-server'
+import RemoveOwnServer from './remove-own-server'
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
     return (
@@ -26,9 +28,12 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 export default async function ServerSettingsPage({ params }: { params: Promise<{ orgSlug: string; uuid: string }> }) {
     const { orgSlug, uuid } = await params
-    const { server, ctx, sources, health, panelState, agentVersion, liveness } = await loadServerPanel(orgSlug, uuid)
+    const { server, kind, ctx, sources, health, panelState, agentVersion, liveness } = await loadServerPanel(orgSlug, uuid)
     if (!server) return null // the layout is already showing why
-    const sample = sources.serverSettings === 'sample'
+    const own = kind === 'own'
+    const sample = sources.serverSettings === 'sample' && !own
+    // An own server is always "running" as far as the agent goes: reinstalling is how to revive it.
+    const running = own || server.state === 'started'
     const currentPlan = server.plan
 
     return (
@@ -101,10 +106,10 @@ export default async function ServerSettingsPage({ params }: { params: Promise<{
                                 )}
                             </Row>
                             <Row label="Status">
-                                {health ? 'Connected' : liveness === 'silent' ? 'Not heard from' : server.state === 'started' ? 'Not answering' : 'Server stopped'}
+                                {health ? 'Connected' : liveness === 'silent' ? 'Not heard from' : running ? 'Not answering' : 'Server stopped'}
                             </Row>
                         </dl>
-                        {ctx.canManage && server.state === 'started' && (
+                        {ctx.canManage && running && (
                             <div className="space-y-2 border-t border-border pt-4">
                                 <p className="text-[13px] text-muted-foreground">
                                     If the agent stops answering, reinstall it. Your apps and data are not touched.
@@ -118,12 +123,22 @@ export default async function ServerSettingsPage({ params }: { params: Promise<{
                 ) : (
                     <div className="space-y-3">
                         <p className="text-[14px] text-muted-foreground">This server has no panel agent.</p>
-                        {ctx.canManage && server.state === 'started' && <ReinstallAgent orgSlug={orgSlug} uuid={uuid} />}
+                        {ctx.canManage && running && <ReinstallAgent orgSlug={orgSlug} uuid={uuid} />}
                     </div>
                 )}
             </Panel>
 
-            {ctx.canManage && (
+            {ctx.canManage && own && (
+                <Panel
+                    title="Remove from mcloud"
+                    description="The panel forgets this server and its agent stops connecting. Nothing on the machine is deleted."
+                    className="border-red-300/70 dark:border-red-500/30"
+                >
+                    <RemoveOwnServer orgSlug={orgSlug} uuid={uuid} title={server.title} />
+                </Panel>
+            )}
+
+            {ctx.canManage && !own && (
                 <Panel
                     title="Delete server"
                     description="Deletes the server and its disk for good, with everything on it. Billing stops at once."

@@ -1,10 +1,14 @@
 // @route-kind: member
 // apps/web/app/api/org/[orgSlug]/servers/[uuid]/route.ts
 // Start, stop and restart are server actions now (servers/[uuid]/actions.ts powerAction).
+// Own servers (kind 'own') have no UpCloud record: GET answers from the row and the agent's
+// heartbeat, and rename and delete refuse them (they are removed with Remove from mcloud).
 import { NextResponse, type NextRequest } from 'next/server'
 import { getSession } from '@mcloud/auth/server'
 import { createClient } from '@mcloud/db/server'
-import { getOrgRole, getServerRow, listOrgServerUuids, syncServerCache } from '@/lib/servers-db'
+import { getOrgRole, getServerKind, getServerRow, listOrgServerUuids, syncServerCache } from '@/lib/servers-db'
+import { getAgentRecord } from '@/lib/server-agent/enrolment-db'
+import { ownServerDetail, ownServerOnline } from '@/lib/own-server-logic'
 import { deleteServerNow } from '@/lib/server-lifecycle-deps'
 import {
   getServerDetail,
@@ -46,6 +50,12 @@ export async function GET(
     return NextResponse.json({ error: 'Server not found' }, { status: 404 })
   }
 
+  const own = await getServerKind(uuid)
+  if (own?.kind === 'own') {
+    const rec = await getAgentRecord(uuid)
+    return NextResponse.json({ server: ownServerDetail({ upcloud_uuid: uuid, title: own.title }, null, ownServerOnline(rec.lastSeenAt, Date.now())) })
+  }
+
   try {
     const server = await getServerDetail(uuid)
     return NextResponse.json({ server })
@@ -82,6 +92,9 @@ export async function PATCH(
 
   const title = typeof body.title === 'string' ? body.title.trim() : ''
   if (!title) return NextResponse.json({ error: 'Title is required' }, { status: 400 })
+  if ((await getServerKind(uuid))?.kind === 'own') {
+    return NextResponse.json({ error: "Your own servers can't be renamed from mcloud." }, { status: 409 })
+  }
 
   try {
     const server = await renameServer(uuid, title)
@@ -111,6 +124,9 @@ export async function DELETE(
   const row = await getServerRow(uuid)
   if (!row || row.org_id !== org!.id || !row.upcloud_uuid) {
     return NextResponse.json({ error: 'Server not found' }, { status: 404 })
+  }
+  if (row.kind === 'own') {
+    return NextResponse.json({ error: 'Remove it from Settings instead.' }, { status: 409 })
   }
 
   try {

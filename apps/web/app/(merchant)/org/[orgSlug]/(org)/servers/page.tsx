@@ -10,9 +10,10 @@ import { Icon } from '@mcloud/ui/kit/icon'
 import { Notice } from '@mcloud/ui/kit/notice'
 import { PageHeader } from '@mcloud/ui/kit/page-header'
 import { Panel } from '@mcloud/ui/kit/panel'
-import { getOrgRole, listOrgServerUuids, syncServerCache } from '@/lib/servers-db'
+import { getOrgRole, listOrgOwnServers, listOrgServerUuids, syncServerCache } from '@/lib/servers-db'
 import { listServers, getServerDetail } from '@/lib/upcloud'
-import ServersTable from './servers-table'
+import { ownServerDetail } from '@/lib/own-server-logic'
+import ServersTable, { type ServerListRow } from './servers-table'
 
 export default async function ServersPage({
     params,
@@ -39,16 +40,26 @@ export default async function ServersPage({
 
     const canManage = role === 'owner' || role === 'admin'
 
-    let servers: Awaited<ReturnType<typeof getServerDetail>>[] = []
+    let servers: ServerListRow[] = []
     let error: string | null = null
     try {
-        const uuids = await listOrgServerUuids(org.id)
+        // Own servers come from the database (online while their agent checks in); their uuids are
+        // not UpCloud's, so they are never sent to UpCloud or written back by syncServerCache.
+        const [allUuids, ownRows] = await Promise.all([listOrgServerUuids(org.id), listOrgOwnServers(org.id)])
+        const own: ServerListRow[] = ownRows.map((r) => ({
+            ...ownServerDetail({ upcloud_uuid: r.uuid, title: r.title }, null, r.online),
+            own: true,
+        }))
+        const ownUuids = new Set(ownRows.map((r) => r.uuid))
+        const uuids = allUuids.filter((u) => !ownUuids.has(u))
+        let cloud: Awaited<ReturnType<typeof getServerDetail>>[] = []
         if (uuids.length > 0) {
             const all = await listServers()
             const filtered = all.filter((s) => uuids.includes(s.uuid))
-            servers = await Promise.all(filtered.map((s) => getServerDetail(s.uuid)))
-            await syncServerCache(servers)
+            cloud = await Promise.all(filtered.map((s) => getServerDetail(s.uuid)))
+            await syncServerCache(cloud)
         }
+        servers = [...cloud, ...own]
     } catch (e) {
         error = e instanceof Error ? e.message : 'Failed to load servers'
     }
