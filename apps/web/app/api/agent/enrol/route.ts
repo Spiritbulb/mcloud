@@ -4,6 +4,7 @@
 // token). Every token problem answers the same 401 so it cannot be probed.
 import { NextResponse } from 'next/server'
 import type { EnrolResponse } from '@mcloud/agent-protocol/types'
+import { relayUrl } from '@/lib/server-agent/relay-secret'
 import { enrolServerAgent } from '@/lib/server-agent/enrolment-db'
 import {
   hashEnrolToken,
@@ -51,6 +52,7 @@ export async function POST(request: Request) {
   }
   if (!serverUuid) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
 
-  const res: EnrolResponse = { serverUuid, publicKeys }
+  const relay = relayUrl()
+  const res: EnrolResponse = { serverUuid, publicKeys, ...(relay ? { relayUrl: relay } : {}) }
   return NextResponse.json(res)
 }

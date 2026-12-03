@@ -36,6 +36,7 @@ in each app (web, storefront and nuru).
 | `user` | Nuru only: the caller's own data, by cookie session or bearer token | `requireUser()` (`apps/nuru/lib/session.ts`) |
 | `customer` | The shopper's own Supabase session: storefront cookie, or a Reach bearer token | `getStoreCustomer()` (storefront) or `requireReachShopper()` (web `/api/mobile/reach/shop/*`) |
 | `partner` | Trusted partner site | `requirePartnerSecret()` (fails closed) |
+| `relay` | Agent relay Worker (Cloudflare) fetching an agent's pinned certificate | `requireRelaySecret()` (`apps/web/lib/server-agent/relay-secret.ts`; fails closed) |
 | `cron` | Vercel cron | `CRON_SECRET` check |
 | `session` | Signed in, acting on the caller's own data or a global catalog | `getSession()`; **reason required** |
 | `public` | Intentionally unauthenticated | none; **reason required** |

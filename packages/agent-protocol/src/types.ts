@@ -139,4 +139,4 @@ export class AgentError extends Error {
 
 /** Sent by the agent to the platform to enrol a new server. */
 export type EnrolRequest = { token: string; certPem: string; version: string }
-export type EnrolResponse = { serverUuid: string; publicKeys: string[] }
+export type EnrolResponse = { serverUuid: string; publicKeys: string[]; relayUrl?: string }
