@@ -296,15 +296,14 @@ prepared image enrol 41 seconds after create, and create, delete, heartbeat, rei
 - **Not yet run through the staging UI:** the Delete button, Reinstall agent, an update 0.3.0 → later and a forced
   rollback. The flows are unit tested and the delete flow was run against reverb.
 - **Apps catalogue, domains and firewall are not built** in the agent, so that part of the contract is a draft.
-- **Relay rollout to production is half done (2026-12-03).** The production relay is deployed
-  (`relay.mcloud.co.ke`, secret set). Left: the Vercel production env (`SERVER_AGENT_SIGNING_KEY` if unset,
-  `SERVER_AGENT_RELAY_URL`, `SERVER_AGENT_RELAY_SECRET`, `SERVER_AGENT_INSTALL`, `SERVER_AGENT_PLATFORM_URL`), the
-  Cloudflare rate-limit rule on `/v1/connect`, merging staging into main, then enrolling reverb as an own server
-  (see [server-agent.md](server-agent.md#release-process), "Relay rollout order").
+- **Relay is live in production (2026-12-03).** Reverb is enrolled with production as an own server on agent
+  0.5.0; run: `docs/test-runs/2026-12-03-relay-production`. Left: `SERVER_AGENT_INSTALL` is also set on Vercel
+  preview, which has no relay variables, so a preview deployment would install agents that can't connect; remove it
+  there or give preview a relay.
 - **0.4.0 agents can't take a pre-release.** Agents before `0.5.0-rc.1` compare versions without pre-release
-  support, so they ignore an `-rc` offer and refuse it from the panel's Update button ("not newer"). The staging VM
-  on 0.4.0 moves on when main cuts `server-agent-v0.5.0`. The panel still shows the button because it decides with
-  the platform's comparison; harmless once no agent older than rc.1 is left.
+  support, so they ignore an `-rc` offer and refuse it from the panel's Update button ("not newer"). Staging now
+  pins 0.5.0 too (fast-forwarded to main, 2026-12-03); tick this once the staging VM reports 0.5.0. The panel still
+  shows the button because it decides with the platform's comparison; harmless once no agent older than rc.1 is left.
 - **Agent: one instance only, and refuse unknown arguments.** `mcloud-agent --version` ignores the flag and starts a
   second agent with the same identity, which fights the service on the relay (seen on staging). Take a lock in
   `/var/lib/mcloud/agent` and exit on unknown arguments (`tools/server-agent/cmd/mcloud-agent/main.go`).
@@ -319,28 +318,19 @@ prepared image enrol 41 seconds after create, and create, delete, heartbeat, rei
   Firewall on the Go agent) are screens on sample data, shown only on staging/reverb and with the mock agent
   (`panelSources()` in `apps/web/lib/server-agent/panel-gate.ts`). Each needs an agent feature or an UpCloud call
   before it is live; until then production shows Overview, Apps and Settings.
-- **Agent relay and own servers are built, not deployed** (`docs/superpowers/specs/2026-12-03-agent-relay-design.md`).
-  Next, by hand, in the order of "Relay rollout order" in `server-agent.md` (production relay and its env vars
-  before staging merges to main; rate-limit rule; count enrolled production agents): deploy the Worker for staging
-  and production (`tools/agent-relay/README.md`), set
-  `SERVER_AGENT_RELAY_URL` and `SERVER_AGENT_RELAY_SECRET` on each platform deployment, release the relay agent and
-  pin it only once the production relay is live, update the reverb test VMs, enrol reverb as an own server with
-  production, and try stopping Dokploy from the panel (must be refused). Write the run up under `docs/test-runs/`.
-  This replaces "Servers behind NAT": agents now dial out.
 - **Relay and own-server follow-ups** (minor, found in review, none blocks the rollout):
   - The panel is not scoped to this deployment's backend: staging can open production's own (and cloud) servers, which
     fails safe but shows a misleading "isn't answering" (`listOrgServerUuids`, `loadPanelContext`, `getAgentRecord` in
     `apps/web/lib/servers-db.ts`, `server-agent/index.ts`). Answer 404 for another backend's rows.
-  - Unauthenticated `/v1/connect` calls: the Worker now refuses a bad timestamp or malformed signature before touching
+  - Unauthenticated `/v1/connect` calls: the Worker refuses a bad timestamp or malformed signature before touching
     a Durable Object (`gateRequest`), but a well-formed connect with any uuid still makes the relay fetch a
-    certificate (5 s per-object throttle). The Cloudflare rate-limiting rule on `/v1/connect` is a rollout step
-    ("Relay rollout order" in `server-agent.md`); tick this once it is in place.
+    certificate (5 s per-object throttle). The Cloudflare rate-limiting rule on `/v1/connect` now limits this.
   - The platform transport reads the relay's answer whole before checking its size, and `relayFailure` reads error
     bodies unbounded (`apps/web/lib/server-agent/agent-transport.ts`).
   - Agent: a relay URL change cancels in-flight requests (`cmd/mcloud-agent/main.go`), requests have no concurrency
     cap (`internal/relay/client.go`; each now has a deadline), and shutdown no longer drains in-flight requests.
   - Machine IP: the filter in `tools/server-agent/internal/machine` skips loopback and Docker interfaces but not
-    `lxdbr0`, `virbr0`, `cni`, `flannel` or `podman`, and reverb has `lxdbr0`.
+    `lxdbr0`, `virbr0`, `cni`, `flannel` or `podman`, and reverb (now enrolled in production) has `lxdbr0`.
   - Add your own server can leave an orphan row if issuing the enrolment fails after the row is created; a retry
     makes a second one (`apps/web/app/(merchant)/org/[orgSlug]/(org)/servers/own/actions.ts`).
 - **Agents from 0.2.0 or earlier** have no rollback script and so cannot update themselves; Reinstall agent moves them
