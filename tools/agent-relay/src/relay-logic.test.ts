@@ -375,3 +375,27 @@ test('a request that times out drops its partial reply', async () => {
   assert.equal((await rejection(p)).code, 'timeout')
   assert.equal(session.chunks.size, 0)
 })
+
+test('begin refuses a duplicate request id and sends nothing', async () => {
+  const session = new RelaySession()
+  const request = { id: 'r1', method: 'GET' as const, path: '/v1/health', headers: {}, body: '', timeoutMs: 10_000 }
+  const first = session.begin(request)
+  assert.ok(first.ok)
+  assert.deepEqual(JSON.parse(first.frame), { type: 'request', request })
+  const second = session.begin({ ...request, timeoutMs: 999_999 })
+  assert.equal(second.ok, false)
+  assert.ok(!second.ok && !('frame' in second))
+  assert.deepEqual(!second.ok && second.answer, { status: 409, body: { code: 'duplicate_id' } })
+  // The original request is untouched and still gets its own reply.
+  assert.equal(session.pending.size, 1)
+  session.onMessage(JSON.stringify({ type: 'reply', reply: reply('r1') }))
+  assert.deepEqual(await first.reply, reply('r1'))
+})
+
+test('begin ties the wait to the session, so a reset fails it', async () => {
+  const session = new RelaySession()
+  const r = session.begin({ id: 'r1', method: 'GET', path: '/v1/health', headers: {}, body: '', timeoutMs: 999_999 })
+  assert.ok(r.ok)
+  session.reset('closed')
+  assert.equal((await rejection(r.reply)).code, 'closed')
+})
