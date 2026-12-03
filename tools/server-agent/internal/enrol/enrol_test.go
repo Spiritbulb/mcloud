@@ -181,3 +181,15 @@ func TestUntilDoneStopsWhenTheContextEnds(t *testing.T) {
 		t.Fatal("expected the context error")
 	}
 }
+
+func TestTheRelayURLIsKeptWhenTheAnswerHasOne(t *testing.T) {
+	withRelay := fmt.Sprintf(`{"serverUuid":%q,"publicKeys":[%q],"relayUrl":"https://relay.mcloud.co.ke"}`, uuid, pubPEM(edPub))
+	res, err := Once(context.Background(), newPlatform(t, reply(200, withRelay)).opts())
+	if err != nil || res.RelayURL != "https://relay.mcloud.co.ke" {
+		t.Fatalf("%+v %v", res, err)
+	}
+	res, err = Once(context.Background(), newPlatform(t, reply(200, goodBody)).opts())
+	if err != nil || res.RelayURL != "" {
+		t.Fatalf("%+v %v", res, err)
+	}
+}

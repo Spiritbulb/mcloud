@@ -3,8 +3,6 @@ package api
 import (
 	"encoding/json"
 	"log"
-	"net/http"
-	"strconv"
 
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/protocol"
 )
@@ -27,18 +25,16 @@ var (
 	errTooLarge     = Invalid("The request body is too large.")
 )
 
-func writeJSON(w http.ResponseWriter, status int, v any) {
+func jsonReply(status int, v any) (int, []byte) {
 	b, err := json.Marshal(v)
 	if err != nil {
-		status, b = 500, []byte(`{"error":{"code":"internal","message":"Something went wrong on the server."}}`)
+		return 500, []byte(`{"error":{"code":"internal","message":"Something went wrong on the server."}}`)
 	}
-	w.Header().Set("content-type", "application/json")
-	w.Header().Set("content-length", strconv.Itoa(len(b)))
-	w.WriteHeader(status)
-	w.Write(b)
+	return status, b
 }
 
-func writeError(w http.ResponseWriter, err error) {
+// errorReply is the answer for an error: an HTTPError as it is, anything else a generic 500 (logged).
+func errorReply(err error) (int, []byte) {
 	he, ok := err.(*HTTPError)
 	if !ok {
 		log.Printf("agent: unhandled error: %v", err)
@@ -51,5 +47,5 @@ func writeError(w http.ResponseWriter, err error) {
 	var body protocol.ErrorBody
 	body.Error.Code = he.Code
 	body.Error.Message = string(msg)
-	writeJSON(w, he.Status, body)
+	return jsonReply(he.Status, body)
 }

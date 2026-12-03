@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: tools/server-agent/go.mod
-          cache-dependency-path: tools/server-agent/go.mod
+          cache-dependency-path: tools/server-agent/go.sum
       - name: gofmt
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - run: go vet ./...

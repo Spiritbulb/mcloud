@@ -1,6 +1,8 @@
 // The platform's real client against the real Go agent (tools/server-agent/cmd/contract-agent): the
-// same request pipeline, routes and certificate code as the release build, with an in-memory Docker
-// behind it. Over HTTPS with the agent's own certificate pinned, as in production.
+// same relay client, request pipeline, routes and certificate code as the release build, with an
+// in-memory Docker behind it. The agent dials relay-standin.ts, which checks its connect signature
+// against the agent's own certificate; the client verifies every reply against that certificate, as
+// in production.
 // Needs the binary: `go build -o bin/contract-agent ./cmd/contract-agent` in tools/server-agent, or
 // MCLOUD_CONTRACT_AGENT pointing at one. Without it the tests skip and say why.
 import { test, after } from 'node:test'
@@ -9,9 +11,12 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { generateKeyPairSync } from 'node:crypto'
+import { generateKeyPairSync, randomUUID } from 'node:crypto'
+import { parseRelayReply, verifyReply } from '@mcloud/agent-protocol/relay'
 import { createAgentApi } from './agent-api.ts'
 import type { AgentTarget } from './agent-transport.ts'
+import { signAgentRequest } from './agent-signing.ts'
+import { startRelayStandin } from './relay-standin.ts'
 import { AgentError } from './types.ts'
 
 const UUID = '00aa11bb-2222-4333-8444-555566667777'
@@ -22,33 +27,26 @@ const binary = process.env.MCLOUD_CONTRACT_AGENT
   ?? path.resolve(import.meta.dirname, '../../../../tools/server-agent/bin/contract-agent')
 // CI sets MCLOUD_CONTRACT_AGENT: a missing binary there is a failure, never a silent skip.
 if (process.env.MCLOUD_CONTRACT_AGENT && !existsSync(binary)) throw new Error(`MCLOUD_CONTRACT_AGENT=${binary} does not exist`)
-// The Go agent only dials the relay from Task 6 on; until then the binary cannot be reached through
-// relay-standin.ts, so the whole file skips. Task 6 removes DIALS_OUT and wires the agent to the stand-in.
-const DIALS_OUT = false
-const skip = !DIALS_OUT
-  ? 'the contract agent does not dial out to a relay yet (agent-relay Task 6)'
-  : existsSync(binary) ? false : `contract agent not built (${binary}); see the header of this file`
+const skip = existsSync(binary) ? false : `contract agent not built (${binary}); see the header of this file`
 
-async function startAgent() {
+async function startAgent(): Promise<AgentTarget> {
   const dir = mkdtempSync(path.join(tmpdir(), 'contract-agent-'))
   const keyFile = path.join(dir, 'platform.pub')
   writeFileSync(keyFile, publicKey.export({ type: 'spki', format: 'pem' }).toString())
-  const child = spawn(binary, ['--server-uuid', UUID, '--public-key-file', keyFile, '--dir', dir], { stdio: ['ignore', 'pipe', 'inherit'] })
-  const port = await new Promise<number>((resolve, reject) => {
-    let out = ''
-    child.stdout.on('data', (d: Buffer) => {
-      out += d.toString()
-      const m = /listening (\d+)/.exec(out)
-      if (m) resolve(Number(m[1]))
-    })
-    child.on('exit', (code) => reject(new Error(`contract agent exited with ${code}`)))
-  })
-  after(() => {
+  const certFile = path.join(dir, 'tls.crt')
+  // The agent writes its certificate before it dials; the stand-in reads it at connect time.
+  const secret = 'contract-relay-secret'
+  const relay = await startRelayStandin({ secret, certPemFor: (id) => (id === UUID && existsSync(certFile) ? readFileSync(certFile, 'utf8') : null) })
+  const child = spawn(binary, ['--server-uuid', UUID, '--public-key-file', keyFile, '--dir', dir, '--relay-url', relay.url], { stdio: ['ignore', 'inherit', 'inherit'] })
+  const exited = new Promise<never>((_, reject) => child.on('exit', (code) => reject(new Error(`contract agent exited with ${code}`))))
+  exited.catch(() => {})
+  after(async () => {
     child.kill()
+    await relay.close()
     rmSync(dir, { recursive: true, force: true })
   })
-  void port
-  return { relayUrl: 'http://127.0.0.1:0', relaySecret: 'unused', certPem: readFileSync(path.join(dir, 'tls.crt'), 'utf8') }
+  await Promise.race([relay.waitForAgent(UUID, 10_000), exited])
+  return { relayUrl: relay.url, relaySecret: secret, certPem: readFileSync(certFile, 'utf8') }
 }
 
 const target: AgentTarget | null = skip ? null : await startAgent()
@@ -64,7 +62,7 @@ async function codeOf(p: Promise<unknown>): Promise<string> {
   assert.fail('expected a rejection')
 }
 
-test('health reports the agent features over a pinned certificate', { skip }, async () => {
+test('health reports the agent features through the relay', { skip }, async () => {
   const h = await api().health()
   assert.deepEqual(h.features, ['stats', 'containers'])
   assert.equal(h.docker.running, true)
@@ -117,7 +115,30 @@ test('a client signing with another key is unauthorized', { skip }, async () => 
   assert.equal(await codeOf(bad.health()), 'unauthorized')
 })
 
-test('a client for another server is unauthorized', { skip }, async () => {
+test('a client for another server never reaches this agent', { skip }, async () => {
   const bad = createAgentApi(target!, { serverUuid: '11aa11bb-2222-4333-8444-555566667777', key: privateKey })
-  assert.equal(await codeOf(bad.health()), 'unauthorized')
+  assert.equal(await codeOf(bad.health()), 'unreachable')
+})
+
+test('a request signed for another server gets a signed 401 from this agent', { skip }, async () => {
+  const headers = signAgentRequest(privateKey, { serverUuid: '11aa11bb-2222-4333-8444-555566667777', method: 'GET', path: '/v1/health', body: '' })
+  const res = await fetch(`${target!.relayUrl}/v1/servers/${UUID}/request`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-relay-secret': target!.relaySecret },
+    body: JSON.stringify({ id: randomUUID(), method: 'GET', path: '/v1/health', headers, body: '', timeoutMs: 5000 }),
+  })
+  assert.equal(res.status, 200)
+  const reply = parseRelayReply(await res.json())
+  assert.ok(reply)
+  assert.equal(reply.status, 401)
+  assert.equal(JSON.parse(Buffer.from(reply.body, 'base64').toString('utf8')).error.code, 'unauthorized')
+  assert.ok(verifyReply(target!.certPem, UUID, headers['x-mcloud-nonce'], reply), 'the 401 is signed over the request nonce')
+})
+
+test('reply of 4 MB arrives whole', { skip }, async () => {
+  const lines = await api().containerLogs('big-logs', 10)
+  assert.equal(lines.length, 4096)
+  assert.equal(lines[0], '0000 ' + 'x'.repeat(995))
+  assert.equal(lines[4095], '4095 ' + 'x'.repeat(995))
+  assert.ok(lines.reduce((n, l) => n + l.length, 0) >= 4_000_000)
 })

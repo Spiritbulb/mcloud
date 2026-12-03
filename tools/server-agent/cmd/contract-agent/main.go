@@ -1,24 +1,25 @@
 // Command contract-agent is a test build of the agent for apps/web/lib/server-agent/
-// agent-contract.test.ts: the real request pipeline, routes and certificate code over HTTPS on
-// 127.0.0.1, with an in-memory Docker and fixed stats. It is never released or installed.
+// agent-contract.test.ts: the real relay client, request pipeline, routes and certificate code,
+// dialing the test's relay stand-in (--relay-url), with an in-memory Docker and fixed stats. It is
+// never released or installed.
 package main
 
 import (
 	"context"
+	"crypto"
 	"crypto/ed25519"
-	"crypto/tls"
 	"flag"
 	"fmt"
 	"log"
-	"net"
-	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/api"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/certs"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/protocol"
+	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/relay"
 )
 
 type memDocker struct {
@@ -82,7 +83,17 @@ func (m *memDocker) Remove(_ context.Context, name string) error {
 	return nil
 }
 
+// BigLogs is a container whose logs make a reply of about 4 MB, so the relay chunks it.
+const BigLogs = "big-logs"
+
 func (m *memDocker) Logs(_ context.Context, name string, _ int) ([]string, error) {
+	if name == BigLogs {
+		lines := make([]string, 4096)
+		for i := range lines {
+			lines[i] = fmt.Sprintf("%04d ", i) + strings.Repeat("x", 995)
+		}
+		return lines, nil
+	}
 	return []string{"started " + name}, nil
 }
 
@@ -102,6 +113,7 @@ func main() {
 	uuid := flag.String("server-uuid", "", "server uuid the agent answers for")
 	keyFile := flag.String("public-key-file", "", "platform public key (SPKI PEM)")
 	dir := flag.String("dir", "", "directory for tls.key and tls.crt")
+	relayURL := flag.String("relay-url", "", "relay base URL to dial (the test's relay stand-in)")
 	flag.Parse()
 	pemBytes, err := os.ReadFile(*keyFile)
 	if err != nil {
@@ -117,10 +129,12 @@ func main() {
 	}
 	deps := &api.Deps{Version: "contract", StartedAt: time.Now(), Features: []string{"stats", "containers"}, Docker: &memDocker{}, Stats: fixedStats{}}
 	deps.SetAuth(api.NewAuthenticator(*uuid, []ed25519.PublicKey{pub}, time.Now))
-	l, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{pair}})
-	if err != nil {
-		log.Fatal(err)
+	c := &relay.Client{
+		URL: *relayURL, ServerID: *uuid, Key: pair.PrivateKey.(crypto.Signer), Logf: log.Printf,
+		Handle: func(ctx context.Context, req protocol.RelayRequest) (int, []byte) {
+			return api.Dispatch(ctx, deps, req)
+		},
 	}
-	fmt.Printf("listening %d\n", l.Addr().(*net.TCPAddr).Port)
-	log.Fatal(http.Serve(l, api.NewHandler(deps)))
+	fmt.Println("dialing the relay")
+	log.Fatal(c.Run(context.Background()))
 }

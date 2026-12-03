@@ -1,4 +1,5 @@
-// Package api is the agent's HTTP side: request authentication, the error envelope and routing.
+// Package api is the agent's v1 API: request authentication, the error envelope and routing. Requests
+// arrive through the relay (internal/relay) and go through Dispatch.
 package api
 
 import (

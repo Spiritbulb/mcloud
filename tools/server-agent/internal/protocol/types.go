@@ -76,6 +76,7 @@ type EnrolRequest struct {
 type EnrolResponse struct {
 	ServerUUID string   `json:"serverUuid"`
 	PublicKeys []string `json:"publicKeys"`
+	RelayURL   string   `json:"relayUrl,omitempty"`
 }
 
 type ErrorBody struct {

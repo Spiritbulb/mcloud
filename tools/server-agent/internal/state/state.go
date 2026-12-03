@@ -1,7 +1,7 @@
 // Package state reads and writes the agent's files in its state directory (mode 0700, files 0600):
 // config.json (platform URL and the one-time token), state.json (server uuid and trusted platform
-// keys, written once at enrolment) and net.json (the month's traffic counter, rewritten every
-// minute). Every write is atomic and fsynced, because losing state.json strands the server.
+// keys, written once at enrolment), net.json (the month's traffic counter, rewritten every minute)
+// and relay.json (the relay URL the platform gave the agent). Every write is atomic and fsynced, because losing state.json strands the server.
 package state
 
 import (
@@ -196,3 +196,21 @@ func StartupPlan(c *Config, s *State) string {
 	}
 	return "nothing"
 }
+
+func relayPath(dir string) string { return filepath.Join(dir, "relay.json") }
+
+type relayFile struct {
+	RelayURL string `json:"relayUrl"`
+}
+
+// LoadRelay returns the relay URL the platform last gave the agent, or "" when there is none yet.
+// It lives in its own file because state.json is written once, at enrolment.
+func LoadRelay(dir string) string {
+	var r relayFile
+	if !readJSON(relayPath(dir), &r) {
+		return ""
+	}
+	return r.RelayURL
+}
+
+func SaveRelay(dir, url string) error { return WriteAtomic(relayPath(dir), relayFile{RelayURL: url}) }

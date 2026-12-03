@@ -12,7 +12,7 @@ page is the contract between the two. Change it together with `apps/web/lib/serv
 | Platform side: client, request signing, validation, panel UI | Built. `apps/web/lib/server-agent/`, `apps/web/app/(merchant)/org/[orgSlug]/servers/[uuid]/` (its own shell, outside the org's `(org)` group) |
 | Shared contract package | Built. `packages/agent-protocol` (types, signing, validation, features, heartbeat, update offers), used by the platform; its `vectors/*.json` are read by the Go agent's tests |
 | In-memory mock agent | Built. `SERVER_AGENT_MODE=mock` |
-| The real agent | Built in Go (`tools/server-agent`, standard library only): health, stats and containers. `GET /v1/apps` returns an empty list. Domains and firewall answer `404`. About 8 MB, about 13.5 MB of memory on a VM. |
+| The real agent | Built in Go (`tools/server-agent`, standard library plus `github.com/coder/websocket`): health, stats and containers. It dials out to the relay (`tools/agent-relay`) and listens on no port. `GET /v1/apps` returns an empty list. Domains and firewall answer `404`. About 8 MB, about 13.5 MB of memory on a VM. |
 | Enrolment and install through cloud-init | Built. See [Enrolment](#enrolment) and [Install](#install-on-a-new-server). Off until a release is pinned and the environment is set. The [prepared image](#prepared-image) enrols 41 s after create on reverb. |
 | Heartbeat, Reinstall agent | Built. See [Heartbeat](#heartbeat) and [Enrolment](#enrolment). |
 | Apps catalogue, domains, firewall | **Not built** (agent side). The panel hides those tabs for an agent that does not list them in `features`. |
@@ -279,7 +279,7 @@ warns before removing any rule.
 ## Heartbeat
 
 Once enrolled, the agent posts its status to the platform every 60 seconds, so the platform knows it
-is alive even when it cannot reach port 7443 (a customer firewall, a network problem).
+is alive even when its relay socket is down (a network problem, a relay outage).
 
 `POST <platform>/api/agent/heartbeat`, body (at most 4 KB):
 
@@ -516,8 +516,8 @@ The platform is TypeScript and the agent is Go, so the contract is checked from 
   `packages/agent-protocol/vectors/*.json`. The TypeScript tests fail when the files are stale, and the
   Go tests (`internal/protocol`) read the same files, so a rule changed on one side fails the other.
 - **Contract test.** `apps/web/lib/server-agent/agent-contract.test.ts` runs the platform's real client
-  against `cmd/contract-agent` (the agent's real pipeline and certificate code with an in-memory Docker)
-  over HTTPS with the certificate pinned. Build it with
+  against `cmd/contract-agent` (the agent's real relay client, pipeline and certificate code with an
+  in-memory Docker), which dials `relay-standin.ts`; replies are verified against the agent's certificate. Build it with
   `go build -o bin/contract-agent ./cmd/contract-agent` in `tools/server-agent`; without the binary the
   test skips. CI (`server-agent-go.yml`) builds it and runs the test.
 - Go is not part of `turbo run`: run `go vet ./... && go test -race ./...` in `tools/server-agent`.
