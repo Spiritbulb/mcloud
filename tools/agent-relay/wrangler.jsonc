@@ -1,0 +1,37 @@
+// The agent relay Worker. Deploy only with an environment: `npm run deploy:staging` or
+// `npm run deploy:production` (see README.md). The top level is for `wrangler dev`.
+// RELAY_SECRET is a secret (`wrangler secret put RELAY_SECRET --env <env>`, `.dev.vars` locally).
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "mcloud-agent-relay",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-18",
+  "workers_dev": false,
+  "vars": { "PLATFORM_ORIGIN": "http://localhost:3000" },
+  "durable_objects": {
+    "bindings": [{ "name": "SERVERS", "class_name": "ServerRelay" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ServerRelay"] }],
+  "env": {
+    "staging": {
+      "name": "mcloud-agent-relay-staging",
+      "workers_dev": false,
+      "routes": [{ "pattern": "relay-staging.mcloud.co.ke", "custom_domain": true }],
+      "vars": { "PLATFORM_ORIGIN": "https://staging.mcloud.co.ke" },
+      "durable_objects": {
+        "bindings": [{ "name": "SERVERS", "class_name": "ServerRelay" }]
+      },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ServerRelay"] }]
+    },
+    "production": {
+      "name": "mcloud-agent-relay-production",
+      "workers_dev": false,
+      "routes": [{ "pattern": "relay.mcloud.co.ke", "custom_domain": true }],
+      "vars": { "PLATFORM_ORIGIN": "https://mcloud.co.ke" },
+      "durable_objects": {
+        "bindings": [{ "name": "SERVERS", "class_name": "ServerRelay" }]
+      },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ServerRelay"] }]
+    }
+  }
+}
