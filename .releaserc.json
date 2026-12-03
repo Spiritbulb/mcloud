@@ -2,8 +2,14 @@
   "branches": ["main"],
   "tagFormat": "v${version}",
   "plugins": [
-    ["@semantic-release/commit-analyzer", { "preset": "conventionalcommits" }],
-    ["@semantic-release/release-notes-generator", { "preset": "conventionalcommits" }],
+    [
+      "./scripts/release/scoped-commits.mjs",
+      {
+        "preset": "conventionalcommits",
+        "exclude": ["tools/server-agent/", "packages/agent-protocol/"],
+        "releaseRules": [{ "scope": "server-agent", "breaking": true, "release": "minor" }]
+      }
+    ],
     ["@semantic-release/github", { "successComment": false, "releasedLabels": false }]
   ]
 }

@@ -1,14 +1,18 @@
 // @route-kind: member
 // apps/web/app/api/org/[orgSlug]/servers/[uuid]/route.ts
 // Start, stop and restart are server actions now (servers/[uuid]/actions.ts powerAction).
+// Own servers (kind 'own') have no UpCloud record: GET answers from the row and the agent's
+// heartbeat, and rename and delete refuse them (they are removed with Remove from mcloud).
 import { NextResponse, type NextRequest } from 'next/server'
 import { getSession } from '@mcloud/auth/server'
 import { createClient } from '@mcloud/db/server'
-import { getOrgRole, listOrgServerUuids, removeServerRecord, syncServerCache } from '@/lib/servers-db'
+import { getOrgRole, getServerKind, getServerRow, listOrgServerUuids, syncServerCache } from '@/lib/servers-db'
+import { getAgentRecord } from '@/lib/server-agent/enrolment-db'
+import { ownServerDetail, ownServerOnline } from '@/lib/own-server-logic'
+import { deleteServerNow } from '@/lib/server-lifecycle-deps'
 import {
   getServerDetail,
   renameServer,
-  deleteServer,
 } from '@/lib/upcloud'
 
 async function resolveOrgAndAuthorize(orgSlug: string, userId: string, requireManage: boolean) {
@@ -44,6 +48,12 @@ export async function GET(
 
   if (!(await assertOwnsServer(org!.id, uuid))) {
     return NextResponse.json({ error: 'Server not found' }, { status: 404 })
+  }
+
+  const own = await getServerKind(uuid)
+  if (own?.kind === 'own') {
+    const rec = await getAgentRecord(uuid)
+    return NextResponse.json({ server: ownServerDetail({ upcloud_uuid: uuid, title: own.title }, null, ownServerOnline(rec.lastSeenAt, Date.now())) })
   }
 
   try {
@@ -82,6 +92,9 @@ export async function PATCH(
 
   const title = typeof body.title === 'string' ? body.title.trim() : ''
   if (!title) return NextResponse.json({ error: 'Title is required' }, { status: 400 })
+  if ((await getServerKind(uuid))?.kind === 'own') {
+    return NextResponse.json({ error: "Your own servers can't be renamed from mcloud." }, { status: 409 })
+  }
 
   try {
     const server = await renameServer(uuid, title)
@@ -95,7 +108,8 @@ export async function PATCH(
   }
 }
 
-// DELETE — deprovision. Server must be stopped first (UpCloud requirement).
+// DELETE — stop (if needed), delete the VM with its storage, remove the row. Billing stops at once.
+// 200 when it is gone, 202 when the VM is still stopping (the reconciler finishes it).
 export async function DELETE(
   _req: NextRequest,
   { params }: { params: Promise<{ orgSlug: string; uuid: string }> },
@@ -107,18 +121,23 @@ export async function DELETE(
   const { org, error } = await resolveOrgAndAuthorize(orgSlug, session.user.id, true)
   if (error) return error
 
-  if (!(await assertOwnsServer(org!.id, uuid))) {
+  const row = await getServerRow(uuid)
+  if (!row || row.org_id !== org!.id || !row.upcloud_uuid) {
     return NextResponse.json({ error: 'Server not found' }, { status: 404 })
+  }
+  if (row.kind === 'own') {
+    return NextResponse.json({ error: 'Remove it from Settings instead.' }, { status: 409 })
   }
 
   try {
-    await deleteServer(uuid)
-    await removeServerRecord(uuid)
+    const result = await deleteServerNow({ id: row.id, upcloudUuid: row.upcloud_uuid })
+    if (result === 'deleting') return NextResponse.json({ status: 'deleting' }, { status: 202 })
     return NextResponse.json({ ok: true })
   } catch (e) {
+    console.error('[servers] delete failed', uuid, e)
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : 'Delete failed. The server may need to be stopped first.' },
-      { status: 502 },
+      { error: "Couldn't delete the server just now. Try again in a minute." },
+      { status: 500 },
     )
   }
 }

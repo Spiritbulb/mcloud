@@ -10,7 +10,7 @@ There is no separate API server. Every endpoint is a Next.js route handler
 | | `/api/auth/*` | The web login forms (same origin) |
 | | `/api/org/*`, `/api/account/*`, `/api/upcloud/*`, `/api/trading/*` | The org hub and account pages |
 | | `/api/admin/*`, `/api/docs` | Platform admin |
-| | `/api/webhooks/*`, `/api/cron/*`, `/api/payments/*` | Providers and schedulers (`webhooks/palpluss`, `webhooks/whatsapp`) |
+| | `/api/webhooks/*`, `/api/cron/*`, `/api/payments/*` | Providers and schedulers (`webhooks/palpluss`, `webhooks/whatsapp`, `cron/servers/reconcile` every 5 minutes from GitHub Actions) |
 | `apps/storefront` | `/api/store/[slug]/*` | Public stores (shoppers) and the settings UI (managers) |
 | | `/api/upload`, `/api/store/domain` | Settings UI |
 | `apps/nuru` | `/api/feed`, `/api/files/*`, `/api/me`, `/api/waitlist`, `/api/cron/feed` | Nuru web and mobile (cookie or bearer token); see [nuru.md](nuru.md) |
@@ -36,6 +36,7 @@ in each app (web, storefront and nuru).
 | `user` | Nuru only: the caller's own data, by cookie session or bearer token | `requireUser()` (`apps/nuru/lib/session.ts`) |
 | `customer` | The shopper's own Supabase session: storefront cookie, or a Reach bearer token | `getStoreCustomer()` (storefront) or `requireReachShopper()` (web `/api/mobile/reach/shop/*`) |
 | `partner` | Trusted partner site | `requirePartnerSecret()` (fails closed) |
+| `relay` | Agent relay Worker (Cloudflare) fetching an agent's pinned certificate | `requireRelaySecret()` (`apps/web/lib/server-agent/relay-secret.ts`; fails closed) |
 | `cron` | Vercel cron | `CRON_SECRET` check |
 | `session` | Signed in, acting on the caller's own data or a global catalog | `getSession()`; **reason required** |
 | `public` | Intentionally unauthenticated | none; **reason required** |

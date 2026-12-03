@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { sanitizeRelativePath } from "@mcloud/auth/routes";
+import { spiritbulbSignInUrl } from "@mcloud/merchant/deploy-env";
 
 export default async function MCloudLoginRedirect({
   searchParams,
@@ -10,7 +11,7 @@ export default async function MCloudLoginRedirect({
   const params = await searchParams;
   // `returnTo` is what the shared auth helpers send; `next` is the older spelling.
   const to = sanitizeRelativePath(params.returnTo ?? params.next, '/org');
-  const retry = `https://spiritb.uk/go/mcloud?to=${encodeURIComponent(to)}`;
+  const retry = spiritbulbSignInUrl(to);
 
   // The handoff from spiritb just failed. Redirecting again would mint another ticket and
   // loop back here, so stop and let the person decide.

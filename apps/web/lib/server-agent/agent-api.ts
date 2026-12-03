@@ -20,6 +20,8 @@ import type {
 /** Pulling an image can take a while on a small server. */
 const INSTALL_TIMEOUT_MS = 180_000
 const RUN_TIMEOUT_MS = 180_000
+/** The agent downloads the new binary (about 8 MB) before it answers. */
+const UPDATE_TIMEOUT_MS = 120_000
 
 const enc = encodeURIComponent
 
@@ -29,7 +31,7 @@ export function createAgentApi(target: AgentTarget, ctx: AgentRequestContext): A
     agentRequest<T>(target, ctx, method, path, { body, timeoutMs })
 
   return {
-    health: () => get<AgentHealth>('/v1/health'),
+    health: (opts?: { timeoutMs?: number }) => agentRequest<AgentHealth>(target, ctx, 'GET', '/v1/health', { timeoutMs: opts?.timeoutMs }),
     stats: () => get<AgentStats>('/v1/stats'),
 
     listContainers: async () => (await get<{ containers: AgentContainer[] }>('/v1/containers')).containers,
@@ -54,6 +56,10 @@ export function createAgentApi(target: AgentTarget, ctx: AgentRequestContext): A
     addFirewallRule: async (rule: NewFirewallRule) => (await send<{ rule: FirewallRule }>('POST', '/v1/firewall/rules', rule)).rule,
     removeFirewallRule: async (id: string) => {
       await send('DELETE', `/v1/firewall/rules/${enc(id)}`)
+    },
+
+    update: async (release) => {
+      await send('POST', '/v1/update', { version: release.version, url: release.url, sha256: release.sha256 }, UPDATE_TIMEOUT_MS)
     },
   }
 }

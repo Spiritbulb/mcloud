@@ -1,0 +1,72 @@
+name: Server agent release
+
+# The server agent's own release stream, cut by semantic-release from conventional commits that touch the
+# agent (tools/server-agent/.releaserc.json; commit filter in scripts/release/). On `staging` it cuts
+# pre-releases (server-agent-vX.Y.Z-rc.N), on `main` releases (server-agent-vX.Y.Z). The binary is built,
+# hashed and attached in this same run, then a pull request pins it in the platform (AGENT_RELEASE).
+# Design: docs/superpowers/specs/2026-12-03-agent-semantic-release-design.md.
+on:
+  push:
+    branches: [main, staging]
+    paths:
+      - 'tools/server-agent/**'
+      - 'packages/agent-protocol/**'
+      - 'scripts/release/**'
+      - '.github/workflows/server-agent-release.yml'
+
+concurrency:
+  group: server-agent-release-${{ github.ref }}
+  # Never cancel a run: it may be halfway through tagging a release.
+  cancel-in-progress: false
+
+permissions:
+  contents: write # push the tag and the pin branch, create the release
+  issues: write # semantic-release opens an issue if a release fails
+  pull-requests: write # the pin pull request
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # semantic-release needs every tag and commit
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/server-agent/go.mod
+          cache-dependency-path: tools/server-agent/go.mod
+      - name: Test the agent
+        working-directory: tools/server-agent
+        run: go vet ./... && go test -race ./...
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Release
+        id: release
+        working-directory: tools/server-agent
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx semantic-release
+      - name: Open the pin pull request
+        if: steps.release.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.release.outputs.version }}
+          BASE: ${{ github.ref_name }}
+        run: |
+          sha=$(cut -c1-64 tools/server-agent/bin/mcloud-agent-linux-x64.sha256)
+          node scripts/release/pin-agent-release.mjs "$VERSION" "$sha"
+          branch="release/pin-server-agent-v$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add apps/web/lib/server-agent/agent-cloud-init.ts
+          git commit -m "chore(server-agent): pin $VERSION"
+          git push origin "$branch"
+          gh pr create --base "$BASE" --head "$branch" \
+            --title "chore(server-agent): pin $VERSION" \
+            --body "Pins server agent $VERSION (sha256 \`$sha\`) in \`AGENT_RELEASE\`, so new servers install it and enrolled agents are offered it on their next heartbeat.
+
+          Opened by the release workflow with \`GITHUB_TOKEN\`, so CI does not run on this pull request by itself; \`agent-cloud-init.test.ts\` and \`pin-agent-release.test.ts\` cover the change."

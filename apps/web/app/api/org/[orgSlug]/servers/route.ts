@@ -5,8 +5,12 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { getSession } from '@mcloud/auth/server'
 import { createClient } from '@mcloud/db/server'
-import { getOrgRole, listOrgServerUuids, recordServer, syncServerCache } from '@/lib/servers-db'
-import { listServers, createServer, getServer } from '@/lib/upcloud'
+import { attachUpcloudUuid, createIntentRow, getOrgRole, listOrgServerUuids, removeServerRow, syncServerCache } from '@/lib/servers-db'
+import { provisionServer, ProvisionError } from '@/lib/server-lifecycle'
+import { listServers, createServer, listTemplates } from '@/lib/upcloud'
+import { agentInstallConfig, agentUserData, AGENT_RELEASE, isAgentTemplate, isPreparedTemplate } from '@/lib/server-agent/agent-cloud-init'
+import { hashEnrolToken, newEnrolToken } from '@/lib/server-agent/enrolment-logic'
+import { createEnrolment } from '@/lib/server-agent/enrolment-db'
 import { isReverbUpcloud, reverbOrgAllowed } from '@/lib/reverb-mode'
 import { canAffordHourlyRate, hourlyRateCentsForMonthlyKes, seedServerBilling, adjustWallet, centsToKes } from '@/lib/wallet'
 
@@ -134,47 +138,57 @@ export async function POST(
     }
   }
 
-  try {
-    const { server, privateKey } = await createServer({ title, hostname, zone, plan, templateUuid, storageSize })
-
-    await recordServer({
-      orgId: org.id,
-      upcloudUuid: server.uuid,
-      title: server.title,
-      zone: server.zone,
-      plan: server.plan,
-      state: server.state,
-      createdBy: session.user.id,
-    })
-
-    // Find the DB row we just inserted so billing can reference its id.
-    const supabase = await createClient()
-    const { data: serverRow } = await supabase
-      .from('servers')
-      .select('id')
-      .eq('upcloud_uuid', server.uuid)
-      .single()
-
-    if (serverRow && !reverb) {
-      await seedServerBilling({ serverId: serverRow.id, orgId: org.id, hourlyRateCents })
-
-      // Charge the first hour up front so a server can't be created and
-      // deleted to dodge billing before the first cron tick.
-      await adjustWallet({
-        orgId: org.id,
-        amountCents: -hourlyRateCents,
-        kind: 'hourly_charge',
-        serverId: serverRow.id,
-        metadata: { firstHour: true },
-      })
+  // Panel agent: installed through cloud-init on Ubuntu/Debian when switched on. Any problem here
+  // skips the install; the server is still created and just shows "panel isn't available".
+  let agentUserDataFor: ((token: string) => string) | null = null
+  const install = agentInstallConfig(process.env)
+  if (install) {
+    try {
+      const template = (await listTemplates()).find((t) => t.uuid === templateUuid)
+      if (template && isAgentTemplate(template.title)) {
+        const prepared = isPreparedTemplate(templateUuid, process.env)
+        agentUserDataFor = (token) => agentUserData({ platformUrl: install.platformUrl, token, release: AGENT_RELEASE, prepared })
+      } else {
+        console.warn('[servers] panel agent skipped: template not found or not Ubuntu/Debian')
+      }
+    } catch {
+      console.warn('[servers] panel agent skipped: template lookup failed')
     }
+  }
 
+  // The row (and the agent's token) are recorded before the VM exists, and the VM carries the
+  // row's id as a label, so a VM is never lost even if a later step fails (server-lifecycle.ts).
+  try {
+    const { server, privateKey } = await provisionServer(
+      {
+        createIntentRow,
+        newToken: newEnrolToken,
+        hashToken: hashEnrolToken,
+        createEnrolment: (serverId, tokenHash, expiresAt) => createEnrolment(serverId, tokenHash, expiresAt),
+        createServer,
+        attachUpcloudUuid,
+        seedBilling: async (serverId, cents) => {
+          await seedServerBilling({ serverId, orgId: org.id, hourlyRateCents: cents })
+          // Charge the first hour up front so a server can't be created and deleted to dodge
+          // billing before the first cron tick.
+          await adjustWallet({ orgId: org.id, amountCents: -cents, kind: 'hourly_charge', serverId, metadata: { firstHour: true } })
+        },
+        removeRow: removeServerRow,
+        log: (m) => console.error(m),
+      },
+      {
+        orgId: org.id,
+        createdBy: session.user.id,
+        backend: reverb ? 'reverb' : 'upcloud',
+        server: { title, hostname, zone, plan, templateUuid, storageSize },
+        agentUserData: agentUserDataFor,
+        billing: reverb ? null : { hourlyRateCents },
+      },
+    )
     // privateKey is returned to the client exactly once and never stored.
     return NextResponse.json({ server, privateKey }, { status: 201 })
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : 'Failed to create server' },
-      { status: 502 },
-    )
+    if (e instanceof ProvisionError) return NextResponse.json({ error: e.message }, { status: e.status })
+    return NextResponse.json({ error: 'Failed to create server' }, { status: 500 })
   }
 }

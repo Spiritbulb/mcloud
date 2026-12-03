@@ -1,5 +1,6 @@
 import { createClient } from '@mcloud/db/server'
 import type { AuthUser } from '@mcloud/auth/types'
+import { isPlatformAdmin } from '../platform-admin'
 import { NextResponse, type NextRequest } from 'next/server'
 import { fail, requireMobileUser } from '../../app/api/mobile/_lib'
 
@@ -17,8 +18,4 @@ export async function requireReachAdmin(req: NextRequest): Promise<{ user: AuthU
     return auth
 }
 
-export async function isPlatformAdmin(userId: string): Promise<boolean> {
-    const supabase = await createClient()
-    const { data } = await supabase.from('users').select('role').eq('id', userId).single()
-    return data?.role === 'admin'
-}
+export { isPlatformAdmin }

@@ -3,6 +3,8 @@
 // from env. Never import this from a client component.
 
 import { upcloudBase } from './reverb-mode'
+import { withoutUserData } from './new-server-logic'
+import { toUpcloudLabels } from './server-lifecycle'
 
 export { isReverbUpcloud } from './reverb-mode'
 
@@ -10,6 +12,15 @@ function getToken() {
   const token = process.env.UPCLOUD_API_TOKEN
   if (!token) throw new Error('UPCLOUD_API_TOKEN is not set')
   return token
+}
+
+/** An UpCloud API refusal; `status` is the HTTP status (404 when the server no longer exists). */
+export class UpcloudError extends Error {
+  readonly status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
 }
 
 async function upcloudFetch<T>(
@@ -35,7 +46,7 @@ async function upcloudFetch<T>(
     const message =
       body?.error?.error_message ?? `UpCloud request failed (${res.status})`
     const code = body?.error?.error_code
-    throw new Error(code ? `${code}: ${message}` : message)
+    throw new UpcloudError(res.status, code ? `${code}: ${message}` : message)
   }
 
   return body as T
@@ -78,6 +89,7 @@ export type UpcloudServer = {
   core_number: string
   memory_amount: string
   tags?: { tag: string[] }
+  labels?: { label: { key: string; value: string }[] }
   ip_addresses?: { ip_address: { address: string; family: string; access: string }[] }
 }
 
@@ -126,6 +138,8 @@ export type CreateServerInput = {
   plan: string
   templateUuid: string
   storageSize: number // GB, 10-1024
+  userData?: string // cloud-init user_data, run once on first boot
+  labels?: Record<string, string> // e.g. mcloud-server-id, so the reconciler can find the VM
 }
 
 export async function createServer(input: CreateServerInput) {
@@ -141,6 +155,8 @@ export async function createServer(input: CreateServerInput) {
         zone: input.zone,
         plan: input.plan,
         metadata: 'yes', // required for cloud-init templates (Ubuntu 22.04+, Debian 12+, etc.)
+        ...(input.userData ? { user_data: input.userData } : {}),
+        ...(input.labels ? { labels: toUpcloudLabels(input.labels) } : {}),
         storage_devices: {
           storage_device: [
             {
@@ -167,7 +183,8 @@ export async function createServer(input: CreateServerInput) {
     }),
   })
 
-  return { server: data.server, privateKey }
+  // UpCloud may echo user_data back; it can hold the agent's enrolment token and this goes to the browser.
+  return { server: withoutUserData(data.server), privateKey }
 }
 
 export type UpcloudServerDetail = UpcloudServer & {
@@ -212,6 +229,16 @@ export async function renameServer(uuid: string, title: string) {
     body: JSON.stringify({ server: { title } }),
   })
   return data.server
+}
+
+/** The server's UpCloud state, or null when UpCloud has no such server. */
+export async function getServerState(uuid: string): Promise<string | null> {
+  try {
+    return (await getServerDetail(uuid)).state
+  } catch (e) {
+    if (e instanceof UpcloudError && e.status === 404) return null
+    throw e
+  }
 }
 
 // Server must be in `stopped` state before this succeeds (UpCloud requirement).

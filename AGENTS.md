@@ -94,7 +94,7 @@ turbo docs (see the managed block above) before changing `turbo.json`.
 ## Security rules (read before touching API routes)
 
 - **Every `app/api/**/route.ts`starts with`// @route-kind: <kind>`** (`admin`, `member`, `mobile`,
-`customer`, `partner`, `cron`, `session`, `public`, `webhook`) and must call that kind's gate;
+`customer`, `partner`, `relay`, `cron`, `session`, `public`, `webhook`) and must call that kind's gate;
 `public`/`webhook`/`session`need a reason after` — `. A test enforces this (`scripts/route-kinds.mjs`).
 See `docs/api.md`. Use `requireAdmin()`(web) and`requireStoreAccess[ById]()`+`canManage()`; don't re-implement them.
 - **Money:** charge amounts come from the stored order, never the request; an order is `paid` only from a

@@ -210,7 +210,12 @@ its own `provider = 'admin'` subscription row. Google Play billing was removed; 
 ## Other things in `apps/web`
 
 Servers (UpCloud) and the prepaid wallet (PalPluss top-ups, hourly billing), the server panel for apps,
-domains and the firewall on a running server (`lib/server-agent`, [server-agent.md](server-agent.md)), the Reach
+domains and the firewall on a running server (`lib/server-agent`, [server-agent.md](server-agent.md); the agent itself is
+Go, `tools/server-agent`; agents dial out to a Cloudflare Worker relay, `tools/agent-relay`, and the platform sends
+signed requests through it, so no server opens a port; servers the person already runs are `servers.kind = 'own'`),
+the server lifecycle (`lib/server-lifecycle*.ts`: a row is written before its VM exists,
+deletes always finish, and a 5-minute reconciler, `lib/server-reconcile*.ts`, acts only on this deployment's
+`backend` because staging and production share the database), the Reach
 marketplace (`lib/reach`, `/api/mobile/reach`), trading apps, support, and the admin console.
 
 ## Admin console

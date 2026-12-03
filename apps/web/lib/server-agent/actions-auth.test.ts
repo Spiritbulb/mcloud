@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const FILE = 'app/(merchant)/org/[orgSlug]/(org)/servers/[uuid]/actions.ts'
+const FILE = 'app/(merchant)/org/[orgSlug]/servers/[uuid]/actions.ts'
 const src = readFileSync(FILE, 'utf8')
 
 test('the actions file is a server-actions module', () => {
@@ -53,4 +53,50 @@ test('agent calls are never made with an unvalidated name or id', () => {
   assert.match(src, /SAFE_ID/)
 })
 
+function body(name: string): string {
+  const start = src.indexOf(`export async function ${name}(`)
+  assert.ok(start >= 0, `expected ${name}`)
+  return src.slice(start).split(/^}\s*$/m)[0]
+}
+
+test('own servers never reach UpCloud from an action (their uuid is not UpCloud\'s)', () => {
+  assert.match(body('powerAction'), /if \(await isOwnServer\(uuid\)\) throw/)
+  assert.match(body('deleteServerAction'), /isOwnServer\(uuid\)\)\) throw new ShownError\('Remove it from Settings instead\.'\)/)
+  const panel = src.slice(src.indexOf('async function runPanelAction')).split(/^}\s*$/m)[0]
+  assert.match(panel, /if \(!\(await isOwnServer\(uuid\)\)\) \{\s*const server = await getServerDetail\(uuid\)/)
+})
+
+test('Remove from mcloud is for own servers only, needs a manager and the typed name, and never calls UpCloud', () => {
+  const remove = body('removeOwnServerAction')
+  assert.match(remove, /runServerAction\(orgSlug, uuid, 'manage'/)
+  assert.match(remove, /row\.kind !== 'own'\) throw/)
+  assert.match(remove, /confirmTitle\)\.trim\(\) !== row\.title/)
+  assert.doesNotMatch(remove, /deleteServerNow|getServerDetail|startServer|stopServer|restartServer/)
+})
+
+test('Add your own server gates on session, platform admin and org membership, in that order, before anything is written', () => {
+  const add = readFileSync('app/(merchant)/org/[orgSlug]/(org)/servers/own/actions.ts', 'utf8')
+  assert.match(add.split('\n').find((l) => l.trim() && !l.trim().startsWith('//')) ?? '', /^'use server'/)
+  const fn = add.slice(add.indexOf('export async function addOwnServerAction(')).split(/^}\s*$/m)[0]
+  const at = (re: RegExp) => fn.search(re)
+  const order = [/getSession\(\)/, /isPlatformAdmin\(userId\)/, /getOrgRole\(/, /ownServerTitleError\(/, /createOwnServerRow\(/, /issueEnrolment\(/, /recordAudit\(/]
+  const positions = order.map(at)
+  assert.ok(positions.every((p) => p >= 0), 'every step must be present')
+  assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'steps must run in order')
+  assert.match(fn, /action: 'server\.own\.add'/)
+  assert.match(fn, /backend: serverBackend\(\)/)
+  const audit = fn.slice(fn.indexOf('recordAudit('), fn.indexOf('revalidatePath('))
+  assert.doesNotMatch(audit, /token|command/)
+  const page = readFileSync('app/(merchant)/org/[orgSlug]/(org)/servers/own/page.tsx', 'utf8')
+  assert.match(page, /isPlatformAdmin\(session\.user\.id\)\)\) notFound\(\)/)
+  assert.match(page, /getOrgRole\(/)
+})
+
 console.log('server actions guard: passed')
+
+test('Remove from mcloud tells the relay after the row is deleted, best effort', () => {
+  const body = src.slice(src.indexOf('export async function removeOwnServerAction')).split(/^}\s*$/m)[0]
+  const removed = body.indexOf('removeOwnServerRow(')
+  const told = body.indexOf('disconnectAgent(')
+  assert.ok(removed > 0 && told > removed, 'disconnectAgent runs after removeOwnServerRow')
+})

@@ -6,15 +6,15 @@
 //
 // Provider-agnostic: uses lib/auth, not WorkOS directly. Mirrors the identity into
 // our users table and routes to the user's first org (or onboarding).
-import { NextResponse, type NextRequest } from 'next/server'
 import { getCurrentUser } from '@mcloud/auth/server'
 import { onAuthenticated } from '@mcloud/auth/callback'
 import { LOGIN_URL } from '@mcloud/auth/routes'
+import { localRedirect } from '@/lib/local-redirect'
 
-export async function GET(request: NextRequest) {
+export async function GET() {
     const user = await getCurrentUser()
-    if (!user) return NextResponse.redirect(new URL(LOGIN_URL, request.url))
+    if (!user) return localRedirect(LOGIN_URL)
 
     const destination = await onAuthenticated(user)
-    return NextResponse.redirect(new URL(destination, request.url))
+    return localRedirect(destination)
 }

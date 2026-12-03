@@ -35,7 +35,7 @@ test('stats stay within sane ranges and move with what is running', async () => 
   assert.ok(before.memory.usedBytes < before.memory.totalBytes)
   assert.equal(before.history.cpu.length, 30)
   assert.ok(before.history.cpu.every((v) => v >= 1 && v <= 99))
-  for (const c of await api.listContainers()) await api.containerAction(c.name, 'stop')
+  for (const c of await api.listContainers()) if (!c.protected) await api.containerAction(c.name, 'stop')
   const after = await api.stats()
   assert.ok(after.memory.usedBytes < before.memory.usedBytes)
 })
@@ -128,3 +128,15 @@ test('logs explain a restarting container and respect the tail length', async ()
 })
 
 console.log('server-agent mock: passed')
+
+test('the mock refuses stop, restart and remove on its protected container, but allows start and logs', async () => {
+  const a = createMockAgentApi(UUID)
+  const dokploy = (await a.listContainers()).find((c) => c.protected)
+  assert.equal(dokploy?.name, 'dokploy')
+  for (const action of ['stop', 'restart', 'remove'] as const) {
+    await assert.rejects(a.containerAction('dokploy', action), (e: unknown) => e instanceof AgentError && e.status === 409 && e.message === "This container keeps the server running and can't be changed from the panel.")
+  }
+  await a.containerAction('dokploy', 'start')
+  assert.ok((await a.containerLogs('dokploy', 10)).length > 0)
+  assert.ok((await a.listContainers()).some((c) => c.name === 'dokploy'))
+})

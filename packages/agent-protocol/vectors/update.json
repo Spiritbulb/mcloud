@@ -1,0 +1,123 @@
+{
+  "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAebVWLo/mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ=\n-----END PUBLIC KEY-----\n",
+  "serverUuid": "00aa11bb-2222-4333-8444-555566667777",
+  "canonical": "mcloud-agent-update-v1\n00aa11bb-2222-4333-8444-555566667777\n0.3.0\nhttps://github.com/Spiritbulb/mcloud/releases/download/server-agent-v0.3.0/mcloud-agent-linux-x64\ncccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "offer": {
+    "version": "0.3.0",
+    "url": "https://github.com/Spiritbulb/mcloud/releases/download/server-agent-v0.3.0/mcloud-agent-linux-x64",
+    "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "signature": "8Kc7Gk0aCRE5BtmzJ7PcnSmCP0ArqxCjxIhQsf8AhkyGI-gsc_Nb4SkJgMFsivcHdEwg4bx4kQ6b9hyFygwOCQ"
+  },
+  "versionCases": [
+    {
+      "a": "0.3.0",
+      "b": "0.2.0",
+      "newer": true
+    },
+    {
+      "a": "0.10.0",
+      "b": "0.9.9",
+      "newer": true
+    },
+    {
+      "a": "1.0.0",
+      "b": "0.99.99",
+      "newer": true
+    },
+    {
+      "a": "0.2.0",
+      "b": "0.2.0",
+      "newer": false
+    },
+    {
+      "a": "0.2",
+      "b": "0.2.0",
+      "newer": false
+    },
+    {
+      "a": "0.2.1",
+      "b": "0.2",
+      "newer": true
+    },
+    {
+      "a": "0.2.0",
+      "b": "0.3.0",
+      "newer": false
+    },
+    {
+      "a": "0.3.0",
+      "b": "dev",
+      "newer": true
+    },
+    {
+      "a": "dev",
+      "b": "0.1.0",
+      "newer": false
+    },
+    {
+      "a": "x",
+      "b": "0.1.0",
+      "newer": false
+    },
+    {
+      "a": "0.5.0-rc.1",
+      "b": "0.4.0",
+      "newer": true
+    },
+    {
+      "a": "0.4.0",
+      "b": "0.5.0-rc.1",
+      "newer": false
+    },
+    {
+      "a": "0.5.0-rc.2",
+      "b": "0.5.0-rc.1",
+      "newer": true
+    },
+    {
+      "a": "0.5.0-rc.10",
+      "b": "0.5.0-rc.9",
+      "newer": true
+    },
+    {
+      "a": "0.5.0-rc.1",
+      "b": "0.5.0-rc.1",
+      "newer": false
+    },
+    {
+      "a": "0.5.0",
+      "b": "0.5.0-rc.9",
+      "newer": true
+    },
+    {
+      "a": "0.5.0-rc.9",
+      "b": "0.5.0",
+      "newer": false
+    },
+    {
+      "a": "0.5.0-rc",
+      "b": "0.5.0-rc.1",
+      "newer": false
+    },
+    {
+      "a": "0.5.0-rc.1",
+      "b": "0.5.0-rc",
+      "newer": true
+    },
+    {
+      "a": "0.5.0-rc.1",
+      "b": "dev",
+      "newer": true
+    },
+    {
+      "a": "0.5.0-",
+      "b": "0.4.0",
+      "newer": false
+    },
+    {
+      "a": "0.5.0-rc..1",
+      "b": "0.4.0",
+      "newer": false
+    }
+  ]
+}
