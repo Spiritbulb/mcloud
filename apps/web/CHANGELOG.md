@@ -1,6 +1,7 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+Releases after 1.4.0 are cut by semantic-release and their notes are on
+[GitHub Releases](https://github.com/Spiritbulb/mcloud/releases). This file is the record up to 1.4.0.
 
 ## [1.4.0](https://github.com/Spiritbulb/mcloud/compare/v1.3.0...v1.4.0) (2026-10-24)
 

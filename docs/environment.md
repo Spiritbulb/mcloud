@@ -19,6 +19,7 @@ add it here.
 | `WORKOS_API_KEY`, `WORKOS_CLIENT_ID` | WorkOS AuthKit |
 | `WORKOS_COOKIE_PASSWORD` | Seals the session cookie. **Must be identical in web and storefront.** |
 | `WORKOS_COOKIE_DOMAIN` | `.mcloud.co.ke`, so the session is shared across subdomains |
+| `NEXT_PUBLIC_WORKOS_REDIRECT_URI` | WorkOS AuthKit redirect target, `<origin>/callback` for each app's own origin |
 | `NEXT_PUBLIC_SITE_ORIGIN` | Display/canonical origin for stores, e.g. `https://app.mcloud.co.ke` |
 | `PREVIEW_SECRET` | Signs Editor preview tokens. **Must match in both apps.** |
 | `REVALIDATE_SECRET` | Authorises web's calls to the storefront's `/api/revalidate` (cache purge). **Must match in both apps.** Without it web's edits show on public pages only at the next hourly refresh. |
@@ -33,6 +34,7 @@ add it here.
 
 | Variable | Purpose |
 |---|---|
+| `DATABASE_URL` | Postgres connection string, used only by `npm run db:migrate` / `db:status` (`scripts/migrate.mjs`); read from the environment or the repo-root `.env`. Not needed to run the apps |
 | `NEXT_PUBLIC_GA_ID` | Optional. Overrides the built-in production GA4 property (e.g. a staging property). Inlined at build, so changing it needs a redeploy. |
 | `HANDOFF_ENC_KEY` | Encrypts mobile → web SSO handoff tickets |
 | `NEXT_PUBLIC_ADMIN_ORIGIN` | Web's own public origin (`https://www.mcloud.co.ke`): SSO handoff redirects and payment return URLs (wallet top-up, Reach orders). The storefront no longer reads it. |

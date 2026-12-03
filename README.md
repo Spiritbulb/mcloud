@@ -49,6 +49,7 @@ Start with [docs/README.md](docs/README.md).
 - [Environment](docs/environment.md): every variable, by app
 - [Cleanup log](docs/CLEANUP.md): known debt and what has been fixed
 - [AGENTS.md](AGENTS.md): rules for AI coding agents (useful for humans too)
+- [CONTRIBUTING.md](CONTRIBUTING.md): PR and commit checklist
 
 ## Deployment
 

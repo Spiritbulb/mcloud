@@ -1,6 +1,6 @@
 {
   "name": "@mcloud/web",
-  "version": "1.4.0",
+  "version": "0.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
@@ -8,9 +8,6 @@
     "start": "next start",
     "lint": "eslint",
     "sb-typegen": "npx supabase gen types typescript --project-id qmezqxlplerfomggocfa > ../../packages/db/src/database.types.ts",
-    "release": "node scripts/release.mjs",
-    "release:minor": "node scripts/release.mjs minor",
-    "release:major": "node scripts/release.mjs major",
     "docs": "npx typedoc --entryPointStrategy packages --skipErrorChecking --commentStyle all ./**/ && start ./docs/index.html",
     "test": "node ../../scripts/run-tests.mjs",
     "typecheck": "tsc --noEmit"
