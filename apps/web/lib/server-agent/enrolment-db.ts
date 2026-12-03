@@ -4,7 +4,7 @@
 import 'server-only'
 import { createClient } from '@mcloud/db/server'
 import type { ServerBackend } from '@/lib/servers-db'
-import { hashEnrolToken, newEnrolToken } from './enrolment-logic'
+import { certAnswerFor, hashEnrolToken, newEnrolToken, type RelayCertAnswer } from './enrolment-logic'
 
 /** `createdBy` is the person who asked for a reinstall; null for the token minted at create. */
 export async function createEnrolment(serverId: string, tokenHash: string, expiresAt: Date, createdBy: string | null = null): Promise<void> {
@@ -99,22 +99,17 @@ export async function recordHeartbeat(upcloudUuid: string, version: string): Pro
 }
 
 /**
- * What the relay needs to check an agent's signature: the pinned certificate, or why there is none.
- * `removed` is no row on this backend or a server that is gone; the relay turns it into 410.
+ * What the relay needs to check an agent's signature: the pinned certificate, or why there is none
+ * (`certAnswerFor`). `removed` becomes the relay's 410.
  */
-export async function relayCertFor(
-  upcloudUuid: string,
-  backend: ServerBackend,
-): Promise<{ status: 'ok'; certPem: string } | { status: 'removed' } | { status: 'not_enrolled' }> {
+export async function relayCertFor(upcloudUuid: string, backend: ServerBackend): Promise<RelayCertAnswer> {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('servers')
-    .select('agent_cert_pem, lifecycle')
+    .select('agent_cert_pem, lifecycle, kind')
     .eq('upcloud_uuid', upcloudUuid)
     .eq('backend', backend)
     .maybeSingle()
   if (error) throw new Error('Could not read the agent certificate.')
-  if (!data || data.lifecycle === 'gone') return { status: 'removed' }
-  if (!data.agent_cert_pem) return { status: 'not_enrolled' }
-  return { status: 'ok', certPem: data.agent_cert_pem }
+  return certAnswerFor(data)
 }

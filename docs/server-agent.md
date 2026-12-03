@@ -91,8 +91,10 @@ agent ──wss GET /v1/connect (signed with its TLS key)───────�
   | `410 removed` | The cert route said `404 removed` (the server no longer exists). The agent **exits 78** and systemd leaves it stopped. |
   | `400`, `426` | Not a uuid; not a WebSocket upgrade. |
 
-  The cert route answers `404 {code:'removed'}` for a deleted server, `409 {code:'not_enrolled'}` for
-  one with no pinned certificate, `401` for a bad relay secret and `500` on a database failure.
+  The cert route answers `404 {code:'removed'}` when there is no row on this backend or a cloud server
+  is `gone` (an own server is removed only by deleting its row, never by its lifecycle),
+  `409 {code:'not_enrolled'}` for one with no pinned certificate, `401` for a bad relay secret and `500`
+  on a database failure (`certAnswerFor` in `lib/server-agent/enrolment-logic.ts`).
 - **Agent reconnects.** Everything except `410 removed` is retried with backoff from 1 s doubling to
   60 s (with jitter), so a platform or relay outage never strands an agent. A keep-alive
   `{"type":"ping"}` goes every 60 s; the relay answers it without waking the object, and an agent whose
