@@ -13,6 +13,7 @@ import { Panel } from '@mcloud/ui/kit/panel'
 import { getOrgRole, listOrgOwnServers, listOrgServerUuids, syncServerCache } from '@/lib/servers-db'
 import { listServers, getServerDetail } from '@/lib/upcloud'
 import { ownServerDetail } from '@/lib/own-server-logic'
+import { isPlatformAdmin } from '@/lib/platform-admin'
 import ServersTable, { type ServerListRow } from './servers-table'
 
 export default async function ServersPage({
@@ -39,6 +40,8 @@ export default async function ServersPage({
     if (!role) notFound()
 
     const canManage = role === 'owner' || role === 'admin'
+    // Own servers are for platform admins only for now.
+    const canAddOwn = await isPlatformAdmin(userId)
 
     let servers: ServerListRow[] = []
     let error: string | null = null
@@ -64,11 +67,20 @@ export default async function ServersPage({
         error = e instanceof Error ? e.message : 'Failed to load servers'
     }
 
-    const create = canManage && (
-        <Link href={`/org/${orgSlug}/servers/new`} className={buttonClass('primary')}>
-            <Icon name="add" size={16} />
-            Create server
-        </Link>
+    const create = (canManage || canAddOwn) && (
+        <div className="flex flex-wrap items-center gap-2">
+            {canAddOwn && (
+                <Link href={`/org/${orgSlug}/servers/own`} className={buttonClass('secondary')}>
+                    Add your own server
+                </Link>
+            )}
+            {canManage && (
+                <Link href={`/org/${orgSlug}/servers/new`} className={buttonClass('primary')}>
+                    <Icon name="add" size={16} />
+                    Create server
+                </Link>
+            )}
+        </div>
     )
 
     return (

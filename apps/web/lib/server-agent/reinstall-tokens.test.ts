@@ -7,11 +7,16 @@ import path from 'node:path'
 
 const actions = readFileSync(path.join(import.meta.dirname, '../../app/(merchant)/org/[orgSlug]/servers/[uuid]/actions.ts'), 'utf8')
 
-test('reinstallAgentAction expires the unused tokens before it mints a new one', () => {
+const db = readFileSync(path.join(import.meta.dirname, 'enrolment-db.ts'), 'utf8')
+
+test('reinstallAgentAction mints through issueEnrolment, which expires the unused tokens first', () => {
   const body = actions.slice(actions.indexOf('export async function reinstallAgentAction'))
   const fn = body.slice(0, body.indexOf('\n}\n'))
-  const expire = fn.indexOf('expireUnusedEnrolments(row.id)')
-  const create = fn.indexOf('createEnrolment(row.id')
+  assert.match(fn, /issueEnrolment\(row\.id/)
+  const issue = db.slice(db.indexOf('export async function issueEnrolment'))
+  const helper = issue.slice(0, issue.indexOf('\n}\n'))
+  const expire = helper.indexOf('expireUnusedEnrolments(serverId)')
+  const create = helper.indexOf('createEnrolment(serverId')
   assert.ok(expire > 0, 'calls expireUnusedEnrolments')
   assert.ok(expire < create, 'before createEnrolment')
 })

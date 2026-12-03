@@ -4,6 +4,7 @@
 import 'server-only'
 import { createClient } from '@mcloud/db/server'
 import type { ServerBackend } from '@/lib/servers-db'
+import { hashEnrolToken, newEnrolToken } from './enrolment-logic'
 
 /** `createdBy` is the person who asked for a reinstall; null for the token minted at create. */
 export async function createEnrolment(serverId: string, tokenHash: string, expiresAt: Date, createdBy: string | null = null): Promise<void> {
@@ -23,6 +24,18 @@ export async function expireUnusedEnrolments(serverId: string): Promise<void> {
     .eq('server_id', serverId)
     .is('used_at', null)
   if (error) throw new Error('Could not replace the old enrolment tokens.')
+}
+
+/**
+ * Mints a one-time enrolment token for a server (valid 24 hours), voiding any unused earlier ones, and
+ * stores only its hash. The plain token is returned once for the install command and is never kept.
+ */
+export async function issueEnrolment(serverId: string, createdBy: string | null): Promise<{ token: string; expiresAt: Date }> {
+  const token = newEnrolToken()
+  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000)
+  await expireUnusedEnrolments(serverId)
+  await createEnrolment(serverId, hashEnrolToken(token), expiresAt, createdBy)
+  return { token, expiresAt }
 }
 
 /** Consumes the token and saves the certificate in one step. `null` when nothing matched. */

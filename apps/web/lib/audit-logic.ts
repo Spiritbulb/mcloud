@@ -9,6 +9,7 @@ export const AUDIT_ACTIONS = {
     'user.role.set': 'User role changed',
     'handoff.recovery.send': 'Recovery emails sent',
     'reach.promotion.send': 'Reach promotion sent',
+    'server.own.add': 'Own server added',
 } as const
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS
@@ -20,7 +21,7 @@ export function isAuditAction(value: string): value is AuditAction {
 export type AuditEntry = {
     actor: { id: string; email?: string | null }
     action: AuditAction
-    targetType?: 'store' | 'user' | 'subscription' | null
+    targetType?: 'store' | 'user' | 'subscription' | 'server' | null
     targetId?: string | null
     summary: string
     before?: unknown

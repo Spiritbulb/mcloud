@@ -74,4 +74,22 @@ test('Remove from mcloud is for own servers only, needs a manager and the typed 
   assert.doesNotMatch(remove, /deleteServerNow|getServerDetail|startServer|stopServer|restartServer/)
 })
 
+test('Add your own server gates on session, platform admin and org membership, in that order, before anything is written', () => {
+  const add = readFileSync('app/(merchant)/org/[orgSlug]/(org)/servers/own/actions.ts', 'utf8')
+  assert.match(add.split('\n').find((l) => l.trim() && !l.trim().startsWith('//')) ?? '', /^'use server'/)
+  const fn = add.slice(add.indexOf('export async function addOwnServerAction(')).split(/^}\s*$/m)[0]
+  const at = (re: RegExp) => fn.search(re)
+  const order = [/getSession\(\)/, /isPlatformAdmin\(userId\)/, /getOrgRole\(/, /ownServerTitleError\(/, /createOwnServerRow\(/, /issueEnrolment\(/, /recordAudit\(/]
+  const positions = order.map(at)
+  assert.ok(positions.every((p) => p >= 0), 'every step must be present')
+  assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'steps must run in order')
+  assert.match(fn, /action: 'server\.own\.add'/)
+  assert.match(fn, /backend: serverBackend\(\)/)
+  const audit = fn.slice(fn.indexOf('recordAudit('), fn.indexOf('revalidatePath('))
+  assert.doesNotMatch(audit, /token|command/)
+  const page = readFileSync('app/(merchant)/org/[orgSlug]/(org)/servers/own/page.tsx', 'utf8')
+  assert.match(page, /isPlatformAdmin\(session\.user\.id\)\)\) notFound\(\)/)
+  assert.match(page, /getOrgRole\(/)
+})
+
 console.log('server actions guard: passed')
