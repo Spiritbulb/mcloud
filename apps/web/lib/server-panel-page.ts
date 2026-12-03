@@ -78,7 +78,7 @@ export const loadServerPanel = cache(async (orgSlug: string, uuid: string): Prom
   let agentError: string | null = null
   if (panelState === 'on' && server?.state === 'started') {
     try {
-      const candidate = await getAgentApi({ uuid, ip })
+      const candidate = await getAgentApi({ uuid })
       health = await candidate.health({ timeoutMs: HEALTH_TIMEOUT_MS })
       api = candidate
     } catch (e) {

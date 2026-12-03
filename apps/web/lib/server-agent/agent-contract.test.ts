@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { generateKeyPairSync } from 'node:crypto'
 import { createAgentApi } from './agent-api.ts'
+import type { AgentTarget } from './agent-transport.ts'
 import { AgentError } from './types.ts'
 
 const UUID = '00aa11bb-2222-4333-8444-555566667777'
@@ -21,7 +22,12 @@ const binary = process.env.MCLOUD_CONTRACT_AGENT
   ?? path.resolve(import.meta.dirname, '../../../../tools/server-agent/bin/contract-agent')
 // CI sets MCLOUD_CONTRACT_AGENT: a missing binary there is a failure, never a silent skip.
 if (process.env.MCLOUD_CONTRACT_AGENT && !existsSync(binary)) throw new Error(`MCLOUD_CONTRACT_AGENT=${binary} does not exist`)
-const skip = existsSync(binary) ? false : `contract agent not built (${binary}); see the header of this file`
+// The Go agent only dials the relay from Task 6 on; until then the binary cannot be reached through
+// relay-standin.ts, so the whole file skips. Task 6 removes DIALS_OUT and wires the agent to the stand-in.
+const DIALS_OUT = false
+const skip = !DIALS_OUT
+  ? 'the contract agent does not dial out to a relay yet (agent-relay Task 6)'
+  : existsSync(binary) ? false : `contract agent not built (${binary}); see the header of this file`
 
 async function startAgent() {
   const dir = mkdtempSync(path.join(tmpdir(), 'contract-agent-'))
@@ -41,10 +47,11 @@ async function startAgent() {
     child.kill()
     rmSync(dir, { recursive: true, force: true })
   })
-  return { baseUrl: `https://127.0.0.1:${port}`, caPem: readFileSync(path.join(dir, 'tls.crt'), 'utf8') }
+  void port
+  return { relayUrl: 'http://127.0.0.1:0', relaySecret: 'unused', certPem: readFileSync(path.join(dir, 'tls.crt'), 'utf8') }
 }
 
-const target = skip ? null : await startAgent()
+const target: AgentTarget | null = skip ? null : await startAgent()
 const api = () => createAgentApi(target!, { serverUuid: UUID, key: privateKey })
 
 async function codeOf(p: Promise<unknown>): Promise<string> {

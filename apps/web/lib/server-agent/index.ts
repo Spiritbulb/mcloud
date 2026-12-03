@@ -7,7 +7,7 @@ import { createAgentApi } from './agent-api'
 import { createMockAgentApi } from './mock'
 import { AgentError, type AgentApi } from './types'
 import type { AgentTarget } from './agent-transport'
-import { AGENT_PORT_DEFAULT } from '@mcloud/agent-protocol/validation'
+import { relayUrl } from './relay-secret'
 import { getAgentRecord } from './enrolment-db'
 import { panelAvailability, type PanelAvailability } from './enrolment-logic'
 
@@ -46,15 +46,18 @@ export function loadSigningKey(): KeyObject {
   }
 }
 
-/** Where a server's agent lives and which certificate it presents (pinned as the only CA). */
-async function resolveAgentTarget(server: { uuid: string; ip?: string }): Promise<AgentTarget> {
+/** Where to reach a server's agent (the relay) and the certificate its replies must verify against. */
+async function resolveAgentTarget(server: { uuid: string }): Promise<AgentTarget> {
+  const url = relayUrl()
+  const secret = process.env.SERVER_AGENT_RELAY_SECRET
+  if (!url || !secret) throw new AgentError('not_configured', 'The server panel is not set up on this platform yet.')
   const rec = await getAgentRecord(server.uuid)
-  if (!rec.certPem || !server.ip) throw new AgentError('not_configured', "The panel agent hasn't reported in from this server yet.")
-  return { baseUrl: `https://${server.ip}:${AGENT_PORT_DEFAULT}`, caPem: rec.certPem }
+  if (!rec.certPem) throw new AgentError('not_configured', "The panel agent hasn't reported in from this server yet.")
+  return { relayUrl: url, relaySecret: secret, certPem: rec.certPem }
 }
 
-export async function getAgentApi(server: { uuid: string; ip?: string }): Promise<AgentApi> {
-  if (agentMode() === 'mock') return createMockAgentApi(server.uuid, server.ip)
+export async function getAgentApi(server: { uuid: string }): Promise<AgentApi> {
+  if (agentMode() === 'mock') return createMockAgentApi(server.uuid)
   const key = loadSigningKey()
   const target = await resolveAgentTarget(server)
   return createAgentApi(target, { serverUuid: server.uuid, key })

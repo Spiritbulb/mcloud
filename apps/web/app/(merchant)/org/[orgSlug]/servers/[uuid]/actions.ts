@@ -26,7 +26,6 @@ import {
   validateRunInput,
 } from '@/lib/server-agent/agent-logic'
 import { AgentError, type AgentApi, type AgentFeature, type ContainerAction } from '@/lib/server-agent/types'
-import { publicIpv4 } from '@/lib/new-server-logic'
 
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string }
 
@@ -78,7 +77,7 @@ async function runPanelAction<T>(
     if ((await getPanelAvailability(uuid)) !== 'on') throw new ShownError('The server panel is not available for this server.')
     const server = await getServerDetail(uuid)
     if (server.state !== 'started') throw new ShownError('Start the server first. It has to be running for this.')
-    const api = await getAgentApi({ uuid, ip: publicIpv4(server) })
+    const api = await getAgentApi({ uuid })
     if (!hasFeature(await api.health(), feature)) throw new ShownError("This server's panel agent can't do that yet.")
     return fn(api)
   })
