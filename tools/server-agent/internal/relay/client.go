@@ -52,8 +52,9 @@ type Client struct {
 	URL      string
 	ServerID string
 	Key      crypto.Signer
-	// Handle runs a request and returns its status, body and the nonce it verified ("" when it
-	// refused the request before verifying it); the reply is signed over that nonce.
+	// Handle runs a request and returns its status, body and the request nonce it checked ("" when
+	// it has none or the envelope was refused for colliding header names); the reply is signed over
+	// exactly that nonce.
 	Handle func(context.Context, protocol.RelayRequest) (status int, body []byte, nonce string)
 	Logf   func(string, ...any)
 

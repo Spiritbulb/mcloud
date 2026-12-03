@@ -61,9 +61,9 @@ type Result struct {
 
 // Dispatch runs one platform request carried by the relay: the same checks the HTTPS server ran
 // (enrolled, headers, 1 MB body cap, signature and nonce), then the route. It always answers; the
-// body is empty for 204 (and for a 202 with nothing to say), otherwise JSON. nonce is the
-// x-mcloud-nonce that passed verification, "" when the request was refused before that: the reply
-// is signed over exactly this value, never one read again from the envelope.
+// body is empty for 204 (and for a 202 with nothing to say), otherwise JSON. nonce is the request's
+// x-mcloud-nonce (the value that is verified), "" when it has none or its header names collide: the
+// reply, refusals included, is signed over exactly this value, never one read again from the envelope.
 func Dispatch(ctx context.Context, d *Deps, req protocol.RelayRequest) (status int, body []byte, nonce string) {
 	defer func() {
 		if p := recover(); p != nil {
@@ -83,8 +83,8 @@ func Dispatch(ctx context.Context, d *Deps, req protocol.RelayRequest) (status i
 	return status, body, nonce
 }
 
-// dispatch sets *verified to the nonce once the request has verified.
-func dispatch(ctx context.Context, d *Deps, req protocol.RelayRequest, verified *string) (*Result, error) {
+// dispatch sets *nonce to the request's nonce once the header names are known not to collide.
+func dispatch(ctx context.Context, d *Deps, req protocol.RelayRequest, nonce *string) (*Result, error) {
 	// Header names that differ only in case are refused: which value would win depends on map
 	// order, so the nonce that was verified could differ from the one the relay meant.
 	h := http.Header{}
@@ -94,6 +94,7 @@ func dispatch(ctx context.Context, d *Deps, req protocol.RelayRequest, verified 
 		}
 		h.Set(k, v)
 	}
+	*nonce = h.Get("x-mcloud-nonce")
 	// Refuse what can be refused from the headers before decoding a byte of the body.
 	auth := d.auth.Load()
 	if auth == nil || !auth.Precheck(h) {
@@ -113,7 +114,6 @@ func dispatch(ctx context.Context, d *Deps, req protocol.RelayRequest, verified 
 	if !auth.Verify(req.Method, req.Path, h, body) {
 		return nil, errUnauthorized
 	}
-	*verified = h.Get("x-mcloud-nonce")
 	return route(ctx, d, req.Method, req.Path, body)
 }
 

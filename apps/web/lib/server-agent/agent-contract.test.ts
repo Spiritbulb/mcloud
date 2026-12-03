@@ -110,11 +110,9 @@ test('an unknown container is not_found', { skip }, async () => {
   assert.equal(await codeOf(api().containerAction('nope', 'stop')), 'not_found')
 })
 
-// A refused request's reply is signed over no nonce (only a verified nonce is ever signed), so the
-// platform cannot tell it from a reply the relay tampered with: it reports the agent as unreachable.
-test('a client signing with another key gets no answer it can trust', { skip }, async () => {
+test('a client signing with another key is unauthorized', { skip }, async () => {
   const bad = createAgentApi(target!, { serverUuid: UUID, key: other.privateKey })
-  assert.equal(await codeOf(bad.health()), 'unreachable')
+  assert.equal(await codeOf(bad.health()), 'unauthorized')
 })
 
 test('a client for another server never reaches this agent', { skip }, async () => {
@@ -122,7 +120,7 @@ test('a client for another server never reaches this agent', { skip }, async () 
   assert.equal(await codeOf(bad.health()), 'unreachable')
 })
 
-test('a request signed for another server gets a 401 signed over no nonce', { skip }, async () => {
+test('a request signed for another server gets a signed 401 from this agent', { skip }, async () => {
   const headers = signAgentRequest(privateKey, { serverUuid: '11aa11bb-2222-4333-8444-555566667777', method: 'GET', path: '/v1/health', body: '' })
   const res = await fetch(`${target!.relayUrl}/v1/servers/${UUID}/request`, {
     method: 'POST',
@@ -134,11 +132,10 @@ test('a request signed for another server gets a 401 signed over no nonce', { sk
   assert.ok(reply)
   assert.equal(reply.status, 401)
   assert.equal(JSON.parse(Buffer.from(reply.body, 'base64').toString('utf8')).error.code, 'unauthorized')
-  assert.ok(verifyReply(target!.certPem, UUID, '', reply), 'the 401 is signed over the empty nonce')
-  assert.ok(!verifyReply(target!.certPem, UUID, headers['x-mcloud-nonce'], reply), 'an unverified nonce is never signed')
+  assert.ok(verifyReply(target!.certPem, UUID, headers['x-mcloud-nonce'], reply), 'the 401 is signed over the request nonce')
 })
 
-test('an envelope with a nonce header in two cases is refused, signed over no nonce, and not run', { skip }, async () => {
+test('an envelope with a nonce header in two cases is refused, signed over no nonce (unverifiable: unreachable), and not run', { skip }, async () => {
   const a = api()
   const before = await a.listContainers()
   const body = JSON.stringify({ image: 'nginx:1', name: 'dup-nonce', ports: [], env: {} })

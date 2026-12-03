@@ -249,13 +249,24 @@ func TestDispatchReturnsTheNonceItVerified(t *testing.T) {
 	if status != 200 || nonce != req.Headers["x-mcloud-nonce"] || nonce == "" {
 		t.Fatalf("%d nonce %q, want %q", status, nonce, req.Headers["x-mcloud-nonce"])
 	}
-	// refused before or at verification: no nonce
+	// refused with a nonce header: the refusal is signed over that request's nonce
 	bad := signedRequest(s.priv, "GET", "/v1/health", "")
 	bad.Headers["x-mcloud-signature"] = "AAAA"
-	if status, _, nonce := Dispatch(context.Background(), s.deps, bad); status != 401 || nonce != "" {
+	if status, _, nonce := Dispatch(context.Background(), s.deps, bad); status != 401 || nonce != bad.Headers["x-mcloud-nonce"] {
 		t.Fatalf("bad signature: %d nonce %q", status, nonce)
 	}
-	// verified, then the route fails: the verified nonce is still the one returned
+	notEnrolled := newServer(t, false, nil)
+	ne := signedRequest(s.priv, "GET", "/v1/health", "")
+	if status, _, nonce := Dispatch(context.Background(), notEnrolled.deps, ne); status != 401 || nonce != ne.Headers["x-mcloud-nonce"] {
+		t.Fatalf("not enrolled: %d nonce %q", status, nonce)
+	}
+	// no nonce header: nothing to sign over
+	none := signedRequest(s.priv, "GET", "/v1/health", "")
+	delete(none.Headers, "x-mcloud-nonce")
+	if status, _, nonce := Dispatch(context.Background(), s.deps, none); status != 401 || nonce != "" {
+		t.Fatalf("no nonce: %d nonce %q", status, nonce)
+	}
+	// verified, then the route fails: the verified nonce
 	nf := signedRequest(s.priv, "GET", "/v1/nope", "")
 	if status, _, nonce := Dispatch(context.Background(), s.deps, nf); status != 404 || nonce != nf.Headers["x-mcloud-nonce"] {
 		t.Fatalf("404: %d nonce %q", status, nonce)
