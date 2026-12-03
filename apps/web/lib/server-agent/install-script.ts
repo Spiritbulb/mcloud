@@ -47,12 +47,23 @@ main() {
   curl -fsSL '${release.url}' -o "$tmp"
   echo "${release.sha256}  $tmp" | sha256sum -c -
 
+  # Keep config.json's "protected" list (containers the panel may not stop or remove) across the
+  # wipe. No jq on a fresh server, so: drop all whitespace so a hand-edited multi-line array is one
+  # line, cut out the array (container names never contain a bracket), and keep it only if it is
+  # a list of plain quoted names. Anything else is dropped rather than copied into the new file.
+  # protected:begin
+  keep=""
+  if [ -r /var/lib/mcloud/agent/config.json ]; then
+    list="$(tr -d '[:space:]' < /var/lib/mcloud/agent/config.json | sed -n 's/.*"protected":\\(\\[[^]]*\\]\\).*/\\1/p')"
+    if printf '%s' "$list" | grep -Eq '^\\[("[A-Za-z0-9_.-]+"(,"[A-Za-z0-9_.-]+")*)?\\]$'; then keep=",\\"protected\\":$list"; fi
+  fi
+  # protected:end
   systemctl stop mcloud-agent 2>/dev/null || true
   mkdir -p /var/lib/mcloud/agent
   chmod 700 /var/lib/mcloud/agent
   rm -rf /var/lib/mcloud/agent/*
   umask 077
-  printf '{"platformUrl":"%s","enrolToken":"%s"}' '${origin}' "$token" > /var/lib/mcloud/agent/config.json
+  printf '{"platformUrl":"%s","enrolToken":"%s"%s}' '${origin}' "$token" "$keep" > /var/lib/mcloud/agent/config.json
   umask 022
   mkdir -p /usr/local/lib/mcloud
   cat > ${AGENT_PREFLIGHT_PATH} <<'PREFLIGHT'

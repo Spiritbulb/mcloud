@@ -64,6 +64,7 @@ function seed(ip: string, now: number): MockState {
     containers: [
       c('c-1', 'storefront', 'node:22-alpine', 3000, 3000, 'running', { cpuPercent: 6, memoryBytes: 312 * MB }),
       c('c-2', 'postgres', 'postgres:17', 5432, 5432, 'running', { cpuPercent: 2, memoryBytes: 410 * MB, app: 'postgres' }),
+      c('c-0', 'dokploy', 'dokploy/dokploy:latest', 3001, 3000, 'running', { cpuPercent: 3, memoryBytes: 280 * MB, protected: true }),
       c('c-3', 'n8n', 'n8nio/n8n', 5678, 5678, 'restarting', { cpuPercent: 9, memoryBytes: 504 * MB, restartCount: 6, app: 'n8n' }),
     ],
     domains: [
@@ -92,6 +93,8 @@ function stateFor(uuid: string, ip: string): MockState {
 export function resetMockAgents(): void {
   store.__mcloudAgentMock?.clear()
 }
+
+const PROTECTED_MESSAGE = "This container keeps the server running and can't be changed from the panel."
 
 function find(s: MockState, name: string): AgentContainer {
   const c = s.containers.find((x) => x.name === name)
@@ -159,6 +162,7 @@ export function createMockAgentApi(serverUuid: string, ip = '203.0.113.24'): Age
     async containerAction(name: string, action: ContainerAction) {
       const st = s()
       const c = find(st, name)
+      if (c.protected && action !== 'start') throw new AgentError('conflict', PROTECTED_MESSAGE, 409)
       if (action === 'remove') {
         if (st.domains.some((d) => d.target.container === name)) throw new AgentError('conflict', `"${name}" still receives traffic for a domain. Remove or move the domain first.`, 409)
         st.containers = st.containers.filter((x) => x !== c)

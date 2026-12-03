@@ -150,7 +150,7 @@ func toContainer(s Summary, u *usage, restarts int) protocol.Container {
 	}
 	c := protocol.Container{
 		ID: id, Name: strings.TrimPrefix(name, "/"), Image: s.Image, State: state, Status: s.Status,
-		Ports: ports, RestartCount: restarts, App: s.Labels[appLabel],
+		Ports: ports, RestartCount: restarts, App: s.Labels[appLabel], Labels: s.Labels,
 	}
 	if u != nil {
 		c.CPUPercent, c.MemoryBytes = u.CPUPercent, u.MemoryBytes

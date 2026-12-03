@@ -12,10 +12,14 @@ import (
 )
 
 func routesWith() (*fakeDocker, func(method, path, query, body string) (*Result, error)) {
-	d := &fakeDocker{containers: []protocol.Container{webContainer}}
+	return routesProtecting(nil, webContainer)
+}
+
+func routesProtecting(protected []string, cs ...protocol.Container) (*fakeDocker, func(method, path, query, body string) (*Result, error)) {
+	d := &fakeDocker{containers: cs}
 	return d, func(method, path, query, body string) (*Result, error) {
 		q, _ := url.ParseQuery(query)
-		return containerRoutes(context.Background(), d, method, path, q, []byte(body))
+		return containerRoutes(context.Background(), d, protected, method, path, q, []byte(body))
 	}
 }
 
@@ -125,4 +129,97 @@ func TestBadNameInPathIs400(t *testing.T) {
 	wantHTTPError(t, err, 400, "invalid")
 	_, err = routes("DELETE", "/v1/containers/%zz", "", "")
 	wantHTTPError(t, err, 400, "invalid")
+}
+
+const protectedMessage = "This container keeps the server running and can't be changed from the panel."
+
+var swarmContainer = protocol.Container{
+	ID: "s1", Name: "dokploy", Image: "dokploy/dokploy", State: "running", Ports: []protocol.Port{},
+	Labels: map[string]string{"com.docker.swarm.service.name": "dokploy"},
+}
+
+func TestSwarmContainerIsProtected(t *testing.T) {
+	if !isProtected(swarmContainer, swarmContainer.Labels, nil) {
+		t.Fatal("a Swarm task must be protected")
+	}
+	if isProtected(webContainer, nil, nil) {
+		t.Fatal("a plain container must not be")
+	}
+}
+
+func TestConfigListedContainerIsProtected(t *testing.T) {
+	if !isProtected(webContainer, nil, []string{"db", "web"}) {
+		t.Fatal("a listed name must be protected")
+	}
+	if isProtected(webContainer, nil, []string{"web2"}) {
+		t.Fatal("only exact names count")
+	}
+}
+
+func TestListMarksProtectedContainers(t *testing.T) {
+	_, routes := routesProtecting([]string{"web"}, webContainer, swarmContainer, protocol.Container{ID: "o", Name: "other", Ports: []protocol.Port{}})
+	r, err := routes("GET", "/v1/containers", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := r.Body.(map[string]any)["containers"].([]protocol.Container)
+	if !got[0].Protected || !got[1].Protected || got[2].Protected {
+		t.Fatalf("protected flags %v %v %v", got[0].Protected, got[1].Protected, got[2].Protected)
+	}
+}
+
+func TestStopProtectedIs409(t *testing.T) {
+	d, routes := routesProtecting(nil, swarmContainer)
+	_, err := routes("POST", "/v1/containers/dokploy/stop", "", "")
+	if he := wantHTTPError(t, err, 409, "conflict"); he.Message != protectedMessage {
+		t.Fatalf("message %q", he.Message)
+	}
+	if len(d.calls) != 0 {
+		t.Fatalf("docker was called: %v", d.calls)
+	}
+}
+
+func TestRestartProtectedIs409(t *testing.T) {
+	d, routes := routesProtecting([]string{"web"}, webContainer)
+	_, err := routes("POST", "/v1/containers/web/restart", "", "")
+	if he := wantHTTPError(t, err, 409, "conflict"); he.Message != protectedMessage {
+		t.Fatalf("message %q", he.Message)
+	}
+	if len(d.calls) != 0 {
+		t.Fatalf("docker was called: %v", d.calls)
+	}
+}
+
+func TestDeleteProtectedIs409(t *testing.T) {
+	d, routes := routesProtecting(nil, swarmContainer)
+	_, err := routes("DELETE", "/v1/containers/dokploy", "", "")
+	if he := wantHTTPError(t, err, 409, "conflict"); he.Message != protectedMessage {
+		t.Fatalf("message %q", he.Message)
+	}
+	if len(d.calls) != 0 {
+		t.Fatalf("docker was called: %v", d.calls)
+	}
+}
+
+func TestLogsAndStartOfProtectedAllowed(t *testing.T) {
+	d, routes := routesProtecting(nil, swarmContainer)
+	if r, err := routes("GET", "/v1/containers/dokploy/logs", "", ""); err != nil || r.Status != 200 {
+		t.Fatalf("logs %+v %v", r, err)
+	}
+	if r, err := routes("POST", "/v1/containers/dokploy/start", "", ""); err != nil || r.Status != 204 {
+		t.Fatalf("start %+v %v", r, err)
+	}
+	if !reflect.DeepEqual(d.calls, []string{"logs dokploy 200", "start dokploy"}) {
+		t.Fatalf("calls %v", d.calls)
+	}
+}
+
+func TestUnprotectedStopStillWorks(t *testing.T) {
+	d, routes := routesProtecting([]string{"other"}, webContainer)
+	if r, err := routes("POST", "/v1/containers/web/stop", "", ""); err != nil || r.Status != 204 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if !reflect.DeepEqual(d.calls, []string{"stop web"}) {
+		t.Fatalf("calls %v", d.calls)
+	}
 }

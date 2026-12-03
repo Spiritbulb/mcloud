@@ -157,6 +157,7 @@ func TestToContainerMapsASummary(t *testing.T) {
 	want := protocol.Container{
 		ID: "8dfafdbc3a40", Name: "web", Image: "nginx:alpine", State: "running", Status: "Up 3 hours",
 		Ports: []protocol.Port{{Host: 8080, Container: 80, Protocol: "tcp"}}, CPUPercent: 6, MemoryBytes: 4000, RestartCount: 2, App: "nginx",
+		Labels: map[string]string{"mcloud.app": "nginx", "mcloud.managed": "1"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v", got)
@@ -545,5 +546,12 @@ func TestSocketErrorRenegotiates(t *testing.T) {
 	}
 	if !strings.HasPrefix(e1.calls()[1].url, "/v1.41/") || !strings.HasPrefix(e2.calls()[1].url, "/v1.44/") {
 		t.Fatalf("%v / %v", e1.calls(), e2.calls())
+	}
+}
+
+func TestToContainerKeepsLabels(t *testing.T) {
+	c := toContainer(Summary{ID: "abc", Names: []string{"/x"}, State: "running", Labels: map[string]string{"com.docker.swarm.service.name": "x"}}, nil, 0)
+	if c.Labels["com.docker.swarm.service.name"] != "x" {
+		t.Fatalf("labels %v", c.Labels)
 	}
 }

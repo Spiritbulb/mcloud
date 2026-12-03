@@ -44,6 +44,8 @@ type Deps struct {
 	Features  []string
 	Docker    DockerClient
 	Stats     StatsSource
+	// Protected is config.json's list of container names the panel may not stop, restart or remove.
+	Protected []string
 	// Extra handles routes added by later features (update). Nil means none. It returns a nil
 	// result when it does not handle the path.
 	Extra func(ctx context.Context, method, path string, query url.Values, body []byte) (*Result, error)
@@ -139,7 +141,7 @@ func route(ctx context.Context, d *Deps, method, uri string, body []byte) (*Resu
 	case method == "GET" && path == "/v1/apps":
 		return &Result{200, map[string]any{"apps": []any{}}}, nil
 	}
-	if res, err := containerRoutes(ctx, d.Docker, method, path, query, body); res != nil || err != nil {
+	if res, err := containerRoutes(ctx, d.Docker, d.Protected, method, path, query, body); res != nil || err != nil {
 		return res, err
 	}
 	if d.Extra != nil {
