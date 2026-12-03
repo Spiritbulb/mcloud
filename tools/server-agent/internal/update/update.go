@@ -69,34 +69,87 @@ func Rejected(p Paths, sha256 string) bool {
 const PreflightScript = "/usr/local/lib/mcloud/agent-preflight.sh"
 
 var (
-	hashRE    = regexp.MustCompile(`^[0-9a-f]{64}$`)
-	versionRE = regexp.MustCompile(`^\d+(\.\d+)*$`)
+	hashRE = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	// Dotted numbers with an optional semver pre-release (0.5.0-rc.1), as semantic-release cuts them on staging.
+	versionRE = regexp.MustCompile(`^(\d+(?:\.\d+)*)(?:-([0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*))?$`)
+	numericRE = regexp.MustCompile(`^\d+$`)
 	errFailed = &api.HTTPError{Status: 502, Code: "internal", Message: "Couldn't download the agent update."}
 )
 
-// Newer reports whether version a is newer than b. Versions are dotted numbers; anything else (such
-// as "dev") is never newer, and any real version is newer than "dev".
+// Newer reports whether version a is newer than b, by semver precedence: 0.5.0-rc.1 > 0.4.0,
+// 0.5.0-rc.2 > 0.5.0-rc.1, 0.5.0 > 0.5.0-rc.9. Anything that isn't a version (such as "dev") is never
+// newer, and any real version is newer than "dev". The platform's isNewerVersion follows the same
+// table (vectors/update.json).
 func Newer(a, b string) bool {
-	if !versionRE.MatchString(a) {
+	ma := versionRE.FindStringSubmatch(a)
+	if ma == nil {
 		return false
 	}
-	if !versionRE.MatchString(b) {
+	mb := versionRE.FindStringSubmatch(b)
+	if mb == nil {
 		return true
 	}
-	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
-	for i := 0; i < max(len(pa), len(pb)); i++ {
+	if c := compareNumbers(strings.Split(ma[1], "."), strings.Split(mb[1], ".")); c != 0 {
+		return c > 0
+	}
+	switch {
+	case ma[2] == "":
+		return mb[2] != "" // a release is newer than its own pre-releases
+	case mb[2] == "":
+		return false
+	}
+	return comparePrerelease(strings.Split(ma[2], "."), strings.Split(mb[2], ".")) > 0
+}
+
+func compareNumbers(a, b []string) int {
+	for i := 0; i < max(len(a), len(b)); i++ {
 		var x, y int
-		if i < len(pa) {
-			x, _ = strconv.Atoi(pa[i])
+		if i < len(a) {
+			x, _ = strconv.Atoi(a[i])
 		}
-		if i < len(pb) {
-			y, _ = strconv.Atoi(pb[i])
+		if i < len(b) {
+			y, _ = strconv.Atoi(b[i])
 		}
 		if x != y {
-			return x > y
+			if x > y {
+				return 1
+			}
+			return -1
 		}
 	}
-	return false
+	return 0
+}
+
+// comparePrerelease follows semver: numeric identifiers compare as numbers and rank below text ones,
+// and a shorter list ranks below a longer one that shares its prefix.
+func comparePrerelease(a, b []string) int {
+	for i := 0; i < max(len(a), len(b)); i++ {
+		if i >= len(a) {
+			return -1
+		}
+		if i >= len(b) {
+			return 1
+		}
+		x, y := a[i], b[i]
+		xn, yn := numericRE.MatchString(x), numericRE.MatchString(y)
+		switch {
+		case xn && yn:
+			if c := compareNumbers([]string{x}, []string{y}); c != 0 {
+				return c
+			}
+		case xn != yn:
+			if xn {
+				return -1
+			}
+			return 1
+		case x != y:
+			if x > y {
+				return 1
+			}
+			return -1
+		}
+	}
+	return 0
 }
 
 func download(ctx context.Context, req Request, dest string, client *http.Client) error {
