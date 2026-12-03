@@ -13,6 +13,18 @@ type Health struct {
 	Features      []string     `json:"features"`
 	UptimeSeconds int64        `json:"uptimeSeconds"`
 	Docker        DockerHealth `json:"docker"`
+	// Machine is what the host is: the panel shows it for own servers, which have no UpCloud record.
+	Machine *Machine `json:"machine,omitempty"`
+}
+
+// Machine is the host's own facts. IP is the first non-loopback, non-Docker global IPv4, omitted
+// when there is none.
+type Machine struct {
+	Hostname    string `json:"hostname"`
+	OS          string `json:"os"`
+	Cores       int    `json:"cores"`
+	MemoryBytes int64  `json:"memoryBytes"`
+	IP          string `json:"ip,omitempty"`
 }
 
 type Stats struct {

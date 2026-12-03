@@ -54,6 +54,8 @@ type Deps struct {
 	Features  []string
 	Docker    DockerClient
 	Stats     StatsSource
+	// Machine reports the host's facts for health. Nil leaves them out.
+	Machine func() protocol.Machine
 	// Protected is config.json's list of container names the panel may not stop, restart or remove.
 	Protected []string
 	// Extra handles routes added by later features (update). Nil means none. It returns a nil
@@ -179,10 +181,15 @@ func health(ctx context.Context, d *Deps) (protocol.Health, error) {
 	if features == nil {
 		features = []string{}
 	}
-	return protocol.Health{
+	h := protocol.Health{
 		Version:       d.Version,
 		Features:      features,
 		UptimeSeconds: int64(time.Since(d.StartedAt).Seconds()),
 		Docker:        dh,
-	}, nil
+	}
+	if d.Machine != nil {
+		m := d.Machine()
+		h.Machine = &m
+	}
+	return h, nil
 }
