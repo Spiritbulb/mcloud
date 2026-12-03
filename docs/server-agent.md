@@ -21,7 +21,7 @@ two. Change it together with `apps/web/lib/server-agent/`.
 | Heartbeat, Reinstall agent | Built. See [Heartbeat](#heartbeat) and [Enrolment](#enrolment). |
 | Apps catalogue, domains, firewall | **Not built** (agent side). The panel hides those tabs for an agent that does not list them in `features`. |
 | Agent self-update | Built. `POST /v1/update` with a platform-pinned hash, automatic rollback by `agent-preflight.sh`. See [Self-update](#self-update). |
-| Release automation | **Manual** (tag by hand). Must move to semantic-release before this merges to main; see [Release process](#release-process). |
+| Release automation | semantic-release: pre-releases on `staging`, releases on `main`, a pin pull request for each. See [Release process](#release-process). |
 
 The panel is per server. A server shows the panel when its agent has enrolled. While the one-time
 token is still valid and the agent has not enrolled, the overview keeps its usual layout with empty
@@ -651,31 +651,45 @@ itself on its first heartbeat, so the image is rebuilt for OS or Docker updates,
 
 ## Release process
 
-> **Before this merges to main, the agent's release must join semantic-release.** The steps below
-> (hand-bumped version, hand-pushed tag) clash with main's rule that versions and tags come only from
-> semantic-release, and once on main the agent's `feat`/`fix` commits would also bump the platform's
-> version and fill its release notes. What to change is in [CLEANUP.md](CLEANUP.md#server-panel-2026-11-28-updated-2026-12-03)
-> ("Agent release joins semantic-release").
-
 The agent is a static Go binary (linux/amd64, `CGO_ENABLED=0`), built with
 `tools/server-agent/build.sh <version>`, which fails if the binary reaches 15 MB. The version is set
-at build time from the tag (`-X main.version=…`); nothing in the repo holds it. It is released by
-`.github/workflows/server-agent-release.yml` on tags named `server-agent-v<version>`:
+at build time (`-X main.version=…`); nothing in the repo holds it. Versions and tags come only from
+semantic-release, never by hand (design: `docs/superpowers/specs/2026-12-03-agent-semantic-release-design.md`).
 
-1. Tag and push: `git tag server-agent-v0.2.0 && git push origin server-agent-v0.2.0`. The workflow
-   runs the agent's tests, builds, and creates a GitHub release with `mcloud-agent-linux-x64` and
-   `mcloud-agent-linux-x64.sha256`.
-2. Pin it: in `apps/web/lib/server-agent/agent-cloud-init.ts`, set `AGENT_RELEASE.version` to the new
-   version, `url` to
-   `https://github.com/Spiritbulb/mcloud/releases/download/server-agent-v<version>/mcloud-agent-linux-x64`
-   and `sha256` to the 64 lowercase hex characters at the start of the release's `.sha256` file.
-   Commit it. Servers created from then on install that version; existing servers keep theirs.
-   A test checks that `url` names `version` and that `sha256` is empty or 64 lowercase hex, and
-   `agentUserData` refuses a non-hex hash or a URL that is not plain `https` (no backtick, `$` or
-   `"`), so a bad pin fails loudly instead of reaching the install script. While `sha256` is empty,
-   install stays off.
+**Two release streams in one repo.** The platform's release (`.releaserc.json`, the `release` job in
+`ci.yml`, tags `v*`, from `main`) and the agent's (`tools/server-agent/.releaserc.json`, tags
+`server-agent-v*`) each count only their own commits. `scripts/release/scoped-commits.mjs` wraps the
+standard commit analyzer and notes generator and filters commits by the files they change: the agent
+counts commits touching `tools/server-agent/` or `packages/agent-protocol/`; the platform ignores commits
+that touch only those. A commit touching both counts for both. In the platform's config a breaking change
+scoped `server-agent` counts as a minor release, because it breaks the agent, not the platform.
 
-The hash is pinned in the platform, not read from the release at install time, so a tampered release
+**Pre-releases on staging.** `.github/workflows/server-agent-release.yml` runs on pushes to `staging`
+and `main` that touch the agent:
+
+1. It runs `go vet` and `go test -race`, then semantic-release from `tools/server-agent`. On `staging` a
+   `feat`/`fix` cuts `server-agent-vX.Y.Z-rc.N` (a GitHub pre-release); on `main` it cuts
+   `server-agent-vX.Y.Z`. `build.sh` builds with that version and the release carries
+   `mcloud-agent-linux-x64` and `mcloud-agent-linux-x64.sha256`, in the same run (a tag pushed by
+   `GITHUB_TOKEN` would not start another workflow).
+2. It opens a pull request against the same branch that pins the release in
+   `apps/web/lib/server-agent/agent-cloud-init.ts` (`AGENT_RELEASE.version`, `url`, `sha256`), using
+   `scripts/release/pin-agent-release.mjs`. Merge it to roll the release out: servers created from then on
+   install it, and enrolled agents are offered it on their next heartbeat. The pull request is opened with
+   `GITHUB_TOKEN`, so CI does not run on it by itself; `pin-agent-release.test.ts` and
+   `agent-cloud-init.test.ts` cover the change.
+
+Version comparison follows semver precedence on both sides (`isNewerVersion`, Go `update.Newer`, shared
+cases in `vectors/update.json`): `0.5.0-rc.1` is newer than `0.4.0`, `rc.2` than `rc.1`, and `0.5.0` than any
+`0.5.0-rc.N`, so staging agents move from one rc to the next and then to the release.
+
+When `staging` merges into `main`, the staging pin (an rc) travels with it until `main`'s release cuts
+`X.Y.Z` and its pin pull request is merged. Merge that pull request promptly; the rc and the release are
+built from the same agent code.
+
+`agentUserData` still refuses a non-hex hash or a URL that is not plain `https` (no backtick, `$` or `"`),
+so a bad pin fails loudly instead of reaching the install script. While `sha256` is empty, install stays
+off. The hash is pinned in the platform, not read from the release at install time, so a tampered release
 asset is refused by the server.
 
 **Relay rollout order.** `AGENT_RELEASE` is one pin shared by staging and production, and the agent
