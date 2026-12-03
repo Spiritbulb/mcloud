@@ -8,6 +8,8 @@
     "./validation": "./src/validation.ts",
     "./features": "./src/features.ts",
     "./heartbeat": "./src/heartbeat.ts",
+    "./relay": "./src/relay.ts",
+    "./relay-wire": "./src/relay-wire.ts",
     "./update-offer": "./src/update-offer.ts"
   },
   "devDependencies": {

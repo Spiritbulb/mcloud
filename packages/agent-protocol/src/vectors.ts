@@ -8,6 +8,7 @@ import { canonicalRequest, signAgentRequest, verifyAgentRequest, type AgentAuthH
 import { isValidEnvName, validateContainerName, validateHostPort, validateImageRef, validateRunInput } from './validation'
 import type { RunContainerInput } from './types'
 import { HEARTBEAT_VECTOR } from './heartbeat'
+import { CONNECT_VECTOR, REPLY_VECTOR } from './relay'
 import { signUpdateOffer, updateOfferCanonical, VERSION_CASES } from './update-offer'
 
 const PKCS8_ED25519_PREFIX = '302e020100300506032b657004220420'
@@ -143,6 +144,7 @@ export function buildVectors() {
       cases: signingCases(),
     },
     heartbeat: HEARTBEAT_VECTOR,
+    relay: { connect: CONNECT_VECTOR, reply: REPLY_VECTOR },
     update: updateVectors(),
     validation: {
       imageRef: IMAGE_INPUTS.map((input) => ({ input, error: validateImageRef(input) })),
