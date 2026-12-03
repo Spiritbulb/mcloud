@@ -1,18 +1,17 @@
-// Command mcloud-agent is the server agent: it enrols once, then serves the signed HTTPS API on
-// 7443 (docs/server-agent.md).
+// Command mcloud-agent is the server agent: it enrols once, then dials out to the relay and answers
+// the platform's signed v1 requests there, signing every reply (docs/server-agent.md). It listens on
+// no port.
 package main
 
 import (
 	"context"
 	"crypto"
 	"crypto/ed25519"
-	"crypto/tls"
-	"errors"
 	"log"
-	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -23,6 +22,7 @@ import (
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/enrol"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/heartbeat"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/protocol"
+	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/relay"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/state"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/stats"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/update"
@@ -30,8 +30,6 @@ import (
 
 // version is set at build time: -ldflags "-X main.version=1.2.3".
 var version = "dev"
-
-const port = ":7443"
 
 func logf(format string, a ...any) { log.Printf(format, a...) }
 
@@ -73,6 +71,15 @@ func run(ctx context.Context) error {
 	pair, certPEM, err := certs.Ensure(dir, saved != nil)
 	if err != nil {
 		return err
+	}
+	key, _ := pair.PrivateKey.(crypto.Signer)
+	// fatal carries the errors that end the agent: a failed enrolment save, or the relay's 410.
+	fatal := make(chan error, 1)
+	stop := func(err error) {
+		select {
+		case fatal <- err:
+		default:
+		}
 	}
 
 	sampler := stats.NewSampler(stats.HostIO{Dir: dir, Logf: logf})
@@ -140,16 +147,84 @@ func run(ctx context.Context) error {
 		}()
 	}
 
+	// The relay URL: relay.json, else the enrolment answer; heartbeat answers update it. setRelay
+	// saves a new one and hands it to the relay loop, which reconnects there.
+	relayURLs := make(chan string, 1)
+	var relayMu sync.Mutex
+	setRelay := func(u string) {
+		if !relay.ValidURL(u) {
+			logf("[mcloud-agent] ignored a relay URL that is not https")
+			return
+		}
+		relayMu.Lock()
+		defer relayMu.Unlock()
+		if u != state.LoadRelay(dir) {
+			if err := state.SaveRelay(dir, u); err != nil {
+				logf("[mcloud-agent] could not save relay.json: %v", err)
+			}
+		}
+		select {
+		case <-relayURLs: // keep only the latest
+		default:
+		}
+		relayURLs <- u
+	}
+	handle := func(ctx context.Context, req protocol.RelayRequest) (int, []byte) {
+		return api.Dispatch(ctx, deps, req)
+	}
+	startRelay := func(serverUUID string) {
+		if key == nil {
+			logf("[mcloud-agent] tls.key cannot sign; not connecting to the relay")
+			return
+		}
+		go func() {
+			url := state.LoadRelay(dir)
+			if !relay.ValidURL(url) {
+				url = ""
+				logf("[mcloud-agent] no relay URL yet; waiting for the platform to send one")
+			}
+			for {
+				for url == "" {
+					select {
+					case url = <-relayURLs:
+					case <-ctx.Done():
+						return
+					}
+				}
+				rctx, cancel := context.WithCancel(ctx)
+				done := make(chan error, 1)
+				c := &relay.Client{URL: url, ServerID: serverUUID, Key: key, Handle: handle, Logf: logf}
+				go func() { done <- c.Run(rctx) }()
+				next := url
+				for next == url {
+					select {
+					case err := <-done:
+						cancel()
+						if err != nil {
+							stop(err)
+						}
+						return
+					case next = <-relayURLs:
+					}
+				}
+				logf("[mcloud-agent] the relay URL changed; reconnecting")
+				cancel()
+				<-done
+				url = next
+			}
+		}()
+	}
+
 	startHeartbeat := func(serverUUID string, keys []ed25519.PublicKey) {
 		c := state.LoadConfig(dir)
-		key, ok := pair.PrivateKey.(crypto.Signer)
-		if c == nil || !ok {
+		if c == nil || key == nil {
 			logf("[mcloud-agent] no platform URL in config.json; not sending heartbeats")
 			return
 		}
 		s := &heartbeat.Sender{
 			PlatformURL: c.PlatformURL, ServerUUID: serverUUID, Key: key, Version: version, Features: deps.Features, StartedAt: deps.StartedAt,
 			OnResponse: func(body []byte) { applyOffer(keys, serverUUID, body) },
+			OnRelayURL: setRelay,
 			DockerRunning: func(ctx context.Context) bool {
 				v, err := dockerClient.Version(ctx)
 				return err == nil && v != nil && v.Running
@@ -158,21 +233,11 @@ func run(ctx context.Context) error {
 		}
 		go s.Run(ctx, time.Minute)
 	}
+	logf("[mcloud-agent] %s started", version)
 	if saved != nil {
+		startRelay(saved.ServerUUID)
 		startHeartbeat(saved.ServerUUID, platformKeys(saved))
 	}
-
-	srv := &http.Server{
-		Addr:              port,
-		Handler:           api.NewHandler(deps),
-		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS12},
-		ReadHeaderTimeout: 15 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		IdleTimeout:       60 * time.Second,
-	}
-	serveErr := make(chan error, 1)
-	go func() { serveErr <- srv.ListenAndServeTLS("", "") }()
-	logf("[mcloud-agent] %s listening on %s", version, port)
 
 	if plan == "enrol" {
 		go func() {
@@ -195,7 +260,7 @@ func run(ctx context.Context) error {
 			}
 			s := state.State{ServerUUID: res.ServerUUID, PlatformPublicKeys: res.PublicKeys}
 			if err := state.SaveState(dir, s); err != nil {
-				serveErr <- err
+				stop(err)
 				return
 			}
 			if err := state.ClearToken(dir); err != nil {
@@ -203,11 +268,15 @@ func run(ctx context.Context) error {
 			}
 			a, err := authFor(&s)
 			if err != nil {
-				serveErr <- err
+				stop(err)
 				return
 			}
 			deps.SetAuth(a)
 			logf("[mcloud-agent] enrolled")
+			if res.RelayURL != "" {
+				setRelay(res.RelayURL)
+			}
+			startRelay(s.ServerUUID)
 			startHeartbeat(s.ServerUUID, platformKeys(&s))
 		}()
 	}
@@ -226,15 +295,10 @@ func run(ctx context.Context) error {
 	}()
 
 	select {
-	case err := <-serveErr:
-		if errors.Is(err, http.ErrServerClosed) {
-			return nil
-		}
+	case err := <-fatal:
 		return err
 	case <-ctx.Done():
-		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		return srv.Shutdown(shutdown)
+		return nil
 	}
 }
 

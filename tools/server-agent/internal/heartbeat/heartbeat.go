@@ -1,6 +1,6 @@
 // Package heartbeat posts the agent's status to the platform every minute, signed with the agent's
-// TLS key, so the platform knows the agent is alive even when it cannot reach port 7443
-// (docs/server-agent.md, "Heartbeat").
+// TLS key, so the platform knows the agent is alive even when the relay socket is down
+// (docs/server-agent.md, "Heartbeat"). The answer may carry the relay URL and an update offer.
 package heartbeat
 
 import (
@@ -52,6 +52,8 @@ type Sender struct {
 	DockerRunning func(context.Context) bool
 	// OnResponse gets the platform's answer to a successful heartbeat (it may offer an update).
 	OnResponse func(body []byte)
+	// OnRelayURL gets the relay URL when the platform's answer carries one.
+	OnRelayURL func(url string)
 	Logf       func(string, ...any)
 	Now        func() time.Time
 
@@ -122,6 +124,14 @@ func (s *Sender) Beat(ctx context.Context) error {
 	}
 	if s.OnResponse != nil {
 		s.OnResponse(answer)
+	}
+	if s.OnRelayURL != nil {
+		var a struct {
+			RelayURL string `json:"relayUrl"`
+		}
+		if json.Unmarshal(answer, &a) == nil && a.RelayURL != "" {
+			s.OnRelayURL(a.RelayURL)
+		}
 	}
 	return nil
 }

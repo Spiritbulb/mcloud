@@ -38,10 +38,12 @@ func signHeaders(priv ed25519.PrivateKey, server, method, path, body string, at 
 	return h
 }
 
-func signedRequest(priv ed25519.PrivateKey, base, method, path, body string) *http.Request {
-	req, _ := http.NewRequest(method, base+path, strings.NewReader(body))
-	for k, v := range signHeaders(priv, testUUID, method, path, body, time.Now()) {
-		req.Header[k] = v
+// signedRequest is a relay envelope signed the way the platform signs it (lower-case header names).
+func signedRequest(priv ed25519.PrivateKey, method, path, body string) protocol.RelayRequest {
+	h := signHeaders(priv, testUUID, method, path, body, time.Now())
+	headers := map[string]string{}
+	for k := range h {
+		headers[strings.ToLower(k)] = h.Get(k)
 	}
-	return req
+	return protocol.RelayRequest{ID: "req", Method: method, Path: path, Headers: headers, Body: base64.StdEncoding.EncodeToString([]byte(body)), TimeoutMs: 15000}
 }

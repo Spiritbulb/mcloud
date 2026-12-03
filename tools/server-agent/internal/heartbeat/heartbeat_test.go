@@ -173,3 +173,28 @@ func TestFailuresAreLoggedAtMostOncePerTenMinutes(t *testing.T) {
 		t.Fatalf("logged %d times after 10 minutes", len(logs))
 	}
 }
+
+func TestTheRelayURLInTheAnswerIsPassedOn(t *testing.T) {
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	for answer, want := range map[string]string{
+		`{"ok":true,"relayUrl":"https://relay.mcloud.co.ke"}`: "https://relay.mcloud.co.ke",
+		`{"ok":true}`: "",
+		`not json`:    "",
+	} {
+		p := &platform{answer: answer}
+		srv := httptest.NewTLSServer(http.HandlerFunc(p.handler))
+		got := "unset"
+		s := &Sender{
+			PlatformURL: srv.URL, ServerUUID: "00aa11bb-2222-4333-8444-555566667777", Key: key, Version: "0.4.0",
+			Client: srv.Client(), DockerRunning: func(context.Context) bool { return true },
+			OnRelayURL: func(u string) { got = u },
+		}
+		if err := s.Beat(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		srv.Close()
+		if want == "" && got != "unset" || want != "" && got != want {
+			t.Errorf("%s: OnRelayURL got %q", answer, got)
+		}
+	}
+}

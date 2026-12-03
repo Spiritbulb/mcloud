@@ -34,6 +34,7 @@ func parseResponse(b []byte) (protocol.EnrolResponse, error) {
 	var raw struct {
 		ServerUUID string `json:"serverUuid"`
 		PublicKeys []any  `json:"publicKeys"`
+		RelayURL   string `json:"relayUrl"`
 	}
 	if json.Unmarshal(b, &raw) != nil || !uuidRE.MatchString(raw.ServerUUID) || len(raw.PublicKeys) == 0 {
 		return protocol.EnrolResponse{}, errMalformed
@@ -49,7 +50,7 @@ func parseResponse(b []byte) (protocol.EnrolResponse, error) {
 		}
 		keys = append(keys, s)
 	}
-	return protocol.EnrolResponse{ServerUUID: raw.ServerUUID, PublicKeys: keys}, nil
+	return protocol.EnrolResponse{ServerUUID: raw.ServerUUID, PublicKeys: keys, RelayURL: raw.RelayURL}, nil
 }
 
 // Once makes one enrolment attempt.

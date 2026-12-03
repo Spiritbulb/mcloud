@@ -2,9 +2,9 @@ package api
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -36,8 +36,8 @@ type StatsSource interface {
 	Snapshot(ctx context.Context) (protocol.Stats, error)
 }
 
-// Deps is everything the handler needs. Auth is nil until the agent has enrolled; SetAuth swaps it
-// in while the server is running.
+// Deps is everything Dispatch needs. Auth is nil until the agent has enrolled; SetAuth swaps it in
+// while the agent is running.
 type Deps struct {
 	Version   string
 	StartedAt time.Time
@@ -59,61 +59,51 @@ type Result struct {
 	Body   any
 }
 
-func NewHandler(d *Deps) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		defer func() {
-			if p := recover(); p != nil {
-				log.Printf("agent: panic: %v", p)
-				writeError(w, errors.New("panic"))
-			}
-		}()
-		if err := serve(d, w, r); err != nil {
-			writeError(w, err)
+// Dispatch runs one platform request carried by the relay: the same checks the HTTPS server ran
+// (enrolled, headers, 1 MB body cap, signature and nonce), then the route. It always answers; the
+// body is empty for 204 (and for a 202 with nothing to say), otherwise JSON.
+func Dispatch(ctx context.Context, d *Deps, req protocol.RelayRequest) (status int, body []byte) {
+	defer func() {
+		if p := recover(); p != nil {
+			log.Printf("agent: panic: %v", p)
+			status, body = errorReply(errors.New("panic"))
 		}
-	})
-}
-
-func serve(d *Deps, w http.ResponseWriter, r *http.Request) error {
-	// Refuse what can be refused from the headers before reading a byte of the body. Closing the
-	// connection matters: otherwise net/http reads and discards an unread body (up to 256 KB)
-	// before it sends the answer.
-	refuse := func(e *HTTPError) error {
-		w.Header().Set("Connection", "close")
-		return e
-	}
-	auth := d.auth.Load()
-	if auth == nil {
-		return refuse(errUnauthorized)
-	}
-	if r.ContentLength > MaxBodyBytes {
-		return refuse(errTooLarge)
-	}
-	if !auth.Precheck(r.Header) {
-		return refuse(errUnauthorized)
-	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxBodyBytes))
+	}()
+	res, err := dispatch(ctx, d, req)
 	if err != nil {
-		var tooBig *http.MaxBytesError
-		if errors.As(err, &tooBig) {
-			return refuse(errTooLarge)
-		}
-		return Invalid("The request body could not be read.")
-	}
-	// The signature covers the path and query exactly as sent.
-	uri := r.RequestURI
-	if !auth.Verify(r.Method, uri, r.Header, body) {
-		return errUnauthorized
-	}
-	res, err := route(r.Context(), d, r.Method, uri, body)
-	if err != nil {
-		return err
+		return errorReply(err)
 	}
 	if res.Status == http.StatusNoContent || res.Status == http.StatusAccepted && res.Body == nil {
-		w.WriteHeader(res.Status)
-		return nil
+		return res.Status, nil
 	}
-	writeJSON(w, res.Status, res.Body)
-	return nil
+	return jsonReply(res.Status, res.Body)
+}
+
+func dispatch(ctx context.Context, d *Deps, req protocol.RelayRequest) (*Result, error) {
+	h := http.Header{}
+	for k, v := range req.Headers {
+		h.Set(k, v)
+	}
+	// Refuse what can be refused from the headers before decoding a byte of the body.
+	auth := d.auth.Load()
+	if auth == nil || !auth.Precheck(h) {
+		return nil, errUnauthorized
+	}
+	if base64.StdEncoding.DecodedLen(len(req.Body)) > MaxBodyBytes+2 {
+		return nil, errTooLarge
+	}
+	body, err := base64.StdEncoding.DecodeString(req.Body)
+	if err != nil {
+		return nil, Invalid("The request body could not be read.")
+	}
+	if len(body) > MaxBodyBytes {
+		return nil, errTooLarge
+	}
+	// The signature covers the path and query exactly as sent.
+	if !auth.Verify(req.Method, req.Path, h, body) {
+		return nil, errUnauthorized
+	}
+	return route(ctx, d, req.Method, req.Path, body)
 }
 
 func route(ctx context.Context, d *Deps, method, uri string, body []byte) (*Result, error) {
