@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ownServerDetail, ownServerOnline, ownStateLabel } from './own-server-logic'
+import { ownServerDetail, ownServerOnline, ownServerTitleError, ownStateLabel } from './own-server-logic'
 import { publicIpv4 } from './new-server-logic'
 import type { AgentHealth } from './server-agent/types'
 
@@ -55,4 +55,19 @@ test('detail without health keeps the row title and empty facts', () => {
 test('an own server reads as online or offline, never running or stopped', () => {
   assert.equal(ownStateLabel('started'), 'Online')
   assert.equal(ownStateLabel('stopped'), 'Offline')
+})
+
+test('a server name is required, at most 64 characters and free of control characters', () => {
+  assert.equal(ownServerTitleError(''), 'Give the server a name.')
+  assert.equal(ownServerTitleError('   '), 'Give the server a name.')
+  assert.equal(ownServerTitleError('a'.repeat(65)), 'Keep the name under 64 characters.')
+  assert.equal(ownServerTitleError('a'.repeat(64)), null)
+  assert.equal(ownServerTitleError('re\nverb'), "The name can't contain control characters.")
+  assert.equal(ownServerTitleError('re\u0000verb'), "The name can't contain control characters.")
+  assert.equal(ownServerTitleError('reverb'), null)
+})
+
+test('the name is trimmed before it is checked', () => {
+  assert.equal(ownServerTitleError('  reverb \t'), null)
+  assert.equal(ownServerTitleError(` ${'a'.repeat(64)} `), null)
 })

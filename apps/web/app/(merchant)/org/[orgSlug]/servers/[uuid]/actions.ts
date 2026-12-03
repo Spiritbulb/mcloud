@@ -13,8 +13,7 @@ import { getServerKind, getServerRow, removeOwnServerRow, syncServerCache } from
 import { deleteServerNow } from '@/lib/server-lifecycle-deps'
 import { AGENT_RELEASE, agentInstallConfig } from '@/lib/server-agent/agent-cloud-init'
 import { updateToOffer } from '@/lib/server-agent/update-logic'
-import { createEnrolment, expireUnusedEnrolments } from '@/lib/server-agent/enrolment-db'
-import { hashEnrolToken, newEnrolToken } from '@/lib/server-agent/enrolment-logic'
+import { issueEnrolment } from '@/lib/server-agent/enrolment-db'
 import { reinstallCommand } from '@/lib/server-agent/install-script'
 import { getServerDetail, restartServer, startServer, stopServer } from '@/lib/upcloud'
 import {
@@ -164,10 +163,7 @@ export async function reinstallAgentAction(orgSlug: string, uuid: string): Promi
     const row = await getServerRow(String(uuid))
     if (!row) throw new ShownError('This server was not found.')
     const session = await getSession()
-    const token = newEnrolToken()
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000)
-    await expireUnusedEnrolments(row.id)
-    await createEnrolment(row.id, hashEnrolToken(token), expiresAt, session?.user.id ?? null)
+    const { token, expiresAt } = await issueEnrolment(row.id, session?.user.id ?? null)
     return { command: reinstallCommand(install.platformUrl, token), expiresAt: expiresAt.toISOString() }
   })
 }

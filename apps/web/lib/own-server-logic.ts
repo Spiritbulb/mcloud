@@ -41,3 +41,12 @@ export function ownServerDetail(
 export function ownStateLabel(state: string): 'Online' | 'Offline' {
   return state === 'started' ? 'Online' : 'Offline'
 }
+
+/** Why a name for a new own server is refused, or null. The name is trimmed first (callers store the trimmed value). */
+export function ownServerTitleError(title: string): string | null {
+  const t = String(title ?? '').trim()
+  if (!t) return 'Give the server a name.'
+  if (t.length > 64) return 'Keep the name under 64 characters.'
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(t)) return "The name can't contain control characters."
+  return null
+}
