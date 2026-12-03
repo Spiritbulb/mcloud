@@ -196,19 +196,18 @@ func isProtected(c protocol.Container, labels map[string]string, protected []str
 	return false
 }
 
-// refuseIfProtected stops, restarts and removals of a protected container. A name Docker does not
-// list falls through, so Docker answers 404 as before.
-func refuseIfProtected(ctx context.Context, docker DockerClient, protected []string, name string) error {
-	list, err := docker.List(ctx)
+// resolveForChange inspects whatever the caller named (a name, an id or an id prefix, all of which
+// Docker accepts), refuses it when protected, and returns the full id to act on, so the check and
+// the action cannot resolve to different containers. Any inspect error fails closed.
+func resolveForChange(ctx context.Context, docker DockerClient, protected []string, ref string) (string, error) {
+	info, err := docker.Inspect(ctx, ref)
 	if err != nil {
-		return err
+		return "", err
 	}
-	for _, c := range list {
-		if c.Name == name && isProtected(c, c.Labels, protected) {
-			return Conflict("This container keeps the server running and can't be changed from the panel.")
-		}
+	if isProtected(protocol.Container{Name: info.Name}, info.Labels, protected) {
+		return "", Conflict("This container keeps the server running and can't be changed from the panel.")
 	}
-	return nil
+	return info.ID, nil
 }
 
 // containerRoutes returns (nil, nil) for paths it does not handle.
@@ -240,20 +239,24 @@ func containerRoutes(ctx context.Context, docker DockerClient, protected []strin
 	}
 	switch sub := m[2]; {
 	case sub == "" && method == "DELETE":
-		if err := refuseIfProtected(ctx, docker, protected, name); err != nil {
+		id, err := resolveForChange(ctx, docker, protected, name)
+		if err != nil {
 			return nil, err
 		}
-		if err := docker.Remove(ctx, name); err != nil {
+		if err := docker.Remove(ctx, id); err != nil {
 			return nil, err
 		}
 		return &Result{Status: 204}, nil
 	case (sub == "start" || sub == "stop" || sub == "restart") && method == "POST":
+		target := name
 		if sub != "start" {
-			if err := refuseIfProtected(ctx, docker, protected, name); err != nil {
+			id, err := resolveForChange(ctx, docker, protected, name)
+			if err != nil {
 				return nil, err
 			}
+			target = id
 		}
-		if err := docker.Action(ctx, name, sub); err != nil {
+		if err := docker.Action(ctx, target, sub); err != nil {
 			return nil, err
 		}
 		return &Result{Status: 204}, nil

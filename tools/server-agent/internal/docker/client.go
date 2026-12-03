@@ -580,6 +580,27 @@ func (c *Client) Run(ctx context.Context, in protocol.RunContainerInput) (protoc
 	return toContainer(s, nil, 0), nil
 }
 
+func (c *Client) Inspect(ctx context.Context, ref string) (api.ContainerInfo, error) {
+	r, err := c.call(ctx, "GET", "/containers/"+url.PathEscape(ref)+"/json", nil, defaultTimeout)
+	if err != nil {
+		return api.ContainerInfo{}, err
+	}
+	if r.status != 200 {
+		return api.ContainerInfo{}, failure(r.status)
+	}
+	var v struct {
+		ID     string `json:"Id"`
+		Name   string `json:"Name"`
+		Config struct {
+			Labels map[string]string `json:"Labels"`
+		} `json:"Config"`
+	}
+	if json.Unmarshal(r.body, &v) != nil || v.ID == "" {
+		return api.ContainerInfo{}, failure(500)
+	}
+	return api.ContainerInfo{ID: v.ID, Name: strings.TrimPrefix(v.Name, "/"), Labels: v.Config.Labels}, nil
+}
+
 func (c *Client) Action(ctx context.Context, name, action string) error {
 	r, err := c.call(ctx, "POST", "/containers/"+url.PathEscape(name)+"/"+action, nil, actionTimeout)
 	if err != nil {

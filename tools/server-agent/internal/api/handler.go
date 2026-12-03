@@ -27,9 +27,19 @@ type DockerClient interface {
 	Version(ctx context.Context) (*DockerVersion, error)
 	List(ctx context.Context) ([]protocol.Container, error)
 	Run(ctx context.Context, in protocol.RunContainerInput) (protocol.Container, error)
+	// Inspect resolves a name, id or id prefix to the one container Docker means.
+	Inspect(ctx context.Context, ref string) (ContainerInfo, error)
 	Action(ctx context.Context, name, action string) error
 	Remove(ctx context.Context, name string) error
 	Logs(ctx context.Context, name string, tail int) ([]string, error)
+}
+
+// ContainerInfo is what the protection check needs: the resolved container's full id, name (no
+// leading slash) and Docker labels.
+type ContainerInfo struct {
+	ID     string
+	Name   string
+	Labels map[string]string
 }
 
 type StatsSource interface {

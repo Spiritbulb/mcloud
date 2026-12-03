@@ -555,3 +555,24 @@ func TestToContainerKeepsLabels(t *testing.T) {
 		t.Fatalf("labels %v", c.Labels)
 	}
 }
+
+func TestInspectReadsIDNameAndLabels(t *testing.T) {
+	e := startEngine(t, &engine{over: func(w http.ResponseWriter, r *http.Request, _ string) bool {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/containers/8dfa/json"):
+			io.WriteString(w, `{"Id":"8dfafdbc3a40full","Name":"/dokploy","Config":{"Labels":{"com.docker.swarm.service.name":"dokploy"}}}`)
+		case strings.HasSuffix(r.URL.Path, "/containers/gone/json"):
+			w.WriteHeader(404)
+		default:
+			return false
+		}
+		return true
+	}})
+	c := New(e.sock)
+	info, err := c.Inspect(context.Background(), "8dfa")
+	if err != nil || info.ID != "8dfafdbc3a40full" || info.Name != "dokploy" || info.Labels["com.docker.swarm.service.name"] != "dokploy" {
+		t.Fatalf("got %+v %v", info, err)
+	}
+	_, err = c.Inspect(context.Background(), "gone")
+	httpErr(t, err, 404, "not_found")
+}

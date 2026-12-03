@@ -51,11 +51,21 @@ func (m *memDocker) Run(_ context.Context, in protocol.RunContainerInput) (proto
 
 func (m *memDocker) find(name string) int {
 	for i, c := range m.list {
-		if c.Name == name {
+		if c.Name == name || c.ID == name {
 			return i
 		}
 	}
 	return -1
+}
+
+func (m *memDocker) Inspect(_ context.Context, ref string) (api.ContainerInfo, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	i := m.find(ref)
+	if i < 0 {
+		return api.ContainerInfo{}, api.NotFound("That container was not found.")
+	}
+	return api.ContainerInfo{ID: m.list[i].ID, Name: m.list[i].Name}, nil
 }
 
 func (m *memDocker) Action(_ context.Context, name, action string) error {
