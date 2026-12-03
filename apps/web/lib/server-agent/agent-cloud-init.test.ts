@@ -148,3 +148,12 @@ test('isPreparedTemplate reads SERVER_AGENT_PREPARED_TEMPLATES', () => {
   assert.equal(isPreparedTemplate(uuid, { SERVER_AGENT_PREPARED_TEMPLATES: 'other' }), false)
   assert.equal(isPreparedTemplate(uuid, {}), false)
 })
+
+test('cloud-init opens no port 7443: the agent dials out and listens on nothing', () => {
+  for (const prepared of [false, true]) {
+    const ud = agentUserData({ platformUrl: 'https://mcloud.example', token: 'A'.repeat(43), release: AGENT_RELEASE, prepared })
+    assert.ok(!ud.includes('7443'), `user data (prepared=${prepared})`)
+    assert.doesNotMatch(ud, /ufw|iptables|firewall-cmd|nft /)
+  }
+  assert.ok(!AGENT_SERVICE_UNIT.includes('7443'))
+})

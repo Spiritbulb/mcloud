@@ -233,7 +233,7 @@ lookup cache, web's org layout no longer loads picker data. Remaining, by expect
 1. §1.7: `POST /api/mobile/upload`, the org-layout membership check, the dead Pesapal/IntaSend checkout paths.
 2. [Needs a live check](#needs-a-live-check), payments first; then §1.5's rate limit and §1.6's secrets.
 3. Consolidate payments and `lib/merchant` (§2.5–2.6) once the providers' URLs can move.
-4. Server agent release on semantic-release, before `staging` merges to main ([Server panel](#server-panel-2026-11-28-updated-2026-12-02)).
+4. Server agent release on semantic-release, before `staging` merges to main ([Server panel](#server-panel-2026-11-28-updated-2026-12-03)).
 5. Auth0 identity mapping (§4), after counting unlinked users.
 6. Duplication and layering (§2.7, §2.9, §2.11); turbo env split (§3.3); CI build (§3.5).
 7. Naming and docs (§5); flip 307 → 308 (§3.7).
@@ -280,7 +280,7 @@ layout membership check is in §1.7.
 
 ---
 
-## Server panel (2026-11-28, updated 2026-12-02)
+## Server panel (2026-11-28, updated 2026-12-03)
 
 The panel for apps, domains and the firewall on a running server is built against a contract
 ([server-agent.md](server-agent.md)). The agent is now Go (about 8 MB, 13.5 MB RSS on a VM), servers made from the
@@ -313,8 +313,26 @@ prepared image enrol 41 seconds after create, and create, delete, heartbeat, rei
   Firewall on the Go agent) are screens on sample data, shown only on staging/reverb and with the mock agent
   (`panelSources()` in `apps/web/lib/server-agent/panel-gate.ts`). Each needs an agent feature or an UpCloud call
   before it is live; until then production shows Overview, Apps and Settings.
-- **Servers behind NAT** (a home server) can't take inbound connections. The heartbeat already dials out; commands
-  still need a tunnel or a dial-out channel.
+- **Agent relay and own servers are built, not deployed** (`docs/superpowers/specs/2026-12-03-agent-relay-design.md`).
+  Next, by hand: deploy the Worker for staging and production (`tools/agent-relay/README.md`), set
+  `SERVER_AGENT_RELAY_URL` and `SERVER_AGENT_RELAY_SECRET` on each platform deployment, release the relay agent and
+  pin it only once the production relay is live, update the reverb test VMs, enrol reverb as an own server with
+  production, and try stopping Dokploy from the panel (must be refused). Write the run up under `docs/test-runs/`.
+  This replaces "Servers behind NAT": agents now dial out.
+- **Relay and own-server follow-ups** (minor, found in review, none blocks the rollout):
+  - The panel is not scoped to this deployment's backend: staging can open production's own (and cloud) servers, which
+    fails safe but shows a misleading "isn't answering" (`listOrgServerUuids`, `loadPanelContext`, `getAgentRecord` in
+    `apps/web/lib/servers-db.ts`, `server-agent/index.ts`). Answer 404 for another backend's rows.
+  - Unauthenticated `/v1/connect` calls with any uuid make the relay fetch a certificate from the platform; only a 5 s
+    per-object throttle limits it (`tools/agent-relay/src/relay-logic.ts`). Rate limit, or answer a cheap 404.
+  - The platform transport reads the relay's answer whole before checking its size, and `relayFailure` reads error
+    bodies unbounded (`apps/web/lib/server-agent/agent-transport.ts`).
+  - Agent: a relay URL change cancels in-flight requests (`cmd/mcloud-agent/main.go`), requests have no per-request
+    deadline or concurrency cap (`internal/relay/client.go`), and shutdown no longer drains in-flight requests.
+  - Machine IP: the filter in `tools/server-agent/internal/machine` skips loopback and Docker interfaces but not
+    `lxdbr0`, `virbr0`, `cni`, `flannel` or `podman`, and reverb has `lxdbr0`.
+  - Add your own server can leave an orphan row if issuing the enrolment fails after the row is created; a retry
+    makes a second one (`apps/web/app/(merchant)/org/[orgSlug]/(org)/servers/own/actions.ts`).
 - **Agents from 0.2.0 or earlier** have no rollback script and so cannot update themselves; Reinstall agent moves them
   to the current release.
 

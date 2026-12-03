@@ -4,7 +4,7 @@
 import type { FirewallProtocol, NewFirewallRule, RunContainerInput } from './types'
 
 export const AGENT_PORT_DEFAULT = 7443
-/** Ports the platform owns on every server: SSH, the web proxy, and the agent itself. */
+/** Ports the platform owns on every server: SSH, the web proxy, and 7443 (formerly the agent's own port, kept reserved). */
 export const RESERVED_HOST_PORTS: readonly number[] = [22, 80, 443, AGENT_PORT_DEFAULT]
 
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
