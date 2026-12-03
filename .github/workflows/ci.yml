@@ -7,7 +7,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a run on main: it may be halfway through tagging a release.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -22,3 +23,26 @@ jobs:
       # Type-check, lint and unit-test web, storefront and the shared packages.
       # `next build` is not run here: it needs production env vars and network for fonts.
       - run: npx turbo run typecheck lint test
+
+  # Tag and publish a GitHub Release from the conventional commits since the last v* tag
+  # (feat → minor, fix/perf → patch, `!` or BREAKING CHANGE → major). Config: .releaserc.json.
+  release:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the tag, create the release
+      issues: write # open an issue if a release fails
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # semantic-release needs every tag and commit
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -19,7 +19,7 @@ known debt before large refactors.
 
 ## Layout
 
-npm workspaces + Turborepo: `apps/web`, `apps/storefront`, `apps/nuru`, `packages/*`. The merchant app (`~/mcloud-mobile`) and the Nuru app (`~/nuru-mobile`) live in their own repos and call `apps/web` `/api/mobile/*`.
+npm workspaces + Turborepo: `apps/web`, `apps/storefront`, `apps/nuru`, `packages/*`, `tools/*`. The merchant app (`~/mcloud-mobile`) and the Nuru app (`~/nuru-mobile`) live in their own repos and call `apps/web` `/api/mobile/*`.
 
 | Path                 | What it is                                                                                                                                                                                                                                   |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -35,7 +35,10 @@ npm workspaces + Turborepo: `apps/web`, `apps/storefront`, `apps/nuru`, `package
 | `packages/mail`      | Platform email via Resend: `sendEmail()` (never throws) and the templates (`@mcloud/mail/templates`, pure, escaped, tested). Owns the `resend` dep; don't call Resend directly from an app.                                                  |
 | `packages/whatsapp`  | WhatsApp merchant bot core: Cloud API client, webhook signature check, inbound parser and the pure conversation state machine (`bot-logic.ts`). No database; the webhook, tables and panel live in `apps/web` (`docs/whatsapp.md`). |
 | `packages/ui`        | shadcn-style primitives. Owns the Radix/cva/clsx deps. `src/kit/*` (`@mcloud/ui/kit/<name>`) is the admin design kit shared by both apps.                                                                                                    |
+| `packages/agent-protocol` | Shared types/contract between the platform and the server agent (`tools/server-agent`). See `docs/server-agent.md`. |
 | `packages/config`    | Shared `tsconfig.base.json`.                                                                                                                                                                                                                 |
+| `tools/server-agent` | The agent that runs on each customer server (server panel). Build output `dist/` is gitignored. `docs/server-agent.md`. |
+| `tools/reverb-upcloud` | Scripts for Reverb test servers on UpCloud. |
 | `migrations/`        | Hand-written SQL migrations, dated `YYYYMMDD_name.sql`. Applied by `npm run db:migrate` (`scripts/migrate.mjs`), which records each file in `ops.schema_migrations`; `npm run db:status` lists pending ones. Needs `DATABASE_URL` in `.env`. |
 
 **Schema changes start as a file in `migrations/`**, even when you apply them with the Supabase MCP (`apply_migration`/`execute_sql`) or the dashboard: write the file first, apply that exact SQL, and commit it with the code that needs it. Never change functions, policies, constraints or triggers in the live database without a file; a hand-applied `get_store_analytics` once broke Analytics for four weeks (SPI-65). The live database is the truth, so to check for drift compare `pg_get_functiondef` with the latest file.
@@ -48,7 +51,7 @@ URLs to the storefront. The WorkOS session cookie is shared via `WORKOS_COOKIE_D
 
 ## Commands
 
-Run from the repo root unless noted. Node 24 (CI), npm 12. The Dockerfiles still use Node 22.
+Run from the repo root unless noted. Node 24 (CI), npm 12 (`packageManager` pins 12.2.0; an older npm such as 11 mostly works but can rewrite the lockfile, so check `git diff package-lock.json`). The Dockerfiles still use Node 22.
 
 ```sh
 npm install
@@ -162,6 +165,17 @@ id. Foreign keys in the database are keyed on that. Do **not** remove the `auth0
 - The `(storefront)` route group is the public site; `(merchant)` is the signed-in surface.
 - A `[[...path]]` redirect route and the web proxy forward legacy settings URLs; don't remove them while old links exist.
 
+## Machine gotchas
+
+- **Low RAM (about 8 GB or less):** run heavy work one at a time: builds, the turbo CI run, dev servers and
+  big subagent jobs. Use `npx turbo run typecheck lint test --concurrency=1` and never with a dev server up;
+  the parallel run has OOM-killed (exit 137) and crashed a dev machine.
+- **`NODE_ENV`:** if your shell exports `NODE_ENV=development`, `next build` fails prerendering `/_global-error`
+  (`Cannot read properties of null (reading 'useContext')`), which looks like a duplicate-React bug but isn't.
+  Build with `NODE_ENV=production npx turbo run build --concurrency=1`.
+- **Commits and PRs carry no `Co-Authored-By` or "Generated with" lines** (`.claude/settings.json` sets this for Claude Code).
+- Personal Claude Code settings go in `.claude/settings.local.json` (gitignored); shared ones in `.claude/settings.json`.
+
 ## Working here
 
 - Before reporting a change done: `npx turbo run typecheck lint test`. For anything touching routing,
@@ -170,3 +184,7 @@ id. Foreign keys in the database are keyed on that. Do **not** remove the `auth0
   (dynamic imports, scripts, and cross-package relative imports defeat naive scans; this has bitten before).
 - Keep `docs/CLEANUP.md` current: tick items off when done rather than leaving stale TODOs.
 - Commit messages follow `type(scope): summary` (`feat`, `fix`, `chore`, `refactor`, `docs`).
+  **The type sets the version**: CI's `release` job runs semantic-release (`.releaserc.json`) on every
+  green push to `main`, tags `vX.Y.Z` and publishes a GitHub Release. `feat` is a minor bump, `fix`/`perf`
+  a patch, `type!:` or a `BREAKING CHANGE:` footer a major; other types release nothing. Don't tag `v*`
+  or bump `version` by hand. Commit subjects become public release notes.
