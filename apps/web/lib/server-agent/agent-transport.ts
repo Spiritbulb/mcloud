@@ -27,6 +27,8 @@ export type AgentRequestOptions = { body?: unknown; timeoutMs?: number }
 const DEFAULT_TIMEOUT_MS = 15_000
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 const MAX_MESSAGE_CHARS = 300
+/** The most JSON a request may carry, so the relay's frame to the agent (base64 plus envelope) stays under 1 MiB. */
+export const MAX_REQUEST_BODY_BYTES = 512 * 1024
 /** The relay gets this much longer than the agent, so its own 504 arrives before our abort. */
 const RELAY_GRACE_MS = 2000
 
@@ -79,6 +81,9 @@ export async function agentRequest<T>(
   }
 
   const body = opts.body === undefined ? '' : JSON.stringify(opts.body)
+  if (Buffer.byteLength(body, 'utf8') > MAX_REQUEST_BODY_BYTES) {
+    throw new AgentError('invalid', 'That is too much to send to the server at once. Make it smaller and try again.')
+  }
   const agentPath = agentUrl.pathname + agentUrl.search
   const signed = signAgentRequest(ctx.key, { serverUuid: ctx.serverUuid, method, path: agentPath, body })
   const headers: Record<string, string> = { ...signed, accept: 'application/json', 'user-agent': 'mcloud-web' }

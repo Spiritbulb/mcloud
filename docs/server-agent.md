@@ -117,8 +117,10 @@ agent ──wss GET /v1/connect (signed with its TLS key)───────�
   | `504 timeout` | `timeout` |
   | `401 unauthorized` (the relay refused the platform's secret) | `not_configured`, and the server logs it |
   | `400`, `409 duplicate_id`, `413 too_large`, `502 reply_too_large` or `bad_reply` | `unreachable`, logged |
-- **Sizes.** The envelope is at most 1.5 MB. Replies are capped at 5 MB on the platform side and the
-  agent should cap request bodies at 1 MB. A reply frame over 512 KB is split into chunks
+- **Sizes.** The envelope is at most 1.5 MB. Replies are capped at 5 MB on the platform side. The
+  platform refuses a request whose JSON body is over 512 KB before sending it (`invalid`, with a message
+  the customer can act on), so the relay's frame to the agent stays under 1 MiB; the agent caps request
+  bodies at 1 MB. A reply frame over 512 KB is split into chunks
   (`{type:'chunk',id,seq,last,data}`); the relay joins them (the concatenated decoded data is the
   JSON of the reply) and answers the platform with the whole reply, or `502 bad_reply` when the chunks
   are malformed. One WebSocket message from the agent is at most
