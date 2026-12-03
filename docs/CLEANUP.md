@@ -296,6 +296,25 @@ prepared image enrol 41 seconds after create, and create, delete, heartbeat, rei
 - **Not yet run through the staging UI:** the Delete button, Reinstall agent, an update 0.3.0 → later and a forced
   rollback. The flows are unit tested and the delete flow was run against reverb.
 - **Apps catalogue, domains and firewall are not built** in the agent, so that part of the contract is a draft.
+- **Relay rollout to production is half done (2026-12-03).** The production relay is deployed
+  (`relay.mcloud.co.ke`, secret set). Left: the Vercel production env (`SERVER_AGENT_SIGNING_KEY` if unset,
+  `SERVER_AGENT_RELAY_URL`, `SERVER_AGENT_RELAY_SECRET`, `SERVER_AGENT_INSTALL`, `SERVER_AGENT_PLATFORM_URL`), the
+  Cloudflare rate-limit rule on `/v1/connect`, merging staging into main, then enrolling reverb as an own server
+  (see [server-agent.md](server-agent.md#release-process), "Relay rollout order").
+- **0.4.0 agents can't take a pre-release.** Agents before `0.5.0-rc.1` compare versions without pre-release
+  support, so they ignore an `-rc` offer and refuse it from the panel's Update button ("not newer"). The staging VM
+  on 0.4.0 moves on when main cuts `server-agent-v0.5.0`. The panel still shows the button because it decides with
+  the platform's comparison; harmless once no agent older than rc.1 is left.
+- **Agent: one instance only, and refuse unknown arguments.** `mcloud-agent --version` ignores the flag and starts a
+  second agent with the same identity, which fights the service on the relay (seen on staging). Take a lock in
+  `/var/lib/mcloud/agent` and exit on unknown arguments (`tools/server-agent/cmd/mcloud-agent/main.go`).
+- **Relay: disconnect racing a certificate fetch.** "Remove from mcloud" landing during the one-request window in
+  which the relay fetches that server's certificate can re-cache it, so the agent stays connected (idle) until it
+  reconnects past the 5-minute TTL. A disconnect generation counter checked before caching would close it
+  (`tools/agent-relay/src/server-relay.ts`).
+- **WAF and `/api/agent/*`.** A custom rule that challenged requests without a user agent blocked the relay's
+  certificate fetch (removed 2026-12-03). Any new WAF rule must skip `/api/agent/*`: those calls are
+  machine-to-machine and gated by the relay secret or agent signatures.
 - **Sample sections in the panel shell.** Metrics, Logs, Console, Backups, rename and resize (and Domains and
   Firewall on the Go agent) are screens on sample data, shown only on staging/reverb and with the mock agent
   (`panelSources()` in `apps/web/lib/server-agent/panel-gate.ts`). Each needs an agent feature or an UpCloud call
