@@ -16,7 +16,6 @@ import {
   mayFetchCert,
   onRequest,
   readRelayRequest,
-  requestTimeoutMs,
   signatureId,
   verifyConnectSignature,
   type CertLookup,
@@ -117,14 +116,15 @@ export class ServerRelay extends DurableObject<Env> {
     const parsed = readRelayRequest(await request.text())
     if (!parsed.ok) return json(parsed.status, parsed.body)
 
-    const reply = this.session.pending.add(parsed.request.id, requestTimeoutMs(parsed.request))
+    const started = this.session.begin(parsed.request)
+    if (!started.ok) return json(started.answer.status, started.answer.body)
     try {
-      socket.send(JSON.stringify({ type: 'request', request: parsed.request }))
+      socket.send(started.frame)
     } catch {
       this.session.pending.fail(parsed.request.id, 'closed')
     }
     try {
-      return Response.json(await reply)
+      return Response.json(await started.reply)
     } catch (e) {
       const answer = errorResponse(e instanceof RelayError ? e.code : 'closed')
       return json(answer.status, answer.body)

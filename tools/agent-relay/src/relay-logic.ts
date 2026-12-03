@@ -454,6 +454,17 @@ export class RelaySession {
     }
   }
 
+  /**
+   * Starts a platform request: the frame to send down the socket and the wait for its reply. A request
+   * whose id is already in flight is refused before anything is sent, so the agent never runs it and
+   * its reply cannot answer the first one.
+   */
+  begin(request: RelayRequest): { ok: true; frame: string; reply: Promise<RelayReply> } | { ok: false; answer: JsonAnswer } {
+    if (this.pending.has(request.id)) return { ok: false, answer: errorResponse('duplicate') }
+    const reply = this.pending.add(request.id, requestTimeoutMs(request))
+    return { ok: true, frame: JSON.stringify({ type: 'request', request }), reply }
+  }
+
   /** The socket went away (closed, or replaced by a newer connect): fail what was sent down it. */
   reset(reason: 'replaced' | 'closed'): void {
     this.chunks.clear()
