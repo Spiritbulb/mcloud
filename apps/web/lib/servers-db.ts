@@ -7,6 +7,7 @@ import type { UpcloudServer } from './upcloud'
 import { isReverbUpcloud } from './reverb-mode'
 
 export type ServerBackend = 'upcloud' | 'reverb'
+export type ServerKind = 'cloud' | 'own'
 export type ServerLifecycle = 'creating' | 'active' | 'deleting' | 'gone'
 
 /**
@@ -67,6 +68,35 @@ export async function createIntentRow(input: {
   return { id: data.id }
 }
 
+/** A server the user already runs: no VM, so upcloud_uuid is just a unique id for the panel's URLs. */
+export async function createOwnServerRow(input: {
+  orgId: string
+  title: string
+  createdBy: string
+  backend: ServerBackend
+}): Promise<{ id: string; uuid: string }> {
+  const supabase = await createClient()
+  const uuid = crypto.randomUUID()
+  const { data, error } = await supabase
+    .from('servers')
+    .insert({
+      org_id: input.orgId,
+      title: input.title,
+      zone: 'own',
+      plan: 'own',
+      created_by: input.createdBy,
+      backend: input.backend,
+      kind: 'own',
+      lifecycle: 'active',
+      state: 'started',
+      upcloud_uuid: uuid,
+    })
+    .select('id')
+    .single()
+  if (error || !data) throw new Error(error?.message ?? 'Could not record the server.')
+  return { id: data.id, uuid }
+}
+
 export async function attachUpcloudUuid(id: string, uuid: string, state: string): Promise<void> {
   const supabase = await createClient()
   const { error } = await supabase
@@ -104,6 +134,7 @@ export type ServerRow = {
   plan: string
   upcloud_uuid: string | null
   backend: string
+  kind: ServerKind
   lifecycle: string
   created_at: string
   deleting_since: string | null
@@ -114,23 +145,24 @@ export async function getServerRow(upcloudUuid: string): Promise<ServerRow | nul
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('servers')
-    .select('id, org_id, title, plan, upcloud_uuid, backend, lifecycle, created_at, deleting_since')
+    .select('id, org_id, title, plan, upcloud_uuid, backend, kind, lifecycle, created_at, deleting_since')
     .eq('upcloud_uuid', upcloudUuid)
     .eq('backend', serverBackend())
     .maybeSingle()
   if (error) throw new Error(error.message)
-  return data
+  return data as ServerRow | null
 }
 
 export async function listRowsForReconcile(backend: ServerBackend): Promise<ServerRow[]> {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('servers')
-    .select('id, org_id, title, plan, upcloud_uuid, backend, lifecycle, created_at, deleting_since')
+    .select('id, org_id, title, plan, upcloud_uuid, backend, kind, lifecycle, created_at, deleting_since')
     .eq('backend', backend)
+    .eq('kind', 'cloud')
     .neq('lifecycle', 'gone')
   if (error) throw new Error(error.message)
-  return data ?? []
+  return (data ?? []) as ServerRow[]
 }
 
 export async function syncServerCache(servers: UpcloudServer[]) {

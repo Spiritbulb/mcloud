@@ -1,15 +1,16 @@
 // apps/web/lib/server-reconcile-logic.ts
 // What the reconciler should do, given this deployment's rows and the VMs its UpCloud reports.
-// Pure. It acts only on rows of its own backend (staging and production share the database), never
+// Pure. It acts only on cloud rows (own servers have no VM) of its own backend (staging and production share the database), never
 // deletes a VM it has no row for, and leaves a creating row alone while its create may still be
 // running.
 import { SERVER_ID_LABEL } from './server-lifecycle'
-import type { ServerBackend } from './servers-db'
+import type { ServerBackend, ServerKind } from './servers-db'
 
 export type ReconcileRow = {
   id: string
   upcloud_uuid: string | null
   backend: string
+  kind: ServerKind
   lifecycle: string
   created_at: string
   /** Whether a server_billing row exists. */
@@ -30,7 +31,7 @@ export type ReconcileAction =
 export const CREATING_GRACE_MS = 15 * 60_000
 
 export function reconcilePlan(rows: ReconcileRow[], vms: ReconcileVm[], now: number, backend: ServerBackend): ReconcileAction[] {
-  const mine = rows.filter((r) => r.backend === backend && r.lifecycle !== 'gone')
+  const mine = rows.filter((r) => r.backend === backend && r.kind === 'cloud' && r.lifecycle !== 'gone')
   const byUuid = new Map(vms.map((v) => [v.uuid, v]))
   const byLabel = new Map(vms.flatMap((v) => (v.labels[SERVER_ID_LABEL] ? [[v.labels[SERVER_ID_LABEL], v] as const] : [])))
   const actions: ReconcileAction[] = []

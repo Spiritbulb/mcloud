@@ -2234,6 +2234,7 @@ export type Database = {
           created_by: string | null
           deleting_since: string | null
           id: string
+          kind: string
           lifecycle: string
           lifecycle_error: string | null
           org_id: string
@@ -2254,6 +2255,7 @@ export type Database = {
           created_by?: string | null
           deleting_since?: string | null
           id?: string
+          kind?: string
           lifecycle?: string
           lifecycle_error?: string | null
           org_id: string
@@ -2274,6 +2276,7 @@ export type Database = {
           created_by?: string | null
           deleting_since?: string | null
           id?: string
+          kind?: string
           lifecycle?: string
           lifecycle_error?: string | null
           org_id?: string
