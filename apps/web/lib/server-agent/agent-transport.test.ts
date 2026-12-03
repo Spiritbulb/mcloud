@@ -6,7 +6,7 @@ import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto'
 import WebSocket from 'ws'
 import { connectCanonical, replyCanonical, type RelayReply, type RelayRequest } from '@mcloud/agent-protocol/relay'
 import { verifyAgentRequest } from './agent-signing.ts'
-import { agentRequest, relayDisconnect, type AgentTarget } from './agent-transport.ts'
+import { MAX_REQUEST_BODY_BYTES, agentRequest, relayDisconnect, type AgentTarget } from './agent-transport.ts'
 import { createAgentApi } from './agent-api.ts'
 import { startRelayStandin } from './relay-standin.ts'
 import { AgentError } from './types.ts'
@@ -287,4 +287,20 @@ test('relayDisconnect posts to the disconnect endpoint with the secret and needs
   } finally {
     stub.close()
   }
+})
+
+test('a request body over 512 KB is refused before anything is sent', async () => {
+  const before = seen.length
+  behaviour = () => ok({})
+  const tooBig = { data: 'a'.repeat(MAX_REQUEST_BODY_BYTES) }
+  await assert.rejects(agentRequest(target, ctx, 'POST', '/v1/containers', { body: tooBig }), (e: unknown) => {
+    assert.ok(e instanceof AgentError && e.code === 'invalid')
+    assert.doesNotMatch(e.message, /relay|frame|KB|bytes/i)
+    return true
+  })
+  assert.equal(seen.length, before, 'nothing reached the agent')
+  // just under the cap still goes through
+  const fits = { data: 'a'.repeat(MAX_REQUEST_BODY_BYTES - 20) }
+  await agentRequest(target, ctx, 'POST', '/v1/containers', { body: fits })
+  assert.equal(seen.length, before + 1)
 })
