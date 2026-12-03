@@ -34,3 +34,11 @@ test('relayUrl refuses http', () => {
   assert.equal(relayUrl({}), null)
   assert.equal(relayUrl({ SERVER_AGENT_RELAY_URL: 'https://relay.example.com/' }), 'https://relay.example.com')
 })
+
+test('relayUrl refuses a path, query or hash', () => {
+  for (const v of ['https://relay.example.com/v1', 'https://relay.example.com/a/', 'https://relay.example.com?x=1', 'https://relay.example.com/?', 'https://relay.example.com#h', 'https://relay.example.com/#']) {
+    assert.equal(relayUrl({ SERVER_AGENT_RELAY_URL: v }), null, v)
+  }
+  assert.equal(relayUrl({ SERVER_AGENT_RELAY_URL: 'https://relay.example.com' }), 'https://relay.example.com')
+  assert.equal(relayUrl({ SERVER_AGENT_RELAY_URL: 'https://relay.example.com:8443/' }), 'https://relay.example.com:8443')
+})

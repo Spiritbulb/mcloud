@@ -527,3 +527,62 @@ func TestClientReconnectsAfterRemovedCloseAndStopsOn410(t *testing.T) {
 		t.Fatalf("%d connects, want 2 (the closed socket, then the 410)", n)
 	}
 }
+
+func TestRequestDeadline(t *testing.T) {
+	cases := []struct {
+		ms   int
+		want time.Duration
+	}{
+		{5000, 10 * time.Second},
+		{180000, 185 * time.Second},
+		{999999, 185 * time.Second},
+		{0, 20 * time.Second},
+		{-1, 20 * time.Second},
+	}
+	for _, c := range cases {
+		if got := requestDeadline(c.ms, 5*time.Second); got != c.want {
+			t.Errorf("requestDeadline(%d) = %s, want %s", c.ms, got, c.want)
+		}
+	}
+}
+
+// A handler that blocks on its context is cut off once the request's deadline passes, and its reply
+// (whatever it makes of the cancellation) still goes back.
+func TestClientRequestRunsUnderADeadline(t *testing.T) {
+	got := make(chan protocol.RelayReply, 1)
+	r := newRelay(t, nil, func(ctx context.Context, c *websocket.Conn) {
+		f := request("blocked", "n1")
+		f.Request.TimeoutMs = 50
+		send(t, ctx, c, f)
+		reply, err := readReply(ctx, c, nil)
+		if err == nil {
+			got <- reply
+		}
+		<-ctx.Done()
+	})
+	returned := make(chan time.Duration, 1)
+	c := newClient(t, r.srv.URL, newKey(t), func(ctx context.Context, _ protocol.RelayRequest) (int, []byte, string) {
+		start := time.Now()
+		<-ctx.Done()
+		returned <- time.Since(start)
+		return 504, []byte(`{}`), ""
+	})
+	c.grace = 50 * time.Millisecond
+	start(t, c)
+	select {
+	case d := <-returned:
+		if d < 90*time.Millisecond || d > 3*time.Second {
+			t.Fatalf("the handler returned after %s, want about 100ms", d)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the handler was never cut off")
+	}
+	select {
+	case reply := <-got:
+		if reply.ID != "blocked" || reply.Status != 504 {
+			t.Fatalf("reply %+v", reply)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no reply")
+	}
+}

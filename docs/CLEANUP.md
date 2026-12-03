@@ -327,8 +327,8 @@ prepared image enrol 41 seconds after create, and create, delete, heartbeat, rei
     per-object throttle limits it (`tools/agent-relay/src/relay-logic.ts`). Rate limit, or answer a cheap 404.
   - The platform transport reads the relay's answer whole before checking its size, and `relayFailure` reads error
     bodies unbounded (`apps/web/lib/server-agent/agent-transport.ts`).
-  - Agent: a relay URL change cancels in-flight requests (`cmd/mcloud-agent/main.go`), requests have no per-request
-    deadline or concurrency cap (`internal/relay/client.go`), and shutdown no longer drains in-flight requests.
+  - Agent: a relay URL change cancels in-flight requests (`cmd/mcloud-agent/main.go`), requests have no concurrency
+    cap (`internal/relay/client.go`; each now has a deadline), and shutdown no longer drains in-flight requests.
   - Machine IP: the filter in `tools/server-agent/internal/machine` skips loopback and Docker interfaces but not
     `lxdbr0`, `virbr0`, `cni`, `flannel` or `podman`, and reverb has `lxdbr0`.
   - Add your own server can leave an orphan row if issuing the enrolment fails after the row is created; a retry

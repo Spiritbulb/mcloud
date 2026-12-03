@@ -39,10 +39,16 @@ main() {
   esac
   if [ "\${#token}" -ne 43 ]; then echo "That enrolment token is not valid." >&2; exit 1; fi
   if [ "$(id -u)" -ne 0 ]; then echo "Run this as root." >&2; exit 1; fi
-  if ! command -v docker >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; then
+  # packages:begin
+  # docker.io only when Docker is missing: a server with Docker from docker-ce must not get a second one.
+  if ! command -v docker >/dev/null 2>&1; then
     apt-get update
     DEBIAN_FRONTEND=noninteractive apt-get install -y docker.io curl
+  elif ! command -v curl >/dev/null 2>&1; then
+    apt-get update
+    DEBIAN_FRONTEND=noninteractive apt-get install -y curl
   fi
+  # packages:end
   tmp="$(mktemp)"
   curl -fsSL '${release.url}' -o "$tmp"
   echo "${release.sha256}  $tmp" | sha256sum -c -

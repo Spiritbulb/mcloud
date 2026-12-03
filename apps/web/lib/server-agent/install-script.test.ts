@@ -104,3 +104,33 @@ test('install script opens no port 7443: the agent dials out and listens on noth
   assert.ok(!s.includes('7443'))
   assert.doesNotMatch(s, /ufw|iptables|firewall-cmd|nft /)
 })
+
+// Run the package step with stand-in commands: which packages get installed for what is present.
+function packagesInstalled(present: string[]): string {
+  const s = installScript({ platformUrl: PLATFORM, release: AGENT_RELEASE })
+  const step = s.slice(s.indexOf('# packages:begin'), s.indexOf('# packages:end'))
+  assert.ok(step)
+  const dir = mkdtempSync(join(tmpdir(), 'agent-pkgs-'))
+  try {
+    const log = join(dir, 'log')
+    writeFileSync(log, '')
+    const stub = (name: string, body: string) => {
+      writeFileSync(join(dir, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 })
+    }
+    stub('apt-get', `echo "apt-get $*" >> '${log}'`)
+    for (const cmd of present) stub(cmd, 'exit 0')
+    // Only the stand-ins and the shell's own builtins are on PATH, so a real docker or curl cannot leak in.
+    const r = spawnSync('/bin/sh', ['-eu'], { input: step, env: { PATH: dir }, encoding: 'utf8' })
+    assert.equal(r.status, 0, r.stderr)
+    return readFileSync(log, 'utf8').split('\n').filter((l) => l.includes('install')).join('\n')
+  } finally {
+    rmSync(dir, { recursive: true })
+  }
+}
+
+test('install script installs only what is missing: curl alone when Docker is there', () => {
+  assert.equal(packagesInstalled(['docker', 'curl']), '')
+  assert.equal(packagesInstalled(['docker']), 'apt-get install -y curl')
+  assert.equal(packagesInstalled(['curl']), 'apt-get install -y docker.io curl')
+  assert.equal(packagesInstalled([]), 'apt-get install -y docker.io curl')
+})
