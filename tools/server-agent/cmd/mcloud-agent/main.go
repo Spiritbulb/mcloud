@@ -169,7 +169,7 @@ func run(ctx context.Context) error {
 		}
 		relayURLs <- u
 	}
-	handle := func(ctx context.Context, req protocol.RelayRequest) (int, []byte) {
+	handle := func(ctx context.Context, req protocol.RelayRequest) (int, []byte, string) {
 		return api.Dispatch(ctx, deps, req)
 	}
 	startRelay := func(serverUUID string) {

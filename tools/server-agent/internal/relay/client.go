@@ -52,8 +52,10 @@ type Client struct {
 	URL      string
 	ServerID string
 	Key      crypto.Signer
-	Handle   func(context.Context, protocol.RelayRequest) (int, []byte)
-	Logf     func(string, ...any)
+	// Handle runs a request and returns its status, body and the nonce it verified ("" when it
+	// refused the request before verifying it); the reply is signed over that nonce.
+	Handle func(context.Context, protocol.RelayRequest) (status int, body []byte, nonce string)
+	Logf   func(string, ...any)
 
 	delay     func(attempt int) time.Duration // reconnect wait; Backoff when nil
 	pingEvery time.Duration                   // pingInterval when zero
@@ -212,19 +214,9 @@ func removed(body io.Reader) bool {
 	return json.Unmarshal(raw, &b) == nil && b.Code == "removed"
 }
 
-func header(h map[string]string, name string) string {
-	for k, v := range h {
-		if strings.EqualFold(k, name) {
-			return v
-		}
-	}
-	return ""
-}
-
 func (c *Client) answer(ctx context.Context, req protocol.RelayRequest, write func([]byte) error) {
-	status, body := c.Handle(ctx, req)
-	// A request without a nonce has been refused (401); its reply is signed over an empty nonce.
-	sig, err := sign(c.Key, protocol.ReplyCanonical(c.ServerID, header(req.Headers, "x-mcloud-nonce"), status, body))
+	status, body, nonce := c.Handle(ctx, req)
+	sig, err := sign(c.Key, protocol.ReplyCanonical(c.ServerID, nonce, status, body))
 	if err != nil {
 		c.logf("[mcloud-agent] relay: could not sign a reply: %v", err)
 		return

@@ -85,7 +85,7 @@ func newRelay(t *testing.T, refuse func(n int32) (int, string), onConn func(ctx 
 	return r
 }
 
-func newClient(t *testing.T, url string, key *ecdsa.PrivateKey, handle func(context.Context, protocol.RelayRequest) (int, []byte)) *Client {
+func newClient(t *testing.T, url string, key *ecdsa.PrivateKey, handle func(context.Context, protocol.RelayRequest) (int, []byte, string)) *Client {
 	t.Helper()
 	return &Client{
 		URL: url, ServerID: serverID, Key: key, Handle: handle, Logf: t.Logf,
@@ -197,9 +197,9 @@ func TestClientSignsReply(t *testing.T) {
 		<-ctx.Done()
 	})
 	var seen protocol.RelayRequest
-	start(t, newClient(t, r.srv.URL, key, func(_ context.Context, req protocol.RelayRequest) (int, []byte) {
+	start(t, newClient(t, r.srv.URL, key, func(_ context.Context, req protocol.RelayRequest) (int, []byte, string) {
 		seen = req
-		return 201, []byte(`{"ok":true}`)
+		return 201, []byte(`{"ok":true}`), "nonce-abc"
 	}))
 	var reply protocol.RelayReply
 	select {
@@ -238,7 +238,7 @@ func TestClientChunksLargeReply(t *testing.T) {
 		got <- result{reply, chunks}
 		<-ctx.Done()
 	})
-	start(t, newClient(t, r.srv.URL, key, func(context.Context, protocol.RelayRequest) (int, []byte) { return 200, big }))
+	start(t, newClient(t, r.srv.URL, key, func(context.Context, protocol.RelayRequest) (int, []byte, string) { return 200, big, "n1" }))
 	var res result
 	select {
 	case res = <-got:
@@ -279,7 +279,7 @@ func TestClientSmallReplyIsOneFrame(t *testing.T) {
 			}
 		}
 	})
-	start(t, newClient(t, r.srv.URL, key, func(context.Context, protocol.RelayRequest) (int, []byte) { return 204, nil }))
+	start(t, newClient(t, r.srv.URL, key, func(context.Context, protocol.RelayRequest) (int, []byte, string) { return 204, nil, "n1" }))
 	select {
 	case b := <-got:
 		var f protocol.RelayFrame
@@ -407,11 +407,11 @@ func TestClientHandlesRequestsConcurrently(t *testing.T) {
 		}
 		<-ctx.Done()
 	})
-	start(t, newClient(t, r.srv.URL, newKey(t), func(_ context.Context, req protocol.RelayRequest) (int, []byte) {
+	start(t, newClient(t, r.srv.URL, newKey(t), func(_ context.Context, req protocol.RelayRequest) (int, []byte, string) {
 		if req.ID == "slow" {
 			<-release
 		}
-		return 200, []byte(`{}`)
+		return 200, []byte(`{}`), ""
 	}))
 	var order []string
 	for len(order) < 2 {
@@ -449,11 +449,11 @@ func TestClientDiscardsAReplyWhoseSocketDropped(t *testing.T) {
 		close(release)
 		c.Close(websocket.StatusGoingAway, "bye")
 	})
-	c := newClient(t, r.srv.URL, newKey(t), func(_ context.Context, req protocol.RelayRequest) (int, []byte) {
+	c := newClient(t, r.srv.URL, newKey(t), func(_ context.Context, req protocol.RelayRequest) (int, []byte, string) {
 		<-release
 		time.Sleep(100 * time.Millisecond) // the client has reconnected by now
 		close(handled)
-		return 200, []byte(`{}`)
+		return 200, []byte(`{}`), ""
 	})
 	c.pingEvery = time.Hour
 	start(t, c)
@@ -469,5 +469,34 @@ func TestClientDiscardsAReplyWhoseSocketDropped(t *testing.T) {
 	}
 	if n := r.connects.Load(); n < 2 {
 		t.Fatalf("%d connects; the client should have reconnected", n)
+	}
+}
+
+// The reply is signed over the nonce the handler verified, never one looked up again in the
+// envelope's headers (which the relay controls).
+func TestClientSignsTheNonceTheHandlerVerified(t *testing.T) {
+	key := newKey(t)
+	got := make(chan protocol.RelayReply, 1)
+	r := newRelay(t, nil, func(ctx context.Context, c *websocket.Conn) {
+		f := request("r-1", "header-nonce")
+		f.Request.Headers["X-Mcloud-Nonce"] = "other-nonce"
+		send(t, ctx, c, f)
+		reply, err := readReply(ctx, c, nil)
+		if err == nil {
+			got <- reply
+		}
+		<-ctx.Done()
+	})
+	start(t, newClient(t, r.srv.URL, key, func(context.Context, protocol.RelayRequest) (int, []byte, string) {
+		return 401, []byte(`{}`), ""
+	}))
+	select {
+	case reply := <-got:
+		body, _ := base64.StdEncoding.DecodeString(reply.Body)
+		if !verifies(&key.PublicKey, protocol.ReplyCanonical(serverID, "", 401, body), reply.Signature) {
+			t.Fatal("the reply is not signed over the handler's (empty) nonce")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no reply")
 	}
 }

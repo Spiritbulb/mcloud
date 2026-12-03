@@ -40,7 +40,8 @@ func newServer(t *testing.T, enrolled bool, d *fakeDocker) *server {
 
 func (s *server) do(t *testing.T, method, path, body string) (int, []byte) {
 	t.Helper()
-	return Dispatch(context.Background(), s.deps, signedRequest(s.priv, method, path, body))
+	status, b, _ := Dispatch(context.Background(), s.deps, signedRequest(s.priv, method, path, body))
+	return status, b
 }
 
 func errorCode(t *testing.T, b []byte) string {
@@ -65,17 +66,17 @@ func TestNotEnrolledEveryPathIs401(t *testing.T) {
 func TestDispatchRefusesBadSignature(t *testing.T) {
 	s := newServer(t, true, nil)
 	unsigned := protocol.RelayRequest{ID: "r1", Method: "GET", Path: "/v1/health", Headers: map[string]string{}}
-	a, ab := Dispatch(context.Background(), s.deps, unsigned)
+	a, ab, _ := Dispatch(context.Background(), s.deps, unsigned)
 	bad := signedRequest(s.priv, "GET", "/v1/health", "")
 	bad.Headers["x-mcloud-signature"] = "AAAA"
-	b, bb := Dispatch(context.Background(), s.deps, bad)
+	b, bb, _ := Dispatch(context.Background(), s.deps, bad)
 	if a != 401 || b != 401 || string(ab) != string(bb) || string(ab) != `{"error":{"code":"unauthorized","message":"Unauthorized."}}` {
 		t.Fatalf("%d %s / %d %s", a, ab, b, bb)
 	}
 	// signed for another path
 	other := signedRequest(s.priv, "GET", "/v1/stats", "")
 	other.Path = "/v1/health"
-	if status, _ := Dispatch(context.Background(), s.deps, other); status != 401 {
+	if status, _, _ := Dispatch(context.Background(), s.deps, other); status != 401 {
 		t.Fatalf("path swap: %d", status)
 	}
 }
@@ -92,10 +93,10 @@ func TestDispatchRunsHealth(t *testing.T) {
 func TestANonceIsAcceptedOnce(t *testing.T) {
 	s := newServer(t, true, nil)
 	req := signedRequest(s.priv, "GET", "/v1/health", "")
-	if status, _ := Dispatch(context.Background(), s.deps, req); status != 200 {
+	if status, _, _ := Dispatch(context.Background(), s.deps, req); status != 200 {
 		t.Fatalf("first: %d", status)
 	}
-	if status, _ := Dispatch(context.Background(), s.deps, req); status != 401 {
+	if status, _, _ := Dispatch(context.Background(), s.deps, req); status != 401 {
 		t.Fatalf("replay: %d", status)
 	}
 }
@@ -113,7 +114,7 @@ func TestBadBase64BodyIs400(t *testing.T) {
 	s := newServer(t, true, nil)
 	req := signedRequest(s.priv, "POST", "/v1/containers", "")
 	req.Body = "%%%"
-	if status, b := Dispatch(context.Background(), s.deps, req); status != 400 || errorCode(t, b) != "invalid" {
+	if status, b, _ := Dispatch(context.Background(), s.deps, req); status != 400 || errorCode(t, b) != "invalid" {
 		t.Fatalf("%d %s", status, b)
 	}
 }
@@ -134,7 +135,7 @@ func TestRefusalsHappenBeforeTheBodyIsRead(t *testing.T) {
 		for k := range c.h {
 			req.Headers[strings.ToLower(k)] = c.h.Get(k)
 		}
-		if status, _ := Dispatch(context.Background(), c.s.deps, req); status != 401 {
+		if status, _, _ := Dispatch(context.Background(), c.s.deps, req); status != 401 {
 			t.Errorf("%s: %d", name, status)
 		}
 	}
@@ -231,5 +232,60 @@ func TestStatsReturnsTheSnapshot(t *testing.T) {
 	json.Unmarshal(b, &got)
 	if got.CPU.Percent != 18 || got.CPU.Cores != 2 {
 		t.Fatalf("%s", b)
+	}
+}
+
+type countingStats struct{ calls *int }
+
+func (c countingStats) Snapshot(context.Context) (protocol.Stats, error) {
+	*c.calls++
+	return protocol.Stats{}, nil
+}
+
+func TestDispatchReturnsTheNonceItVerified(t *testing.T) {
+	s := newServer(t, true, nil)
+	req := signedRequest(s.priv, "GET", "/v1/health", "")
+	status, _, nonce := Dispatch(context.Background(), s.deps, req)
+	if status != 200 || nonce != req.Headers["x-mcloud-nonce"] || nonce == "" {
+		t.Fatalf("%d nonce %q, want %q", status, nonce, req.Headers["x-mcloud-nonce"])
+	}
+	// refused before or at verification: no nonce
+	bad := signedRequest(s.priv, "GET", "/v1/health", "")
+	bad.Headers["x-mcloud-signature"] = "AAAA"
+	if status, _, nonce := Dispatch(context.Background(), s.deps, bad); status != 401 || nonce != "" {
+		t.Fatalf("bad signature: %d nonce %q", status, nonce)
+	}
+	// verified, then the route fails: the verified nonce is still the one returned
+	nf := signedRequest(s.priv, "GET", "/v1/nope", "")
+	if status, _, nonce := Dispatch(context.Background(), s.deps, nf); status != 404 || nonce != nf.Headers["x-mcloud-nonce"] {
+		t.Fatalf("404: %d nonce %q", status, nonce)
+	}
+}
+
+// Header names that differ only in case would leave the verified nonce up to map order; any such
+// envelope is refused before it is verified or run.
+func TestDispatchRefusesHeaderNamesThatCollide(t *testing.T) {
+	calls := 0
+	s := newServer(t, true, nil)
+	s.deps.Stats = countingStats{&calls}
+	other := signedRequest(s.priv, "GET", "/v1/stats", "")
+	for _, extra := range []map[string]string{
+		{"X-Mcloud-Nonce": other.Headers["x-mcloud-nonce"]},
+		{"X-MCLOUD-NONCE": "n-something-else-entirely-000000"},
+		{"Accept": "a", "accept": "b"},
+	} {
+		req := signedRequest(s.priv, "GET", "/v1/stats", "")
+		for k, v := range extra {
+			req.Headers[k] = v
+		}
+		for i := 0; i < 20; i++ { // map order is random: one refusal could be luck
+			status, b, nonce := Dispatch(context.Background(), s.deps, req)
+			if status != 401 || errorCode(t, b) != "unauthorized" || nonce != "" {
+				t.Fatalf("%v: %d %s nonce %q", extra, status, b, nonce)
+			}
+		}
+	}
+	if calls != 0 {
+		t.Fatalf("the stats route ran %d times", calls)
 	}
 }
