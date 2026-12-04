@@ -10,6 +10,12 @@ export const AUDIT_ACTIONS = {
     'handoff.recovery.send': 'Recovery emails sent',
     'reach.promotion.send': 'Reach promotion sent',
     'server.own.add': 'Own server added',
+    'docs.save': 'Docs saved',
+    'reach.payout.record': 'Reach payout recorded',
+    'reach.vendor.decide': 'Reach store decided',
+    'reach.vendor.place': 'Reach store placed in an area',
+    'reach.area.add': 'Reach area added',
+    'reach.area.update': 'Reach area changed',
 } as const
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS
@@ -21,7 +27,7 @@ export function isAuditAction(value: string): value is AuditAction {
 export type AuditEntry = {
     actor: { id: string; email?: string | null }
     action: AuditAction
-    targetType?: 'store' | 'user' | 'subscription' | 'server' | null
+    targetType?: 'store' | 'user' | 'subscription' | 'server' | 'docs' | 'reach_vendor' | 'reach_area' | null
     targetId?: string | null
     summary: string
     before?: unknown

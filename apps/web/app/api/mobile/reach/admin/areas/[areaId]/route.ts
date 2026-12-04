@@ -7,6 +7,8 @@ import { validateAreaInput } from '@mcloud/merchant/reach-areas'
 import { requireReachAdmin } from '@/lib/reach/admin'
 import { reachDb } from '@/lib/reach/db'
 import { fail } from '../../../../_lib'
+import { recordAudit } from '@/lib/audit'
+import { clientIp } from '@/lib/audit-logic'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ areaId: string }> }) {
     const auth = await requireReachAdmin(req)
@@ -30,5 +32,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ ar
     const { data, error } = await db.from('reach_areas').update(patch).eq('id', areaId).select('id').maybeSingle()
     if (error) return fail(500, error.message)
     if (!data) return fail(404, 'Area not found')
+    await recordAudit({
+        actor: auth.user,
+        action: 'reach.area.update',
+        targetType: 'reach_area',
+        targetId: areaId,
+        summary: `Changed Reach area ${areaId}`,
+        after: patch,
+        ip: clientIp(req.headers),
+    })
     return NextResponse.json({ ok: true })
 }

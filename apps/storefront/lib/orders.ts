@@ -36,15 +36,6 @@ export function guestCustomerMatch(
   return null
 }
 
-/**
- * What a guest checkout may change on the customer it matched. Never the email: signed-in
- * shoppers are mapped to their customer row by email, so writing the caller's email onto a row
- * found by someone else's phone handed that person's account to the caller.
- */
-export function guestCustomerRefresh(whatsapp: string | null): { whatsapp_number: string | null } {
-  return { whatsapp_number: whatsapp }
-}
-
 export interface DeliveryInput {
   zoneId: string
   optionId: string | null
@@ -116,9 +107,11 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
         .maybeSingle()
     : { data: null }
 
+  // A matched customer is reused as is. Checkout never changes an existing customer's email or
+  // contact numbers: whoever knows a shopper's phone could otherwise take over their account
+  // (email) or redirect the merchant's messages to them (WhatsApp).
   if (existing) {
     customerId = existing.id
-    await admin.from('customers').update(guestCustomerRefresh(whatsapp)).eq('id', customerId)
   } else {
     const { data: created, error: ce } = await admin
       .from('customers')

@@ -43,7 +43,7 @@ export async function GET(
     if (!order) return notFound()
 
     // A failed session read just means "not signed in": this route serves anonymous shoppers.
-    const customer = await getStoreCustomer(storeId).catch(() => null)
+    const customer = await getStoreCustomer(storeId, { create: false }).catch(() => null)
     const row = order as unknown as OrderRow & { customer_id: string | null }
     const owner = ownsOrder(row, customer)
 

@@ -44,10 +44,26 @@ function toRow(r: Raw): FileRow {
 
 // Every query here is scoped by owner_id. A file id alone never grants access (files-scope.test.ts).
 
-export async function createFile(ownerId: string, f: { id: string; b2Key: string; filename: string; bytes: number }): Promise<void> {
-  await db()`
-    insert into files (id, owner_id, b2_key, filename, mime, bytes, status)
-    values (${f.id}, ${ownerId}, ${f.b2Key}, ${f.filename}, 'application/pdf', ${f.bytes}, 'uploaded')`
+/**
+ * Creates the file row only while the owner is under `limit` uploads in the rolling 24 h. The
+ * advisory lock (the same one reserveAsk takes) serialises a user's concurrent requests, so the
+ * count and insert cannot race. Returns false at the limit.
+ */
+export async function createFileWithinQuota(
+  ownerId: string,
+  f: { id: string; b2Key: string; filename: string; bytes: number },
+  limit: number,
+): Promise<boolean> {
+  const sql = db()
+  const [, inserted] = (await sql.transaction([
+    sql`select pg_advisory_xact_lock(hashtext(${ownerId}))`,
+    sql`
+      insert into files (id, owner_id, b2_key, filename, mime, bytes, status)
+      select ${f.id}, ${ownerId}, ${f.b2Key}, ${f.filename}, 'application/pdf', ${f.bytes}, 'uploaded'
+      where (select count(*) from files where owner_id = ${ownerId} and created_at > now() - interval '24 hours') < ${limit}
+      returning id`,
+  ])) as [unknown, { id: string }[]]
+  return inserted.length > 0
 }
 
 export async function getFile(ownerId: string, id: string): Promise<FileRow | null> {

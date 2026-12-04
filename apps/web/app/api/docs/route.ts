@@ -8,6 +8,8 @@ import { revalidatePath } from "next/cache"
 import { NextRequest, NextResponse } from "next/server"
 import type { DocPage } from "@/lib/docs"
 import type { Json } from '@mcloud/db/types'
+import { recordAudit } from '@/lib/audit'
+import { clientIp } from '@/lib/audit-logic'
 
 export async function POST(req: NextRequest) {
     // ── 1. Must be a platform admin ─────────────────────────────────────────────
@@ -41,6 +43,15 @@ export async function POST(req: NextRequest) {
         console.error("Supabase upsert failed:", error.message)
         return NextResponse.json({ error: error.message }, { status: 500 })
     }
+
+    await recordAudit({
+        actor: auth.user,
+        action: 'docs.save',
+        targetType: 'docs',
+        summary: `Saved ${rows.length} docs page(s)`,
+        after: { ids: rows.map((r) => r.id) },
+        ip: clientIp(req.headers),
+    })
 
     // ── 5. Bust ISR cache so /docs/** and the sitemap re-fetch immediately ──────
     revalidatePath("/docs", "layout")

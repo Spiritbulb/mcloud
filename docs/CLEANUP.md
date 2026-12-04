@@ -123,8 +123,8 @@ analytics show no old builds checking out. Keep `reach_shoppers.legacy_user_id`:
 ## 3. P1: infrastructure and config
 
 ### 3.3 `turbo.json`
-The build `env` list still has stale names (`TRADING_VERCEL_TOKEN`, `TRADING_VERCEL_PROJECT_ID`). Prune to what each
-app reads, then split per app with package-level `turbo.json` so a web-only variable doesn't invalidate the
+The trading routes and their `TRADING_VERCEL_*` names were removed on 2026-12-04 (the `trading_apps` table is still
+there). Still to do: prune the `env` list to what each app reads, then split per app with package-level `turbo.json` so a web-only variable doesn't invalidate the
 storefront's cache. Read the installed turbo docs first (AGENTS.md).
 
 ### 3.5 CI doesn't build

@@ -8,7 +8,7 @@ There is no separate API server. Every endpoint is a Next.js route handler
 | `apps/web` | `/api/mobile/*` | The Expo apps (bearer token) |
 | | `/api/partner/*` | spiritb.uk (shared secret) |
 | | `/api/auth/*` | The web login forms (same origin) |
-| | `/api/org/*`, `/api/account/*`, `/api/upcloud/*`, `/api/trading/*` | The org hub and account pages |
+| | `/api/org/*`, `/api/account/*`, `/api/upcloud/*` | The org hub and account pages |
 | | `/api/admin/*`, `/api/docs` | Platform admin |
 | | `/api/webhooks/*`, `/api/cron/*`, `/api/payments/*` | Providers and schedulers (`webhooks/palpluss`, `webhooks/whatsapp`, `cron/servers/reconcile` every 5 minutes from GitHub Actions) |
 | `apps/storefront` | `/api/store/[slug]/*` | Public stores (shoppers) and the settings UI (managers) |
