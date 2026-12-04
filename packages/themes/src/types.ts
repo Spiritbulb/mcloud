@@ -331,8 +331,6 @@ export interface MpesaConfig {
     enabled: boolean
     darajaEnabled: boolean
     paypalEnabled: boolean
-    pesapalEnabled?: boolean
-    intasendEnabled?: boolean
 }
 
 export interface CartPageProps {
@@ -346,8 +344,6 @@ export interface CartPageProps {
     onMpesaCheckout: (guest: GuestDetails) => Promise<void>
     onDarajaCheckout: (phone: string, amount: number) => Promise<{ checkoutRequestId: string; orderId: string }>
     onPaypalCheckout: () => Promise<void>
-    onPesapalCheckout?: () => Promise<void>
-    onIntasendCheckout?: () => Promise<void>
     isProcessing: boolean
 }
 
@@ -449,7 +445,5 @@ export interface CheckoutPageProps {
         deliveryZoneId: string | null,
     ) => Promise<{ orderId: string; checkoutRequestId: string }>
     onPaypalCheckout: (deliveryZoneId: string | null) => Promise<void>
-    onPesapalCheckout?: (deliveryZoneId: string | null) => Promise<void>
-    onIntasendCheckout?: (deliveryZoneId: string | null) => Promise<void>
     isProcessing: boolean
 }

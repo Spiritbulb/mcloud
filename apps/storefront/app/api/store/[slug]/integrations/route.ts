@@ -106,8 +106,6 @@ export async function GET(
         return NextResponse.json({
             mpesa: withPlatformStk(view(dataMap['mpesa']), platformStk, manager),
             paypal: view(dataMap['paypal']),
-            pesapal: view(dataMap['pesapal']),
-            intasend: view(dataMap['intasend']),
         })
 
     } catch (error) {
@@ -146,7 +144,7 @@ export async function POST(
             return NextResponse.json({ error: 'Invalid settings' }, { status: 400 })
         }
 
-        if (!['mpesa', 'paypal', 'pesapal', 'intasend'].includes(provider)) {
+        if (!['mpesa', 'paypal'].includes(provider)) {
             return NextResponse.json({ error: 'Invalid provider' }, { status: 400 })
         }
 

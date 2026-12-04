@@ -44,8 +44,6 @@ export default function CheckoutPageContainer() {
             .then(data => {
                 const m = data.mpesa
                 const p = data.paypal
-                const psa = data.pesapal
-                const isend = data.intasend
                 setMpesaConfig({
                     type: m?.mpesa_type ?? 'till',
                     number: m?.mpesa_till ?? m?.mpesa_paybill ?? '',
@@ -53,8 +51,6 @@ export default function CheckoutPageContainer() {
                     enabled: m?.enabled ?? false,
                     darajaEnabled: (m?.darajaEnabled ?? false) || !!m?.platformStk,
                     paypalEnabled: p?.enabled ?? false,
-                    pesapalEnabled: psa?.enabled ?? false,
-                    intasendEnabled: isend?.enabled ?? false,
                 })
             })
             .catch(err => console.error('Failed to load integrations', err))
@@ -160,24 +156,6 @@ export default function CheckoutPageContainer() {
         }
     }
 
-    const handlePesapalCheckout = async (deliveryZoneId: string | null) => {
-        setIsProcessing(true)
-        try {
-            const guest: GuestDetails = { mpesaPhone: '', mpesaCode: '', whatsapp: '', email: '' }
-            const { orderNumber, total } = await createOrder(guest, 'mpesa', crypto.randomUUID(), deliveryZoneId)
-            const res = await fetch(`${webApi()}/payments/pesapal/create-order?store=${storeSlug}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ orderId: orderNumber, amount: total })
-            })
-            const data = await res.json()
-            if (!data.success) throw new Error(data.error || 'Pesapal setup failed')
-            window.location.href = data.redirectUrl
-        } finally {
-            setIsProcessing(false)
-        }
-    }
-
     const handleDarajaCheckout = async (phone: string, amount: number, deliveryZoneId: string | null) => {
         setIsProcessing(true)
         try {
@@ -186,24 +164,6 @@ export default function CheckoutPageContainer() {
             // `total` is the server-authorized amount; prefer it over the
             // caller-supplied `amount` so the STK push always matches the order.
             return await triggerDarajaStkPush(storeSlug ?? '', orderNumber, phone, total)
-        } finally {
-            setIsProcessing(false)
-        }
-    }
-
-    const handleIntasendCheckout = async (deliveryZoneId: string | null) => {
-        setIsProcessing(true)
-        try {
-            const guest: GuestDetails = { mpesaPhone: '', mpesaCode: '', whatsapp: '', email: '' }
-            const { orderNumber, total } = await createOrder(guest, 'mpesa', crypto.randomUUID(), deliveryZoneId)
-            const res = await fetch(`${webApi()}/payments/intasend/create-order?store=${storeSlug}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ orderId: orderNumber, amount: total })
-            })
-            const data = await res.json()
-            if (!data.success) throw new Error(data.error || 'Intasend setup failed')
-            window.location.href = data.redirectUrl
         } finally {
             setIsProcessing(false)
         }
@@ -223,8 +183,6 @@ export default function CheckoutPageContainer() {
             onMpesaCheckout={handleMpesaCheckout}
             onDarajaCheckout={handleDarajaCheckout}
             onPaypalCheckout={handlePaypalCheckout}
-            onPesapalCheckout={handlePesapalCheckout}
-            onIntasendCheckout={handleIntasendCheckout}
             isProcessing={isProcessing}
         />
     )
