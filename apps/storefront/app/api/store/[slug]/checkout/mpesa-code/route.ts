@@ -7,7 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@mcloud/db/server'
 import { getActiveStoreId } from '@/lib/customer-auth'
-import { getStoreManagerUserIds } from '@/lib/merchant/store-managers'
+import { getStoreManagerUserIds } from '@mcloud/merchant/store-managers'
 import { sendPushToUsers } from '@mcloud/merchant/send-push'
 import { mpesaCodeSubmission } from '@/lib/mpesa-code-logic'
 

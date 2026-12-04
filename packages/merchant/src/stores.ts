@@ -4,6 +4,7 @@
 // touch Next-only APIs (no revalidatePath, no cookies) so they're reusable from
 // route handlers. Callers that need cache revalidation do it themselves.
 
+import { effectiveRole } from './role-logic'
 import { isPaidPlan } from './plans'
 import { getStorePlan, getStorePlans } from './plans-server'
 import { createClient } from '@mcloud/db/server'
@@ -91,7 +92,8 @@ async function resolveStoreAccess(by: 'slug' | 'id', value: string, userId: stri
             : Promise.resolve({ data: null }),
     ])
 
-    const role = storeMemberRow.data?.role ?? orgMemberRow.data?.role ?? null
+    // The higher of the store-level and org-level roles (role-logic.ts).
+    const role = effectiveRole(storeMemberRow.data?.role, orgMemberRow.data?.role)
     if (!role) return { error: 'forbidden', storeId: null, role: null }
 
     return { error: null, storeId: store.id, role }
