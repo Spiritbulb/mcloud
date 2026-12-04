@@ -67,3 +67,6 @@ export const UPLOAD_WINDOW_MS = 600_000
 export function uploadMayStillBeRunning(createdAt: Date, now: Date): boolean {
   return now.getTime() - createdAt.getTime() < UPLOAD_WINDOW_MS
 }
+
+/** Uploads per person per rolling 24 hours (each one is a full generation). */
+export const UPLOAD_LIMIT_PER_DAY = 20

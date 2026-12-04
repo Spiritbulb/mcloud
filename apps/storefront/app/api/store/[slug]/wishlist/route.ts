@@ -20,7 +20,7 @@ export async function GET(
     const storeId = await getActiveStoreId(slug)
     if (!storeId) return NextResponse.json({ error: 'Store not found' }, { status: 404, headers: noStore })
 
-    const customer = await getStoreCustomer(storeId)
+    const customer = await getStoreCustomer(storeId, { create: false })
     // Not signed in (or no customer row yet) → empty wishlist, not an error: the
     // UI renders the same as a guest with nothing saved.
     if (!customer) return NextResponse.json({ productIds: [] }, { headers: noStore })

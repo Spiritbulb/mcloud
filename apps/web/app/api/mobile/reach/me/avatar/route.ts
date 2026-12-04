@@ -7,7 +7,7 @@ import { avatarKey } from '@mcloud/merchant/upload-key'
 import { storeMobileImage } from '@/lib/mobile-upload'
 import { fail, requireMobileUser } from '../../../_lib'
 
-const MAX_SIZE = 5 * 1024 * 1024 // 5 MB, same as /api/account/avatar
+const MAX_SIZE = 5 * 1024 * 1024 // 5 MB
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 
 export async function POST(req: NextRequest) {

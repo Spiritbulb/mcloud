@@ -3,6 +3,7 @@
 // POST -> start an M-Pesa STK Push to add credits to the org's wallet.
 // The wallet is only credited once the PalPluss webhook confirms SUCCESS —
 // see /api/webhooks/palpluss/route.ts. Any org member can top up.
+import { allowStkPrompt } from '@/lib/stk-ratelimit'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getSession } from '@mcloud/auth/server'
 import { createClient } from '@mcloud/db/server'
@@ -45,6 +46,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ org
   }
   if (!PHONE_RE.test(phone)) {
     return NextResponse.json({ error: 'Enter a valid Kenyan phone number' }, { status: 400 })
+  }
+  if (!allowStkPrompt(session.user.id, phone)) {
+    return NextResponse.json({ error: 'Too many payment prompts. Wait a few minutes and try again.' }, { status: 429 })
   }
 
   const appUrl = process.env.NEXT_PUBLIC_ADMIN_ORIGIN

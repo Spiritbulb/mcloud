@@ -1,19 +1,17 @@
 // @route-kind: partner
 // POST /api/partner/waitlist  { email, product, wantsUpdates? }   (header: x-partner-secret)
-// Partner (spiritb.uk) counterpart for the ecosystem waitlist. Upserts into
-// the waitlist table tagged by product, sends a confirmation via Resend.
-// Rate limit is a plain count against the waitlist table itself (no separate
-// ratelimit module exists for partner routes yet).
+// Partner (spiritb.uk) counterpart for the ecosystem waitlist. Records the email per product and
+// sends a confirmation via Resend, only for a new signup: a repeat updates the preference and
+// sends nothing, so an address gets at most one email per product however often it is submitted.
 import { NextResponse, type NextRequest } from 'next/server'
 import { createClient } from '@mcloud/db/server'
 import { SPIRITBULB_FROM, sendEmail } from '@mcloud/mail'
 import { waitlistEmail } from '@mcloud/mail/templates'
 import { fail, requirePartnerSecret } from '../_lib'
+import { waitlistInsertOutcome } from './waitlist-logic'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const KNOWN_PRODUCTS = new Set(['mcloud', 'reach', 'tufike', 'nuru'])
-const RATE_LIMIT_WINDOW_MIN = 10
-const RATE_LIMIT_MAX_ATTEMPTS = 5
 
 const PRODUCT_LABEL: Record<string, string> = {
     mcloud: 'Menengai Cloud',
@@ -43,27 +41,14 @@ export async function POST(req: NextRequest) {
 
     const supabase = await createClient()
 
-    // Simple in-table rate limit: too many attempts for this email recently.
-    const windowStart = new Date(Date.now() - RATE_LIMIT_WINDOW_MIN * 60_000).toISOString()
-    const { count } = await supabase
+    const { error: insertError } = await supabase
         .from('waitlist')
-        .select('id', { count: 'exact', head: true })
-        .eq('email', email)
-        .gte('created_at', windowStart)
-
-    if ((count ?? 0) >= RATE_LIMIT_MAX_ATTEMPTS) {
-        return fail(429, 'Too many attempts. Please wait a few minutes and try again.')
-    }
-
-    const { error: upsertError } = await supabase
-        .from('waitlist')
-        .upsert(
-            { email, product, wants_updates: wantsUpdates },
-            { onConflict: 'email,product' }
-        )
-
-    if (upsertError) {
-        return fail(500, 'Could not join the waitlist. Please try again.')
+        .insert({ email, product, wants_updates: wantsUpdates })
+    const outcome = waitlistInsertOutcome(insertError)
+    if (outcome === 'failed') return fail(500, 'Could not join the waitlist. Please try again.')
+    if (outcome === 'existing') {
+        await supabase.from('waitlist').update({ wants_updates: wantsUpdates }).eq('email', email).eq('product', product)
+        return NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } })
     }
 
     // Best-effort confirmation — a failed email shouldn't undo the signup.

@@ -10,6 +10,8 @@ import { loadAreas } from '@/lib/reach/catalog'
 import { reachDb } from '@/lib/reach/db'
 import { notifyVendorDecision } from '@/lib/reach/notify'
 import { fail } from '../../../../_lib'
+import { recordAudit } from '@/lib/audit'
+import { clientIp } from '@/lib/audit-logic'
 
 const DECISIONS: AdminDecision[] = ['approve', 'reject', 'suspend', 'reinstate']
 
@@ -44,6 +46,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ ve
     if (decision === undefined) {
         const { error: areaErr } = await db.from('reach_vendors').update({ area_id: areaId }).eq('id', vendorId)
         if (areaErr) return fail(500, areaErr.message)
+        await recordAudit({
+            actor: auth.user,
+            action: 'reach.vendor.place',
+            targetType: 'reach_vendor',
+            targetId: vendorId,
+            summary: `Placed Reach store ${vendor.name} in area ${areaId}`,
+            before: { area_id: vendor.area_id },
+            after: { area_id: areaId },
+            ip: clientIp(req.headers),
+        })
         return NextResponse.json({ ok: true, approvalStatus: vendor.approval_status })
     }
 
@@ -66,6 +78,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ ve
     if (upErr) return fail(500, upErr.message)
     if (!updated?.length) return fail(409, 'Someone else already decided this request')
 
+    await recordAudit({
+        actor: auth.user,
+        action: 'reach.vendor.decide',
+        targetType: 'reach_vendor',
+        targetId: vendorId,
+        summary: `${decision} Reach store ${vendor.name}`,
+        before: { approval_status: vendor.approval_status, area_id: vendor.area_id },
+        after: { approval_status: next.status, area_id: areaId, note },
+        ip: clientIp(req.headers),
+    })
     await notifyVendorDecision(vendorId, vendor.name, next.status, note)
     return NextResponse.json({ ok: true, approvalStatus: next.status })
 }

@@ -16,8 +16,6 @@
         "SUPABASE_SERVICE_ROLE_KEY",
         "NODE_ENV",
         "RESEND_API_KEY",
-        "TRADING_VERCEL_TOKEN",
-        "TRADING_VERCEL_PROJECT_ID",
         "WORKOS_API_KEY",
         "WORKOS_CLIENT_ID",
         "WORKOS_COOKIE_PASSWORD",
