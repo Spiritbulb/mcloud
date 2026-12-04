@@ -160,7 +160,8 @@ export default function AppsView({
                                         {canManage && (
                                             <Td align="right">
                                                 <div className="flex flex-wrap justify-end gap-1.5 max-md:justify-start max-md:pt-1">
-                                                    <Button size="sm" onClick={() => openLogs(c.name)} disabled={busy}>Logs</Button>
+                                                    {/* The agent refuses a protected container's logs: they can hold secrets. */}
+                                                    {!c.protected && <Button size="sm" onClick={() => openLogs(c.name)} disabled={busy}>Logs</Button>}
                                                     {c.protected ? (
                                                         <span title="Keeps the server running" className="inline-flex items-center px-1.5 text-muted-foreground">
                                                             <Lock size={14} aria-label="Keeps the server running" role="img" />

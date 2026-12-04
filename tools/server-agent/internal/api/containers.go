@@ -265,7 +265,15 @@ func containerRoutes(ctx context.Context, docker DockerClient, protected []strin
 		if err != nil {
 			return nil, err
 		}
-		lines, err := docker.Logs(ctx, name, tail)
+		// A protected container's logs (Dokploy, its database, staging apps) can hold secrets.
+		info, err := docker.Inspect(ctx, name)
+		if err != nil {
+			return nil, err
+		}
+		if isProtected(protocol.Container{Name: info.Name}, info.Labels, protected) {
+			return nil, Conflict("This container keeps the server running, and its logs can hold secrets, so they aren't shown in the panel.")
+		}
+		lines, err := docker.Logs(ctx, info.ID, tail)
 		if err != nil {
 			return nil, err
 		}

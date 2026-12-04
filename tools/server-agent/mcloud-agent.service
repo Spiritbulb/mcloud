@@ -11,6 +11,18 @@ RestartSec=5
 RestartPreventExitStatus=78
 StateDirectory=mcloud/agent
 StateDirectoryMode=0700
+# Hardening. The agent is root-equivalent through the Docker socket anyway; these contain a bug in the
+# agent itself. It writes only its state directory (above) and its own binary when it updates.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/usr/local/bin
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
 
 [Install]
 WantedBy=multi-user.target
