@@ -21,3 +21,9 @@ assert.equal(validateReachProfile('x', prefix).ok, false)
 assert.deepEqual(validateReachProfile({}, prefix), { ok: true })
 
 console.log('profile-logic: passed')
+
+// Several prefixes: the old Supabase bucket and the caller's own B2 folder; empty ones never match
+const mine = 'https://app.mcloud.co.ke/api/media/avatars/uuser_1/'
+assert.deepEqual(validateReachProfile({ avatarUrl: `${mine}a.jpg` }, [prefix, mine]), { ok: true, avatarUrl: `${mine}a.jpg` })
+assert.equal(validateReachProfile({ avatarUrl: 'https://app.mcloud.co.ke/api/media/avatars/uuser_2/a.jpg' }, [prefix, mine]).ok, false)
+assert.equal(validateReachProfile({ avatarUrl: 'https://x/a.jpg' }, ['', '']).ok, false)

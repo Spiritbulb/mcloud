@@ -7,7 +7,9 @@ export type ReachProfileInput =
 export const REACH_NAME_MAX = 60
 
 /** PATCH reach/me/profile body. Fields left out are left alone; `avatarPrefix` is the project's public avatars bucket URL. */
-export function validateReachProfile(body: unknown, avatarPrefix: string): ReachProfileInput {
+/** `avatarPrefixes`: the only places an accepted photo URL may start with (empty ones are ignored). */
+export function validateReachProfile(body: unknown, avatarPrefixes: string | string[]): ReachProfileInput {
+    const prefixes = (Array.isArray(avatarPrefixes) ? avatarPrefixes : [avatarPrefixes]).filter(Boolean)
     if (!body || typeof body !== 'object') return { ok: false, error: 'Invalid JSON body' }
     const b = body as { name?: unknown; avatarUrl?: unknown; marketingOptOut?: unknown }
     const out: { ok: true; name?: string | null; avatarUrl?: string | null; marketingOptOut?: boolean } = { ok: true }
@@ -19,7 +21,7 @@ export function validateReachProfile(body: unknown, avatarPrefix: string): Reach
     }
     if (b.avatarUrl !== undefined) {
         if (b.avatarUrl === null) out.avatarUrl = null
-        else if (typeof b.avatarUrl === 'string' && avatarPrefix && b.avatarUrl.startsWith(avatarPrefix)) out.avatarUrl = b.avatarUrl
+        else if (typeof b.avatarUrl === 'string' && prefixes.some((p) => (b.avatarUrl as string).startsWith(p))) out.avatarUrl = b.avatarUrl
         else return { ok: false, error: 'Invalid photo' }
     }
     if (b.marketingOptOut !== undefined) {

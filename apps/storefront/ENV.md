@@ -37,7 +37,7 @@ NEXT_PUBLIC_STOREFRONT_ORIGIN=       # used by web redirects; listed here for pa
 # --- PalPluss store checkout ---
 PALPLUSS_STORE_PAYMENTS=             # "1" = Pro stores' shoppers get a PalPluss STK push (web does the push). Must match apps/web
 
-# --- Uploads (Backblaze B2, lib/b2.ts). No CORS needed (server-side PUT). Private bucket: served via /api/media ---
+# --- Uploads (Backblaze B2, @mcloud/merchant/b2; web needs the same values). No CORS needed (server-side PUT). Private bucket: served via /api/media ---
 B2_ENDPOINT=                         # https://s3.<region>.backblazeb2.com
 B2_REGION=
 B2_BUCKET=

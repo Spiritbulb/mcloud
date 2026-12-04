@@ -5,6 +5,8 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { createClient } from '@mcloud/db/server'
 import type { AuthUser } from '@mcloud/auth/types'
 import { fail, requireMobileUser } from '../../../_lib'
+import { objectUrl } from '@mcloud/merchant/b2'
+import { AVATAR_PREFIX, userKeySegment } from '@mcloud/merchant/upload-key'
 import { validateReachProfile } from '@/lib/reach/profile-logic'
 
 type Row = { name: string | null; avatar_url: string | null; marketing_push_opt_out: boolean } | null
@@ -38,9 +40,13 @@ export async function PATCH(req: NextRequest) {
     const auth = await requireMobileUser(req)
     if (auth instanceof NextResponse) return auth
 
-    // Never trust a client-provided prefix: only photos in this project's public avatars bucket are accepted.
-    const avatarPrefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/`
-    const input = validateReachProfile(await req.json().catch(() => null), avatarPrefix)
+    // Never trust a client-provided URL: only the caller's own uploaded photos (B2, see ../avatar) or,
+    // for photos saved before the move, this project's public Supabase avatars bucket are accepted.
+    const avatarPrefixes = [
+        objectUrl(`${AVATAR_PREFIX}/${userKeySegment(auth.user.id)}/`),
+        `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/`,
+    ]
+    const input = validateReachProfile(await req.json().catch(() => null), avatarPrefixes)
     if (!input.ok) return fail(400, input.error)
 
     const patch: { name?: string | null; avatar_url?: string | null; marketing_push_opt_out?: boolean } = {}
