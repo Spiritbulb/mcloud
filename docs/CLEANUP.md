@@ -44,7 +44,7 @@ Built and tested in code, never confirmed in production. Do these before trustin
 - [ ] **The mobile handoff to web settings.** It relies on `WORKOS_COOKIE_DOMAIN` being set on **web** (it is, for
   production), which writes the cookie during `/auth/handoff`. Reach's web links skipped the handoff entirely, so a
   tap on a web order landed on the Spiritbulb login (seen 2026-12-04); fixed on Reach `fix/web-handoff` (`openOnWeb`),
-  not yet released. Check from both apps once it ships.
+  shipped in Reach v1.1.5 (OTA at 20%, 2026-12-04). Check from both apps.
 - [ ] **The handoff shares one refresh token between the app and the web session.** WorkOS refresh tokens are
   single-use, so whichever side refreshes second loses: a web session kept open past the access token's lifetime can
   sign the app out at its next refresh (or the app's refresh ends the web session, which is harmless). Merchant app
@@ -210,13 +210,11 @@ lookup cache, web's org layout no longer loads picker data. Remaining, by expect
 - **Admin can't act on orders.** The admin screens have no way to cancel or delete an order, so a test order
   (or a spam one) needs SQL. Add an audited (`recordAudit()`) cancel action, and delete for orders with no payment.
   One test order is waiting on it: `ORD-1796354822527-38LHRSK79` on `locd26` (2026-12-04, failed PalPluss push).
-- **Revenue counts paid orders only** (`migrations/20261204_paid_revenue.sql`, written 2026-12-04, **not applied
-  yet**). `get_store_analytics` counted every order not cancelled as revenue and the Overview's
+- **Revenue counts paid orders only** (`migrations/20261204_paid_revenue.sql`, applied 2026-12-04). `get_store_analytics` counted every order not cancelled as revenue and the Overview's
   `store_overview_totals` counted every order of any status, so unpaid orders (KES 293,852 platform-wide against
   17,026 paid) read as money earned. Both now return paid revenue plus `pending_revenue` / `pending_orders`, and the
   Analytics page and Overview show "KES X pending in N orders" under Revenue, linking to the Orders tab's pending
-  filter. Apply it with the storefront deploy: until then the figures already drop to paid while the pending line
-  isn't shown yet. Follow-ups: show pending in the merchant app and Reach (both read the same keys; they get paid-only
+  filter. Follow-ups: show pending in the merchant app and Reach (both read the same keys; they get paid-only
   revenue with no extra work), and the admin dashboard's revenue panel.
 - **Manual M-PESA orders marked fulfilled before payment is confirmed** (21 of 47 `pending` orders were
   `fulfilled` at last count); the order page says "Awaiting payment confirmation". Decide whether manual-code orders
