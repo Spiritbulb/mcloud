@@ -210,6 +210,14 @@ lookup cache, web's org layout no longer loads picker data. Remaining, by expect
 - **Admin can't act on orders.** The admin screens have no way to cancel or delete an order, so a test order
   (or a spam one) needs SQL. Add an audited (`recordAudit()`) cancel action, and delete for orders with no payment.
   One test order is waiting on it: `ORD-1796354822527-38LHRSK79` on `locd26` (2026-12-04, failed PalPluss push).
+- **Revenue counts paid orders only** (`migrations/20261204_paid_revenue.sql`, written 2026-12-04, **not applied
+  yet**). `get_store_analytics` counted every order not cancelled as revenue and the Overview's
+  `store_overview_totals` counted every order of any status, so unpaid orders (KES 293,852 platform-wide against
+  17,026 paid) read as money earned. Both now return paid revenue plus `pending_revenue` / `pending_orders`, and the
+  Analytics page and Overview show "KES X pending in N orders" under Revenue, linking to the Orders tab's pending
+  filter. Apply it with the storefront deploy: until then the figures already drop to paid while the pending line
+  isn't shown yet. Follow-ups: show pending in the merchant app and Reach (both read the same keys; they get paid-only
+  revenue with no extra work), and the admin dashboard's revenue panel.
 - **Manual M-PESA orders marked fulfilled before payment is confirmed** (21 of 47 `pending` orders were
   `fulfilled` at last count); the order page says "Awaiting payment confirmation". Decide whether manual-code orders
   need an explicit "confirm payment" step.
@@ -248,6 +256,10 @@ from settings and back.
 - **No schema baseline.** The initial schema (most check constraints, tables) isn't in the repo; the live history
   starts with `core_schema_part1..4` (2026-09-19). Take a `pg_dump --schema-only` baseline (needs the DB password or
   the Supabase CLI).
+- **Two live migrations aren't recorded** (2026-12-04): `20261129_handoff_code_challenge.sql` and
+  `20261129_reach_profiles_push_app.sql` are applied (their column, table and RLS exist) but missing from
+  `ops.schema_migrations`, so `db:migrate` would re-run them (both are `if not exists`, so harmless). Record them with
+  `node scripts/migrate.mjs baseline` limited to those two, or apply later files with `--only`.
 - **Three applied migrations were edited afterwards** (`npm run db:status` flags `20261012_…`, `20261012b_…` and
   `20261014c_…`). Compare each file with the live objects and either restore the file or write a new migration for
   the difference.
