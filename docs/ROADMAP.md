@@ -18,7 +18,7 @@ Size: **S** under a day, **M** a few days, **L** a week or more. Area tags: `SF`
 | # | Item | Area | Why | Size |
 |---|---|---|---|---|
 | N1 | Verify live checkout end to end: STK push, manual M-PESA code, PayPal, on a custom domain | SF, WEB | Payment fixes and the origin fix (`api-base.ts`) were verified only in code. See CLEANUP "Do first". | S |
-| N2 | Remove or build the **Pesapal / IntaSend** buttons | SF | Checkout calls `/payments/pesapal/create-order` and `/intasend/create-order`, which exist in neither app. Buyers can hit a dead button. | S (remove) |
+| N2 | ~~Remove or build the **Pesapal / IntaSend** buttons~~ **done** | SF | Removed: no store had either configured. Checkout, the theme props and the integrations route now know only M-PESA and PayPal. | S |
 | N3 | Reach image upload targets deleted `mcloud.co.ke/api/upload` | RCH, WEB | `reach/src/lib/upload.ts` PUTs to a route removed in the cleanup, with no bearer token. Vendors likely cannot add product photos. **Done in code:** the app posts to `/api/mobile/reach/vendor/products/[id]/photo` with the bearer token (the route checks ownership and picks the path). Left: one real photo upload from a phone to confirm (SPI-9). | S |
 | N4 | Visible errors at checkout | SF | `checkout/page.tsx` only `console.error`s when integrations or delivery zones fail to load, so the buyer sees no payment methods and no message. Also add an `error.tsx` boundary to storefront and `/org`. | S |
 | N5 | Nuru note editor silently loses edits | NUR | `app/note/[id].tsx` is editable but `services/notes.ts` has no update or delete. Add the API and a save button, or make the screen read-only. | M |
@@ -52,7 +52,7 @@ Size: **S** under a day, **M** a few days, **L** a week or more. Area tags: `SF`
 
 | # | Item | Area | Why / decision needed | Size |
 |---|---|---|---|---|
-| L1 | More payment rails: card (Pesapal or Flutterwave), Airtel Money | SF | Decide the provider first (N2 depends on it). | L |
+| L1 | More payment rails: card (Pesapal or Flutterwave), Airtel Money | SF | Decide the provider first; a new rail adds its checkout button, theme props and integrations provider back. | L |
 | L2 | Courier and delivery: rate tables, labels, courier role, live tracking | SF, RCH | Reach has no courier role, no delivery address in the order payload, and no maps. | L |
 | L3 | Swahili and i18n; multi-currency | SF, MOB, SB | `currency.ts` is KSh and USD only; PayPal uses a fixed 0.0077 rate. | L |
 | L4 | Theme layouts for product, cart and checkout pages; finish the `events` vertical | SF | Home, nav and footer have four themes (2026-11-12). Product, cart and checkout keep one layout; a themed version needs CLEANUP §2.9 fixed first. `events` references sections with no templates. | L |

@@ -26,7 +26,7 @@ import { webUrl } from '@/lib/host'
 import { updateSetupChecklist } from '@/lib/admin/setup-checklist-actions'
 import ThemeUpgradePanel from './theme-upgrade-panel'
 import type { StoreThemeId } from '@/lib/store-themes'
-import { formatCurrency, funnelRate, overviewHeadline, overviewSummary } from './overview-logic'
+import { formatCurrency, funnelRate, overviewHeadline, overviewSummary, pendingRevenueHint } from './overview-logic'
 import { SetupChecklist } from './setup-checklist'
 import { checklistSteps, parseChecklistState } from './setup-checklist-logic'
 import { TrendPanel } from './trend-panel'
@@ -52,7 +52,9 @@ type StoreOverview = {
     active: boolean
     product_count: number
     order_count: number
-    revenue_total: number
+    revenue_total: number // paid orders only
+    pending_revenue?: number
+    pending_orders?: number
     currency: string
     is_pro?: boolean
     plan?: Plan
@@ -241,6 +243,7 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
     const topCampaign = campaigns[0]
     const orders = data?.recent_orders ?? []
     const currency = store?.currency ?? 'KES'
+    const pendingAllTime = store ? pendingRevenueHint(store.pending_revenue, store.pending_orders, currency) : null
     const raised = data?.total_raised ?? 0
     const hasMoney = commerce ? (store?.revenue_total ?? 0) > 0 : raised > 0
     // payments_enabled already aggregates mpesa || paypal || stripe (set server-side)
@@ -334,7 +337,14 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
             <StatStrip className="grid-cols-1 sm:grid-cols-3">
                 {commerce ? (
                     <>
-                        <Stat label="Revenue" value={formatCurrency(store?.revenue_total ?? 0, currency)} hint="All time" loading={loading} />
+                        <Stat
+                            label="Revenue (paid)"
+                            value={formatCurrency(store?.revenue_total ?? 0, currency)}
+                            hint={pendingAllTime
+                                ? <Link href={`${settings('orders')}?filter=pending`} className="underline-offset-2 hover:underline">All time · {pendingAllTime}</Link>
+                                : 'All time'}
+                            loading={loading}
+                        />
                         <Stat label="Orders" value={String(store?.order_count ?? 0)} loading={loading} />
                         <Stat label="Products" value={String(store?.product_count ?? 0)} loading={loading} />
                     </>

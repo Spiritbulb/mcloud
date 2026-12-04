@@ -8,7 +8,7 @@ import 'server-only'
 // B2_PUBLIC_URL and new uploads link to B2 directly; /api/media stays for URLs already saved.
 // Env: B2_ENDPOINT, B2_REGION, B2_BUCKET, B2_KEY_ID, B2_APPLICATION_KEY, optional B2_PUBLIC_URL.
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
-import { publicObjectUrl } from './upload-key'
+import { publicObjectUrl } from '@mcloud/merchant/upload-key'
 
 let cached: S3Client | undefined
 

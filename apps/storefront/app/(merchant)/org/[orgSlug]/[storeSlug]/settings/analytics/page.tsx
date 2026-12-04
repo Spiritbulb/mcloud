@@ -13,11 +13,18 @@ export default async function AnalyticsPage({
 }: {
     params: Promise<{ orgSlug: string; storeSlug: string }>
 }) {
-    const { storeSlug: slug } = await params
+    const { orgSlug, storeSlug: slug } = await params
     const store = await getStore(slug)
     if (!store) notFound()
 
     const plan = await getStorePlan(store.id)
 
-    return <AnalyticsClient slug={slug} storeName={store.name} plan={plan} />
+    return (
+        <AnalyticsClient
+            slug={slug}
+            storeName={store.name}
+            plan={plan}
+            pendingOrdersHref={`/org/${orgSlug}/${slug}/settings/orders?filter=pending`}
+        />
+    )
 }

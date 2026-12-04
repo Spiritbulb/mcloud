@@ -1,4 +1,4 @@
-// Validation for object keys written through /api/upload. Keys are
+// Validation for object keys written through the storefront's /api/upload and web's /api/mobile/upload. Keys are
 // `<bucket>/<storeId>/<path…>/<file>`; the store id segment is what the route checks the
 // caller's access against, so a user can only write inside stores they can manage.
 

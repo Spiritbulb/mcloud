@@ -2,7 +2,7 @@
 // POST /api/mobile/reach/vendor/products/[productId]/photo — a vendor uploads a photo for one of their
 // own products. multipart/form-data with `file`. Returns { url }; the app then saves it on the product.
 //
-// Unlike the generic /api/mobile/upload (any signed-in user, any path), this proves the product is the
+// Unlike the generic /api/mobile/upload (any store the caller manages, caller-chosen path), this proves the product is the
 // vendor's and builds the path itself: product-images/<storeId>/products/<productId>/<random>.<ext>, the
 // platform's `<bucket>/<storeId>/…` convention. A new random name per upload (no upsert), so one
 // vendor can never overwrite another store's file or an earlier photo that is still on a live page.
