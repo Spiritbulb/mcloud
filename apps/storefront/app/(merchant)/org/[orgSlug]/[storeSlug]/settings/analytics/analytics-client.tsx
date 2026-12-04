@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Plan } from '@mcloud/merchant/plans'
 import { Button } from '@mcloud/ui/kit/button'
@@ -13,17 +14,18 @@ import { Stat, StatStrip } from '@mcloud/ui/kit/stat-strip'
 import { Tabs } from '@mcloud/ui/kit/tabs'
 import { cn } from '@mcloud/ui/utils'
 import { ProGateInline } from '@/components/pro'
-import { formatCurrency, funnelRate } from '../overview-logic'
+import { formatCurrency, funnelRate, pendingRevenueHint } from '../overview-logic'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type SeriesPoint = { date: string; views: number; orders: number; revenue: number }
+type SeriesPoint = { date: string; views: number; orders: number; revenue: number; pending_revenue?: number }
 type Breakdown = { key: string; value: number }
 type TopProduct = { id: string; name: string; image_url?: string | null; revenue: number; units_sold: number }
 
 type Analytics = {
     currency: string
-    totals: { views: number; orders: number; revenue: number; add_to_carts: number; unique_visitors: number }
+    // revenue is paid orders only; pending_* is everything placed but not marked paid (optional: older payloads lack it).
+    totals: { views: number; orders: number; revenue: number; pending_revenue?: number; pending_orders?: number; add_to_carts: number; unique_visitors: number }
     previous: { views: number; orders: number; revenue: number }
     series: SeriesPoint[]
     by_device: Breakdown[]
@@ -195,7 +197,7 @@ function TopProducts({ products, currency }: { products: TopProduct[] | undefine
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
-export default function AnalyticsClient({ slug, storeName, plan }: { slug: string; storeName: string; plan: Plan }) {
+export default function AnalyticsClient({ slug, storeName, plan, pendingOrdersHref }: { slug: string; storeName: string; plan: Plan; pendingOrdersHref: string }) {
     const [range, setRange] = useState('30d')
     const [data, setData] = useState<Analytics | null>(null)
     // Keyed by the request it belongs to, so changing range shows loading without a synchronous
@@ -235,8 +237,8 @@ export default function AnalyticsClient({ slug, storeName, plan }: { slug: strin
     const exportCsv = useCallback(() => {
         if (!data) return
         const rows = [
-            ['date', 'views', 'orders', 'revenue'],
-            ...data.series.map((p) => [p.date, p.views, p.orders, p.revenue]),
+            ['date', 'views', 'orders', 'revenue', 'pending_revenue'],
+            ...data.series.map((p) => [p.date, p.views, p.orders, p.revenue, p.pending_revenue ?? 0]),
         ]
         const blob = new Blob([rows.map((r) => r.join(',')).join('\n')], { type: 'text/csv' })
         const url = URL.createObjectURL(blob)
@@ -249,6 +251,7 @@ export default function AnalyticsClient({ slug, storeName, plan }: { slug: strin
 
     const convRate = useMemo(() => (data ? funnelRate(data.totals.orders, data.totals.views) : null), [data])
     const show = !loading && !error && data
+    const pendingHint = data ? pendingRevenueHint(data.totals.pending_revenue, data.totals.pending_orders, currency) : null
 
     return (
         <div className="space-y-6">
@@ -272,7 +275,14 @@ export default function AnalyticsClient({ slug, storeName, plan }: { slug: strin
             ) : (
                 <>
                     <StatStrip className="grid-cols-2 lg:grid-cols-4">
-                        <Stat label="Revenue" value={data ? formatCurrency(data.totals.revenue, currency) : '—'} current={data?.totals.revenue} previous={data?.previous.revenue} loading={loading} />
+                        <Stat
+                            label="Revenue (paid)"
+                            value={data ? formatCurrency(data.totals.revenue, currency) : '—'}
+                            current={data?.totals.revenue}
+                            previous={data?.previous.revenue}
+                            hint={pendingHint && <Link href={pendingOrdersHref} className="underline-offset-2 hover:underline">{pendingHint}</Link>}
+                            loading={loading}
+                        />
                         <Stat label="Orders" value={data ? fmtNum(data.totals.orders) : '—'} current={data?.totals.orders} previous={data?.previous.orders} loading={loading} />
                         <Stat label="Visits" value={data ? fmtNum(data.totals.views) : '—'} current={data?.totals.views} previous={data?.previous.views} loading={loading} />
                         <Stat label="Conversion" value={convRate ?? '—'} hint="Orders per visit" loading={loading} />

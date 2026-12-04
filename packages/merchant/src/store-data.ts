@@ -122,10 +122,12 @@ async function loadStoreSettingsData(
  */
 export const getStoreSettingsData = cache(loadStoreSettingsData)
 
-/** What store_overview_totals() returns (migrations/20261118_store_overview_totals.sql). */
+/** What store_overview_totals() returns (migrations/20261204_paid_revenue.sql). revenue_total is paid orders only. */
 type OverviewTotals = {
     order_count: number
     revenue_total: number
+    pending_revenue?: number
+    pending_orders?: number
     total_raised: number
     donation_count: number
     raised_by_campaign: Record<string, number>
@@ -288,6 +290,8 @@ async function loadStoreOverview(
 
     const settings = (store.settings ?? {}) as Record<string, unknown>
     const revenueTotal = Number(totals.revenue_total) || 0
+    const pendingRevenue = Number(totals.pending_revenue) || 0
+    const pendingOrders = Number(totals.pending_orders) || 0
     const orderCount = Number(totals.order_count) || 0
 
     const mpesaEnabled = integrations?.some(i => i.provider === 'mpesa' && i.is_active) ?? false
@@ -378,6 +382,8 @@ async function loadStoreOverview(
                 product_count: productCount ?? 0,
                 order_count: orderCount,
                 revenue_total: revenueTotal,
+                pending_revenue: pendingRevenue,
+                pending_orders: pendingOrders,
                 currency: store.currency,
                 primary_color: (settings.primaryColor as string) ?? null,
                 theme: (settings.themeId as string) ?? null,
