@@ -16,6 +16,8 @@ export const AUDIT_ACTIONS = {
     'reach.vendor.place': 'Reach store placed in an area',
     'reach.area.add': 'Reach area added',
     'reach.area.update': 'Reach area changed',
+    'reach.payout_phone.change': 'Reach payout number changed',
+    'reach.order.deliver': 'Reach order marked delivered',
 } as const
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS

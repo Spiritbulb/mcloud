@@ -4,6 +4,8 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { reachDb } from '@/lib/reach/db'
 import { vendorIdFor } from '@/lib/reach/vendor'
+import { clientIp } from '@/lib/audit-logic'
+import { noticeDeliveryReleased } from '@/lib/reach/notify'
 import { fail, requireMobileUser } from '../../../../_lib'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ orderId: string }> }) {
@@ -27,6 +29,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ or
         .select('id')
     if (error) return fail(500, error.message)
     if (!released?.length) return fail(409, 'This order is not waiting for delivery')
+    await noticeDeliveryReleased({ actor: auth.user, vendorId, orderId, ip: clientIp(req.headers) })
 
     // When every vendor on the order has delivered, close the order itself
     const { count } = await db

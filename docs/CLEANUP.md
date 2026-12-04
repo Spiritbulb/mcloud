@@ -91,11 +91,9 @@ web's copies until those registrations move and a payment has been tested end to
 copy of `capture-order` redirects to root paths (`/cart?...`, `/orders/...`) that the platform host reads as a store
 slug; latent while providers call web, fix when the copies are reconciled.
 
-### 2.6 Duplicate libraries
-`apps/storefront/lib/merchant/{stores,store-managers}.ts` are older copies that have **diverged** from
-`packages/merchant/src/stores.ts` and `apps/web/lib/merchant/store-managers.ts`, so behaviour depends on which app
-handles the request. The storefront copies are used by the M-PESA callback and the mpesa-code checkout. Consolidate
-into `@mcloud/merchant`.
+### 2.6 Duplicate libraries (done 2026-12-04)
+`store-managers` now lives once, in `@mcloud/merchant/store-managers`; the storefront's diverged `lib/merchant/stores.ts`
+copy is deleted. Store access takes the higher of the store and org roles (`role-logic.ts`).
 
 ### 2.7 Duplicate stylesheet
 `apps/storefront/app/(merchant)/globals.css` is a ~1000-line copy of `apps/web/app/globals.css`. Move the shared
@@ -238,7 +236,7 @@ lookup cache, web's org layout no longer loads picker data. Remaining, by expect
 
 1. [Needs a live check](#needs-a-live-check): the mobile handoff (Reach fix to release), then a successful payment; then §1.5's
    rate limit and §1.6's secrets. §1.7's remaining items (legacy password pages) can go with §4.
-2. Consolidate payments and `lib/merchant` (§2.5–2.6) once the providers' URLs can move.
+2. Consolidate the payment routes (§2.5) once the providers' URLs can move.
 3. Auth0 identity mapping (§4), after counting unlinked users.
 4. Duplication and layering (§2.7, §2.9, §2.11); turbo env split (§3.3); CI build (§3.5).
 5. Naming and docs (§5); flip 307 → 308 (§3.7).
