@@ -3,7 +3,7 @@ import { getSession } from '@mcloud/auth/server'
 import { canManage, requireStoreAccessById } from '@mcloud/merchant/stores'
 import { NextRequest } from 'next/server'
 import { b2Configured, objectUrl, putObject } from '@/lib/b2'
-import { checkUploadHeaders, MAX_UPLOAD_BYTES, parseUploadKey, uniqueUploadKey } from '@/lib/upload-key'
+import { checkUploadHeaders, MAX_UPLOAD_BYTES, parseUploadKey, uniqueUploadKey } from '@mcloud/merchant/upload-key'
 
 // Stores a merchant upload in the B2 bucket under a new, unique key. Settings uploads (logos, product and
 // gallery images) are the only caller, so this requires a signed-in session AND management

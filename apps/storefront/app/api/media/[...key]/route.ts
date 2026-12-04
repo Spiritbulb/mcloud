@@ -10,7 +10,7 @@
 // sandboxing CSP stop a file that is not really an image from running as a page.
 import { NextRequest } from 'next/server'
 import { b2Configured, getObject } from '@/lib/b2'
-import { isServableImageType, parseUploadKey } from '@/lib/upload-key'
+import { isServableImageType, parseUploadKey } from '@mcloud/merchant/upload-key'
 
 // next.config.ts sets the same CSP for /api/media (config headers win over a route's own).
 const LOCKDOWN = {
