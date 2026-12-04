@@ -140,4 +140,3 @@ started before the fee existed is credited in full and an underpayment credits w
 - Orders were previously looked up by `id` while the client sent the order *number*, so
   the callback may never have matched in production. Verify a live STK payment end to end
   after deploying this change.
-- The checkout page still references `pesapal` and `intasend` endpoints that do not exist.

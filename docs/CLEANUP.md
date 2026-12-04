@@ -32,18 +32,23 @@ Built and tested in code, never confirmed in production. Do these before trustin
 
 - [ ] **A real M-PESA STK payment and a real PayPal payment** after the payment rewrite: amounts come from the
   stored order, underpayment is refused, and the Daraja callback confirms with STK Query before marking an order
-  paid (`docs/payments.md`).
-- [ ] **Checkout on a custom domain.** Open `https://locdessence.com/checkout` with something in the cart: the three
-  delivery zones (Kisumu 400, Nairobi 380, Nakuru 345) and the M-PESA paybill must show, with no zone preselected.
-  Verified in the built bundle only. Then **delete `NEXT_PUBLIC_API_BASE_URL` from the storefront Vercel project**
-  (leave it on web).
+  paid (`docs/payments.md`). Partly seen (2026-12-04): a PalPluss STK push from `locdessence.com` reached the phone
+  and the failed payment (insufficient funds) was recorded on the order; spiritb has been paid end to end. Still
+  unseen on mcloud: a **successful** STK payment marking an order paid, the Daraja path, and PayPal.
+- [ ] **Delete `NEXT_PUBLIC_API_BASE_URL` from the storefront Vercel project** (leave it on web). Checkout on a
+  custom domain works (an order was placed from `locdessence.com/checkout` with a delivery zone, 2026-12-04).
 - [ ] **The cache purge.** Edit a product via the mobile app or web; the public page should change at once, not
   within the hour (`REVALIDATE_SECRET` is set on both Vercel projects).
 - [ ] **The order page** (`/store/[slug]/orders/[orderNumber]`): anonymous shows the basic view and a sign-in prompt,
   the signed-in owner sees delivery details, and sign-in returns to the order. Verified at API and HTML level only.
-- [ ] **Reach sign-up with a brand-new account** (it was broken for every new user by a role mismatch).
-- [ ] **The mobile handoff to web settings.** It relies on `WORKOS_COOKIE_DOMAIN` being set on **web**, which writes
-  the cookie during `/auth/handoff`.
+- [ ] **The mobile handoff to web settings.** It relies on `WORKOS_COOKIE_DOMAIN` being set on **web** (it is, for
+  production), which writes the cookie during `/auth/handoff`. Reach's web links skipped the handoff entirely, so a
+  tap on a web order landed on the Spiritbulb login (seen 2026-12-04); fixed on Reach `fix/web-handoff` (`openOnWeb`),
+  not yet released. Check from both apps once it ships.
+- [ ] **The handoff shares one refresh token between the app and the web session.** WorkOS refresh tokens are
+  single-use, so whichever side refreshes second loses: a web session kept open past the access token's lifetime can
+  sign the app out at its next refresh (or the app's refresh ends the web session, which is harmless). Merchant app
+  and Reach both mint this way. Watch for "signed out after opening web" reports before redesigning.
 - [ ] **The UpCloud suspend path** of server billing (`bill-servers`), untested since no servers existed when it was
   written.
 
@@ -69,16 +74,8 @@ with STK Query; the `shopify/storefront` proxy is gone; `partner/*` needs `x-par
 `git log --all -S"AUTH0_CLIENT_SECRET" --oneline`.
 
 ### 1.7 Open route findings
-- **`POST /api/mobile/upload`** lets any signed-in user write to any path in an allowed bucket, with overwrite.
-  Remove it if nothing calls it, or scope keys to a store the caller manages, like `/api/upload` (`lib/upload-key.ts`).
-- **The org layouts don't check membership.** `apps/web/app/(merchant)/org/[orgSlug]/(org)/layout.tsx` renders
-  `OrgShell` (org name and logo) for any signed-in user; only the pages 404 non-members. Check with
-  `loadMembership` in the layout (cached, so the page's own check costs nothing more).
 - **Legacy Supabase-Auth password pages** in web (`app/auth/forgot-password`, `app/auth/update-password`,
   `components/forgot-password-form.tsx`) belong to the old provider. Delete them, or confirm what still links there.
-- **Checkout calls Pesapal and IntaSend endpoints that don't exist** (`/payments/pesapal/create-order`,
-  `/payments/intasend/create-order`, from `apps/storefront/app/(storefront)/store/[slug]/checkout/page.tsx`). Build
-  them or remove the handlers, integration flags and theme props.
 - **No uniform route shape.** Every route declares a `@route-kind` checked by a test (`docs/api.md`), but error
   shapes, input validation (no schema library) and rate limiting are still per route.
 
@@ -210,6 +207,17 @@ lookup cache, web's org layout no longer loads picker data. Remaining, by expect
 
 ## 7. P2: product and platform decisions
 
+- **Admin can't act on orders.** The admin screens have no way to cancel or delete an order, so a test order
+  (or a spam one) needs SQL. Add an audited (`recordAudit()`) cancel action, and delete for orders with no payment.
+  One test order is waiting on it: `ORD-1796354822527-38LHRSK79` on `locd26` (2026-12-04, failed PalPluss push).
+- **Revenue counts paid orders only** (`migrations/20261204_paid_revenue.sql`, written 2026-12-04, **not applied
+  yet**). `get_store_analytics` counted every order not cancelled as revenue and the Overview's
+  `store_overview_totals` counted every order of any status, so unpaid orders (KES 293,852 platform-wide against
+  17,026 paid) read as money earned. Both now return paid revenue plus `pending_revenue` / `pending_orders`, and the
+  Analytics page and Overview show "KES X pending in N orders" under Revenue, linking to the Orders tab's pending
+  filter. Apply it with the storefront deploy: until then the figures already drop to paid while the pending line
+  isn't shown yet. Follow-ups: show pending in the merchant app and Reach (both read the same keys; they get paid-only
+  revenue with no extra work), and the admin dashboard's revenue panel.
 - **Manual M-PESA orders marked fulfilled before payment is confirmed** (21 of 47 `pending` orders were
   `fulfilled` at last count); the order page says "Awaiting payment confirmation". Decide whether manual-code orders
   need an explicit "confirm payment" step.
@@ -230,12 +238,12 @@ lookup cache, web's org layout no longer loads picker data. Remaining, by expect
 
 ## 8. Suggested order of work
 
-1. §1.7: `POST /api/mobile/upload`, the org-layout membership check, the dead Pesapal/IntaSend checkout paths.
-2. [Needs a live check](#needs-a-live-check), payments first; then §1.5's rate limit and §1.6's secrets.
-3. Consolidate payments and `lib/merchant` (§2.5–2.6) once the providers' URLs can move.
-4. Auth0 identity mapping (§4), after counting unlinked users.
-5. Duplication and layering (§2.7, §2.9, §2.11); turbo env split (§3.3); CI build (§3.5).
-6. Naming and docs (§5); flip 307 → 308 (§3.7).
+1. [Needs a live check](#needs-a-live-check): the mobile handoff (Reach fix to release), then a successful payment; then §1.5's
+   rate limit and §1.6's secrets. §1.7's remaining items (legacy password pages) can go with §4.
+2. Consolidate payments and `lib/merchant` (§2.5–2.6) once the providers' URLs can move.
+3. Auth0 identity mapping (§4), after counting unlinked users.
+4. Duplication and layering (§2.7, §2.9, §2.11); turbo env split (§3.3); CI build (§3.5).
+5. Naming and docs (§5); flip 307 → 308 (§3.7).
 
 For each batch: `npx turbo run typecheck lint test`, a build for anything touching routing, auth, proxy or build
 config, and a manual pass: sign in, open settings, save a setting, upload an image, add a domain, open the org hub
@@ -248,6 +256,10 @@ from settings and back.
 - **No schema baseline.** The initial schema (most check constraints, tables) isn't in the repo; the live history
   starts with `core_schema_part1..4` (2026-09-19). Take a `pg_dump --schema-only` baseline (needs the DB password or
   the Supabase CLI).
+- **Two live migrations aren't recorded** (2026-12-04): `20261129_handoff_code_challenge.sql` and
+  `20261129_reach_profiles_push_app.sql` are applied (their column, table and RLS exist) but missing from
+  `ops.schema_migrations`, so `db:migrate` would re-run them (both are `if not exists`, so harmless). Record them with
+  `node scripts/migrate.mjs baseline` limited to those two, or apply later files with `--only`.
 - **Three applied migrations were edited afterwards** (`npm run db:status` flags `20261012_…`, `20261012b_…` and
   `20261014c_…`). Compare each file with the live objects and either restore the file or write a new migration for
   the difference.
@@ -296,15 +308,14 @@ prepared image enrol 41 seconds after create, and create, delete, heartbeat, rei
 - **Not yet run through the staging UI:** the Delete button, Reinstall agent, an update 0.3.0 → later and a forced
   rollback. The flows are unit tested and the delete flow was run against reverb.
 - **Apps catalogue, domains and firewall are not built** in the agent, so that part of the contract is a draft.
-- **Relay rollout to production is half done (2026-12-03).** The production relay is deployed
-  (`relay.mcloud.co.ke`, secret set). Left: the Vercel production env (`SERVER_AGENT_SIGNING_KEY` if unset,
-  `SERVER_AGENT_RELAY_URL`, `SERVER_AGENT_RELAY_SECRET`, `SERVER_AGENT_INSTALL`, `SERVER_AGENT_PLATFORM_URL`), the
-  Cloudflare rate-limit rule on `/v1/connect`, merging staging into main, then enrolling reverb as an own server
-  (see [server-agent.md](server-agent.md#release-process), "Relay rollout order").
+- **Relay is live in production (2026-12-03).** Reverb is enrolled with production as an own server on agent
+  0.5.0; run: `docs/test-runs/2026-12-03-relay-production`. Left: `SERVER_AGENT_INSTALL` is also set on Vercel
+  preview, which has no relay variables, so a preview deployment would install agents that can't connect; remove it
+  there or give preview a relay.
 - **0.4.0 agents can't take a pre-release.** Agents before `0.5.0-rc.1` compare versions without pre-release
-  support, so they ignore an `-rc` offer and refuse it from the panel's Update button ("not newer"). The staging VM
-  on 0.4.0 moves on when main cuts `server-agent-v0.5.0`. The panel still shows the button because it decides with
-  the platform's comparison; harmless once no agent older than rc.1 is left.
+  support, so they ignore an `-rc` offer and refuse it from the panel's Update button ("not newer"). Staging now
+  pins 0.5.0 too (fast-forwarded to main, 2026-12-03); tick this once the staging VM reports 0.5.0. The panel still
+  shows the button because it decides with the platform's comparison; harmless once no agent older than rc.1 is left.
 - **Agent: one instance only, and refuse unknown arguments.** `mcloud-agent --version` ignores the flag and starts a
   second agent with the same identity, which fights the service on the relay (seen on staging). Take a lock in
   `/var/lib/mcloud/agent` and exit on unknown arguments (`tools/server-agent/cmd/mcloud-agent/main.go`).
@@ -319,28 +330,19 @@ prepared image enrol 41 seconds after create, and create, delete, heartbeat, rei
   Firewall on the Go agent) are screens on sample data, shown only on staging/reverb and with the mock agent
   (`panelSources()` in `apps/web/lib/server-agent/panel-gate.ts`). Each needs an agent feature or an UpCloud call
   before it is live; until then production shows Overview, Apps and Settings.
-- **Agent relay and own servers are built, not deployed** (`docs/superpowers/specs/2026-12-03-agent-relay-design.md`).
-  Next, by hand, in the order of "Relay rollout order" in `server-agent.md` (production relay and its env vars
-  before staging merges to main; rate-limit rule; count enrolled production agents): deploy the Worker for staging
-  and production (`tools/agent-relay/README.md`), set
-  `SERVER_AGENT_RELAY_URL` and `SERVER_AGENT_RELAY_SECRET` on each platform deployment, release the relay agent and
-  pin it only once the production relay is live, update the reverb test VMs, enrol reverb as an own server with
-  production, and try stopping Dokploy from the panel (must be refused). Write the run up under `docs/test-runs/`.
-  This replaces "Servers behind NAT": agents now dial out.
 - **Relay and own-server follow-ups** (minor, found in review, none blocks the rollout):
   - The panel is not scoped to this deployment's backend: staging can open production's own (and cloud) servers, which
     fails safe but shows a misleading "isn't answering" (`listOrgServerUuids`, `loadPanelContext`, `getAgentRecord` in
     `apps/web/lib/servers-db.ts`, `server-agent/index.ts`). Answer 404 for another backend's rows.
-  - Unauthenticated `/v1/connect` calls: the Worker now refuses a bad timestamp or malformed signature before touching
+  - Unauthenticated `/v1/connect` calls: the Worker refuses a bad timestamp or malformed signature before touching
     a Durable Object (`gateRequest`), but a well-formed connect with any uuid still makes the relay fetch a
-    certificate (5 s per-object throttle). The Cloudflare rate-limiting rule on `/v1/connect` is a rollout step
-    ("Relay rollout order" in `server-agent.md`); tick this once it is in place.
+    certificate (5 s per-object throttle). The Cloudflare rate-limiting rule on `/v1/connect` now limits this.
   - The platform transport reads the relay's answer whole before checking its size, and `relayFailure` reads error
     bodies unbounded (`apps/web/lib/server-agent/agent-transport.ts`).
   - Agent: a relay URL change cancels in-flight requests (`cmd/mcloud-agent/main.go`), requests have no concurrency
     cap (`internal/relay/client.go`; each now has a deadline), and shutdown no longer drains in-flight requests.
   - Machine IP: the filter in `tools/server-agent/internal/machine` skips loopback and Docker interfaces but not
-    `lxdbr0`, `virbr0`, `cni`, `flannel` or `podman`, and reverb has `lxdbr0`.
+    `lxdbr0`, `virbr0`, `cni`, `flannel` or `podman`, and reverb (now enrolled in production) has `lxdbr0`.
   - Add your own server can leave an orphan row if issuing the enrolment fails after the row is created; a retry
     makes a second one (`apps/web/app/(merchant)/org/[orgSlug]/(org)/servers/own/actions.ts`).
 - **Agents from 0.2.0 or earlier** have no rollback script and so cannot update themselves; Reinstall agent moves them
@@ -414,3 +416,7 @@ One line each; git history has the details.
 - **Server panel:** power actions share the panel's checks; helpers moved to `apps/web/lib/`; billing card on the
   Overview; server state labels shared (`stateLabel`); live mode with enrolment and cloud-init install (slice 1).
 - **Store delete** (SPI-80) and **Reach store keys** (SPI-76) done.
+- **§1.7 (2026-12-04):** `POST /api/mobile/upload` now requires a `<storeId>/…` path in a store the caller manages
+  (the parser moved to `@mcloud/merchant/upload-key`; PR #16, `feat/mobile-uploads-b2`, goes further, moving mobile
+  and Reach uploads to B2 with unique keys, and needs the `B2_*` variables on web; rebase it onto this); both org layouts 404 non-members; the dead Pesapal and
+  IntaSend checkout paths are removed. Reach sign-up for a new account confirmed working.
