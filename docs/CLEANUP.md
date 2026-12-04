@@ -32,18 +32,18 @@ Built and tested in code, never confirmed in production. Do these before trustin
 
 - [ ] **A real M-PESA STK payment and a real PayPal payment** after the payment rewrite: amounts come from the
   stored order, underpayment is refused, and the Daraja callback confirms with STK Query before marking an order
-  paid (`docs/payments.md`).
-- [ ] **Checkout on a custom domain.** Open `https://locdessence.com/checkout` with something in the cart: the three
-  delivery zones (Kisumu 400, Nairobi 380, Nakuru 345) and the M-PESA paybill must show, with no zone preselected.
-  Verified in the built bundle only. Then **delete `NEXT_PUBLIC_API_BASE_URL` from the storefront Vercel project**
-  (leave it on web).
+  paid (`docs/payments.md`). Partly seen (2026-12-04): a PalPluss STK push from `locdessence.com` reached the phone
+  and the failed payment (insufficient funds) was recorded on the order; spiritb has been paid end to end. Still
+  unseen on mcloud: a **successful** STK payment marking an order paid, the Daraja path, and PayPal.
+- [ ] **Delete `NEXT_PUBLIC_API_BASE_URL` from the storefront Vercel project** (leave it on web). Checkout on a
+  custom domain works (an order was placed from `locdessence.com/checkout` with a delivery zone, 2026-12-04).
 - [ ] **The cache purge.** Edit a product via the mobile app or web; the public page should change at once, not
   within the hour (`REVALIDATE_SECRET` is set on both Vercel projects).
 - [ ] **The order page** (`/store/[slug]/orders/[orderNumber]`): anonymous shows the basic view and a sign-in prompt,
   the signed-in owner sees delivery details, and sign-in returns to the order. Verified at API and HTML level only.
-- [ ] **Reach sign-up with a brand-new account** (it was broken for every new user by a role mismatch).
-- [ ] **The mobile handoff to web settings.** It relies on `WORKOS_COOKIE_DOMAIN` being set on **web**, which writes
-  the cookie during `/auth/handoff`.
+- [ ] **The mobile handoff to web is broken** (seen 2026-12-04). With the merchant app signed in, opening a web
+  order link landed on the Spiritbulb login instead of the order. The handoff relies on `WORKOS_COOKIE_DOMAIN` being
+  set on **web**, which writes the cookie during `/auth/handoff`; not yet debugged.
 - [ ] **The UpCloud suspend path** of server billing (`bill-servers`), untested since no servers existed when it was
   written.
 
@@ -69,16 +69,8 @@ with STK Query; the `shopify/storefront` proxy is gone; `partner/*` needs `x-par
 `git log --all -S"AUTH0_CLIENT_SECRET" --oneline`.
 
 ### 1.7 Open route findings
-- **`POST /api/mobile/upload`** lets any signed-in user write to any path in an allowed bucket, with overwrite.
-  Remove it if nothing calls it, or scope keys to a store the caller manages, like `/api/upload` (`lib/upload-key.ts`).
-- **The org layouts don't check membership.** `apps/web/app/(merchant)/org/[orgSlug]/(org)/layout.tsx` renders
-  `OrgShell` (org name and logo) for any signed-in user; only the pages 404 non-members. Check with
-  `loadMembership` in the layout (cached, so the page's own check costs nothing more).
 - **Legacy Supabase-Auth password pages** in web (`app/auth/forgot-password`, `app/auth/update-password`,
   `components/forgot-password-form.tsx`) belong to the old provider. Delete them, or confirm what still links there.
-- **Checkout calls Pesapal and IntaSend endpoints that don't exist** (`/payments/pesapal/create-order`,
-  `/payments/intasend/create-order`, from `apps/storefront/app/(storefront)/store/[slug]/checkout/page.tsx`). Build
-  them or remove the handlers, integration flags and theme props.
 - **No uniform route shape.** Every route declares a `@route-kind` checked by a test (`docs/api.md`), but error
   shapes, input validation (no schema library) and rate limiting are still per route.
 
@@ -210,6 +202,9 @@ lookup cache, web's org layout no longer loads picker data. Remaining, by expect
 
 ## 7. P2: product and platform decisions
 
+- **Admin can't act on orders.** The admin screens have no way to cancel or delete an order, so a test order
+  (or a spam one) needs SQL. Add an audited (`recordAudit()`) cancel action, and delete for orders with no payment.
+  One test order is waiting on it: `ORD-1796354822527-38LHRSK79` on `locd26` (2026-12-04, failed PalPluss push).
 - **Manual M-PESA orders marked fulfilled before payment is confirmed** (21 of 47 `pending` orders were
   `fulfilled` at last count); the order page says "Awaiting payment confirmation". Decide whether manual-code orders
   need an explicit "confirm payment" step.
@@ -230,12 +225,12 @@ lookup cache, web's org layout no longer loads picker data. Remaining, by expect
 
 ## 8. Suggested order of work
 
-1. §1.7: `POST /api/mobile/upload`, the org-layout membership check, the dead Pesapal/IntaSend checkout paths.
-2. [Needs a live check](#needs-a-live-check), payments first; then §1.5's rate limit and §1.6's secrets.
-3. Consolidate payments and `lib/merchant` (§2.5–2.6) once the providers' URLs can move.
-4. Auth0 identity mapping (§4), after counting unlinked users.
-5. Duplication and layering (§2.7, §2.9, §2.11); turbo env split (§3.3); CI build (§3.5).
-6. Naming and docs (§5); flip 307 → 308 (§3.7).
+1. [Needs a live check](#needs-a-live-check): the mobile handoff (broken), then a successful payment; then §1.5's
+   rate limit and §1.6's secrets. §1.7's remaining items (legacy password pages) can go with §4.
+2. Consolidate payments and `lib/merchant` (§2.5–2.6) once the providers' URLs can move.
+3. Auth0 identity mapping (§4), after counting unlinked users.
+4. Duplication and layering (§2.7, §2.9, §2.11); turbo env split (§3.3); CI build (§3.5).
+5. Naming and docs (§5); flip 307 → 308 (§3.7).
 
 For each batch: `npx turbo run typecheck lint test`, a build for anything touching routing, auth, proxy or build
 config, and a manual pass: sign in, open settings, save a setting, upload an image, add a domain, open the org hub
@@ -404,3 +399,7 @@ One line each; git history has the details.
 - **Server panel:** power actions share the panel's checks; helpers moved to `apps/web/lib/`; billing card on the
   Overview; server state labels shared (`stateLabel`); live mode with enrolment and cloud-init install (slice 1).
 - **Store delete** (SPI-80) and **Reach store keys** (SPI-76) done.
+- **§1.7 (2026-12-04):** `POST /api/mobile/upload` now requires a `<storeId>/…` path in a store the caller manages
+  (the parser moved to `@mcloud/merchant/upload-key`; PR #16, `feat/mobile-uploads-b2`, goes further, moving mobile
+  and Reach uploads to B2 with unique keys, and needs the `B2_*` variables on web; rebase it onto this); both org layouts 404 non-members; the dead Pesapal and
+  IntaSend checkout paths are removed. Reach sign-up for a new account confirmed working.
