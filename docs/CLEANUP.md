@@ -41,9 +41,14 @@ Built and tested in code, never confirmed in production. Do these before trustin
   within the hour (`REVALIDATE_SECRET` is set on both Vercel projects).
 - [ ] **The order page** (`/store/[slug]/orders/[orderNumber]`): anonymous shows the basic view and a sign-in prompt,
   the signed-in owner sees delivery details, and sign-in returns to the order. Verified at API and HTML level only.
-- [ ] **The mobile handoff to web is broken** (seen 2026-12-04). With the merchant app signed in, opening a web
-  order link landed on the Spiritbulb login instead of the order. The handoff relies on `WORKOS_COOKIE_DOMAIN` being
-  set on **web**, which writes the cookie during `/auth/handoff`; not yet debugged.
+- [ ] **The mobile handoff to web settings.** It relies on `WORKOS_COOKIE_DOMAIN` being set on **web** (it is, for
+  production), which writes the cookie during `/auth/handoff`. Reach's web links skipped the handoff entirely, so a
+  tap on a web order landed on the Spiritbulb login (seen 2026-12-04); fixed on Reach `fix/web-handoff` (`openOnWeb`),
+  not yet released. Check from both apps once it ships.
+- [ ] **The handoff shares one refresh token between the app and the web session.** WorkOS refresh tokens are
+  single-use, so whichever side refreshes second loses: a web session kept open past the access token's lifetime can
+  sign the app out at its next refresh (or the app's refresh ends the web session, which is harmless). Merchant app
+  and Reach both mint this way. Watch for "signed out after opening web" reports before redesigning.
 - [ ] **The UpCloud suspend path** of server billing (`bill-servers`), untested since no servers existed when it was
   written.
 
@@ -225,7 +230,7 @@ lookup cache, web's org layout no longer loads picker data. Remaining, by expect
 
 ## 8. Suggested order of work
 
-1. [Needs a live check](#needs-a-live-check): the mobile handoff (broken), then a successful payment; then §1.5's
+1. [Needs a live check](#needs-a-live-check): the mobile handoff (Reach fix to release), then a successful payment; then §1.5's
    rate limit and §1.6's secrets. §1.7's remaining items (legacy password pages) can go with §4.
 2. Consolidate payments and `lib/merchant` (§2.5–2.6) once the providers' URLs can move.
 3. Auth0 identity mapping (§4), after counting unlinked users.
