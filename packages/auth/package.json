@@ -8,7 +8,6 @@
     "./management": "./src/management.ts",
     "./routes": "./src/routes.ts",
     "./callback": "./src/callback.ts",
-    "./provider": "./src/provider.tsx",
     "./types": "./src/types.ts",
     "./standalone": "./src/standalone.ts"
   },

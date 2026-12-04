@@ -1,5 +1,5 @@
 // lib/auth/providers/workos.ts
-// WorkOS (AuthKit) implementation of AuthProviderAdapter. Activated by pointing
+// WorkOS (AuthKit) identity provider. Activated by pointing
 // lib/auth/index.ts here. Provider-specific entry routes live alongside:
 //   app/callback/route.ts        — handleAuth (the WorkOS redirect target)
 //   app/auth/logout/route.ts     — signOut
@@ -15,7 +15,7 @@ import {
 } from '@workos-inc/authkit-nextjs'
 import { NextResponse, type NextRequest } from 'next/server'
 import { createRemoteJWKSet, decodeJwt, jwtVerify } from 'jose'
-import type { AuthProviderAdapter, AuthSession, AuthUser, IdentityUser, LoginEvent, NativeAuthTokens } from '../types'
+import type { AuthSession, AuthUser, IdentityUser, LoginEvent, NativeAuthTokens } from '../types'
 import { formatDevice, formatRelativeTime } from '../format'
 import { mapUser, resolveIdentity, type IdentityOptions, type WorkOSUserish } from './workos-logic'
 
@@ -57,7 +57,7 @@ const ALWAYS_FULL_PASS = ['/auth/', '/callback', '/api/auth/', '/dev-login']
  * legacy linker with `external` ids (./index); standalone apps pass no linker and
  * `workos` ids (./standalone), so their import graph never reaches the db package.
  */
-export function createWorkosProvider(opts: IdentityOptions): AuthProviderAdapter {
+export function createWorkosProvider(opts: IdentityOptions) {
     const sessionCache = new Map<string, CachedSession>()
 
     return {
@@ -83,7 +83,7 @@ export function createWorkosProvider(opts: IdentityOptions): AuthProviderAdapter
             return out
         },
 
-        async getSession(): Promise<AuthSession | null> {
+        async getSession(_req?: NextRequest): Promise<AuthSession | null> {
             // Reads the session from the request headers that prepareMiddleware injected
             // (works in server components, actions, and API routes — all run after the
             // middleware). Never called from inside the middleware itself.
@@ -144,14 +144,8 @@ export function createWorkosProvider(opts: IdentityOptions): AuthProviderAdapter
             }
         },
 
-        async middleware(_req: NextRequest) {
-            // Magic-code login renders in-app (apps/web /auth/login, /auth/sign-up post to
-            // /api/auth/*). There's no longer an OAuth redirect for these routes; let them
-            // render. /auth/logout, /callback, /auth/post-login also fall through.
-            return NextResponse.next()
-        },
 
-        async updateUserProfile(id, data) {
+        async updateUserProfile(id: string, data: { name?: string; avatarUrl?: string }): Promise<void> {
             const workosId = toWorkOSId(id)
             if (!workosId) return
             // profilePictureUrl is not settable via the WorkOS API — the avatar lives
@@ -166,13 +160,13 @@ export function createWorkosProvider(opts: IdentityOptions): AuthProviderAdapter
             })
         },
 
-        async deleteUser(id) {
+        async deleteUser(id: string): Promise<void> {
             const workosId = toWorkOSId(id)
             if (!workosId) return
             await getWorkOS().userManagement.deleteUser(workosId)
         },
 
-        async getLoginHistory(id): Promise<LoginEvent[]> {
+        async getLoginHistory(id: string): Promise<LoginEvent[]> {
             const workosId = toWorkOSId(id)
             if (!workosId) return []
 

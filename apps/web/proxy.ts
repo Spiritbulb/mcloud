@@ -1,4 +1,4 @@
-import { authMiddleware, prepareMiddleware } from '@mcloud/auth/server'
+import { prepareMiddleware } from '@mcloud/auth/server'
 import type { AuthSession } from '@mcloud/auth/types'
 import { type NextRequest, NextResponse } from 'next/server'
 
@@ -152,13 +152,9 @@ async function handle(
   // ── 1. Auth / API / _next Bypass ─────────────────────────────────────────
   if (BYPASS_PREFIXES.some((p) => pathname.startsWith(p))) {
     if (pathname.startsWith('/auth/')) {
-      const res = await authMiddleware(request)
-      // /auth/* routes render in-app now (magic-code login posts to /api/auth/*); the
-      // provider's authMiddleware no longer redirects them. It may still return a
-      // redirect for other provider flows, so honor a location header if present;
-      // otherwise render normally with the session request headers forwarded so
-      // withAuth() works on the page.
-      return res.headers.has('location') ? res : nextResponse(authHeaders)
+      // /auth/* routes render in-app (magic-code login posts to /api/auth/*). Forward the
+      // session request headers so withAuth() works on the page.
+      return nextResponse(authHeaders)
     }
 
     let response = nextResponse(authHeaders)
