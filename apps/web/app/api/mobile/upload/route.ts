@@ -4,14 +4,14 @@
 // Returns { url: string } — the public URL of the uploaded file.
 //
 // Bucket must be 'store-assets' or 'product-images'.
-// Path is caller-supplied, e.g. `${storeId}/logo` or `${storeId}/products/${productId}`.
-// Auth: mobile bearer token required; store-scoped callers must verify access themselves
-// before calling (the endpoint only checks that the user is authenticated).
+// Path is `<storeId>/…`, e.g. `${storeId}/logo` or `${storeId}/${productId}/0`. The first segment must be
+// a store the caller can manage (owner or admin); writes overwrite, but only inside that store.
 import { NextResponse, type NextRequest } from 'next/server'
 import { createClient } from '@mcloud/db/server'
+import { canManage, requireStoreAccessById } from '@mcloud/merchant/stores'
+import { parseUploadKey } from '@mcloud/merchant/upload-key'
 import { requireMobileUser } from '../_lib'
 
-const ALLOWED_BUCKETS = ['store-assets', 'product-images'] as const
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']
 const MAX_SIZE = 8 * 1024 * 1024 // 8 MB
 
@@ -31,12 +31,6 @@ export async function POST(req: NextRequest) {
     const path = formData.get('path') as string | null
 
     if (!file) return NextResponse.json({ error: 'No file provided' }, { status: 400 })
-    if (!bucket || !ALLOWED_BUCKETS.includes(bucket as (typeof ALLOWED_BUCKETS)[number])) {
-        return NextResponse.json({ error: 'Invalid bucket' }, { status: 400 })
-    }
-    if (!path || path.length < 3 || path.includes('..')) {
-        return NextResponse.json({ error: 'Invalid path' }, { status: 400 })
-    }
     if (!ALLOWED_TYPES.includes(file.type)) {
         return NextResponse.json({ error: 'Unsupported file type. Use JPEG, PNG, WebP, or HEIC.' }, { status: 400 })
     }
@@ -45,13 +39,21 @@ export async function POST(req: NextRequest) {
     }
 
     const ext = file.name.split('.').pop()?.toLowerCase() ?? 'jpg'
-    const filePath = `${path}.${ext}`
+    const parsed = parseUploadKey(`${bucket}/${path}.${ext}`)
+    if (!parsed) return NextResponse.json({ error: 'Invalid bucket or path' }, { status: 400 })
 
+    const access = await requireStoreAccessById(parsed.storeId, auth.user.id)
+    if (access.error === 'not_found') return NextResponse.json({ error: 'Store not found' }, { status: 404 })
+    if (access.error || !canManage(access.role)) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    const filePath = parsed.key.slice(parsed.bucket.length + 1)
     const supabase = await createClient()
     const arrayBuffer = await file.arrayBuffer()
 
     const { error: uploadError } = await supabase.storage
-        .from(bucket)
+        .from(parsed.bucket)
         .upload(filePath, arrayBuffer, { contentType: file.type, upsert: true })
 
     if (uploadError) {
@@ -59,7 +61,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Upload failed' }, { status: 500 })
     }
 
-    const { data: { publicUrl } } = supabase.storage.from(bucket).getPublicUrl(filePath)
+    const { data: { publicUrl } } = supabase.storage.from(parsed.bucket).getPublicUrl(filePath)
     const url = `${publicUrl}?t=${Date.now()}`
 
     return NextResponse.json({ url })
