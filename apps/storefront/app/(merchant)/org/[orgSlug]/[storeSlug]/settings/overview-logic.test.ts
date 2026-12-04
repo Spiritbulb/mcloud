@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { formatCurrency, funnelRate, overviewHeadline, overviewSummary } from './overview-logic.ts'
+import { formatCurrency, funnelRate, overviewHeadline, overviewSummary, pendingRevenueHint } from './overview-logic.ts'
 
 test('funnel rates are against views, clamped, and null without views', () => {
     assert.equal(funnelRate(5, 40), '12.5%')
@@ -26,4 +26,11 @@ test('the summary names the amount once there is one', () => {
 
 test('currency formatting has no decimals', () => {
     assert.match(formatCurrency(2795.6, 'KES'), /2,796/)
+})
+
+test('pending revenue hint names the amount and order count, and hides when there is none', () => {
+    assert.equal(pendingRevenueHint(3180, 1, 'KES'), `${formatCurrency(3180, 'KES')} pending in 1 order`)
+    assert.equal(pendingRevenueHint(17690, 6, 'KES'), `${formatCurrency(17690, 'KES')} pending in 6 orders`)
+    assert.equal(pendingRevenueHint(0, 0, 'KES'), null)
+    assert.equal(pendingRevenueHint(undefined, undefined, 'KES'), null) // payload from before the split
 })
