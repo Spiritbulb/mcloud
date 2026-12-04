@@ -7,11 +7,16 @@ import { sendEmail } from '@mcloud/mail'
 import { inviteEmail } from '@mcloud/mail/templates'
 import type { MemberRow } from './utils'
 import { getStorePlan } from '@mcloud/merchant/plans-server'
+import { requireStoreAccess } from '@mcloud/merchant/stores'
 import { PLAN_LIMITS, isOverLimit, limitMessage } from '@mcloud/merchant/plans'
 
 export async function getMembers(slug: string) {
     const session = await getSession()
     if (!session?.user) return { error: 'Not authenticated', members: [], invites: [], currentRole: null }
+
+    // A server action is a public endpoint: check access here, not only in the settings layout.
+    const access = await requireStoreAccess(slug, session.user.id)
+    if (access.error) return { error: 'Store not found', members: [], invites: [], currentRole: null }
 
     const supabase = await createClient()
 
@@ -222,11 +227,15 @@ export async function updateMemberPermissions(
     }
 
     // Admins cannot edit owner permissions
+    // Scoped to the store whose permission was just checked: without it, the owner of any store
+    // could pass their own store id with a member id from another store.
     const { data: target } = await supabase
         .from('store_members')
         .select('role')
         .eq('id', memberId)
-        .single()
+        .eq('store_id', storeId)
+        .maybeSingle()
+    if (!target) return { error: 'Member not found' }
 
     if (target?.role === 'owner' && caller.role !== 'owner') {
         return { error: 'Only owners can edit owner permissions' }
@@ -236,6 +245,7 @@ export async function updateMemberPermissions(
         .from('store_members')
         .update({ permissions })
         .eq('id', memberId)
+        .eq('store_id', storeId)
 
     if (error) return { error: error.message }
     return { success: true }
@@ -261,11 +271,15 @@ export async function removeMember(memberId: string, storeId: string) {
     }
 
     // Cannot remove owner
+    // Scoped to the store whose permission was just checked: without it, the owner of any store
+    // could pass their own store id with a member id from another store.
     const { data: target } = await supabase
         .from('store_members')
         .select('role')
         .eq('id', memberId)
-        .single()
+        .eq('store_id', storeId)
+        .maybeSingle()
+    if (!target) return { error: 'Member not found' }
 
     if (target?.role === 'owner') return { error: 'Cannot remove the store owner' }
 
@@ -278,6 +292,7 @@ export async function removeMember(memberId: string, storeId: string) {
         .from('store_members')
         .delete()
         .eq('id', memberId)
+        .eq('store_id', storeId)
 
     if (error) return { error: error.message }
     return { success: true }
@@ -306,6 +321,7 @@ export async function revokeInvite(inviteId: string, storeId: string) {
         .from('store_invites')
         .delete()
         .eq('id', inviteId)
+        .eq('store_id', storeId)
 
     if (error) return { error: error.message }
     return { success: true }

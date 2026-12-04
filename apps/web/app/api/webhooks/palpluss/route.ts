@@ -4,7 +4,8 @@
 // return 2xx fast, handle duplicate deliveries safely (same callback can arrive
 // more than once on retry). No session here — PalPluss calls this, not a user.
 import { NextResponse, after, type NextRequest } from 'next/server'
-import { adjustWallet, getTopupByPalplussTransactionId, resolveTopup } from '@/lib/wallet'
+import { adjustWallet, claimSuccessfulTopup, getTopupByPalplussTransactionId, releaseTopupClaim, resolveTopup } from '@/lib/wallet'
+import { settleSuccessfulTopup } from '@/lib/topup-settlement'
 import { getTransaction, type PalplussWebhookPayload } from '@/lib/palpluss'
 import { notifyWalletTopup } from '@/lib/billing-notify'
 import { topupCreditCents } from '@/lib/wallet-math'
@@ -46,18 +47,28 @@ export async function POST(req: NextRequest) {
     // Credit what PalPluss confirmed was actually paid, not what we requested, less the KSh 3 fee
     // the person paid on top (only what was paid above the requested amount counts as the fee).
     const amountCents = topupCreditCents(Math.round(confirmed.amount * 100), topup.amount_cents)
-    const balanceCents = await adjustWallet({
-      orgId: topup.org_id,
-      amountCents,
-      kind: 'topup',
-      reference: transaction.mpesa_receipt ?? transaction.id,
-      metadata: { palplussTransactionId: transaction.id, topupId: topup.id },
-    })
-
-    await resolveTopup(topup.id, 'success', {
-      mpesaReceipt: transaction.mpesa_receipt,
-      resultDesc: transaction.result_desc,
-    })
+    // The "pending" check above is only a fast path: two deliveries can both pass it. The claim
+    // inside settleSuccessfulTopup is what makes the credit happen once.
+    const settled = await settleSuccessfulTopup(
+      {
+        claim: () =>
+          claimSuccessfulTopup(topup.id, {
+            mpesaReceipt: transaction.mpesa_receipt,
+            resultDesc: transaction.result_desc,
+          }),
+        release: () => releaseTopupClaim(topup.id),
+      },
+      () =>
+        adjustWallet({
+          orgId: topup.org_id,
+          amountCents,
+          kind: 'topup',
+          reference: transaction.mpesa_receipt ?? transaction.id,
+          metadata: { palplussTransactionId: transaction.id, topupId: topup.id },
+        }),
+    )
+    if (!settled.credited) return NextResponse.json({ ok: true })
+    const { balanceCents } = settled
 
     after(() =>
       notifyWalletTopup({

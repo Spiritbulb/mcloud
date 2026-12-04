@@ -2,7 +2,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSession } from '@mcloud/auth/server'
 import { createClient } from '@mcloud/db/server'
-import { upsertDeliveryOption, deleteDeliveryOption, upsertDeliveryZone, deleteDeliveryZone } from '@mcloud/merchant/logistics-data'
+import { saveDeliveryOption, deleteDeliveryOption, saveDeliveryZone, deleteDeliveryZone } from '@mcloud/merchant/logistics-data'
+import { canManage, requireStoreAccess } from '@mcloud/merchant/stores'
 import { zoneProblem } from '@/lib/delivery-zones-logic'
 
 // POST /api/store/[slug]/logistics
@@ -17,20 +18,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
         return NextResponse.json({ error: 'unauthenticated' }, { status: 401 })
     }
 
-    const supabase = await createClient()
-    const { data: memberships } = await supabase
-        .from('store_members')
-        .select('store_id, store:stores(slug)')
-        .eq('user_id', session.user.id)
-
-    const membership = memberships?.find((m) => {
-        const s = Array.isArray(m.store) ? m.store[0] : m.store
-        return s?.slug === slug
-    })
-    if (!membership?.store_id) {
+    // Same gate as the rest of store settings: store or org member, and allowed to manage.
+    const access = await requireStoreAccess(slug, session.user.id)
+    if (access.error || !canManage(access.role)) {
         return NextResponse.json({ error: 'forbidden' }, { status: 403 })
     }
-    const storeId = membership.store_id
+    const storeId = access.storeId
+    const supabase = await createClient()
 
     const body = await req.json()
     const incomingOptions = Array.isArray(body.options) ? body.options : []
@@ -61,14 +55,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
 
     const savedOptions = await Promise.all(
         incomingOptions.map((o: any) => {
-            const { id, ...rest } = o
-            return upsertDeliveryOption(storeId, isTempId(id) ? rest : { id, ...rest })
+            const id = typeof o?.id === 'string' && !isTempId(o.id) ? o.id : null
+            return saveDeliveryOption(storeId, id, o ?? {})
         })
     )
     const savedZones = await Promise.all(
         incomingZones.map((z: any) => {
-            const { id, ...rest } = z
-            return upsertDeliveryZone(storeId, isTempId(id) ? rest : { id, ...rest })
+            const id = typeof z?.id === 'string' && !isTempId(z.id) ? z.id : null
+            return saveDeliveryZone(storeId, id, z ?? {})
         })
     )
 

@@ -5,6 +5,7 @@
 
 import { createClient } from '@mcloud/db/server'
 import type { StoreSettingsResult } from './store-data'
+import { deliveryOptionFields, deliveryZoneFields } from './logistics-logic'
 
 async function resolveStoreId(
     supabase: Awaited<ReturnType<typeof createClient>>,
@@ -88,15 +89,32 @@ export async function getDeliverySettings(
     }
 }
 
-export async function upsertDeliveryOption(
-    storeId: string,
-    option: Partial<Omit<DeliveryOption, 'courier_name'>> & { id?: string; courier_name: string }
-) {
+/**
+ * Insert a new delivery option (no `id`) or update one of this store's options. Only the editable
+ * columns are written, and an update matches the store too, so a row id from another store
+ * changes nothing.
+ */
+export async function saveDeliveryOption(storeId: string, id: string | null, row: Record<string, unknown>) {
     const supabase = await createClient()
-    const { id, ...rest } = option
+    const fields = deliveryOptionFields(row) as {
+        courier_name?: string
+        is_active?: boolean
+        notes?: string | null
+        tracking_url_template?: string | null
+    }
+    if (id) {
+        const { data, error } = await supabase
+            .from('delivery_options')
+            .update(fields)
+            .eq('id', id)
+            .eq('store_id', storeId)
+            .select()
+            .maybeSingle()
+        return { data, error }
+    }
     const { data, error } = await supabase
         .from('delivery_options')
-        .upsert(id ? { id, store_id: storeId, ...rest } : { store_id: storeId, ...rest })
+        .insert({ ...fields, courier_name: String(fields.courier_name ?? ''), store_id: storeId })
         .select()
         .single()
     return { data, error }
@@ -112,15 +130,23 @@ export async function deleteDeliveryOption(storeId: string, id: string) {
     return { error }
 }
 
-export async function upsertDeliveryZone(
-    storeId: string,
-    zone: Partial<Omit<DeliveryZone, 'location_name'>> & { id?: string; location_name: string }
-) {
+/** Same rules as {@link saveDeliveryOption}, for delivery zones. */
+export async function saveDeliveryZone(storeId: string, id: string | null, row: Record<string, unknown>) {
     const supabase = await createClient()
-    const { id, ...rest } = zone
+    const fields = deliveryZoneFields(row) as { location_name?: string; rate?: number | null; available?: boolean }
+    if (id) {
+        const { data, error } = await supabase
+            .from('delivery_zones')
+            .update(fields)
+            .eq('id', id)
+            .eq('store_id', storeId)
+            .select()
+            .maybeSingle()
+        return { data, error }
+    }
     const { data, error } = await supabase
         .from('delivery_zones')
-        .upsert(id ? { id, store_id: storeId, ...rest } : { store_id: storeId, ...rest })
+        .insert({ ...fields, location_name: String(fields.location_name ?? ''), store_id: storeId })
         .select()
         .single()
     return { data, error }
