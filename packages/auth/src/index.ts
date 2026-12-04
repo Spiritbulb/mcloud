@@ -1,6 +1,5 @@
 // lib/auth/index.ts
-// Selects the active auth provider (WorkOS AuthKit). To swap providers, implement
-// AuthProviderAdapter (./types) and change this single export.
+// The auth provider: WorkOS AuthKit (the only one; the adapter layer was removed 2026-12-04).
 // Web and storefront: legacy Auth0 linking on, externalId-first ids (AGENTS.md "Identity").
 import { createWorkosProvider } from './providers/workos'
 import { ensureLinked } from './legacy-link'

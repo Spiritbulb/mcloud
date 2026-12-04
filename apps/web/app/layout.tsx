@@ -4,7 +4,6 @@ import Script from "next/script";
 import { Suspense } from "react";
 import GoogleAnalytics from "@/components/google-analytics";
 import { CookieBanner } from "@/components/cookie-banner";
-import { AuthProvider } from "@mcloud/auth/provider";
 import { Geist, Geist_Mono, Lora } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ThemeColorSync } from "@/components/theme-color-sync";
@@ -139,9 +138,7 @@ export default function RootLayout({
         <CookieBanner />
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <ThemeColorSync />
-          <AuthProvider>
-            {children}
-          </AuthProvider>
+          {children}
         </ThemeProvider>
       </body>
     </html>

@@ -1,17 +1,19 @@
-// lib/auth/server.ts
-// The public auth API the app calls. Apps call these, never the provider SDK directly.
+// The public auth API the app calls. Apps call these, never the WorkOS SDK directly.
+// The provider is WorkOS with legacy Auth0 linking (./index, AGENTS.md "Identity").
 import type { NextRequest } from 'next/server'
-import { createAuthApi } from './api'
+import { bearerToken } from './bearer'
 import { provider } from './index'
-import type { AuthUser } from './types'
-
-const api = createAuthApi(provider)
+import type { AuthSession, AuthUser, MiddlewarePrep } from './types'
 
 /** Resolve the current session. Pass `req` from API routes / middleware. */
-export const getSession = api.getSession
+export function getSession(req?: NextRequest): Promise<AuthSession | null> {
+    return provider.getSession(req)
+}
 
 /** Resolve a session from a raw provider access token (bearer / handoff verify). */
-export const getSessionFromToken = api.getSessionFromToken
+export function getSessionFromToken(accessToken: string): Promise<AuthSession | null> {
+    return provider.getSessionFromToken(accessToken)
+}
 
 /** Establish a cookie session from an existing WorkOS token pair (SSO handoff). */
 export function createSessionFromTokens(
@@ -28,16 +30,15 @@ export async function getCurrentUser(req?: NextRequest): Promise<AuthUser | null
 }
 
 /**
- * Resolve a session for non-cookie clients (the mobile app) from the
- * `Authorization: Bearer <token>` header. Returns null when the header is
- * missing or the token is invalid. Used by /api/mobile/* route handlers.
+ * Resolve a session for non-cookie clients (the mobile app) from the `Authorization: Bearer <token>`
+ * header. Returns null when the header is missing or the token is invalid. Used by /api/mobile/*.
  */
-export const getMobileSession = api.getMobileSession
-
-/** Handles the provider's auth routes — mounted by the catch-all route + proxy. */
-export function authMiddleware(req: NextRequest) {
-    return provider.middleware(req)
+export async function getMobileSession(req: NextRequest): Promise<AuthSession | null> {
+    const token = bearerToken(req.headers.get('authorization'))
+    return token ? provider.getSessionFromToken(token) : null
 }
 
 /** Resolve session + middleware headers once per request, for the app middleware. */
-export const prepareMiddleware = api.prepareMiddleware
+export function prepareMiddleware(req: NextRequest): Promise<MiddlewarePrep> {
+    return provider.prepareMiddleware(req)
+}
