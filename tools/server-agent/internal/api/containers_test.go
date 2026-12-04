@@ -114,7 +114,7 @@ func TestLogsTail(t *testing.T) {
 		t.Fatal("logs failed")
 	}
 	routes("GET", "/v1/containers/web/logs", "tail=1000", "")
-	if !reflect.DeepEqual(d.calls, []string{"logs web 200", "logs web 1000"}) {
+	if !reflect.DeepEqual(d.calls, []string{"logs abc 200", "logs abc 1000"}) {
 		t.Fatalf("calls %v", d.calls)
 	}
 	for _, tail := range []string{"5000", "0", "-1", "abc", "1.5", ""} {
@@ -132,6 +132,7 @@ func TestBadNameInPathIs400(t *testing.T) {
 }
 
 const protectedMessage = "This container keeps the server running and can't be changed from the panel."
+const protectedLogsMessage = "This container keeps the server running, and its logs can hold secrets, so they aren't shown in the panel."
 
 var swarmContainer = protocol.Container{
 	ID: "s1", Name: "dokploy", Image: "dokploy/dokploy", State: "running", Ports: []protocol.Port{},
@@ -259,15 +260,18 @@ func TestDeleteProtectedIs409(t *testing.T) {
 	}
 }
 
-func TestLogsAndStartOfProtectedAllowed(t *testing.T) {
+// Logs of a protected container (the server's own Dokploy, its database, staging) can hold secrets,
+// so they are refused like changes are; starting one is still allowed (owner's decision, 2026-12-04).
+func TestLogsOfProtectedRefusedStartAllowed(t *testing.T) {
 	d, routes := routesProtecting(nil, swarmContainer)
-	if r, err := routes("GET", "/v1/containers/dokploy/logs", "", ""); err != nil || r.Status != 200 {
-		t.Fatalf("logs %+v %v", r, err)
+	_, err := routes("GET", "/v1/containers/dokploy/logs", "", "")
+	if he := wantHTTPError(t, err, 409, "conflict"); he.Message != protectedLogsMessage {
+		t.Fatalf("message %q", he.Message)
 	}
 	if r, err := routes("POST", "/v1/containers/dokploy/start", "", ""); err != nil || r.Status != 204 {
 		t.Fatalf("start %+v %v", r, err)
 	}
-	if !reflect.DeepEqual(d.calls, []string{"logs dokploy 200", "start dokploy"}) {
+	if !reflect.DeepEqual(d.calls, []string{"start dokploy"}) {
 		t.Fatalf("calls %v", d.calls)
 	}
 }
