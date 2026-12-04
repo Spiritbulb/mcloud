@@ -1,14 +1,16 @@
-import 'server-only'
-// Merchant uploads (logos, product, gallery and editor images) live in a Backblaze B2 bucket,
-// written over B2's S3-compatible API. Same client setup as Nuru (apps/nuru/lib/files), but a
-// separate bucket and key.
+// Merchant uploads (logos, product, gallery and editor images, mobile uploads, Reach avatars) live in
+// a Backblaze B2 bucket, written over B2's S3-compatible API. Same client setup as Nuru
+// (apps/nuru/lib/files), but a separate bucket and key. Server-only: it holds the bucket's key. Used
+// by the storefront (/api/upload, /api/media) and web (the mobile upload routes).
 //
 // TEMPORARY (2026-11): the bucket is private until it can be made public, so images are served
-// through /api/media/<key> (app/api/media/[...key]/route.ts). Once the bucket is public, set
-// B2_PUBLIC_URL and new uploads link to B2 directly; /api/media stays for URLs already saved.
-// Env: B2_ENDPOINT, B2_REGION, B2_BUCKET, B2_KEY_ID, B2_APPLICATION_KEY, optional B2_PUBLIC_URL.
+// through the storefront's /api/media/<key> (apps/storefront/app/api/media/[...key]/route.ts). Once
+// the bucket is public, set B2_PUBLIC_URL and new uploads link to B2 directly; /api/media stays for
+// URLs already saved.
+// Env (both apps): B2_ENDPOINT, B2_REGION, B2_BUCKET, B2_KEY_ID, B2_APPLICATION_KEY, optional B2_PUBLIC_URL.
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
-import { publicObjectUrl } from '@mcloud/merchant/upload-key'
+import { storefrontOrigin } from './storefront-url'
+import { publicObjectUrl } from './upload-key'
 
 let cached: S3Client | undefined
 
@@ -45,9 +47,10 @@ export async function putObject(key: string, body: Uint8Array, contentType: stri
 
 /**
  * The URL saved for an uploaded object: B2 directly when B2_PUBLIC_URL is set (public bucket),
- * otherwise this app's /api/media proxy on `origin`.
+ * otherwise the storefront's /api/media proxy on `origin` (default: the storefront's own origin, which
+ * is what web must use, since web has no /api/media).
  */
-export function objectUrl(origin: string, key: string): string {
+export function objectUrl(key: string, origin: string = storefrontOrigin()): string {
     return publicObjectUrl(process.env.B2_PUBLIC_URL || `${origin}/api/media`, key)
 }
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseUploadKey, checkUploadHeaders, publicObjectUrl, uniqueUploadKey, isServableImageType, MAX_UPLOAD_BYTES } from './upload-key.ts'
+import { parseUploadKey, checkUploadHeaders, publicObjectUrl, uniqueUploadKey, isServableImageType, MAX_UPLOAD_BYTES, avatarKey, parseMediaKey, userKeySegment } from './upload-key.ts'
 
 const ID = '123e4567-e89b-12d3-a456-426614174000'
 
@@ -57,4 +57,25 @@ test('isServableImageType allows raster images only', () => {
   assert.equal(isServableImageType('image/svg+xml'), false)
   assert.equal(isServableImageType('text/html'), false)
   assert.equal(isServableImageType(undefined), false)
+})
+
+test('avatarKey keeps legacy ids to safe characters', () => {
+  assert.equal(userKeySegment('auth0|abc.def'), 'uauth0_abc_def')
+  assert.equal(avatarKey('user_01ABC', 'jpg', 'a1b2c3d4'), 'avatars/uuser_01ABC/a1b2c3d4-avatar.jpg')
+})
+
+test('parseMediaKey serves store uploads and avatars, nothing else', () => {
+  assert.deepEqual(parseMediaKey(`product-images/${ID}/products/x.jpg`), { key: `product-images/${ID}/products/x.jpg` })
+  const avatar = avatarKey('auth0|123', 'png', 'deadbeef')
+  assert.deepEqual(parseMediaKey(avatar), { key: avatar })
+  assert.equal(parseMediaKey('avatars/u1'), null)
+  assert.equal(parseMediaKey('avatars/u1/a/b.jpg'), null)
+  assert.equal(parseMediaKey('avatars/../x.jpg'), null)
+  assert.equal(parseMediaKey('avatars/u1/..jpg'), null)
+  assert.equal(parseMediaKey('other/u1/a.jpg'), null)
+  assert.equal(parseMediaKey(null), null)
+})
+
+test('parseUploadKey never accepts an avatar key (only the avatar route writes those)', () => {
+  assert.equal(parseUploadKey(avatarKey('user_1', 'jpg', 'abcd1234')), null)
 })

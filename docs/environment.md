@@ -29,6 +29,8 @@ add it here.
 | `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_STORE_NAME` | Used to build payment return URLs and client calls to the provider endpoints |
 | `NEXT_PUBLIC_STOREFRONT_ORIGIN` | Where web redirects store traffic |
 | `NEXT_PUBLIC_DEPLOY_ENV` | `staging` on the staging deployment (`staging.mcloud.co.ke`): robots and sitemap shut crawlers out, every response says `noindex`, a "Staging" bar shows on every page, and the Daraja callback goes to the app's own origin. Unset in production. Inlined at build. A staging build also needs `NEXT_PUBLIC_ADMIN_ORIGIN=https://staging.mcloud.co.ke` and a sandbox `DARAJA_ENV`. Web only for now; the storefront reads it when it moves to staging. |
+| `B2_ENDPOINT`, `B2_REGION`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APPLICATION_KEY` | The Backblaze B2 bucket for merchant uploads (`@mcloud/merchant/b2`). Set on **both** web and storefront (web stores mobile uploads); same names as Nuru's, different bucket and key |
+| `B2_PUBLIC_URL` (optional) | Set only once the bucket is **public**: the base URL new uploads link to (e.g. `<B2_ENDPOINT>/<B2_BUCKET>` or a CDN). Unset: uploads are served through the storefront's `/api/media` proxy |
 
 ## `apps/web` only
 
@@ -73,8 +75,6 @@ add it here.
 | Variable | Purpose |
 |---|---|
 | `NEXT_PUBLIC_WEB_ORIGIN` | Where login, the org hub and billing live (`https://mcloud.co.ke`) |
-| `B2_ENDPOINT`, `B2_REGION`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APPLICATION_KEY` | The Backblaze B2 bucket for merchant uploads (`lib/b2.ts`); same names as Nuru's, different bucket and key |
-| `B2_PUBLIC_URL` (optional) | Set only once the bucket is **public**: the base URL new uploads link to (e.g. `<B2_ENDPOINT>/<B2_BUCKET>` or a CDN). Unset: uploads are served through the app's `/api/media` proxy |
 | `VERCEL_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID` | Custom-domain management (`/api/store/domain`); the project id is the **storefront** project |
 
 `apps/storefront/ENV.md` is the older per-app checklist; this file supersedes it where they differ.
