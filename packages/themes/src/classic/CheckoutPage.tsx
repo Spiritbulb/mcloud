@@ -35,12 +35,10 @@ export default function ClassicCheckoutPage({
     onDarajaCheckout,
     onPaypalCheckout,
     apiBaseUrl,
-    onPesapalCheckout,
-    onIntasendCheckout,
     isProcessing,
 }: CheckoutPageProps) {
     const router = useRouter()
-    const [paymentMethod, setPaymentMethod] = useState<'paypal' | 'mpesa' | 'pesapal' | 'intasend'>('mpesa')
+    const [paymentMethod, setPaymentMethod] = useState<'paypal' | 'mpesa'>('mpesa')
     const [guest, setGuest] = useState<GuestDetails>(EMPTY_GUEST)
     const [error, setError] = useState('')
     const [darajaState, setDarajaState] = useState<DarajaState>({ phase: 'idle' })
@@ -126,10 +124,6 @@ export default function ClassicCheckoutPage({
                 await onMpesaCheckout({ ...guest, mpesaCode: guest.mpesaCode.toUpperCase() }, deliveryZoneId)
             } else if (paymentMethod === 'paypal') {
                 await onPaypalCheckout(deliveryZoneId)
-            } else if (paymentMethod === 'pesapal' && onPesapalCheckout) {
-                await onPesapalCheckout(deliveryZoneId)
-            } else if (paymentMethod === 'intasend' && onIntasendCheckout) {
-                await onIntasendCheckout(deliveryZoneId)
             }
         } catch (e: any) {
             setError(e.message || 'Checkout failed')
@@ -254,28 +248,6 @@ export default function ClassicCheckoutPage({
                                     className={`flex-1 py-2.5 text-sm border transition-colors sf-pill ${paymentMethod === 'paypal' ? 'sf-pill-active' : 'sf-pill-inactive'}`}
                                 >
                                     PayPal
-                                </button>
-                            )}
-                        </div>
-                        <div className="flex gap-2">
-                            {mpesaConfig?.pesapalEnabled && (
-                                <button
-                                    type="button"
-                                    onClick={() => setPaymentMethod('pesapal')}
-                                    disabled={isProcessing}
-                                    className={`flex-1 py-2.5 text-sm border transition-colors sf-pill ${paymentMethod === 'pesapal' ? 'sf-pill-active' : 'sf-pill-inactive'}`}
-                                >
-                                    Pesapal
-                                </button>
-                            )}
-                            {mpesaConfig?.intasendEnabled && (
-                                <button
-                                    type="button"
-                                    onClick={() => setPaymentMethod('intasend')}
-                                    disabled={isProcessing}
-                                    className={`flex-1 py-2.5 text-sm border transition-colors sf-pill ${paymentMethod === 'intasend' ? 'sf-pill-active' : 'sf-pill-inactive'}`}
-                                >
-                                    Intasend
                                 </button>
                             )}
                         </div>
@@ -473,12 +445,8 @@ export default function ClassicCheckoutPage({
                                 <><Phone className="mr-2 h-4 w-4" />Send M-PESA Prompt · {formatKES(totalKES)}</>
                             ) : paymentMethod === 'mpesa' ? (
                                 <><Shield className="mr-2 h-4 w-4" />Confirm M-PESA Payment</>
-                            ) : paymentMethod === 'paypal' ? (
-                                <><Shield className="mr-2 h-4 w-4" />Pay with PayPal · {formatUSD(totalUSD)}</>
-                            ) : paymentMethod === 'pesapal' ? (
-                                <><Shield className="mr-2 h-4 w-4" />Pay Securely via Pesapal</>
                             ) : (
-                                <><Shield className="mr-2 h-4 w-4" />Pay Securely via Intasend</>
+                                <><Shield className="mr-2 h-4 w-4" />Pay with PayPal · {formatUSD(totalUSD)}</>
                             )}
                         </Button>
                     )}
