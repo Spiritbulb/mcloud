@@ -109,6 +109,40 @@ export async function getTopupByPalplussTransactionId(transactionId: string) {
   return data
 }
 
+/**
+ * Claim a pending top-up as successful. Returns true only for the caller whose update moved it
+ * out of pending, so duplicate webhook deliveries cannot both credit (see topup-settlement.ts).
+ */
+export async function claimSuccessfulTopup(
+  topupId: string,
+  fields: { mpesaReceipt?: string | null; resultDesc?: string | null },
+): Promise<boolean> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('wallet_topups')
+    .update({
+      status: 'success',
+      mpesa_receipt: fields.mpesaReceipt ?? null,
+      result_desc: fields.resultDesc ?? null,
+    })
+    .eq('id', topupId)
+    .eq('status', 'pending')
+    .select('id')
+  if (error) throw new Error(error.message)
+  return (data?.length ?? 0) > 0
+}
+
+/** Hand a claimed top-up back to pending after its credit failed, so a retry can credit it. */
+export async function releaseTopupClaim(topupId: string): Promise<void> {
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from('wallet_topups')
+    .update({ status: 'pending' })
+    .eq('id', topupId)
+    .eq('status', 'success')
+  if (error) console.error('[wallet] could not release top-up claim', topupId, error.message)
+}
+
 export async function resolveTopup(
   topupId: string,
   status: 'success' | 'failed' | 'cancelled' | 'expired',
