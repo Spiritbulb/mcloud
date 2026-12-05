@@ -121,6 +121,7 @@ export async function POST(
         .from('products')
         .select('id, name, price, images')
         .eq('store_id', storeId)
+        .eq('is_active', true) // the same rule as the store's product list: a hidden product can't be bought
         .in('id', productIds)
     const productMap = new Map((products ?? []).map((p) => [p.id, p]))
 
@@ -129,6 +130,7 @@ export async function POST(
         const { data: variants } = await admin
             .from('product_variants')
             .select('id, product_id, name, price, image_url')
+            .not('is_active', 'is', false) // a switched-off option can't be bought; null is a legacy active row
             .in('id', variantIds)
         for (const v of variants ?? []) variantMap.set(v.id, v)
     }
@@ -153,7 +155,7 @@ export async function POST(
                 { status: 409, headers: noStore },
             )
         }
-        // A variant is only honoured if it belongs to this product; otherwise we
+        // A variant is only honoured if it belongs to this product (so to this store); otherwise we
         // price off the product. (The old client sent variantId === productId when
         // there was no real variant.)
         const variant =
