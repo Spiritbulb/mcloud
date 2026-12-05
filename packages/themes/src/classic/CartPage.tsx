@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Loader2, Plus, Minus, Trash2, ShoppingBag, Shield } from 'lucide-react'
 import { imageOrNull } from '../image-logic'
-import { formatKES } from '../../../../apps/storefront/lib/currency'
+import { formatMoney } from '../../../../apps/storefront/lib/currency'
 import { cartShippingLabel } from '../../../../apps/storefront/lib/delivery-zones-logic'
 import { useStoreHref } from '../../../../apps/storefront/contexts/StoreContext'
 import { Button } from '@mcloud/ui/button'
@@ -19,12 +19,13 @@ export default function ClassicCartPage({
     onUpdateQuantity,
     onRemoveItem,
     hasDeliveryZones,
+    currency = 'KES',
 }: CartOnlyPageProps) {
     const router = useRouter()
     // Host-aware: bare paths on a custom domain, /store/{slug}/... on the platform host.
     const href = useStoreHref()
 
-    const subtotalKES = cartItems.reduce((s, i) => s + i.price * i.quantity, 0)
+    const subtotal = cartItems.reduce((s, i) => s + i.price * i.quantity, 0)
 
     if (loading) {
         return (
@@ -142,11 +143,11 @@ export default function ClassicCartPage({
                                                 </div>
                                                 <div className="text-right">
                                                     <div className="text-base font-light" style={{ color: 'var(--sf-foreground)' }}>
-                                                        {formatKES(item.price * item.quantity)}
+                                                        {formatMoney(item.price * item.quantity, currency)}
                                                     </div>
                                                     {item.quantity > 1 && (
                                                         <div className="text-xs" style={{ color: 'var(--sf-foreground-subtle)' }}>
-                                                            {formatKES(item.price)} each
+                                                            {formatMoney(item.price, currency)} each
                                                         </div>
                                                     )}
                                                 </div>
@@ -179,7 +180,7 @@ export default function ClassicCartPage({
                                 <CardContent className="px-5 pb-5 space-y-3">
                                     <div className="flex justify-between text-sm" style={{ color: 'var(--sf-foreground-subtle)' }}>
                                         <span>Subtotal</span>
-                                        <span style={{ color: 'var(--sf-foreground)' }}>{formatKES(subtotalKES)}</span>
+                                        <span style={{ color: 'var(--sf-foreground)' }}>{formatMoney(subtotal, currency)}</span>
                                     </div>
                                     <div className="flex justify-between text-sm" style={{ color: 'var(--sf-foreground-subtle)' }}>
                                         <span>Shipping</span>
@@ -189,7 +190,7 @@ export default function ClassicCartPage({
                                     <div className="flex justify-between items-baseline">
                                         <span className="text-sm" style={{ color: 'var(--sf-foreground)' }}>Total</span>
                                         <span className="sf-heading text-2xl font-light" style={{ color: 'var(--sf-foreground)' }}>
-                                            {formatKES(subtotalKES)}
+                                            {formatMoney(subtotal, currency)}
                                         </span>
                                     </div>
                                     {hasDeliveryZones && (

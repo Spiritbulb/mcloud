@@ -83,13 +83,10 @@ with STK Query; the `shopify/storefront` proxy is gone; `partner/*` needs `x-par
 
 ## 2. P1: duplication
 
-### 2.5 Duplicate payment routes
-Web's `api/payments/{mpesa/{callback,status,stk-push},paypal/{capture-order,create-order}}` and the storefront's
-`api/store/[slug]/payments/*` are copies. Providers call **web**: the Daraja callback URL is hard-coded as
-`https://mcloud.co.ke/api/payments/mpesa/callback` and PayPal's `return_url` is built from `appUrl`. Don't delete
-web's copies until those registrations move and a payment has been tested end to end in production. The storefront
-copy of `capture-order` redirects to root paths (`/cart?...`, `/orders/...`) that the platform host reads as a store
-slug; latent while providers call web, fix when the copies are reconciled.
+### 2.5 Duplicate payment routes (done 2026-12-05)
+The storefront's unused copies (`api/store/[slug]/payments/{mpesa/{status,stk-push},paypal/*}`) are deleted; its
+`mpesa/test-credentials` stays. Web owns the payment routes, and providers call web: the Daraja callback URL is
+`https://mcloud.co.ke/api/payments/mpesa/callback` and PayPal's `return_url` is built from `appUrl`.
 
 ### 2.6 Duplicate libraries (done 2026-12-04)
 `store-managers` now lives once, in `@mcloud/merchant/store-managers`; the storefront's diverged `lib/merchant/stores.ts`

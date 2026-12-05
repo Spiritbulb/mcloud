@@ -61,16 +61,16 @@ test('eligibility needs the switch, Pro, a chargeable spec and no working Daraja
 })
 
 test('outcome: paid only from SUCCESS with a covering amount', () => {
-  assert.equal(palplussOutcome({ status: 'SUCCESS', amount: 100 }, 100), 'paid')
-  assert.equal(palplussOutcome({ status: 'SUCCESS', amount: 101 }, 100.2), 'paid')
-  assert.equal(palplussOutcome({ status: 'SUCCESS', amount: 99 }, 100), 'underpaid')
-  assert.equal(palplussOutcome({ status: 'SUCCESS', amount: undefined }, 100), 'underpaid')
-  assert.equal(palplussOutcome({ status: 'SUCCESS', amount: 'abc' }, 100), 'underpaid')
+  assert.equal(palplussOutcome({ status: 'SUCCESS', amount: 100 }, 100, 'KES'), 'paid')
+  assert.equal(palplussOutcome({ status: 'SUCCESS', amount: 101 }, 100.2, 'KES'), 'paid')
+  assert.equal(palplussOutcome({ status: 'SUCCESS', amount: 99 }, 100, 'KES'), 'underpaid')
+  assert.equal(palplussOutcome({ status: 'SUCCESS', amount: undefined }, 100, 'KES'), 'underpaid')
+  assert.equal(palplussOutcome({ status: 'SUCCESS', amount: 'abc' }, 100, 'KES'), 'underpaid')
 })
 
 test('outcome: terminal failures and everything unclear', () => {
-  for (const status of ['FAILED', 'CANCELLED', 'EXPIRED', 'REVERSED']) assert.equal(palplussOutcome({ status, amount: 100 }, 100), 'failed')
-  for (const status of ['PENDING', 'PROCESSING', 'WHATEVER', undefined, null, 5]) assert.equal(palplussOutcome({ status, amount: 100 }, 100), 'pending')
+  for (const status of ['FAILED', 'CANCELLED', 'EXPIRED', 'REVERSED']) assert.equal(palplussOutcome({ status, amount: 100 }, 100, 'KES'), 'failed')
+  for (const status of ['PENDING', 'PROCESSING', 'WHATEVER', undefined, null, 5]) assert.equal(palplussOutcome({ status, amount: 100 }, 100, 'KES'), 'pending')
 })
 
 test('darajaReady mirrors the stk-push route: active and every credential present', () => {
