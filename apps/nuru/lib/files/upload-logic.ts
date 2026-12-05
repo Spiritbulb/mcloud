@@ -70,3 +70,6 @@ export function uploadMayStillBeRunning(createdAt: Date, now: Date): boolean {
 
 /** Uploads per person per rolling 24 hours (each one is a full generation). */
 export const UPLOAD_LIMIT_PER_DAY = 20
+
+/** "Try again" runs per person per rolling 24 hours (each one is a full generation). */
+export const RETRY_LIMIT_PER_DAY = 10

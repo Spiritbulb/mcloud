@@ -357,6 +357,11 @@ prepared image enrol 41 seconds after create, and create, delete, heartbeat, rei
   tickets without a PKCE challenge, so whoever catches the `reach://` redirect can redeem one. Drop the "refuse
   challenge-bound tickets" check in the Google redeem route with it.
 - One Reach role per account (`reach_users.user_id` is the key), by design: an account can't be both buyer and vendor.
+- **Rework the courier flow.** Marking a Reach order delivered releases escrow. Today any store member can do it,
+  including couriers and staff who joined with a key; each release is audited and the owner gets a push
+  (`noticeDeliveryReleased`). The owner's decision (2026-12-05): keep it open to the team for now, and later give
+  couriers their own step, such as proof of delivery or buyer confirmation, so that releasing money is not a plain
+  staff action.
 
 ## Leftovers waiting on old app builds
 

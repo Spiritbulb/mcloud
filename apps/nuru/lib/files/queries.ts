@@ -121,14 +121,24 @@ export async function claimForProcessing(ownerId: string, id: string, from: File
  * is stale (its function died; see STALE_PROCESSING_MS). Returns false when the file is in neither state
  * or another request claimed it first.
  */
-export async function claimForRetry(ownerId: string, id: string): Promise<boolean> {
-  const rows = (await db()`
-    update files set status = 'processing', error = null, claimed_at = now()
-    where id = ${id} and owner_id = ${ownerId}
-      and ((status = 'failed' and error = 'generation_failed')
-        or (status = 'processing' and (claimed_at is null or claimed_at < now() - interval '10 minutes')))
-    returning id`) as { id: string }[]
-  return rows.length > 0
+export async function claimForRetry(ownerId: string, id: string, limit: number): Promise<'claimed' | 'busy' | 'limit'> {
+  const sql = db()
+  const [, counted, logged] = (await sql.transaction([
+    sql`select pg_advisory_xact_lock(hashtext(${ownerId}))`,
+    sql`select count(*)::int as n from file_retries where owner_id = ${ownerId} and created_at > now() - interval '24 hours'`,
+    sql`
+      with claimed as (
+        update files set status = 'processing', error = null, claimed_at = now()
+        where id = ${id} and owner_id = ${ownerId}
+          and (select count(*) from file_retries where owner_id = ${ownerId} and created_at > now() - interval '24 hours') < ${limit}
+          and ((status = 'failed' and error = 'generation_failed')
+            or (status = 'processing' and (claimed_at is null or claimed_at < now() - interval '10 minutes')))
+        returning id)
+      insert into file_retries (owner_id, file_id) select ${ownerId}, id from claimed
+      returning file_id`,
+  ])) as [unknown, { n: number }[], { file_id: string }[]]
+  if (logged.length > 0) return 'claimed'
+  return (counted[0]?.n ?? 0) >= limit ? 'limit' : 'busy'
 }
 
 // file_pages and file_outputs have no owner_id: every query checks the parent files row instead.
