@@ -21,6 +21,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@mcloud/db/server'
 import { getActiveStoreId } from '@/lib/customer-auth'
 import { createOrderWithPayment, type OrderLineInput, type DeliveryInput } from '@/lib/orders'
+import { MAX_LINE_QUANTITY, lineQuantity, stockShortfall } from '@/lib/checkout-stock'
+import { countTaken, UNCOUNTED_ORDER_STATUSES } from '@/lib/seats'
 
 
 const corsHeaders = {
@@ -119,7 +121,7 @@ export async function POST(
 
     const { data: products } = await admin
         .from('products')
-        .select('id, name, price, images')
+        .select('id, name, price, images, track_inventory, inventory_quantity')
         .eq('store_id', storeId)
         .eq('is_active', true) // the same rule as the store's product list: a hidden product can't be bought
         .in('id', productIds)
@@ -147,7 +149,13 @@ export async function POST(
     }[] = []
 
     for (const line of lines) {
-        const qty = Math.max(1, Math.floor(Number(line.quantity) || 0))
+        const qty = lineQuantity(line.quantity)
+        if (qty === null) {
+            return NextResponse.json(
+                { error: `You can order at most ${MAX_LINE_QUANTITY} of an item.` },
+                { status: 400, headers: noStore },
+            )
+        }
         const product = productMap.get(line.productId)
         if (!product) {
             return NextResponse.json(
@@ -179,6 +187,39 @@ export async function POST(
             variant_title: variant?.name ?? null,
             image_url: variant?.image_url ?? firstImage ?? null,
         })
+    }
+
+    // ── Stock: a tracked product can't be sold past what is left. Orders that still hold stock are
+    // counted (seats.ts: paid ones, and unpaid ones for 24 hours); a retry of this same checkout
+    // is left out, so it isn't refused because of its own order. ──
+    const trackedIds = (products ?? []).filter((p) => p.track_inventory !== false).map((p) => p.id)
+    const taken = new Map<string, number>()
+    if (trackedIds.length) {
+        const { data: held, error: heldError } = await admin
+            .from('order_items')
+            .select('product_id, quantity, orders!inner(status, source, created_at, store_id, metadata)')
+            .in('product_id', trackedIds)
+            .eq('orders.store_id', storeId)
+            .not('orders.status', 'in', `(${UNCOUNTED_ORDER_STATUSES.join(',')})`)
+        if (heldError) {
+            return NextResponse.json({ error: 'Could not check stock. Please try again.' }, { status: 503, headers: noStore })
+        }
+        const now = new Date()
+        for (const id of trackedIds) {
+            const rows = (held ?? []).filter((h) => {
+                if (h.product_id !== id) return false
+                const meta = h.orders.metadata as Record<string, unknown> | null
+                return meta?.idempotency_key !== idempotencyKey
+            })
+            taken.set(id, countTaken(rows.map((h) => ({ quantity: h.quantity, order: h.orders })), now))
+        }
+    }
+    const short = stockShortfall(products ?? [], items.map((i) => ({ productId: i.product_id, quantity: i.quantity })), taken)
+    if (short) {
+        return NextResponse.json(
+            { error: short.left > 0 ? `Only ${short.left} of ${short.name} left.` : `${short.name} is sold out.` },
+            { status: 409, headers: noStore },
+        )
     }
 
     const orderLines: OrderLineInput[] = items.map((i) => ({

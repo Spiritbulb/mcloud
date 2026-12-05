@@ -80,3 +80,30 @@ test('countTaken sums quantities of seat-holding orders only', () => {
     )
     assert.equal(countTaken([]), 0)
 })
+
+// Owner's decision (2026-12-05): an unpaid order holds stock for 24 hours, then lets it go. Before,
+// a pending order held forever, so one huge abandoned order sold a capped product out for good.
+const NOW = new Date('2026-12-05T12:00:00Z')
+
+test('a pending order holds stock for 24 hours only', () => {
+    assert.equal(PENDING_HOLD_HOURS, 24)
+    assert.equal(holdsUndecrementedSeat({ status: 'pending', source: 'storefront', created_at: '2026-12-04T13:00:00Z' }, NOW), true)
+    assert.equal(holdsUndecrementedSeat({ status: 'pending', source: 'storefront', created_at: '2026-12-04T11:00:00Z' }, NOW), false)
+    assert.equal(holdsUndecrementedSeat({ status: 'pending', source: 'reach', created_at: '2026-12-01T00:00:00Z' }, NOW), false)
+})
+
+test('paid orders keep holding stock whatever their age', () => {
+    assert.equal(holdsUndecrementedSeat({ status: 'paid', source: 'storefront', created_at: '2026-01-01T00:00:00Z' }, NOW), true)
+})
+
+test('countTaken applies the hold window', () => {
+    assert.equal(
+        countTaken([
+            { quantity: 1e9, order: { status: 'pending', source: 'storefront', created_at: '2026-12-01T00:00:00Z' } },
+            { quantity: 2, order: { status: 'pending', source: 'storefront', created_at: '2026-12-05T11:00:00Z' } },
+        ], NOW),
+        2,
+    )
+})
+
+import { PENDING_HOLD_HOURS } from './seats'
