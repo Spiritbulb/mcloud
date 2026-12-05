@@ -2,8 +2,20 @@
 // I/O; the decisions about WHAT may be charged and WHEN an order counts as paid live here
 // so they are tested once and cannot drift between the two apps.
 
-/** Fixed KES→USD rate PayPal orders are priced at. */
+/** The one KES→USD rate: PayPal prices KES orders with it, M-Pesa charges USD orders with it. */
 export const KES_TO_USD = 0.0077
+
+/**
+ * An order's amount in shillings. Orders are recorded in their store's currency; only KES and USD
+ * are offered, so any other currency is null and must not be charged.
+ */
+export function toKes(amount: number, currency: string | null | undefined): number | null {
+    switch ((currency ?? '').toUpperCase()) {
+        case 'KES': return Number(amount)
+        case 'USD': return Number(amount) / KES_TO_USD
+        default: return null
+    }
+}
 
 /** An order can take a payment only while it is pending and not already completed. */
 export function orderIsPayable(order: { status: string | null; metadata: unknown }): boolean {
@@ -12,15 +24,20 @@ export function orderIsPayable(order: { status: string | null; metadata: unknown
     return meta.payment_status !== 'completed'
 }
 
-/** Daraja only accepts whole shillings; the amount we ask for is the order total rounded up. */
-export function mpesaAmountDue(total: number): number {
-    return Math.ceil(Number(total))
+/**
+ * Daraja only accepts whole shillings; the amount we ask for is the order total in KES, rounded up.
+ * Null when the order's currency can't be charged in shillings.
+ */
+export function mpesaAmountDue(total: number, currency: string | null | undefined): number | null {
+    const kes = toKes(total, currency)
+    return kes === null || !Number.isFinite(kes) ? null : Math.ceil(Math.round(kes * 100) / 100)
 }
 
 /** True when what Safaricom reports as paid covers the order (no underpayment). */
-export function mpesaPaymentCovers(paid: unknown, total: number): boolean {
+export function mpesaPaymentCovers(paid: unknown, total: number, currency: string | null | undefined): boolean {
     const n = Number(paid)
-    return Number.isFinite(n) && n >= mpesaAmountDue(total)
+    const due = mpesaAmountDue(total, currency)
+    return due !== null && Number.isFinite(n) && n >= due
 }
 
 export type StkOutcome = 'paid' | 'failed' | 'pending'
@@ -64,17 +81,25 @@ export interface PaypalAmounts {
     totalCents: number
 }
 
-const usdCents = (kes: number) => Math.round(Number(kes) * 100 * KES_TO_USD)
+/** USD cents for an amount in the order's currency (KES converted, USD as is). */
+function usdCentsOf(amount: number, currency: string | null | undefined): number {
+    const n = Number(amount)
+    return (currency ?? '').toUpperCase() === 'USD' ? Math.round(n * 100) : Math.round(n * 100 * KES_TO_USD)
+}
 
-/** Price a PayPal order from the stored order lines, never from client input. */
-export function paypalAmounts(lines: PayableLine[], shippingKes: number): PaypalAmounts {
+/**
+ * Price a PayPal order from the stored order lines, never from client input. PayPal is charged in
+ * USD: a USD order as is, anything else as KES converted at KES_TO_USD.
+ */
+export function paypalAmounts(lines: PayableLine[], shipping: number, currency: string | null | undefined): PaypalAmounts {
+    const usdCents = (n: number) => usdCentsOf(n, currency)
     const priced = lines.map((l) => ({
         title: l.title,
         unitCents: usdCents(l.price),
         quantity: Math.max(1, Math.floor(Number(l.quantity) || 1)),
     }))
     const itemCents = priced.reduce((s, l) => s + l.unitCents * l.quantity, 0)
-    const shippingCents = usdCents(shippingKes || 0)
+    const shippingCents = usdCents(shipping || 0)
     return { lines: priced, itemCents, shippingCents, totalCents: itemCents + shippingCents }
 }
 

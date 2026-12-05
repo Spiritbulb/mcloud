@@ -19,7 +19,7 @@ const THEME_COMPONENTS: Record<string, React.ComponentType<any>> = {
 export default function CheckoutPageContainer() {
     const { cartItems, loading, clearCart, storeSlug } = useCart()
     const router = useRouter()
-    const { themeId, contact } = useStoreInfo(storeSlug)
+    const { themeId, contact, currency } = useStoreInfo(storeSlug)
     const href = useStoreHref()
 
     const [mpesaConfig, setMpesaConfig] = useState<MpesaConfig | null>(null)
@@ -177,6 +177,7 @@ export default function CheckoutPageContainer() {
             cartItems={safeCartItems}
             deliveryZones={deliveryZones}
             contact={contact}
+            currency={currency}
             loading={loading}
             mpesaConfig={mpesaConfig}
             apiBaseUrl={webApi()}

@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 
 export interface StoreInfo {
     themeId: string
+    /** The currency the store's prices are in (KES or USD). */
+    currency: string
     /** Whether the store has delivery zones, so the cart does not claim shipping is free. */
     hasDeliveryZones: boolean
     contact: { email: string | null; whatsapp: string | null }
 }
 
-const DEFAULTS: StoreInfo = { themeId: 'classic', hasDeliveryZones: false, contact: { email: null, whatsapp: null } }
+const DEFAULTS: StoreInfo = { themeId: 'classic', currency: 'KES', hasDeliveryZones: false, contact: { email: null, whatsapp: null } }
 
 /** Public presentation info for the cart and checkout, from one request. */
 export function useStoreInfo(storeSlug: string | undefined): StoreInfo {
@@ -21,6 +23,7 @@ export function useStoreInfo(storeSlug: string | undefined): StoreInfo {
                 if (!data || data.error) return
                 setInfo({
                     themeId: typeof data.themeId === 'string' ? data.themeId : DEFAULTS.themeId,
+                    currency: typeof data.currency === 'string' ? data.currency : DEFAULTS.currency,
                     hasDeliveryZones: !!data.hasDeliveryZones,
                     contact: {
                         email: data.contact?.email ?? null,

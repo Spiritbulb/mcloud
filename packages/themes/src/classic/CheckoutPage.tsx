@@ -7,7 +7,7 @@ import {
     Loader2, Shield, Info, AlertCircle, Phone, Mail, MessageCircle,
     CheckCircle2, XCircle, ChevronLeft,
 } from 'lucide-react'
-import { convertKEStoUSD, formatKES, formatUSD } from '../../../../apps/storefront/lib/currency'
+import { formatKES, formatMoney, formatUSD, inKes, inUsd } from '../../../../apps/storefront/lib/currency'
 import { initialZoneId } from '../../../../apps/storefront/lib/delivery-zones-logic'
 import { useStoreHref } from '../../../../apps/storefront/contexts/StoreContext'
 import { Button } from '@mcloud/ui/button'
@@ -36,6 +36,7 @@ export default function ClassicCheckoutPage({
     onPaypalCheckout,
     apiBaseUrl,
     isProcessing,
+    currency = 'KES',
 }: CheckoutPageProps) {
     const router = useRouter()
     const [paymentMethod, setPaymentMethod] = useState<'paypal' | 'mpesa'>('mpesa')
@@ -49,7 +50,7 @@ export default function ClassicCheckoutPage({
     const [deliveryZoneId, setDeliveryZoneId] = useState<string | null>(() => initialZoneId(deliveryZones))
 
     const selectedZone = deliveryZones.find((z) => z.id === deliveryZoneId) ?? null
-    const shippingKES = selectedZone?.rate ?? 0
+    const shipping = selectedZone?.rate ?? 0
 
     const stopPolling = useCallback(() => {
         if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null }
@@ -85,9 +86,12 @@ export default function ClassicCheckoutPage({
         (e: React.ChangeEvent<HTMLInputElement>) =>
             setGuest((prev) => ({ ...prev, [field]: e.target.value }))
 
-    const subtotalKES = cartItems.reduce((s, i) => s + i.price * i.quantity, 0)
-    const totalKES = subtotalKES + shippingKES
-    const totalUSD = convertKEStoUSD(totalKES)
+    // In the store's currency. M-Pesa is charged in shillings and PayPal in dollars, converted the
+    // way the servers convert (lib/currency.ts).
+    const subtotal = cartItems.reduce((s, i) => s + i.price * i.quantity, 0)
+    const total = subtotal + shipping
+    const totalKES = inKes(total, currency)
+    const totalUSD = inUsd(total, currency)
 
     const isDaraja = paymentMethod === 'mpesa' && mpesaConfig?.darajaEnabled
 
@@ -155,9 +159,9 @@ export default function ClassicCheckoutPage({
                 <div className="flex items-center justify-between mb-6">
                     <h1 className="sf-heading text-2xl font-light">Checkout</h1>
                     <div className="text-right">
-    {shippingKES > 0 && (
+    {shipping > 0 && (
         <div className="text-xs" style={{ color: 'var(--sf-foreground-subtle)' }}>
-            {formatKES(subtotalKES)} + {formatKES(shippingKES)} delivery
+            {formatMoney(subtotal, currency)} + {formatMoney(shipping, currency)} delivery
         </div>
     )}
     {deliveryZones.length > 0 && !selectedZone && (
@@ -166,7 +170,7 @@ export default function ClassicCheckoutPage({
         </div>
     )}
     <span className="sf-heading text-xl font-light" style={{ color: 'var(--sf-foreground)' }}>
-        {formatKES(totalKES)}
+        {formatMoney(total, currency)}
     </span>
 </div>
                 </div>
@@ -196,7 +200,7 @@ export default function ClassicCheckoutPage({
                                     >
                                         <span>{zone.location_name}</span>
                                         <span>
-                                            {zone.available ? formatKES(zone.rate) : 'Unavailable'}
+                                            {zone.available ? formatMoney(zone.rate, currency) : 'Unavailable'}
                                         </span>
                                     </button>
                                 ))}

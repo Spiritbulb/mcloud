@@ -1,13 +1,7 @@
-// Exchange rate: 1 USD = ~130 KES (you can update this or fetch from an API)
-const KES_TO_USD_RATE = 0.0077; // 1 KES = 0.0077 USD (approximately 1/130)
-
-export function convertKEStoUSD(amountInKES: number): number {
-    return parseFloat((amountInKES * KES_TO_USD_RATE).toFixed(2));
-}
-
-export function convertUSDtoKES(amountInUSD: number): number {
-    return parseFloat((amountInUSD / KES_TO_USD_RATE).toFixed(2));
-}
+// Money display for the cart and checkout. Prices are in the store's currency (KES or USD); M-Pesa is
+// charged in shillings and PayPal in dollars, both at the one platform rate in @mcloud/merchant/payments,
+// which is also what the servers charge.
+import { KES_TO_USD, mpesaAmountDue } from '@mcloud/merchant/payments';
 
 export function formatKES(amount: number): string {
     return `KSh ${amount.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -17,14 +11,18 @@ export function formatUSD(amount: number): string {
     return `$${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-// Get live exchange rate (optional - can integrate with API)
-export async function getLiveExchangeRate(): Promise<number> {
-    try {
-        // You can integrate with APIs like exchangerate-api.com or currencyapi.com
-        // For now, return the static rate
-        return KES_TO_USD_RATE;
-    } catch (error) {
-        console.error('Failed to fetch exchange rate:', error);
-        return KES_TO_USD_RATE;
-    }
+/** An amount in the store's own currency. */
+export function formatMoney(amount: number, currency: string | null | undefined): string {
+    return (currency ?? '').toUpperCase() === 'USD' ? formatUSD(amount) : formatKES(amount);
+}
+
+/** What M-Pesa will ask for: whole shillings, rounded up, exactly as the STK push computes it. */
+export function inKes(amount: number, currency: string | null | undefined): number {
+    return mpesaAmountDue(amount, currency) ?? Math.ceil(amount);
+}
+
+/** What PayPal will be charged, in dollars. */
+export function inUsd(amount: number, currency: string | null | undefined): number {
+    if ((currency ?? '').toUpperCase() === 'USD') return amount;
+    return Math.round(amount * KES_TO_USD * 100) / 100;
 }

@@ -129,6 +129,14 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
     customerId = created.id
   }
 
+  // Prices are in the store's currency, so the order is too; payments convert it for M-Pesa.
+  const { data: storeRow } = await admin
+    .from('stores')
+    .select('currency')
+    .eq('id', storeId)
+    .maybeSingle()
+  const storeCurrency = storeRow?.currency || 'KES'
+
   // ── Create the order (server-generated number, server-computed total). ──
   const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).slice(2, 11).toUpperCase()}`
   const { data: order, error: orderError } = await admin
@@ -144,7 +152,7 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
       shipping,
       discount: 0,
       total,
-      currency: 'KES',
+      currency: storeCurrency,
       customer_email: emailKey,
       customer_phone: phoneKey,
       source,

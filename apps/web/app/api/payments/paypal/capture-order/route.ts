@@ -101,6 +101,7 @@ export async function GET(req: NextRequest) {
     const expected = paypalAmounts(
       (order.order_items ?? []).map((i) => ({ title: i.title ?? 'Item', price: Number(i.price), quantity: i.quantity })),
       Number(order.shipping ?? 0),
+      order.currency,
     );
 
     // Only mark paid when PayPal captured what the order costs, in USD. Money was taken

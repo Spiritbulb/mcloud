@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     const supabase = await createClient();
     const { data: order } = await supabase
       .from('orders')
-      .select('id, status, shipping, metadata, stores(slug), order_items(title, price, quantity)')
+      .select('id, status, shipping, currency, metadata, stores(slug), order_items(title, price, quantity)')
       .eq('order_number', orderId)
       .maybeSingle();
 
@@ -57,6 +57,7 @@ export async function POST(req: NextRequest) {
     const amounts = paypalAmounts(
       (order.order_items ?? []).map((i) => ({ title: i.title ?? 'Item', price: Number(i.price), quantity: i.quantity })),
       Number(order.shipping ?? 0),
+      order.currency,
     );
     if (amounts.lines.length === 0 || amounts.totalCents <= 0) {
       return NextResponse.json({ success: false, error: 'Order has nothing to pay' }, { status: 400 });

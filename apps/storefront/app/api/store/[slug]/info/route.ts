@@ -14,7 +14,7 @@ export async function GET(
     const admin = await createClient()
     const { data: store } = await admin
         .from('stores')
-        .select('id, settings, theme:store_themes(theme_id)')
+        .select('id, settings, currency, theme:store_themes(theme_id)')
         .eq('slug', slug)
         .eq('is_active', true)
         .single()
@@ -44,6 +44,7 @@ export async function GET(
     return NextResponse.json(
         {
             themeId,
+            currency: store.currency || 'KES',
             hasDeliveryZones: (zoneCount ?? 0) > 0,
             contact: { email: str(settings.contact?.email), whatsapp: str(settings.socialLinks?.whatsapp) },
         },

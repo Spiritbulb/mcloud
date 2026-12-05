@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
         // store's credentials being used to charge another store's order.
         const { data: order } = await supabase
             .from('orders')
-            .select('id, status, total, customer_phone, metadata')
+            .select('id, status, total, currency, customer_phone, metadata')
             .eq('store_id', store.id)
             .eq('order_number', orderId)
             .maybeSingle()
@@ -56,6 +56,11 @@ export async function POST(req: NextRequest) {
         if (!order) return NextResponse.json({ success: false, error: 'Order not found' }, { status: 404 })
         if (!orderIsPayable(order)) {
             return NextResponse.json({ success: false, error: 'Order is not awaiting payment' }, { status: 409 })
+        }
+        // In shillings: a USD order is converted at the platform rate (payments.ts).
+        const amountKes = mpesaAmountDue(order.total, order.currency)
+        if (amountKes === null) {
+            return NextResponse.json({ success: false, error: 'This order cannot be paid with M-PESA' }, { status: 409 })
         }
         // Only the number the order was placed with may be prompted.
         if (normalizeKenyanPhone(order.customer_phone) !== normalizedPhone) {
@@ -80,7 +85,7 @@ export async function POST(req: NextRequest) {
             try {
                 const channelId = await ensureChannel(store.id, palplussSpec)
                 const stk = await initiateStkPush({
-                    amountKes: mpesaAmountDue(order.total),
+                    amountKes,
                     phone: normalizedPhone,
                     accountReference: orderId.slice(0, 12), // <= 12, on the shopper's statement
                     transactionDesc: orderId.slice(0, 13), // <= 13, on the PIN prompt
@@ -139,7 +144,7 @@ export async function POST(req: NextRequest) {
             Password: password,
             Timestamp: timestamp,
             TransactionType: cfg.mpesa_type === 'paybill' ? 'CustomerPayBillOnline' : 'CustomerBuyGoodsOnline',
-            Amount: mpesaAmountDue(order.total),
+            Amount: amountKes,
             PartyA: normalizedPhone,
             PartyB: cfg.shortcode,
             PhoneNumber: normalizedPhone,
