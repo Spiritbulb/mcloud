@@ -22,6 +22,20 @@ export interface OrderLineInput {
   image_url?: string | null
 }
 
+/**
+ * Which existing store customer a guest checkout attaches to: by phone when there is one, else by
+ * email, else none (a new row). Never by a null phone: that matched whichever row happened to
+ * have none, including signed-up shoppers.
+ */
+export function guestCustomerMatch(
+  phoneKey: string | null,
+  emailKey: string | null,
+): { column: 'mpesa_phone' | 'email'; value: string } | null {
+  if (phoneKey) return { column: 'mpesa_phone', value: phoneKey }
+  if (emailKey) return { column: 'email', value: emailKey }
+  return null
+}
+
 export interface DeliveryInput {
   zoneId: string
   optionId: string | null
@@ -76,23 +90,28 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
   const shipping = delivery?.rate ?? 0
   const total = subtotal + shipping // tax/discount are 0 today, matching checkout
 
-  // ── Guest customer upsert (matched by mpesa_phone within the store). ──
+  // ── Guest customer (matched within the store; see guestCustomerMatch). ──
   const phoneKey = guest.mpesaPhone?.trim() || null
   const emailKey = guest.email?.trim() || null
   const whatsapp = guest.whatsapp?.trim() || phoneKey
 
   let customerId: string
-  const customerLookup = admin.from('customers').select('id').eq('store_id', storeId)
-  const { data: existing } = await (
-    phoneKey ? customerLookup.eq('mpesa_phone', phoneKey) : customerLookup.is('mpesa_phone', null)
-  ).maybeSingle()
+  const match = guestCustomerMatch(phoneKey, emailKey)
+  const { data: existing } = match
+    ? await admin
+        .from('customers')
+        .select('id')
+        .eq('store_id', storeId)
+        .eq(match.column, match.value)
+        .limit(1)
+        .maybeSingle()
+    : { data: null }
 
+  // A matched customer is reused as is. Checkout never changes an existing customer's email or
+  // contact numbers: whoever knows a shopper's phone could otherwise take over their account
+  // (email) or redirect the merchant's messages to them (WhatsApp).
   if (existing) {
     customerId = existing.id
-    await admin
-      .from('customers')
-      .update({ ...(emailKey && { email: emailKey }), whatsapp_number: whatsapp })
-      .eq('id', customerId)
   } else {
     const { data: created, error: ce } = await admin
       .from('customers')
@@ -110,6 +129,14 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
     customerId = created.id
   }
 
+  // Prices are in the store's currency, so the order is too; payments convert it for M-Pesa.
+  const { data: storeRow } = await admin
+    .from('stores')
+    .select('currency')
+    .eq('id', storeId)
+    .maybeSingle()
+  const storeCurrency = storeRow?.currency || 'KES'
+
   // ── Create the order (server-generated number, server-computed total). ──
   const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).slice(2, 11).toUpperCase()}`
   const { data: order, error: orderError } = await admin
@@ -125,7 +152,7 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
       shipping,
       discount: 0,
       total,
-      currency: 'KES',
+      currency: storeCurrency,
       customer_email: emailKey,
       customer_phone: phoneKey,
       source,

@@ -42,7 +42,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      # No install scripts: this job holds a write token and builds the root binary it then hashes.
+      - run: npm ci --ignore-scripts
       - name: Release
         id: release
         working-directory: tools/server-agent

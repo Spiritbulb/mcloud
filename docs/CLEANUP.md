@@ -44,7 +44,7 @@ Built and tested in code, never confirmed in production. Do these before trustin
 - [ ] **The mobile handoff to web settings.** It relies on `WORKOS_COOKIE_DOMAIN` being set on **web** (it is, for
   production), which writes the cookie during `/auth/handoff`. Reach's web links skipped the handoff entirely, so a
   tap on a web order landed on the Spiritbulb login (seen 2026-12-04); fixed on Reach `fix/web-handoff` (`openOnWeb`),
-  not yet released. Check from both apps once it ships.
+  shipped in Reach v1.1.5 (OTA at 20%, 2026-12-04). Check from both apps.
 - [ ] **The handoff shares one refresh token between the app and the web session.** WorkOS refresh tokens are
   single-use, so whichever side refreshes second loses: a web session kept open past the access token's lifetime can
   sign the app out at its next refresh (or the app's refresh ends the web session, which is harmless). Merchant app
@@ -83,19 +83,14 @@ with STK Query; the `shopify/storefront` proxy is gone; `partner/*` needs `x-par
 
 ## 2. P1: duplication
 
-### 2.5 Duplicate payment routes
-Web's `api/payments/{mpesa/{callback,status,stk-push},paypal/{capture-order,create-order}}` and the storefront's
-`api/store/[slug]/payments/*` are copies. Providers call **web**: the Daraja callback URL is hard-coded as
-`https://mcloud.co.ke/api/payments/mpesa/callback` and PayPal's `return_url` is built from `appUrl`. Don't delete
-web's copies until those registrations move and a payment has been tested end to end in production. The storefront
-copy of `capture-order` redirects to root paths (`/cart?...`, `/orders/...`) that the platform host reads as a store
-slug; latent while providers call web, fix when the copies are reconciled.
+### 2.5 Duplicate payment routes (done 2026-12-05)
+The storefront's unused copies (`api/store/[slug]/payments/{mpesa/{status,stk-push},paypal/*}`) are deleted; its
+`mpesa/test-credentials` stays. Web owns the payment routes, and providers call web: the Daraja callback URL is
+`https://mcloud.co.ke/api/payments/mpesa/callback` and PayPal's `return_url` is built from `appUrl`.
 
-### 2.6 Duplicate libraries
-`apps/storefront/lib/merchant/{stores,store-managers}.ts` are older copies that have **diverged** from
-`packages/merchant/src/stores.ts` and `apps/web/lib/merchant/store-managers.ts`, so behaviour depends on which app
-handles the request. The storefront copies are used by the M-PESA callback and the mpesa-code checkout. Consolidate
-into `@mcloud/merchant`.
+### 2.6 Duplicate libraries (done 2026-12-04)
+`store-managers` now lives once, in `@mcloud/merchant/store-managers`; the storefront's diverged `lib/merchant/stores.ts`
+copy is deleted. Store access takes the higher of the store and org roles (`role-logic.ts`).
 
 ### 2.7 Duplicate stylesheet
 `apps/storefront/app/(merchant)/globals.css` is a ~1000-line copy of `apps/web/app/globals.css`. Move the shared
@@ -123,8 +118,8 @@ analytics show no old builds checking out. Keep `reach_shoppers.legacy_user_id`:
 ## 3. P1: infrastructure and config
 
 ### 3.3 `turbo.json`
-The build `env` list still has stale names (`TRADING_VERCEL_TOKEN`, `TRADING_VERCEL_PROJECT_ID`). Prune to what each
-app reads, then split per app with package-level `turbo.json` so a web-only variable doesn't invalidate the
+The trading routes and their `TRADING_VERCEL_*` names were removed on 2026-12-04 (the `trading_apps` table is still
+there). Still to do: prune the `env` list to what each app reads, then split per app with package-level `turbo.json` so a web-only variable doesn't invalidate the
 storefront's cache. Read the installed turbo docs first (AGENTS.md).
 
 ### 3.5 CI doesn't build
@@ -210,13 +205,11 @@ lookup cache, web's org layout no longer loads picker data. Remaining, by expect
 - **Admin can't act on orders.** The admin screens have no way to cancel or delete an order, so a test order
   (or a spam one) needs SQL. Add an audited (`recordAudit()`) cancel action, and delete for orders with no payment.
   One test order is waiting on it: `ORD-1796354822527-38LHRSK79` on `locd26` (2026-12-04, failed PalPluss push).
-- **Revenue counts paid orders only** (`migrations/20261204_paid_revenue.sql`, written 2026-12-04, **not applied
-  yet**). `get_store_analytics` counted every order not cancelled as revenue and the Overview's
+- **Revenue counts paid orders only** (`migrations/20261204_paid_revenue.sql`, applied 2026-12-04). `get_store_analytics` counted every order not cancelled as revenue and the Overview's
   `store_overview_totals` counted every order of any status, so unpaid orders (KES 293,852 platform-wide against
   17,026 paid) read as money earned. Both now return paid revenue plus `pending_revenue` / `pending_orders`, and the
   Analytics page and Overview show "KES X pending in N orders" under Revenue, linking to the Orders tab's pending
-  filter. Apply it with the storefront deploy: until then the figures already drop to paid while the pending line
-  isn't shown yet. Follow-ups: show pending in the merchant app and Reach (both read the same keys; they get paid-only
+  filter. Follow-ups: show pending in the merchant app and Reach (both read the same keys; they get paid-only
   revenue with no extra work), and the admin dashboard's revenue panel.
 - **Manual M-PESA orders marked fulfilled before payment is confirmed** (21 of 47 `pending` orders were
   `fulfilled` at last count); the order page says "Awaiting payment confirmation". Decide whether manual-code orders
@@ -240,7 +233,7 @@ lookup cache, web's org layout no longer loads picker data. Remaining, by expect
 
 1. [Needs a live check](#needs-a-live-check): the mobile handoff (Reach fix to release), then a successful payment; then §1.5's
    rate limit and §1.6's secrets. §1.7's remaining items (legacy password pages) can go with §4.
-2. Consolidate payments and `lib/merchant` (§2.5–2.6) once the providers' URLs can move.
+2. Consolidate the payment routes (§2.5) once the providers' URLs can move.
 3. Auth0 identity mapping (§4), after counting unlinked users.
 4. Duplication and layering (§2.7, §2.9, §2.11); turbo env split (§3.3); CI build (§3.5).
 5. Naming and docs (§5); flip 307 → 308 (§3.7).
@@ -361,6 +354,11 @@ prepared image enrol 41 seconds after create, and create, delete, heartbeat, rei
   tickets without a PKCE challenge, so whoever catches the `reach://` redirect can redeem one. Drop the "refuse
   challenge-bound tickets" check in the Google redeem route with it.
 - One Reach role per account (`reach_users.user_id` is the key), by design: an account can't be both buyer and vendor.
+- **Rework the courier flow.** Marking a Reach order delivered releases escrow. Today any store member can do it,
+  including couriers and staff who joined with a key; each release is audited and the owner gets a push
+  (`noticeDeliveryReleased`). The owner's decision (2026-12-05): keep it open to the team for now, and later give
+  couriers their own step, such as proof of delivery or buyer confirmation, so that releasing money is not a plain
+  staff action.
 
 ## Leftovers waiting on old app builds
 
@@ -416,7 +414,9 @@ One line each; git history has the details.
 - **Server panel:** power actions share the panel's checks; helpers moved to `apps/web/lib/`; billing card on the
   Overview; server state labels shared (`stateLabel`); live mode with enrolment and cloud-init install (slice 1).
 - **Store delete** (SPI-80) and **Reach store keys** (SPI-76) done.
-- **§1.7 (2026-12-04):** `POST /api/mobile/upload` now requires a `<storeId>/…` path in a store the caller manages
-  (the parser moved to `@mcloud/merchant/upload-key`; PR #16, `feat/mobile-uploads-b2`, goes further, moving mobile
-  and Reach uploads to B2 with unique keys, and needs the `B2_*` variables on web; rebase it onto this); both org layouts 404 non-members; the dead Pesapal and
-  IntaSend checkout paths are removed. Reach sign-up for a new account confirmed working.
+- **§1.7 (2026-12-04):** `POST /api/mobile/upload` requires a `<storeId>/…` path in a store the caller manages;
+  both org layouts 404 non-members; the dead Pesapal and IntaSend checkout paths are removed. Reach sign-up for a
+  new account confirmed working.
+- **Mobile uploads in B2** (PR #16): `/api/mobile/upload` never overwrites (unique keys), and it, the Reach
+  product-photo and Reach avatar routes store in B2 like the storefront (the B2 client and key rules are in
+  `@mcloud/merchant`). Needs the `B2_*` variables on web.

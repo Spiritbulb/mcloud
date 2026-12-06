@@ -3,7 +3,6 @@
 // chrome (fonts, theme script, auth context) cannot leak onto a merchant's public site.
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
-import { AuthProvider } from '@mcloud/auth/provider'
 import { Geist, Geist_Mono, Lora } from 'next/font/google'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
@@ -55,7 +54,7 @@ export default function MerchantRootLayout({ children }: { children: React.React
                 />
             </head>
             <body className="antialiased">
-                <AuthProvider>{children}</AuthProvider>
+                {children}
             </body>
         </html>
     )

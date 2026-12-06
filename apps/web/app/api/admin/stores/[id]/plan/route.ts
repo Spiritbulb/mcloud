@@ -1,4 +1,5 @@
 // @route-kind: admin
+import { describeRevoke, type CancelledSubscription } from '@/lib/plan-revoke-logic'
 import { requireAdmin } from '@/lib/require-admin'
 import { createClient } from '@mcloud/db/server'
 import { NextResponse, NextRequest } from 'next/server'
@@ -23,6 +24,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
     const before = await getStorePlan(id)
 
+    let cancelledSubscriptions: CancelledSubscription[] = []
     if (action === 'grant') {
         // Subscription first, and every write checked. This used to flip the store's legacy is_pro
         // flag first and ignore the subscription insert's result, so when the insert failed (the
@@ -74,11 +76,14 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
             .eq('id', id)
         if (storeErr) return NextResponse.json({ error: storeErr.message }, { status: 500 })
 
-        await supabase
+        // No refund on revoke (owner's decision, 2026-12-04); the audit entry records what was cancelled.
+        const { data } = await supabase
             .from('store_subscriptions')
             .update({ status: 'cancelled' })
             .eq('store_id', id)
             .eq('status', 'active')
+            .select('id, provider, amount, currency, plan')
+        cancelledSubscriptions = data ?? []
     }
 
     await revalidateStorefrontById(id)
@@ -88,8 +93,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         action: action === 'grant' ? 'store.plan.grant' : 'store.plan.revoke',
         targetType: 'store',
         targetId: id,
-        summary: action === 'grant' ? `Granted ${plan} (was ${before})` : `Revoked paid plan (was ${before})`,
-        before: { plan: before },
+        summary: action === 'grant' ? `Granted ${plan} (was ${before})` : describeRevoke(before, cancelledSubscriptions),
+        before: { plan: before, cancelledSubscriptions },
         after: { plan: after },
         ip: clientIp(request.headers),
     })

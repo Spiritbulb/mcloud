@@ -7,6 +7,8 @@ import { validateAreaInput } from '@mcloud/merchant/reach-areas'
 import { requireReachAdmin } from '@/lib/reach/admin'
 import { reachDb } from '@/lib/reach/db'
 import { fail } from '../../../_lib'
+import { recordAudit } from '@/lib/audit'
+import { clientIp } from '@/lib/audit-logic'
 
 export async function GET(req: NextRequest) {
     const auth = await requireReachAdmin(req)
@@ -50,5 +52,14 @@ export async function POST(req: NextRequest) {
         .select('id, parent_id, name, slug, lat, lng, active, sort')
         .single()
     if (error) return fail(error.code === '23505' ? 409 : 500, error.code === '23505' ? 'That area already exists' : error.message)
+    await recordAudit({
+        actor: auth.user,
+        action: 'reach.area.add',
+        targetType: 'reach_area',
+        targetId: data.id,
+        summary: `Added Reach area ${data.name}`,
+        after: data,
+        ip: clientIp(req.headers),
+    })
     return NextResponse.json({ area: data }, { status: 201 })
 }

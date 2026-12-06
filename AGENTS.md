@@ -136,10 +136,10 @@ id. Foreign keys in the database are keyed on that. Do **not** remove the `auth0
 - `packages/themes/src/classic/*` imports `apps/storefront/{components,contexts,lib}` by relative path.
   Moving or deleting those storefront files breaks themes (`MdxContent`, `buttons/copy`, `WishlistButton`,
   `CartContext`, `CustomerAuthContext`, `currency`). `tsc` in storefront catches it; treat it as the guard.
-- Web and storefront both carry copies of the payments routes (`api/payments/*` vs
-  `api/store/[slug]/payments/*`) and `lib/merchant/*`; they have diverged. The Daraja callback URL
-  registered with Safaricom points at **web**, so do not delete web's copies without moving it. See `docs/CLEANUP.md` §2.5–2.6.
-- The Daraja callback and PayPal return URLs are registered externally and point at **web**; the storefront copies of the payment routes are kept identical but are not what providers call.
+- The payment routes live in **web** (`api/payments/*`): the Daraja callback and PayPal return URLs are registered
+  externally and point there, and browsers call them via `webApi()`. Don't add storefront copies (the old ones
+  diverged and were deleted, `docs/CLEANUP.md` §2.5). Orders carry their store's currency; charge through the
+  rules in `packages/merchant/src/payments.ts`, which convert for M-Pesa and PayPal.
 - `apps/storefront/app/(merchant)/globals.css` is a copy of web's `globals.css`; token changes go in both.
 - **Store settings pages do not check access themselves**: most read the store with the service-role client and rely on
   `settings/layout.tsx`, which renders the page only when the user can access the store. Keep it that way: the layout hands

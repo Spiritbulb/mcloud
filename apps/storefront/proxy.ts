@@ -3,6 +3,9 @@ import { prepareMiddleware } from '@mcloud/auth/server'
 import { isPlatformHost, redirectsToCustomDomain } from '@/lib/host'
 import { loginHref } from '@/lib/auth-urls'
 import { RESERVED_STORE_SLUGS } from '@mcloud/merchant/slug'
+import { customDomainServed } from '@mcloud/merchant/domain-grace'
+import { storefrontUrl } from '@mcloud/merchant/storefront-url'
+import type { SubscriptionRow } from '@mcloud/merchant/plans'
 
 
 // ─── Bypass / host helpers ────────────────────────────────────────────────────
@@ -54,8 +57,10 @@ async function cached<T>(
   return value
 }
 
-type DomainRow = { slug: string } | null
-type SlugRow = { slug: string; custom_domain: string | null } | null
+// `domainServed`: the custom domain is still within its plan or the 3-day grace after it
+// (@mcloud/merchant/domain-grace). Computed at lookup, so it is cached with the row.
+type DomainRow = { slug: string; domainServed: boolean } | null
+type SlugRow = { slug: string; custom_domain: string | null; domainServed: boolean } | null
 const domainCache = new Map<string, Entry<DomainRow>>()
 const slugCache = new Map<string, Entry<SlugRow>>()
 
@@ -163,10 +168,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       const supabase = await getSupabaseClient()
       const { data } = await supabase
         .from('stores')
-        .select('slug')
+        .select('slug, store_subscriptions(plan, status, period_end)')
         .eq('custom_domain', host)
         .single()
-      return data ?? null
+      if (!data) return null
+      const subs = (data.store_subscriptions ?? []) as SubscriptionRow[]
+      return { slug: data.slug, domainServed: customDomainServed(subs) }
     })
 
     if (!store?.slug) {
@@ -174,6 +181,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     }
 
     const { slug } = store
+
+    // The plan with the custom domain ended more than 3 days ago: the domain stops, the shop
+    // doesn't. Temporary redirect, so renewing brings the domain straight back.
+    if (!store.domainServed) {
+      return NextResponse.redirect(new URL(`${storefrontUrl(slug, null)}${pathname === '/' ? '' : pathname}${request.nextUrl.search}`), 307)
+    }
 
     // White-label: the merchant's internal slug must never appear in a URL on
     // their own domain. If the request carries a /store/{anySlug} prefix, redirect
@@ -227,10 +240,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     const supabase = await getSupabaseClient()
     const { data } = await supabase
       .from('stores')
-      .select('slug, custom_domain')
+      .select('slug, custom_domain, store_subscriptions(plan, status, period_end)')
       .eq('slug', candidateSlug)
       .single()
-    return data ?? null
+    if (!data) return null
+    const subs = (data.store_subscriptions ?? []) as SubscriptionRow[]
+    return { slug: data.slug, custom_domain: data.custom_domain, domainServed: customDomainServed(subs) }
   })
 
   // Unknown slug — fall through; downstream renders 404.
@@ -243,7 +258,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   // the internal slug never appears off-brand. Skipped on localhost/LAN, where no
   // real custom domain is reachable and you need to preview the store in place, and
   // for the Editor preview, which the Editor frames from this host.
-  if (store.custom_domain && redirectsToCustomDomain(host, store.custom_domain, rest)) {
+  if (store.custom_domain && store.domainServed && redirectsToCustomDomain(host, store.custom_domain, rest)) {
     const proto = request.headers.get('x-forwarded-proto') ?? 'https'
     return NextResponse.redirect(
       new URL(`${proto}://${store.custom_domain}${rest}${search}`),

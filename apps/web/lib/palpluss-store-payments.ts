@@ -84,7 +84,7 @@ export async function settlePalplussOrder(
     if (order.status === 'paid') return { outcome: 'paid', justSettled: false }
 
     const txn = await getTransaction(txId, 'store')
-    const outcome = palplussOutcome(txn, order.total)
+    const outcome = palplussOutcome(txn, order.total, order.currency)
 
     if (outcome === 'paid') {
         // The receipt number is not in PalPluss's transaction read, so it comes from the webhook body

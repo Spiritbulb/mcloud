@@ -39,5 +39,12 @@ export function sanitizeRelativePath(value: unknown, fallback: string): string {
         return fallback
     }
     if (looksLikeHost(decoded)) return fallback
+    // Browsers strip tab/CR/LF from URLs, so "/\t/evil.com" navigates to evil.com. Refuse any
+    // control character, raw or encoded, and confirm the result resolves on the same origin.
+    if (CONTROL_CHAR.test(value) || CONTROL_CHAR.test(decoded)) return fallback
+    if (new URL(value, SAME_ORIGIN_PROBE).origin !== SAME_ORIGIN_PROBE) return fallback
     return value
 }
+
+const CONTROL_CHAR = /[\u0000-\u001f\u007f]/
+const SAME_ORIGIN_PROBE = 'https://same-origin.invalid'

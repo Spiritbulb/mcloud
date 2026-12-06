@@ -13,12 +13,12 @@ export type ActionResult<T = unknown> = ({ ok: true } & T) | { ok: false; error:
  */
 export async function requireManagedStore(
     storeId: unknown,
-): Promise<{ ok: true; storeId: string; userId: string } | { ok: false; error: string }> {
+): Promise<{ ok: true; storeId: string; userId: string; role: string } | { ok: false; error: string }> {
     if (typeof storeId !== 'string' || !storeId) return { ok: false, error: 'Missing store' }
     const session = await getSession()
     if (!session?.user) return { ok: false, error: 'Please sign in again.' }
     const access = await requireStoreAccessById(storeId, session.user.id)
     if (access.error === 'not_found') return { ok: false, error: 'Store not found' }
     if (access.error || !canManage(access.role)) return { ok: false, error: 'You do not have permission to change this store.' }
-    return { ok: true, storeId: access.storeId, userId: session.user.id }
+    return { ok: true, storeId: access.storeId, userId: session.user.id, role: access.role }
 }

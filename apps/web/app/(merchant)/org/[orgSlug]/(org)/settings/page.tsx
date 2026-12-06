@@ -34,25 +34,27 @@ export default async function OrgSettingsPage({
         .eq('user_id', userId)
         .maybeSingle()
 
-    const canManage = membership?.role === 'admin'
-    const isOwner = membership?.role === 'owner'
-    if (!canManage && !isOwner) notFound()
+    // Any member may open Settings: the WhatsApp link below is personal. The org's own settings
+    // are for owners and admins only, and nothing about them is loaded or passed for anyone else.
+    if (!membership) notFound()
+    const canEditOrg = membership.role === 'admin' || membership.role === 'owner'
 
-    const { count: storeCount } = await supabase
-        .from('stores')
-        .select('id', { count: 'exact', head: true })
-        .eq('org_id', org.id)
+    const storeCount = canEditOrg
+        ? (await supabase.from('stores').select('id', { count: 'exact', head: true }).eq('org_id', org.id)).count
+        : 0
 
     // A failure here (for example the migration is not applied yet) must not break org settings.
     const link = await getLinkForUser(userId).catch(() => null)
 
     return (
         <div className="space-y-6">
-            <OrgSettingsClient
-                org={org}
-                isOwner={org.owner_id === userId}
-                storeCount={storeCount ?? 0}
-            />
+            {canEditOrg && (
+                <OrgSettingsClient
+                    org={org}
+                    isOwner={org.owner_id === userId}
+                    storeCount={storeCount ?? 0}
+                />
+            )}
             <WhatsAppPanel configured={getWhatsAppConfig() !== null} linkedAs={link ? maskWaId(link.waId) : null} />
         </div>
     )

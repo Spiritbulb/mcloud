@@ -27,6 +27,11 @@ import { subdomainOf } from './custom-domain'
 const SITE_ORIGIN =
   process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "https://app.mcloud.co.ke"
 
+/** The storefront's canonical origin (no trailing slash), e.g. for links to its /api/media. */
+export function storefrontOrigin(): string {
+  return SITE_ORIGIN.replace(/\/+$/, "")
+}
+
 /**
  * The host a custom domain is served on. An apex (locdessence.com) is linked as www., which is how
  * it has always been linked; a subdomain (shop.example.com) as itself, since www.shop.example.com

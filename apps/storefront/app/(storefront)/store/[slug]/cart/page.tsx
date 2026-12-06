@@ -19,7 +19,7 @@ export default function CartPageContainer() {
         cartItems, loading, updateCartLine, removeFromCart,
         refreshCart, itemLoadingStates, storeSlug,
     } = useCart()
-    const { themeId, hasDeliveryZones } = useStoreInfo(storeSlug)
+    const { themeId, hasDeliveryZones, currency } = useStoreInfo(storeSlug)
 
     const safeCartItems = Array.isArray(cartItems) ? cartItems : []
 
@@ -39,6 +39,7 @@ export default function CartPageContainer() {
             onUpdateQuantity={updateCartLine}
             onRemoveItem={removeFromCart}
             hasDeliveryZones={hasDeliveryZones}
+            currency={currency}
         />
     )
 }

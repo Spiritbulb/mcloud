@@ -3,7 +3,8 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    # staging deploys on push (Dokploy), so it gets the same checks. Releases stay main-only (job below).
+    branches: [main, staging]
 
 concurrency:
   group: ci-${{ github.ref }}

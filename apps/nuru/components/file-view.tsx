@@ -100,7 +100,13 @@ export function FileView({ initial, initialUrl }: { initial: FileDetail; initial
 
   async function retry() {
     const res = await fetch(`/api/files/${id}/retry`, { method: 'POST' })
-    if (res.ok) setDetail((d) => ({ ...d, file: { ...d.file, status: 'processing', error: null }, errorMessage: null, canRetry: false }))
+    if (res.ok) {
+      setDetail((d) => ({ ...d, file: { ...d.file, status: 'processing', error: null }, errorMessage: null, canRetry: false }))
+      return
+    }
+    // e.g. the daily retry limit (429): say why nothing started.
+    const body = (await res.json().catch(() => null)) as { error?: string } | null
+    if (body?.error) setDetail((d) => ({ ...d, errorMessage: body.error ?? null }))
   }
 
   if (uploadFailed) {

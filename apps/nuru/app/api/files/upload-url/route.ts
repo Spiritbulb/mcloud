@@ -3,8 +3,8 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { dbUnavailableOrThrow } from '@/lib/db'
 import { presignPut } from '@/lib/files/b2'
-import { createFile } from '@/lib/files/queries'
-import { objectKey, validateUploadRequest } from '@/lib/files/upload-logic'
+import { createFileWithinQuota } from '@/lib/files/queries'
+import { UPLOAD_LIMIT_PER_DAY, objectKey, validateUploadRequest } from '@/lib/files/upload-logic'
 import { requireUser } from '@/lib/session'
 
 const NO_STORE = { 'Cache-Control': 'no-store' }
@@ -26,11 +26,16 @@ export async function POST(req: NextRequest) {
   const { filename, bytes } = parsed.value
   const id = crypto.randomUUID()
   const b2Key = objectKey(user.id, id, filename)
-  const uploadUrl = await presignPut(b2Key, bytes)
   try {
-    await createFile(user.id, { id, b2Key, filename, bytes })
+    if (!(await createFileWithinQuota(user.id, { id, b2Key, filename, bytes }, UPLOAD_LIMIT_PER_DAY))) {
+      return NextResponse.json(
+        { error: `You can upload ${UPLOAD_LIMIT_PER_DAY} files a day. Try again tomorrow.` },
+        { status: 429, headers: NO_STORE },
+      )
+    }
   } catch (err) {
     return dbUnavailableOrThrow(err)
   }
+  const uploadUrl = await presignPut(b2Key, bytes)
   return NextResponse.json({ id, uploadUrl }, { headers: NO_STORE })
 }

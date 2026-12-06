@@ -46,6 +46,16 @@ export function allowMagicSend(email: string, ip: string): boolean {
   return allow('send', email, ip, SEND_MAX)
 }
 
+const BETA_MAX = 3
+
+/**
+ * True if a beta-list signup is allowed (max 3 / 15 min per email and per ip). Its own bucket,
+ * so joining the beta never uses up someone's login-code sends.
+ */
+export function allowBetaSignup(email: string, ip: string): boolean {
+  return allow('beta', email, ip, BETA_MAX)
+}
+
 /** True if a magic-code VERIFY attempt is allowed (max 5 / 15 min per email and per ip). */
 export function allowMagicVerify(email: string, ip: string): boolean {
   return allow('verify', email, ip, VERIFY_MAX)

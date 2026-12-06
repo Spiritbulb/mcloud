@@ -61,6 +61,9 @@ func (m *memDocker) find(name string) int {
 func (m *memDocker) Inspect(_ context.Context, ref string) (api.ContainerInfo, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if ref == BigLogs {
+		return api.ContainerInfo{ID: BigLogs, Name: BigLogs}, nil
+	}
 	i := m.find(ref)
 	if i < 0 {
 		return api.ContainerInfo{}, api.NotFound("That container was not found.")
@@ -96,15 +99,22 @@ func (m *memDocker) Remove(_ context.Context, name string) error {
 // BigLogs is a container whose logs make a reply of about 4 MB, so the relay chunks it.
 const BigLogs = "big-logs"
 
-func (m *memDocker) Logs(_ context.Context, name string, _ int) ([]string, error) {
-	if name == BigLogs {
+// Logs takes a name or an id, like Docker, and the lines name the container either way.
+func (m *memDocker) Logs(_ context.Context, ref string, _ int) ([]string, error) {
+	if ref == BigLogs {
 		lines := make([]string, 4096)
 		for i := range lines {
 			lines[i] = fmt.Sprintf("%04d ", i) + strings.Repeat("x", 995)
 		}
 		return lines, nil
 	}
-	return []string{"started " + name}, nil
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	i := m.find(ref)
+	if i < 0 {
+		return nil, api.NotFound("That container was not found.")
+	}
+	return []string{"started " + m.list[i].Name}, nil
 }
 
 type fixedStats struct{}

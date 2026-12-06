@@ -5,6 +5,8 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { getReachStatus, saveReachLocation } from '@mcloud/merchant/reach-listing'
 import { reachDb } from '@/lib/reach/db'
+import { clientIp } from '@/lib/audit-logic'
+import { noticePayoutPhoneChanged, notifyAdminsOfRequest } from '@/lib/reach/notify'
 import { myManagedStore } from '@/lib/reach/vendor-stores'
 import { fail, requireMobileUser } from '../../../_lib'
 
@@ -46,12 +48,18 @@ export async function PATCH(req: NextRequest) {
         if (error) return fail(500, 'Could not save. Try again.')
     }
     if (body.areaId !== undefined) {
-        const saved = await saveReachLocation(db, mine.storeId, {
-            areaId: body.areaId,
-            extraAreaIds: body.extraAreaIds ?? [],
-            payoutPhone: body.payoutPhone ?? null,
-        })
+        const saved = await saveReachLocation(
+            db,
+            mine.storeId,
+            { areaId: body.areaId, extraAreaIds: body.extraAreaIds ?? [], payoutPhone: body.payoutPhone ?? null },
+            // Where Reach sends the money: owner-only (owner's decision, 2026-12-04).
+            { canChangePayoutPhone: mine.role === 'owner' },
+        )
         if (!saved.ok) return fail(400, saved.error)
+        if (saved.payoutPhoneChanged) {
+            await noticePayoutPhoneChanged({ actor: auth.user, vendorId: mine.vendorId, ...saved.payoutPhoneChanged, ip: clientIp(req.headers) })
+        }
+        if (saved.sentForReview) await notifyAdminsOfRequest('A store')
     }
     return NextResponse.json({ ok: true })
 }

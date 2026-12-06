@@ -88,10 +88,10 @@ export type PalplussOutcome = 'paid' | 'underpaid' | 'failed' | 'pending'
  * Decide an order's fate from what PalPluss itself reports (never from a webhook body).
  * Anything unclear is `pending`, never `paid`.
  */
-export function palplussOutcome(txn: { status?: unknown; amount?: unknown }, orderTotal: number): PalplussOutcome {
+export function palplussOutcome(txn: { status?: unknown; amount?: unknown }, orderTotal: number, currency: string | null | undefined): PalplussOutcome {
     switch (txn.status) {
         case 'SUCCESS':
-            return mpesaPaymentCovers(txn.amount, orderTotal) ? 'paid' : 'underpaid'
+            return mpesaPaymentCovers(txn.amount, orderTotal, currency) ? 'paid' : 'underpaid'
         case 'FAILED':
         case 'CANCELLED':
         case 'EXPIRED':

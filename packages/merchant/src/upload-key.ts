@@ -1,6 +1,8 @@
-// Validation for object keys written through the storefront's /api/upload and web's /api/mobile/upload. Keys are
-// `<bucket>/<storeId>/<path…>/<file>`; the store id segment is what the route checks the
-// caller's access against, so a user can only write inside stores they can manage.
+// Object keys in the merchant B2 bucket. Store images are `<bucket>/<storeId>/<path…>/<file>`; the
+// store id segment is what the upload routes (storefront /api/upload, web /api/mobile/upload) check
+// the caller's access against, so a user can only write inside stores they can manage. Reach profile
+// photos are personal, not a store's: `avatars/<userKey>/<file>`, written only by the avatar route for
+// the signed-in user.
 
 export const UPLOAD_BUCKETS = ['store-assets', 'product-images'] as const
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -22,6 +24,38 @@ export function parseUploadKey(raw: string | null): ParsedUploadKey | null {
         if (seg === '.' || seg === '..' || seg.includes('..') || !SEGMENT_RE.test(seg)) return null
     }
     return { bucket, storeId: storeId.toLowerCase(), key: [bucket, storeId, ...rest].join('/') }
+}
+
+export const AVATAR_PREFIX = 'avatars'
+
+/** Image types the mobile apps send, and the extension each is stored under. */
+export const MOBILE_IMAGE_TYPES: Record<string, string> = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'image/heic': 'heic',
+    'image/heif': 'heif',
+}
+
+/** A user id as a key segment (ids can be legacy `auth0|…`). */
+export function userKeySegment(userId: string): string {
+    return `u${userId.replace(/[^A-Za-z0-9_-]/g, '_')}`.slice(0, 120)
+}
+
+/** Where a user's profile photo goes: `avatars/<userKey>/<tag>-avatar.<ext>`. */
+export function avatarKey(userId: string, ext: string, tag: string): string {
+    return `${AVATAR_PREFIX}/${userKeySegment(userId)}/${tag}-avatar.${ext}`
+}
+
+/** A key /api/media may serve: a store upload, or a profile photo. Never trusts the caller's path. */
+export function parseMediaKey(raw: string | null): { key: string } | null {
+    const store = parseUploadKey(raw)
+    if (store) return { key: store.key }
+    if (!raw || raw.length > 400) return null
+    const parts = raw.split('/')
+    if (parts.length !== 3 || parts[0] !== AVATAR_PREFIX) return null
+    if (!parts.slice(1).every((seg) => !seg.includes('..') && SEGMENT_RE.test(seg))) return null
+    return { key: raw }
 }
 
 /** Only images, and only up to MAX_UPLOAD_BYTES (the client already enforces both; the server must too). */

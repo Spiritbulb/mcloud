@@ -194,10 +194,18 @@ export async function updateOrgMemberRole(memberId: string, orgId: string, orgSl
 
     if (!caller || caller.role !== 'owner') return { error: 'Only owners can change roles' }
 
-    const { data: target } = await supabase.from('org_members').select('role').eq('id', memberId).single()
+    // Scoped to the org whose permission was just checked: without it, an owner of any org could
+    // pass their own org id with a member id from another org and change that member.
+    const { data: target } = await supabase
+        .from('org_members')
+        .select('role')
+        .eq('id', memberId)
+        .eq('org_id', orgId)
+        .maybeSingle()
+    if (!target) return { error: 'Member not found' }
     if (target?.role === 'owner') return { error: 'Cannot change the owner role' }
 
-    const { error } = await supabase.from('org_members').update({ role }).eq('id', memberId)
+    const { error } = await supabase.from('org_members').update({ role }).eq('id', memberId).eq('org_id', orgId)
     if (error) return { error: error.message }
 
     revalidatePath(`/org/${orgSlug}/members`)
@@ -219,11 +227,19 @@ export async function removeOrgMember(memberId: string, orgId: string, orgSlug: 
 
     if (!caller || !['owner', 'admin'].includes(caller.role)) return { error: 'Not authorized' }
 
-    const { data: target } = await supabase.from('org_members').select('role').eq('id', memberId).single()
+    // Scoped to the org whose permission was just checked: without it, an owner of any org could
+    // pass their own org id with a member id from another org and change that member.
+    const { data: target } = await supabase
+        .from('org_members')
+        .select('role')
+        .eq('id', memberId)
+        .eq('org_id', orgId)
+        .maybeSingle()
+    if (!target) return { error: 'Member not found' }
     if (target?.role === 'owner') return { error: 'Cannot remove the org owner' }
     if (caller.role === 'admin' && target?.role === 'admin') return { error: 'Admins cannot remove other admins' }
 
-    const { error } = await supabase.from('org_members').delete().eq('id', memberId)
+    const { error } = await supabase.from('org_members').delete().eq('id', memberId).eq('org_id', orgId)
     if (error) return { error: error.message }
 
     revalidatePath(`/org/${orgSlug}/members`)

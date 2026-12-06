@@ -8,6 +8,8 @@ import { requireReachAdmin } from '@/lib/reach/admin'
 import { reachDb } from '@/lib/reach/db'
 import { notifyVendorPaid } from '@/lib/reach/notify'
 import { fail } from '../../../_lib'
+import { recordAudit } from '@/lib/audit'
+import { clientIp } from '@/lib/audit-logic'
 
 export async function POST(req: NextRequest) {
     const auth = await requireReachAdmin(req)
@@ -27,6 +29,15 @@ export async function POST(req: NextRequest) {
         return fail(500, error.message)
     }
 
+    await recordAudit({
+        actor: auth.user,
+        action: 'reach.payout.record',
+        targetType: 'reach_vendor',
+        targetId: vendorId,
+        summary: `Recorded payout of ${Number(data)} to Reach store ${vendorId} (ref ${ref})`,
+        after: { paid: Number(data), ref },
+        ip: clientIp(req.headers),
+    })
     await notifyVendorPaid(vendorId, Number(data), ref)
     return NextResponse.json({ ok: true, paid: Number(data) })
 }

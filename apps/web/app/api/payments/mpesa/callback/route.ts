@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
             const phone = get('PhoneNumber')
             const meta = (typeof order.metadata === 'object' && order.metadata ? order.metadata : {}) as Record<string, Json | undefined>
 
-            if (!mpesaPaymentCovers(amount, order.total)) {
+            if (!mpesaPaymentCovers(amount, order.total, order.currency)) {
                 console.error('Daraja callback: underpayment', { orderId: order.id, amount, total: order.total })
                 await supabase.from('orders').update({
                     metadata: {

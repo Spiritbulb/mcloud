@@ -7,7 +7,7 @@ import { describeFile } from '@/lib/ai/generate-logic'
 import { dbUnavailableOrThrow } from '@/lib/db'
 import { generateForFile, markFailed } from '@/lib/files/process'
 import { claimForRetry, getFile, type FileRow } from '@/lib/files/queries'
-import { isFileId } from '@/lib/files/upload-logic'
+import { isFileId, RETRY_LIMIT_PER_DAY } from '@/lib/files/upload-logic'
 import { requireUser } from '@/lib/session'
 
 export const maxDuration = 300
@@ -26,7 +26,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!describeFile(file, new Date()).canRetry) {
       return NextResponse.json({ error: 'This file cannot be retried' }, { status: 409, headers: NO_STORE })
     }
-    if (!(await claimForRetry(user.id, file.id))) {
+    const claim = await claimForRetry(user.id, file.id, RETRY_LIMIT_PER_DAY)
+    if (claim === 'limit') {
+      return NextResponse.json({ error: "You've reached today's limit for trying again. Try again tomorrow." }, { status: 429, headers: NO_STORE })
+    }
+    if (claim === 'busy') {
       return NextResponse.json({ error: 'This file is already being processed' }, { status: 409, headers: NO_STORE })
     }
   } catch (err) {

@@ -150,12 +150,19 @@ export async function getReachStatus(db: Db, storeId: string): Promise<({ ok: tr
 /**
  * Where the store delivers from and to, and where Reach sends its money. Changing the home area of a
  * store that is already approved sends it back for review: approval was for that place.
+ *
+ * Changing the payout phone is owner-only (`canChangePayoutPhone`), and the change is returned so
+ * the caller can tell the owner and audit it (owner's decision, 2026-12-04). `sentForReview` says the
+ * store just went back to pending, so the caller can alert the admins.
  */
 export async function saveReachLocation(
     db: Db,
     storeId: string,
     input: { areaId: unknown; extraAreaIds: unknown; payoutPhone: unknown },
-): Promise<ListingResult> {
+    { canChangePayoutPhone }: { canChangePayoutPhone: boolean },
+): Promise<
+    ListingResult<{ sentForReview: boolean; payoutPhoneChanged: { from: string | null; to: string | null } | null }>
+> {
     const store = await loadStore(db, storeId)
     if (!store) return { ok: false, error: 'Store not found' }
     const check = canListOnReach(store)
@@ -175,9 +182,18 @@ export async function saveReachLocation(
     const vendor = await ensureVendor(db, store)
     if (!vendor) return { ok: false, error: 'Could not save. Try again.' }
 
+    // Compared normalised: older rows may hold the same number as 254… instead of 07….
+    const currentPhone = vendor.payout_phone ?? null
+    const samePhone = (normalizeKenyanMobile(currentPhone) ?? currentPhone) === phone
+    const payoutPhoneChanged = samePhone ? null : { from: currentPhone, to: phone }
+    if (payoutPhoneChanged && !canChangePayoutPhone) {
+        return { ok: false, error: 'Only the store owner can change the payout number.' }
+    }
+
     const movedHome = vendor.area_id !== areaId
+    const sentForReview = movedHome && vendor.approval_status === 'approved'
     const patch: Record<string, unknown> = { area_id: areaId, payout_phone: phone, name: store.name }
-    if (movedHome && vendor.approval_status === 'approved') {
+    if (sentForReview) {
         patch.approval_status = 'pending'
         patch.requested_at = new Date().toISOString()
         patch.review_note = null
@@ -191,7 +207,7 @@ export async function saveReachLocation(
         const rows = extra.filter((id) => id !== areaId).map((area_id) => ({ vendor_id: vendor.id, area_id }))
         if (rows.length) await db.from('reach_vendor_areas').insert(rows)
     }
-    return { ok: true }
+    return { ok: true, sentForReview, payoutPhoneChanged }
 }
 
 /** "List my store" is a request. Reach approves it before shoppers see anything. */
