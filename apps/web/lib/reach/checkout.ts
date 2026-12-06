@@ -3,6 +3,7 @@
 // The order only becomes 'paid' when PalPluss confirms (see /api/webhooks/palpluss/reach).
 // Prices always come from the database, never from the app. Shared by the WorkOS buyer route
 // (/reach/orders, old app builds) and the shopper route (/reach/shop/orders).
+import { allowStkPrompt } from '@/lib/stk-ratelimit'
 import { initiateStkPush } from '@/lib/palpluss'
 import { areaLabel } from '@mcloud/merchant/reach-areas'
 import { loadAreas, loadVendorIndex } from './catalog'
@@ -39,6 +40,9 @@ export async function createReachOrder(payer: Payer, input: unknown): Promise<Ch
     const phone = typeof body?.phone === 'string' ? body.phone.trim() : ''
     if (!PHONE_RE.test(phone)) return failed(400, 'Enter a valid Kenyan phone number')
     if (!body?.lines?.length) return failed(400, 'lines is required')
+    if (!allowStkPrompt(payer.userId ?? payer.shopperId ?? 'anonymous', phone)) {
+        return failed(429, 'Too many payment prompts. Wait a few minutes and try again.')
+    }
 
     // Where to deliver. The vendor needs this to bring the order, so it is not optional.
     const areaId = typeof body.areaId === 'string' ? body.areaId : ''

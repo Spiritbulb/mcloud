@@ -2,14 +2,14 @@
 import { getSession } from '@mcloud/auth/server'
 import { canManage, requireStoreAccessById } from '@mcloud/merchant/stores'
 import { NextRequest } from 'next/server'
-import { b2Configured, objectUrl, putObject } from '@/lib/b2'
+import { b2Configured, objectUrl, putObject } from '@mcloud/merchant/b2'
 import { checkUploadHeaders, MAX_UPLOAD_BYTES, parseUploadKey, uniqueUploadKey } from '@mcloud/merchant/upload-key'
 
 // Stores a merchant upload in the B2 bucket under a new, unique key. Settings uploads (logos, product and
 // gallery images) are the only caller, so this requires a signed-in session AND management
 // access to the store named in the key: the storefront is publicly reachable on every custom
 // domain, and the bucket is shared by all stores. Responds { success, key, url }: callers save
-// `url` (an /api/media link on this origin while the bucket is private; see lib/b2.ts).
+// `url` (an /api/media link on this origin while the bucket is private; see @mcloud/merchant/b2).
 export async function PUT(req: NextRequest) {
   const session = await getSession(req)
   if (!session?.user) {
@@ -43,7 +43,7 @@ export async function PUT(req: NextRequest) {
   const key = uniqueUploadKey(parsed.key, crypto.randomUUID().slice(0, 8))
   try {
     await putObject(key, body, contentType!.split(';')[0].trim().toLowerCase())
-    return Response.json({ success: true, key, url: objectUrl(new URL(req.url).origin, key) })
+    return Response.json({ success: true, key, url: objectUrl(key, new URL(req.url).origin) })
   } catch (err) {
     const e = err as { name?: string; message?: string }
     console.error('[upload] B2 put failed', e.name, e.message)

@@ -4,6 +4,7 @@ import { NextRequest, NextResponse, after } from 'next/server';
 import { createClient as createServerClient } from '@mcloud/db/server';
 import { paypalAmounts, paypalCaptureMatches } from '@mcloud/merchant/payments';
 import { notifyPaidOrder } from '@/lib/merchant/notify-paid-order';
+import { paypalReturnUrl } from '@/lib/paypal-return';
 
 const PAYPAL_BASE = process.env.PAYPAL_MODE === 'live'
   ? 'https://api-m.paypal.com'
@@ -27,11 +28,21 @@ async function getAccessToken(): Promise<string> {
   return (await res.json()).access_token as string;
 }
 
+/** The PayPal order as it stands, before any capture: tells us which of our orders it is for. */
+async function getPayPalOrder(paypalOrderId: string) {
+  const accessToken = await getAccessToken();
+  const res = await fetch(`${PAYPAL_BASE}/v2/checkout/orders/${encodeURIComponent(paypalOrderId)}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) throw new Error(`PayPal order lookup failed: ${res.status}`);
+  return res.json();
+}
+
 async function capturePayPalOrder(paypalOrderId: string) {
   const accessToken = await getAccessToken();
 
   const res = await fetch(
-    `${PAYPAL_BASE}/v2/checkout/orders/${paypalOrderId}/capture`,
+    `${PAYPAL_BASE}/v2/checkout/orders/${encodeURIComponent(paypalOrderId)}/capture`,
     {
       method: 'POST',
       headers: {
@@ -54,49 +65,43 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const paypalOrderId = searchParams.get('token');
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
+  // Every redirect goes to the buyer's store once we know it (web has no cart or order page for shoppers).
+  let slug: string | null = null;
+  const fail = (reason: string) => NextResponse.redirect(paypalReturnUrl(slug, { ok: false, reason }, appUrl));
 
-  if (!paypalOrderId) {
-    return NextResponse.redirect(`${appUrl}/cart?payment=error&reason=missing_token`);
-  }
+  if (!paypalOrderId) return fail('missing_token');
 
   try {
-    const captureData = await capturePayPalOrder(paypalOrderId);
-    const status = captureData?.status;
-
-    if (status !== 'COMPLETED') {
-      return NextResponse.redirect(
-        `${appUrl}/cart?payment=error&reason=not_completed&status=${status}`
-      );
-    }
-
-    // Get internal order from reference_id
-    const referenceId = captureData?.purchase_units?.[0]?.reference_id as string | undefined;
-    const captured = captureData?.purchase_units?.[0]?.payments?.captures?.[0]?.amount;
-
-    if (!referenceId) {
-      return NextResponse.redirect(`${appUrl}/cart?payment=error&reason=unknown_order`);
-    }
+    // Find our order and its store first, so a refresh after success lands on the order instead of
+    // failing a second capture.
+    const paypalOrder = await getPayPalOrder(paypalOrderId);
+    const referenceId = paypalOrder?.purchase_units?.[0]?.reference_id as string | undefined;
+    if (!referenceId) return fail('unknown_order');
 
     const supabase = await createServerClient();
     const { data: order } = await supabase
       .from('orders')
-      .select('id, status, shipping, metadata, store_id, order_number, total, currency, order_items(title, price, quantity)')
+      .select('id, status, shipping, metadata, store_id, order_number, total, currency, order_items(title, price, quantity), stores(slug)')
       .eq('order_number', referenceId)
       .maybeSingle();
 
-    if (!order) {
-      return NextResponse.redirect(`${appUrl}/cart?payment=error&reason=unknown_order`);
-    }
+    if (!order) return fail('unknown_order');
+    slug = order.stores?.slug ?? null;
+    const done = () => NextResponse.redirect(paypalReturnUrl(slug, { ok: true, orderNumber: order.order_number }, appUrl));
 
     // Already settled (a refresh of this URL, or a retry): nothing to change.
-    if (order.status === 'paid') {
-      return NextResponse.redirect(`${appUrl}/orders/${referenceId}?payment=success`);
-    }
+    if (order.status === 'paid') return done();
+
+    const captureData = await capturePayPalOrder(paypalOrderId);
+    if (captureData?.status !== 'COMPLETED') return fail('not_completed');
+    if (captureData?.purchase_units?.[0]?.reference_id !== referenceId) return fail('unknown_order');
+    const captured = captureData?.purchase_units?.[0]?.payments?.captures?.[0]?.amount;
 
     const prior = (typeof order.metadata === 'object' && order.metadata ? order.metadata : {}) as Record<string, unknown>;
     const expected = paypalAmounts(
       (order.order_items ?? []).map((i) => ({ title: i.title ?? 'Item', price: Number(i.price), quantity: i.quantity })),
       Number(order.shipping ?? 0),
+      order.currency,
     );
 
     // Only mark paid when PayPal captured what the order costs, in USD. Money was taken
@@ -112,7 +117,7 @@ export async function GET(req: NextRequest) {
           paypal_captured_amount: captured ?? null,
         },
       }).eq('id', order.id);
-      return NextResponse.redirect(`${appUrl}/cart?payment=error&reason=amount_mismatch`);
+      return fail('amount_mismatch');
     }
 
     const { error } = await supabase
@@ -136,10 +141,9 @@ export async function GET(req: NextRequest) {
       after(() => notifyPaidOrder(order));
     }
 
-    return NextResponse.redirect(`${appUrl}/orders/${referenceId}?payment=success`);
-
+    return done();
   } catch (error) {
     console.error('GET capture-order error:', error);
-    return NextResponse.redirect(`${appUrl}/cart?payment=error&reason=capture_failed`);
+    return fail('capture_failed');
   }
 }

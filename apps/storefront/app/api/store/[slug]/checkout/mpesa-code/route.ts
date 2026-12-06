@@ -7,8 +7,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@mcloud/db/server'
 import { getActiveStoreId } from '@/lib/customer-auth'
-import { getStoreManagerUserIds } from '@/lib/merchant/store-managers'
+import { getStoreManagerUserIds } from '@mcloud/merchant/store-managers'
 import { sendPushToUsers } from '@mcloud/merchant/send-push'
+import { mpesaCodeSubmission } from '@/lib/mpesa-code-logic'
 
 
 const corsHeaders = {
@@ -47,11 +48,18 @@ export async function POST(
     const admin = await createClient()
     const { data: order } = await admin
         .from('orders')
-        .select('id, metadata, total, currency')
+        .select('id, status, metadata, total, currency')
         .eq('store_id', storeId)
         .eq('order_number', orderNumber)
         .maybeSingle()
     if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404, headers: noStore })
+
+    const submission = mpesaCodeSubmission(order)
+    if (!submission.ok) {
+        return submission.reason === 'not_payable'
+            ? NextResponse.json({ error: 'This order is no longer waiting for payment' }, { status: 409, headers: noStore })
+            : NextResponse.json({ error: 'Too many codes submitted. Contact the store.' }, { status: 429, headers: noStore })
+    }
 
     const prevMeta = (order.metadata && typeof order.metadata === 'object' ? order.metadata : {}) as Record<string, unknown>
     await admin
@@ -62,9 +70,13 @@ export async function POST(
                 payment_method: 'MPESA',
                 payment_status: 'submitted',
                 mpesa_transaction_code: code,
+                mpesa_code_submissions: submission.count,
             },
         })
         .eq('id', order.id)
+        .eq('status', 'pending')
+
+    if (!submission.notify) return NextResponse.json({ ok: true }, { headers: noStore })
 
     // Notify store managers that a code needs verification — this is an action
     // prompt, not an informational "new order" push, since nothing is confirmed

@@ -48,24 +48,6 @@ export interface StoreNavProps {
     themeId?: string
 }
 
-export interface StoreFrontProps {
-    store: Store
-    products: Product[]
-    collections: Collection[]
-    featuredProducts: Product[]
-    services: ServiceItem[]
-}
-
-export interface ServicesPageProps {
-    storeSlug: string
-    storeId: string
-    services: ServiceItem[]
-    loading?: boolean
-    error?: string | null
-    currency: string
-    onRetry?: () => void
-}
-
 export interface GalleryPhoto {
     id: string
     url: string
@@ -229,16 +211,6 @@ export interface ServicePackage {
     delivery_days: number  
     revisions: number | null 
     is_featured?: boolean
-}
-
-export interface ServicesPageProps {
-    storeSlug: string
-    storeId: string
-    services: ServiceItem[]
-    loading?: boolean
-    error?: string | null
-    currency: string
-    onRetry?: () => void
 }
 
 export interface ServiceItem {
@@ -418,6 +390,8 @@ export interface CartOnlyPageProps {
     /** Whether the store has delivery zones. The cart cannot price shipping (the zone is chosen at
      *  checkout), so it must not say "Free" for a store that charges for delivery. */
     hasDeliveryZones?: boolean
+    /** The currency the store's prices are in; KES when absent. */
+    currency?: string
 }
 
 // ── Delivery ─────────────────────────────────────────────────────────────────
@@ -431,6 +405,8 @@ export interface DeliveryZone {
 // Props for the checkout-only page (payment, no line-item editing)
 export interface CheckoutPageProps {
     storeSlug: string
+    /** The currency the store's prices are in; KES when absent. */
+    currency?: string
     deliveryZones: DeliveryZone[]
     cartItems: CartItem[]
     loading: boolean

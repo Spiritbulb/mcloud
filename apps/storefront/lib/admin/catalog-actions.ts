@@ -83,6 +83,9 @@ export async function saveProduct(
     const price = num(input?.price)
     if (!name || price === null || price < 0) return { ok: false, error: 'Name and a valid price are required.' }
     if (!Array.isArray(variants) || variants.length > 100) return { ok: false, error: 'Too many variants.' }
+    if (variants.some((v) => { const p = num(v?.price); return p !== null && p < 0 })) {
+        return { ok: false, error: 'Variant prices cannot be negative.' }
+    }
 
     const supabase = await createClient()
 
@@ -119,6 +122,8 @@ export async function saveProduct(
         id = data.id
     }
 
+    // The variants the editor still shows; any other variant of this product was removed there.
+    const keptIds: string[] = []
     for (let i = 0; i < variants.length; i++) {
         const v = variants[i]
         const varPayload = {
@@ -135,11 +140,21 @@ export async function saveProduct(
         }
         if (v.id) {
             // `product_id` in the filter keeps a forged variant id from touching another product.
-            await supabase.from('product_variants').update(varPayload).eq('id', v.id).eq('product_id', id)
+            const { data, error } = await supabase
+                .from('product_variants').update(varPayload).eq('id', v.id).eq('product_id', id).select('id').maybeSingle()
+            if (error) return { ok: false, error: 'Could not save the options. Try again.' }
+            if (data) keptIds.push(data.id)
         } else {
-            await supabase.from('product_variants').insert(varPayload)
+            const { data, error } = await supabase.from('product_variants').insert(varPayload).select('id').single()
+            if (error || !data) return { ok: false, error: 'Could not save the options. Try again.' }
+            keptIds.push(data.id)
         }
     }
+    // Delete removed variants, or they come back on reload and stay purchasable. Past orders keep
+    // their line (order_items.variant_id is ON DELETE SET NULL, and the line stores variant_title).
+    const removed = supabase.from('product_variants').delete().eq('product_id', id)
+    const { error: removeError } = keptIds.length ? await removed.not('id', 'in', `(${keptIds.join(',')})`) : await removed
+    if (removeError) return { ok: false, error: 'Saved, but removed options could not be deleted. Try saving again.' }
     await revalidateStoreById(gate.storeId)
     return { ok: true, id }
 }

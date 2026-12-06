@@ -25,7 +25,46 @@ export async function saveReachLocation(
 ): Promise<ActionResult> {
     const gate = await requireManagedStore(storeId)
     if (!gate.ok) return gate
-    return listing.saveReachLocation(await createClient(), gate.storeId, input)
+    const db = await createClient()
+    // Where Reach sends the money is owner-only, audited, and the owner is told (owner's decision,
+    // 2026-12-04; same rules as web's /api/mobile/reach/vendor/store).
+    const saved = await listing.saveReachLocation(db, gate.storeId, input, { canChangePayoutPhone: gate.role === 'owner' })
+    if (!saved.ok) return saved
+    try {
+        if (saved.payoutPhoneChanged) {
+            const vendor = await listing.vendorOfStore(db, gate.storeId)
+            const { data: store } = await db.from('stores').select('name, owner_id').eq('id', gate.storeId).maybeSingle()
+            const mask = (p: string | null) => (p ? `${p.slice(0, 4)}•••${p.slice(-3)}` : 'none')
+            await db.from('admin_audit_log').insert({
+                actor_id: gate.userId,
+                action: 'reach.payout_phone.change',
+                target_type: 'reach_vendor',
+                target_id: vendor?.id ?? null,
+                summary: `Reach payout number changed from ${mask(saved.payoutPhoneChanged.from)} to ${mask(saved.payoutPhoneChanged.to)}`,
+                before: { payout_phone: saved.payoutPhoneChanged.from },
+                after: { payout_phone: saved.payoutPhoneChanged.to },
+            })
+            if (store?.owner_id) {
+                await sendPushToUsers([store.owner_id], {
+                    title: 'Payout number changed',
+                    body: `Reach will now pay ${store.name} at ${mask(saved.payoutPhoneChanged.to)}. If this wasn't you, contact Reach support now.`,
+                    data: { type: 'payout' },
+                })
+            }
+        }
+        if (saved.sentForReview) {
+            const { data: admins } = await db.from('users').select('id').eq('role', 'admin')
+            await sendPushToUsers((admins ?? []).map((u: { id: string }) => u.id), {
+                title: 'New store to review',
+                body: 'A store moved its area and is waiting for review on Reach.',
+                data: { type: 'review' },
+            })
+        }
+    } catch (e) {
+        // A notice or audit failure must not undo a saved change.
+        console.error('[reach] payout/review notice failed', e)
+    }
+    return { ok: true }
 }
 
 /** "List my store" is a request. Reach approves it before shoppers see anything. */

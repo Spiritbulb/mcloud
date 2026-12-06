@@ -3,7 +3,6 @@ import { createPublicClient } from '@mcloud/db/server'
 import { notFound } from 'next/navigation'
 import { castStore, castProducts, castCollections, castServices } from '@/lib/db-cast'
 import { getReviewAggregates, withReviewAggregates } from '@/lib/reviews'
-import { resolveTheme } from '@mcloud/themes/resolver'
 import { buildHomeContext } from '@/lib/liquid-context'
 import { loadCampaignsWithProgress } from '@/lib/campaigns'
 import { getPublishedPage } from '@/lib/pages'
@@ -96,11 +95,7 @@ export async function StoreHome({ slug, preview, token, settings }: HomeProps) {
     const products = withReviewAggregates(baseProducts, aggregates)
     const featured = withReviewAggregates(baseFeatured, aggregates)
 
-    const themeId = (store?.settings?.themeId as string) ?? 'classic'
-
-    // Render the home via Liquid. On any template/render error, fall back to the
-    // React theme so a template bug can never take a live store down. (The
-    // fallback is a sub-project-1 safety net; removed when React is retired.)
+    // Render the home via Liquid. A render error shows a short message (see the catch).
     try {
         const homePage = await getPublishedPage(store.id, '')
         let sections = homePage?.sections?.length
@@ -172,16 +167,13 @@ export async function StoreHome({ slug, preview, token, settings }: HomeProps) {
             </>
         )
     } catch (err) {
-        console.error('[storefront] Liquid home render failed, falling back to React:', err)
-        const { StoreFront } = await resolveTheme(themeId)
+        // No second renderer to fall back to (owner's decision, 2026-12-04): log it and say so plainly.
+        console.error('[storefront] Liquid home render failed:', err)
         return (
-            <StoreFront
-                store={store}
-                products={products}
-                collections={collections}
-                featuredProducts={featured.length > 0 ? featured : products.slice(0, 8)}
-                services={services}
-            />
+            <div className="mx-auto max-w-md px-6 py-24 text-center">
+                <h1 className="text-xl font-semibold">This page can't be shown right now</h1>
+                <p className="mt-2 text-sm opacity-70">Please try again in a few minutes.</p>
+            </div>
         )
     }
 }

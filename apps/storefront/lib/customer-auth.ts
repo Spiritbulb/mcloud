@@ -20,10 +20,16 @@ export interface StoreCustomer {
  *
  * Customer rows are provisioned LAZILY here (not at sign-up): Supabase requires
  * email confirmation, so there's no session at sign-up time to authorize a write.
- * The first authenticated load (dashboard/wishlist) creates the row from the
- * verified email. Idempotent. Returns null only when there is no valid session.
+ * The first authenticated write (wishlist add, review, account save) or account-page visit
+ * creates the row from the verified email. Idempotent. Pass `{ create: false }` from reads that
+ * run on every store page: the shopper's session is shared by every store on the platform host,
+ * so creating there would add them to the Customers list of every shop they merely looked at.
+ * Returns null when there is no valid session, or no row and `create` is false.
  */
-export async function getStoreCustomer(storeId: string): Promise<StoreCustomer | null> {
+export async function getStoreCustomer(
+    storeId: string,
+    { create = true }: { create?: boolean } = {},
+): Promise<StoreCustomer | null> {
     const authed = await createCustomerServerClient()
     const {
         data: { user },
@@ -39,6 +45,7 @@ export async function getStoreCustomer(storeId: string): Promise<StoreCustomer |
         .maybeSingle()
 
     if (customer) return { id: customer.id, email: customer.email ?? user.email }
+    if (!create) return null
 
     // First authenticated visit for this store → provision the row.
     const { data: created } = await admin

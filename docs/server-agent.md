@@ -320,7 +320,7 @@ Rules the agent enforces (the platform checks them first, but must not be the on
 ### Protected containers
 
 Some containers keep the server itself running (on reverb: Dokploy, its Postgres, staging). The agent
-refuses `stop`, `restart` and `DELETE` for a container that is either:
+refuses `stop`, `restart`, `DELETE` and logs for a container that is either:
 
 - **Swarm-managed**: it has the label `com.docker.swarm.service.name`. Swarm names change on every
   redeploy, so the label is what counts, and it covers whatever Dokploy deploys later; or
@@ -335,7 +335,9 @@ The check is made through Docker inspect, whatever the caller used to address th
 an id or an id prefix), and the agent then acts on the full id it inspected, so the check and the
 action cannot resolve to different containers. If inspect fails, the change is refused. The answer is
 `409 conflict` with exactly `This container keeps the server running and can't be changed from the
-panel.` `start` and logs still work. The list is edited by hand on the machine; there is no
+panel.` Logs are refused too, because they can hold secrets: `409 conflict` with `This container keeps
+the server running, and its logs can hold secrets, so they aren't shown in the panel.` `start` still
+works. The list is edited by hand on the machine; there is no
 platform-side setting.
 
 The `protected` list is read **when the agent starts**: edit `config.json`, then
@@ -622,6 +624,12 @@ when a server is created. It installs `docker.io` and `curl`, writes `config.jso
 unit `mcloud-agent.service` (it must match `tools/server-agent/mcloud-agent.service`; a test checks),
 downloads the pinned binary, verifies its SHA-256 and enables the service. The steps are one `&&`
 chain, so a failed download or hash mismatch installs and starts nothing.
+
+The unit is sandboxed (`NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, kernel and
+cgroup protections). The agent writes only its state directory (`StateDirectory`) and, when it updates,
+its own binary (`ReadWritePaths=/usr/local/bin`); the Docker socket stays reachable because a read-only
+mount does not block connecting to a socket. Servers installed before 2026-12-04 keep the old unit until
+they are reinstalled; the unit is not part of self-update.
 
 It is only for **Debian and Ubuntu** templates (`isAgentTemplate`); other images get no agent and no
 panel. It runs only when all of these hold (`agentInstallConfig`):

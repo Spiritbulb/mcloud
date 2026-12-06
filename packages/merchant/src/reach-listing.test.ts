@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { MAX_ACTIVE_STORE_KEYS } from './reach'
-import { createStoreKey, revokeStoreKey } from './reach-listing'
+import { createStoreKey, revokeStoreKey, saveReachLocation } from './reach-listing'
 
 type Op = [string, ...unknown[]]
 type Call = { table: string; ops: Op[] }
@@ -87,3 +87,53 @@ const VENDOR = { id: 'v1', listed: true, approval_status: 'approved', review_not
 }
 
 console.log('reach-listing: passed')
+
+// ── Payout phone and review (owner's decision, 2026-12-04) ────────────────────
+// Changing where Reach sends a store's money is owner-only; callers get the change back so they can
+// tell the owner and audit it. Moving an approved store's home area sends it back for review.
+function locationDb(vendor: Record<string, unknown>) {
+    return fakeDb((c) => {
+        if (c.table === 'stores') return { data: STORE }
+        if (c.table === 'reach_vendors') return c.ops.some((o) => o[0] === 'update') ? { error: null } : { data: vendor }
+        if (c.table === 'reach_areas') {
+            const ids = (c.ops.find((o) => o[0] === 'in')?.[2] ?? []) as string[]
+            return { data: ids.map((id) => ({ id })) }
+        }
+        return { data: null, error: null }
+    })
+}
+const vendorUpdate = (calls: Call[]) => calls.find((c) => c.table === 'reach_vendors' && c.ops.some((o) => o[0] === 'update'))
+
+// A non-owner cannot change the payout phone, and nothing is written.
+{
+    const { db, calls } = locationDb({ ...VENDOR, payout_phone: '254700000001' })
+    const r = await saveReachLocation(db, 's1', { areaId: 'a1', extraAreaIds: [], payoutPhone: '0711111111' }, { canChangePayoutPhone: false })
+    assert.equal(r.ok, false)
+    assert.ok(!r.ok && /owner/i.test(r.error))
+    assert.equal(vendorUpdate(calls), undefined)
+}
+
+// A non-owner can still save the same payout phone (other fields changing).
+{
+    const { db } = locationDb({ ...VENDOR, payout_phone: '254700000001' })
+    const r = await saveReachLocation(db, 's1', { areaId: 'a1', extraAreaIds: [], payoutPhone: '0700000001' }, { canChangePayoutPhone: false })
+    assert.equal(r.ok, true)
+    assert.ok(r.ok && r.payoutPhoneChanged === null)
+}
+
+// The owner can change it, and the change comes back.
+{
+    const { db } = locationDb({ ...VENDOR, payout_phone: '254700000001' })
+    const r = await saveReachLocation(db, 's1', { areaId: 'a1', extraAreaIds: [], payoutPhone: '0711111111' }, { canChangePayoutPhone: true })
+    assert.equal(r.ok, true)
+    assert.ok(r.ok && r.payoutPhoneChanged?.from === '254700000001' && r.payoutPhoneChanged?.to === '0711111111')
+}
+
+// An approved store moving its home area goes back for review, and says so.
+{
+    const { db } = locationDb({ ...VENDOR })
+    const r = await saveReachLocation(db, 's1', { areaId: 'a2', extraAreaIds: [], payoutPhone: null }, { canChangePayoutPhone: true })
+    assert.ok(r.ok && r.sentForReview === true)
+}
+
+console.log('reach-listing.test.ts: payout phone and review assertions passed')

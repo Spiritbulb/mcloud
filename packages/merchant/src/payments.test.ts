@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   orderIsPayable, mpesaAmountDue, mpesaPaymentCovers, normalizeKenyanPhone,
-  paypalAmounts, paypalCaptureMatches, centsToUsd, stkQueryOutcome,
+  paypalAmounts, paypalCaptureMatches, centsToUsd, stkQueryOutcome, toKes, KES_TO_USD,
 } from './payments.ts'
 
 test('orderIsPayable: only pending, not-yet-completed orders', () => {
@@ -14,13 +14,13 @@ test('orderIsPayable: only pending, not-yet-completed orders', () => {
 })
 
 test('M-PESA amount is the total rounded up and underpayment is rejected', () => {
-  assert.equal(mpesaAmountDue(100), 100)
-  assert.equal(mpesaAmountDue(100.2), 101)
-  assert.equal(mpesaPaymentCovers(100, 100), true)
-  assert.equal(mpesaPaymentCovers(101, 100.2), true)
-  assert.equal(mpesaPaymentCovers(1, 10000), false)
-  assert.equal(mpesaPaymentCovers(undefined, 100), false)
-  assert.equal(mpesaPaymentCovers('abc', 100), false)
+  assert.equal(mpesaAmountDue(100, 'KES'), 100)
+  assert.equal(mpesaAmountDue(100.2, 'KES'), 101)
+  assert.equal(mpesaPaymentCovers(100, 100, 'KES'), true)
+  assert.equal(mpesaPaymentCovers(101, 100.2, 'KES'), true)
+  assert.equal(mpesaPaymentCovers(1, 10000, 'KES'), false)
+  assert.equal(mpesaPaymentCovers(undefined, 100, 'KES'), false)
+  assert.equal(mpesaPaymentCovers('abc', 100, 'KES'), false)
 })
 
 test('normalizeKenyanPhone', () => {
@@ -34,14 +34,14 @@ test('normalizeKenyanPhone', () => {
 })
 
 test('paypalAmounts prices from lines, includes shipping, ignores nothing client-side', () => {
-  const a = paypalAmounts([{ title: 'A', price: 1000, quantity: 2 }, { title: 'B', price: 500, quantity: 1 }], 300)
+  const a = paypalAmounts([{ title: 'A', price: 1000, quantity: 2 }, { title: 'B', price: 500, quantity: 1 }], 300, 'KES')
   assert.equal(a.lines[0].unitCents, 770)
   assert.equal(a.itemCents, 770 * 2 + 385)
   assert.equal(a.shippingCents, 231)
   assert.equal(a.totalCents, a.itemCents + a.shippingCents)
   assert.equal(centsToUsd(a.totalCents), '21.56')
   // a quantity of 0 or junk is floored to 1, never free
-  assert.equal(paypalAmounts([{ title: 'A', price: 1000, quantity: 0 }], 0).itemCents, 770)
+  assert.equal(paypalAmounts([{ title: 'A', price: 1000, quantity: 0 }], 0, 'KES').itemCents, 770)
 })
 
 test('paypalCaptureMatches compares in cents', () => {
@@ -70,4 +70,29 @@ test('stkQueryOutcome: anything unclear is pending, never paid', () => {
   for (const bad of [null, undefined, 'ok', 0, [], { ResultCode: '0' }]) {
     assert.equal(stkQueryOutcome(bad, 'ws_CO_1'), 'pending')
   }
+})
+
+// Orders are recorded in the store's currency (owner's decision, 2026-12-05: convert for M-Pesa).
+// 23 live stores are USD; before, a $50 order was charged KES 50 by M-Pesa and $0.39 by PayPal.
+test('toKes converts USD at the one platform rate and refuses other currencies', () => {
+  assert.equal(KES_TO_USD, 0.0077)
+  assert.equal(toKes(100, 'KES'), 100)
+  assert.equal(Math.round(toKes(50, 'USD')! * 100) / 100, 6493.51)
+  assert.equal(toKes(50, 'usd') !== null, true)
+  assert.equal(toKes(50, 'EUR'), null)
+  assert.equal(toKes(50, null), null)
+})
+
+test('M-Pesa charges a USD order its KES equivalent, rounded up', () => {
+  assert.equal(mpesaAmountDue(50, 'USD'), 6494)
+  assert.equal(mpesaPaymentCovers(6494, 50, 'USD'), true)
+  assert.equal(mpesaPaymentCovers(50, 50, 'USD'), false)
+  assert.equal(mpesaAmountDue(50, 'EUR'), null)
+  assert.equal(mpesaPaymentCovers(1e9, 50, 'EUR'), false)
+})
+
+test('PayPal charges a USD order its own amount', () => {
+  const a = paypalAmounts([{ title: 'A', price: 50, quantity: 2 }], 5, 'USD')
+  assert.equal(a.lines[0].unitCents, 5000)
+  assert.equal(a.totalCents, 10500)
 })

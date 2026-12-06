@@ -97,15 +97,25 @@ goes straight to the merchant's till or paybill (PalPluss `channelId`); we never
   test store, with the switch on, before announcing it. Open question: confirm with PalPluss that a channel on a
   till we do not own is authorised to receive prompts for it (their BYOC `credential_id` is the other option).
 
+## Currency
+
+An order is recorded in its store's currency (`stores.currency`: KES or USD). Every rail converts with the one
+rate, `KES_TO_USD` in `packages/merchant/src/payments.ts` (`toKes`): M-Pesa (Daraja and PalPluss) charges a USD
+order its KES equivalent rounded up (`mpesaAmountDue(total, currency)`) and checks payments against the same
+figure; PayPal charges a USD order as is and a KES order converted. The cart and checkout show the same numbers
+(`apps/storefront/lib/currency.ts`). Any other currency can't be charged.
+
 ## PayPal
 
 1. `POST /payments/paypal/create-order` with `{ orderId: <orderNumber> }`. The PayPal order
-   is **priced from the stored order lines and shipping**, converted to USD at a fixed rate
-   (`KES_TO_USD`). Client-sent `items`/`totalKES` are ignored.
+   is **priced from the stored order lines and shipping**, in USD (a KES order converted at
+   `KES_TO_USD`). Client-sent `items`/`totalKES` are ignored.
 2. PayPal redirects the buyer to `GET /payments/paypal/capture-order?token=…`. (It is a
    GET because PayPal's redirect is; capture only succeeds for an order the payer approved.)
-3. The route captures, loads the order, and marks it `paid` only if the captured USD
-   amount equals what the order is priced at; otherwise `payment_status: 'underpaid'`.
+3. The route reads the PayPal order, loads ours (an already-paid order goes straight to its page,
+   so a refresh is harmless), captures, and marks it `paid` only if the captured USD amount equals
+   what the order is priced at; otherwise `payment_status: 'underpaid'`. The buyer is sent back to
+   the store (`apps/web/lib/paypal-return.ts`): the order page on success, the cart otherwise.
 
 ## Wallet top-ups and Reach (PalPluss)
 
@@ -134,9 +144,8 @@ started before the fee existed is credited in full and an underpayment credits w
   success with STK Query before settling (step 4). A forged callback can still record a bogus
   receipt number if it arrives after a genuine payment and before the genuine callback.
   **Verify with a live STK payment**: the STK Query path has unit tests with a stubbed Daraja only.
-- Web and storefront both carry copies of the other payment routes (kept identical). Moving the
-  Daraja callback URL and PayPal return URL would let one app own them; see
-  [CLEANUP.md](CLEANUP.md) §2.5.
+- The payment routes live in web only. The storefront's unused copies were deleted on 2026-12-05;
+  only its `mpesa/test-credentials` remains (CLEANUP §2.5).
 - Orders were previously looked up by `id` while the client sent the order *number*, so
   the callback may never have matched in production. Verify a live STK payment end to end
   after deploying this change.

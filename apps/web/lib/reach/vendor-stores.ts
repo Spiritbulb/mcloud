@@ -6,8 +6,8 @@ import { canManage, createOrgForUser, createStoreForUser, findManageableOrg, req
 import { normalizeSlug, slugFromName } from '@mcloud/merchant/slug'
 import { storeSettingsUrl } from '@mcloud/merchant/storefront-url'
 import { ensureVendor, saveReachLocation, setReachListed, vendorOfStore } from '@mcloud/merchant/reach-listing'
-import { sendPushToUsers } from '@mcloud/merchant/send-push'
 import { reachDb } from './db'
+import { noticePayoutPhoneChanged, notifyAdminsOfRequest } from './notify'
 import { findPreviousSetupStore, planOneStepSetup, sellingBlockedFor, shouldRequestListing } from './shop-logic'
 import { vendorFor } from './vendor'
 
@@ -81,12 +81,22 @@ export async function listAndJoin(
     // the owner switched off keeps it off, and nothing approved is sent back for review.
     if (shouldRequestListing(await vendorOfStore(db, storeId))) {
         if (input.areaId !== undefined) {
-            const saved = await saveReachLocation(db, storeId, { areaId: input.areaId, extraAreaIds: [], payoutPhone: input.payoutPhone ?? null })
+            const saved = await saveReachLocation(
+                db,
+                storeId,
+                { areaId: input.areaId, extraAreaIds: [], payoutPhone: input.payoutPhone ?? null },
+                { canChangePayoutPhone: access.role === 'owner' },
+            )
             if (!saved.ok) return { ok: false, status: 400, error: saved.error }
+            const vendorId = (await vendorOfStore(db, storeId))?.id
+            if (saved.payoutPhoneChanged && vendorId) {
+                await noticePayoutPhoneChanged({ actor: { id: userId }, vendorId, ...saved.payoutPhoneChanged })
+            }
+            if (saved.sentForReview) await notifyAdminsOfRequest('A store')
         }
         const listed = await setReachListed(db, storeId, true)
         if (!listed.ok) return { ok: false, status: 400, error: listed.error }
-        if (listed.asked) await notifyReachAdmins(db, listed.storeName ?? 'A store')
+        if (listed.asked) await notifyAdminsOfRequest(listed.storeName ?? 'A store')
     }
 
     const { data: store } = await db.from('stores').select('id, name').eq('id', storeId).maybeSingle()
@@ -153,28 +163,17 @@ async function sellingBlocked(db: any, userId: string): Promise<VendorStoreResul
 }
 
 /** Tell the Reach admins a store asked to be listed. Best effort. */
-async function notifyReachAdmins(db: any, storeName: string) {
-    try {
-        const { data: admins } = await db.from('users').select('id').eq('role', 'admin')
-        await sendPushToUsers((admins ?? []).map((u: { id: string }) => u.id), {
-            title: 'New store to review',
-            body: `${storeName} asked to be listed on Reach.`,
-            data: { type: 'review' },
-        })
-    } catch {
-        // never fail the owner's request over a notification
-    }
-}
-
 /**
  * The store this user is the Reach vendor of, when they may also manage it (owner/admin). Key-joined
  * staff get 403: they run orders, not the store. The store always comes from the membership, never
  * from the request.
  */
-export async function myManagedStore(userId: string): Promise<{ ok: true; storeId: string } | { ok: false; status: number; error: string }> {
+export async function myManagedStore(
+    userId: string,
+): Promise<{ ok: true; storeId: string; vendorId: string; role: string } | { ok: false; status: number; error: string }> {
     const vendor = await vendorFor(userId)
     if (!vendor?.storeId) return { ok: false, status: 403, error: 'Not a vendor' }
     const access = await requireStoreAccessById(vendor.storeId, userId)
     if (access.error || !canManage(access.role)) return { ok: false, status: 403, error: 'Only owners and admins can do that' }
-    return { ok: true, storeId: vendor.storeId }
+    return { ok: true, storeId: vendor.storeId, vendorId: vendor.id, role: access.role }
 }

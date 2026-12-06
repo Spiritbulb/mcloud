@@ -48,7 +48,7 @@ functions next to the database.
 | Storefront marketing (`/`), the `/moving` explainer, `/start` onboarding, `/login` and `/signup` entry points | `apps/storefront` (`app/(marketing)`) |
 | Public stores (home, products, services, blog, cart, checkout, accounts) | `apps/storefront` (`app/(storefront)`) |
 | Store settings UI, the Editor, and the `/api/store/*` routes | `apps/storefront` (`app/(merchant)`, `app/api/store`) |
-| Uploads to B2 | `apps/storefront` (`app/api/upload`, `lib/b2.ts`) |
+| Uploads to B2 | `apps/storefront` (`app/api/upload`, `app/api/media`) and the mobile upload routes in `apps/web`; shared client and key rules in `@mcloud/merchant` (`b2`, `upload-key`) |
 | Logic needed by both apps | `packages/merchant` (plans, stores, store data, payments rules, seed pages) |
 | Nuru (study feed, PDF notes) | `apps/nuru`, a separate app with its own Neon database and B2 bucket; see [nuru.md](nuru.md) |
 | Sending email | `packages/mail` (`sendEmail`, which never throws, and escaped templates in `@mcloud/mail/templates`) |
@@ -165,10 +165,10 @@ tests (`settings/editor/*-ops.ts`).
 
 ## Uploads
 
-Browser → `PUT /api/upload?key=…` (storefront) → Backblaze B2 bucket (`lib/b2.ts`, S3 API,
+Browser → `PUT /api/upload?key=…` (storefront) → Backblaze B2 bucket (`@mcloud/merchant/b2`, S3 API,
 written server-side, so the bucket needs no CORS). The key must be `<bucket>/<storeId>/<path>`;
 the route checks the caller can manage that store, that the body is a raster image, and its
-size (`lib/upload-key.ts`), then stores it under a unique key (`<tag>-<file name>`). It returns
+size (`@mcloud/merchant/upload-key`), then stores it under a unique key (`<tag>-<file name>`). It returns
 `{ key, url }`; `url` is what gets saved on the row.
 
 The bucket is private for now (`docs/CLEANUP.md` §3.8), so `url` is
@@ -181,7 +181,13 @@ Uploads before 2026-11 went to Cloudflare R2 (`pub-….r2.dev`), which no longer
 Those URLs were left in the database: public pages drop them (`dropRetiredImages()` in
 `lib/db-cast.ts` and `lib/store-queries.ts`) and settings asks the merchant to upload them
 again (`components/store/retired-image.tsx`). Both use `@mcloud/merchant/retired-images`.
-Mobile uploads (`apps/web/app/api/mobile/upload`, avatars) use Supabase Storage, not B2.
+Mobile uploads go to the same bucket from `apps/web` (`lib/mobile-upload.ts`), which therefore needs the `B2_*`
+variables too. `POST /api/mobile/upload` (merchant app, Reach store logos) takes `{ file, bucket, path }`; the key
+is `<bucket>/<path>.<ext>`, so the path must start with a store the caller can manage (same check as
+`/api/upload`). The Reach product-photo route builds its own key after checking the vendor owns the product, and
+Reach avatars are `avatars/<userKey>/…` (`avatarKey()`), which only that route writes. Every mobile upload gets a
+unique key, and the URL returned is the storefront's `/api/media` (web has none of its own). Photos uploaded to
+Supabase Storage before 2026-12 stay there and keep working.
 
 ## Mobile apps
 

@@ -5,7 +5,7 @@ import { createClient } from '@mcloud/db/server'
 import { revalidatePath } from 'next/cache'
 import { createStoreForUser, listOrgStores } from '@mcloud/merchant/stores'
 import { deleteStoreCascade } from '@mcloud/merchant/store-deletion'
-import { revalidateStorefront, revalidateStorefrontById } from '@/lib/revalidate-storefront'
+import { revalidateStorefront } from '@/lib/revalidate-storefront'
 
 export async function getOrgStores(orgSlug: string) {
     const session = await getSession()
@@ -54,32 +54,6 @@ export async function deleteStore(storeId: string, orgSlug: string) {
     if (!deleted.ok) return { error: deleted.message }
 
     await revalidateStorefront(store.slug)
-
-    revalidatePath(`/org/${orgSlug}/stores`)
-    return { success: true }
-}
-
-export async function updateStore(storeId: string, orgSlug: string, fields: { name?: string; logo_url?: string | null }) {
-    const session = await getSession()
-    if (!session?.user) return { error: 'Not authenticated' }
-
-    const supabase = await createClient()
-
-    const { data: member } = await supabase
-        .from('store_members')
-        .select('role')
-        .eq('store_id', storeId)
-        .eq('user_id', session.user.id)
-        .maybeSingle()
-
-    if (!member || !['owner', 'admin'].includes(member.role)) {
-        return { error: 'Not authorized' }
-    }
-
-    const { error } = await supabase.from('stores').update(fields).eq('id', storeId)
-    if (error) return { error: error.message }
-
-    await revalidateStorefrontById(storeId)
 
     revalidatePath(`/org/${orgSlug}/stores`)
     return { success: true }
