@@ -5,7 +5,7 @@ import type { SentencePart } from './sentence-logic'
 /** A paragraph that talks like a person, with its numbers linking to their pages. */
 export function Sentence({ parts, className }: { parts: readonly SentencePart[]; className?: string }) {
     return (
-        <p className={cn('max-w-2xl text-[17px] leading-relaxed text-foreground', className)}>
+        <p className={cn('max-w-3xl text-[20px] leading-relaxed text-foreground', className)}>
             {parts.map((p, i) => typeof p === 'string'
                 ? <span key={i}>{p}</span>
                 : (
