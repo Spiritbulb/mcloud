@@ -140,7 +140,7 @@ id. Foreign keys in the database are keyed on that. Do **not** remove the `auth0
   externally and point there, and browsers call them via `webApi()`. Don't add storefront copies (the old ones
   diverged and were deleted, `docs/CLEANUP.md` §2.5). Orders carry their store's currency; charge through the
   rules in `packages/merchant/src/payments.ts`, which convert for M-Pesa and PayPal.
-- `apps/storefront/app/(merchant)/globals.css` is a copy of web's `globals.css`; token changes go in both.
+- `apps/storefront/app/(merchant)/globals.css` is a copy of web's `globals.css`; token changes go in both. The store dashboard is Reach-branded: its differences live only in `reach-theme.css` next to it, loaded after `globals.css` (`reach-theme.test.ts` checks every token pair for WCAG AA).
 - **Store settings pages do not check access themselves**: most read the store with the service-role client and rely on
   `settings/layout.tsx`, which renders the page only when the user can access the store. Keep it that way: the layout hands
   the page to `SettingsShell`, a client component, and anything passed to a client component reaches the browser even when
