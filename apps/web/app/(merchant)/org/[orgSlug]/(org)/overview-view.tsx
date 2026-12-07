@@ -180,26 +180,13 @@ function SalesPanel({ sales, capped }: { sales: SalesSummary | null; capped: boo
             <Panel title="Sales · last 30 days" description="Compared with the 30 days before">
                 {sales === null ? (
                     <p className="text-[14px] text-muted-foreground">Couldn&apos;t load sales.</p>
-                ) : sales.sales.length === 0 && sales.donations.length === 0 ? (
+                ) : sales.sales.length === 0 ? (
                     <p className="text-[14px] text-muted-foreground">No sales in the last 30 days.</p>
                 ) : (
                     <div className="space-y-6">
                         {sales.sales.map((r) => (
                             <CurrencySales key={r.currency} r={r} />
                         ))}
-                        {sales.donations.length > 0 && (
-                            <ul className={sales.sales.length > 0 ? 'space-y-1 border-t border-border pt-4' : 'space-y-1'}>
-                                {sales.donations.map((dn) => (
-                                    <li key={dn.currency} className="flex items-center gap-2 text-[14px] text-foreground">
-                                        <Icon name="volunteer_activism" size={16} className="text-muted-foreground" />
-                                        <span className="font-medium tabular-nums">{formatMoney(dn.last30, dn.currency)} donations</span>
-                                        <span className="text-[13px] text-muted-foreground tabular-nums">
-                                            · {dn.count30.toLocaleString()} gift{dn.count30 === 1 ? '' : 's'}
-                                        </span>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
                     </div>
                 )}
             </Panel>
