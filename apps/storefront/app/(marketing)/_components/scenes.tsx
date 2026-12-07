@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 
-// Spot scenes for the marketing pages, in the same line-and-soft-fill style as the dashboard's
-// kit illustrations (@mcloud/ui/kit/illustrations). Inline SVG, no assets: strokes use
+// Spot scenes for the marketing pages, in a line-and-soft-fill style. Inline SVG, no assets: strokes use
 // currentColor (text-primary) and fills use the theme tokens, so they follow light and dark mode.
 // Decorative, so hidden from screen readers; the text beside each one says the same thing.
 

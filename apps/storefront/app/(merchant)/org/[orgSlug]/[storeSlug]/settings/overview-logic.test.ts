@@ -1,22 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { formatCurrency, funnelRate, overviewHeadline, overviewSummary, pendingRevenueHint } from './overview-logic.ts'
+import { formatCurrency, funnelRate, pendingRevenueHint } from './overview-logic.ts'
 
 test('funnel rates are against views, clamped, and null without views', () => {
     assert.equal(funnelRate(5, 40), '12.5%')
     assert.equal(funnelRate(50, 40), '100.0%')
     assert.equal(funnelRate(0, 40), '0.0%')
     assert.equal(funnelRate(3, 0), null)
-})
-
-test('headlines follow whether money has come in', () => {
-    assert.equal(overviewHeadline('Reach', true), 'Reach is making money.')
-    assert.equal(overviewHeadline('Reach', false), 'Reach is ready to sell.')
-})
-
-test('the summary names the amount once there is one', () => {
-    assert.match(overviewSummary({ revenue: 581, currency: 'KES' }), /earned .*581/)
-    assert.match(overviewSummary({ revenue: 0, currency: 'KES' }), /first order/)
 })
 
 test('currency formatting has no decimals', () => {

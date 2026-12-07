@@ -24,12 +24,3 @@ export function funnelRate(step: number, views: number): string | null {
     if (!views) return null
     return `${Math.min(100, (step / views) * 100).toFixed(1)}%`
 }
-
-export function overviewHeadline(name: string, hasMoney: boolean): string {
-    return hasMoney ? `${name} is making money.` : `${name} is ready to sell.`
-}
-
-export function overviewSummary({ revenue, currency }: { revenue: number; currency: string }): string {
-    if (revenue > 0) return `You've earned ${formatCurrency(revenue, currency)} so far. Keep the momentum going.`
-    return 'Add a product, share your link, and take your first order today. We handle the hosting, SSL, and uptime.'
-}

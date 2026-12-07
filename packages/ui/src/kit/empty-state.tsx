@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Icon } from './icon'
 
-/** Centered "nothing here yet" block. `illustration` (an <Illustration>) replaces the icon. */
+/** Centered "nothing here yet" block. `illustration` (any drawing) replaces the icon. */
 export function EmptyState({ icon = 'inbox', illustration, title, description, action }: {
     icon?: string
     illustration?: ReactNode
