@@ -68,7 +68,12 @@ Chosen: 3, by the user, for getting the look to merchants soon while building th
 
 ## Design
 
-### 1. Theme (the "Market day" look)
+### 1. Theme
+
+> **Changed 2026-12-07 after review:** the cream and marigold palette below was too much. The dashboard is now
+> plain white and light grey: white cards on a light neutral grey page (`#f6f6f7`), grey sidebar, hover and
+> selected nav item, green only for actions, marigold (`--highlight`) only for small highlights such as the
+> first-order banner, and a neutral charcoal dark mode. `reach-theme.css` is the source of truth.
 
 - A new stylesheet `apps/storefront/app/(merchant)/reach-theme.css`, imported **after** `globals.css` in the
   merchant layout, overriding the kit's tokens on `:root` (light) and `.dark` (dark). Defining them on the

@@ -3,7 +3,7 @@
 // chrome (fonts, theme script, auth context) cannot leak onto a merchant's public site.
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
-// Reach's "Market day" look, after globals.css so its tokens win (see the file's header).
+// Reach's look (white and light grey), after globals.css so its tokens win (see the file's header).
 import './reach-theme.css'
 import { Geist_Mono, Lora, Nunito } from 'next/font/google'
 
@@ -23,8 +23,8 @@ export const viewport: Viewport = {
     initialScale: 1,
     viewportFit: 'cover',
     themeColor: [
-        { media: '(prefers-color-scheme: light)', color: '#FBF6EC' },
-        { media: '(prefers-color-scheme: dark)', color: '#101712' },
+        { media: '(prefers-color-scheme: light)', color: '#F6F6F7' },
+        { media: '(prefers-color-scheme: dark)', color: '#111113' },
     ],
 }
 

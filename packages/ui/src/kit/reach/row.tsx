@@ -5,8 +5,8 @@ import { Icon } from '../icon'
 
 const TONE = {
     default: 'bg-muted text-foreground',
-    highlight: 'bg-accent text-accent-foreground',
-    done: 'bg-secondary text-secondary-foreground',
+    highlight: 'bg-[rgb(var(--highlight))] text-[rgb(var(--highlight-foreground))]',
+    done: 'bg-primary/10 text-primary',
 } as const
 
 /**
