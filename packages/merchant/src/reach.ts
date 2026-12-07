@@ -52,10 +52,9 @@ export function validateKeyLabel(input: unknown): { ok: true; label: string } | 
   return { ok: true, label }
 }
 
-/** The Reach marketplace sells goods; donation-style stores (NGOs) have nothing to list. */
-export function canListOnReach(store: { type?: string | null; is_active?: boolean | null }): { ok: true } | { ok: false; error: string } {
+/** Only an active store can be listed on the Reach marketplace. */
+export function canListOnReach(store: { is_active?: boolean | null }): { ok: true } | { ok: false; error: string } {
   if (store.is_active === false) return { ok: false, error: 'Activate your store before listing it on Reach.' }
-  if (store.type === 'ngo') return { ok: false, error: 'Reach lists products. Donation sites cannot be listed.' }
   return { ok: true }
 }
 

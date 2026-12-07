@@ -9,7 +9,6 @@ import { isPaidPlan } from './plans'
 import { getStorePlan, getStorePlans } from './plans-server'
 import { createClient } from '@mcloud/db/server'
 import type { Json } from '@mcloud/db/types'
-import { isVerticalId } from '@mcloud/verticals'
 import { seedPageRows } from './seed-pages'
 import { normalizeSlug, RESERVED_STORE_SLUGS, isValidSlug, slugFromName } from './slug'
 import { newStoreRow } from './new-store'
@@ -205,12 +204,11 @@ export type CreateStoreResult =
  * owner/admin only, valid + unique slug. Adds the creator as store owner.
  */
 export async function createStoreForUser(
-    input: { orgId: string; name: string; slug: string; type?: string },
+    input: { orgId: string; name: string; slug: string },
     userId: string,
 ): Promise<CreateStoreResult> {
     const name = input.name?.trim()
     const slug = normalizeSlug(input.slug ?? '')
-    const type = input.type && isVerticalId(input.type) ? input.type : 'shop'
 
     if (!name || !slug) return { error: 'Name and slug are required', slug: null }
     if (!isValidSlug(slug)) return { error: 'Slug must be lowercase alphanumeric with hyphens', slug: null }
@@ -231,7 +229,7 @@ export async function createStoreForUser(
 
     const { data: store, error } = await supabase
         .from('stores')
-        .insert(newStoreRow({ name, slug, orgId: input.orgId, userId, type }))
+        .insert(newStoreRow({ name, slug, orgId: input.orgId, userId }))
         .select('id, slug')
         .single()
     if (error || !store) return { error: error?.message ?? 'Failed to create store', slug: null }
@@ -245,7 +243,7 @@ export async function createStoreForUser(
     // Best-effort: seed the vertical's default pages. A failure here must never
     // block store creation — the storefront's vertical-aware fallback renders
     // the correct default even with no page row.
-    const seedRows = seedPageRows(store.id, type).map((r) => ({
+    const seedRows = seedPageRows(store.id, 'shop').map((r) => ({
         ...r,
         sections: r.sections as unknown as Json,
     }))

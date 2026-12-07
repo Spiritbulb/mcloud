@@ -181,11 +181,11 @@ export function monthlyOrderNudge(plan: Plan, count: number): OrderNudge | null 
 
 const PLAN_LABEL: Record<Plan, string> = { free: 'Free', hobby: 'Hobby', pro: 'Pro' }
 
-/** Copy for the Overview notice. `noun` is "orders" for a shop, "donations" for an NGO. No dashes. */
-export function monthlyOrderMessage(nudge: OrderNudge, plan: Plan, noun: string): string {
+/** Copy for the Overview notice. No dashes. */
+export function monthlyOrderMessage(nudge: OrderNudge, plan: Plan): string {
   const name = PLAN_LABEL[plan]
   if (nudge.level === 'near') {
-    return `You've had ${nudge.count} of the ${nudge.limit} ${noun} a month in the ${name} plan. Upgrade before you reach it.`
+    return `You've had ${nudge.count} of the ${nudge.limit} orders a month in the ${name} plan. Upgrade before you reach it.`
   }
-  return `You've had ${nudge.count} ${noun} this month, past the ${nudge.limit} in the ${name} plan. Your checkout still works, but please upgrade to keep within your plan.`
+  return `You've had ${nudge.count} orders this month, past the ${nudge.limit} in the ${name} plan. Your checkout still works, but please upgrade to keep within your plan.`
 }

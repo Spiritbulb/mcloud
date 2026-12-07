@@ -125,11 +125,11 @@ test('monthlyOrderNudge warns near the cap and flags reaching it', () => {
 })
 
 test('monthlyOrderMessage names the plan, counts, and never says checkout stops', () => {
-  const near = monthlyOrderMessage({ level: 'near', count: 42, limit: 50 }, 'free', 'orders')
+  const near = monthlyOrderMessage({ level: 'near', count: 42, limit: 50 }, 'free')
   assert.match(near, /42 of the 50 orders/)
   assert.match(near, /Free plan/)
-  const over = monthlyOrderMessage({ level: 'over', count: 61, limit: 50 }, 'free', 'donations')
-  assert.match(over, /61 donations/)
+  const over = monthlyOrderMessage({ level: 'over', count: 61, limit: 50 }, 'free')
+  assert.match(over, /61 orders/)
   assert.match(over, /still/)
   for (const m of [near, over]) assert.doesNotMatch(m, /[-–—]/)
 })

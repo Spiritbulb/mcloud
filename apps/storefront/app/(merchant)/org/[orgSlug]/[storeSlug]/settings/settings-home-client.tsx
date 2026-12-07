@@ -304,7 +304,7 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
 
             {store?.plan && data?.order_nudge && (
                 <Notice tone={data.order_nudge.level === 'over' ? 'warning' : 'info'}>
-                    {monthlyOrderMessage(data.order_nudge, store.plan, 'orders')}{' '}
+                    {monthlyOrderMessage(data.order_nudge, store.plan)}{' '}
                     <a href={webUrl(`/org/${orgSlug}/billing`)} className="font-medium text-primary underline-offset-2 hover:underline">
                         See plans
                     </a>

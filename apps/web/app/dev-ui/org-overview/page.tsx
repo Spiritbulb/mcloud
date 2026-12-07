@@ -40,7 +40,6 @@ function order(now: number, o: Partial<OverviewOrder> & { store_id: string }): O
     return {
         status: "paid",
         fulfillment_status: "fulfilled",
-        is_donation: null,
         payment_status: "completed",
         created_at: iso(now - 5 * DAY),
         total: 1000,

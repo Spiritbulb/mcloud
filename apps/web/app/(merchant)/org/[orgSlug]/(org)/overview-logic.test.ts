@@ -28,7 +28,6 @@ const stores = [
 const order = (o: Partial<OverviewOrder> & { store_id: string }): OverviewOrder => ({
     status: 'paid',
     fulfillment_status: null,
-    is_donation: null,
     payment_status: null,
     created_at: iso(NOW - 5 * DAY),
     total: 100,

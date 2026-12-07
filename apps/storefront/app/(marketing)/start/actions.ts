@@ -49,7 +49,7 @@ export async function launchStore(input: { name: string; slug: string }): Promis
     }
 
     const result = await createStoreForUser(
-        { orgId: org.id, name: input.name, slug: input.slug, type: 'shop' },
+        { orgId: org.id, name: input.name, slug: input.slug },
         user.id,
     )
     if (result.error || !result.slug) return { ok: false, error: result.error ?? 'Could not create your site' }
