@@ -51,6 +51,7 @@ Removed 2026-12-07: every store is a shop (`docs/superpowers/specs/2026-12-07-on
 
 | ID | Feature | Status | Notes |
 |---|---|---|---|
+| MS-0 | The dashboard is Reach: Market day look, Reach nav groups, Home in sentences (incl. Reach sales), Look page | ✅ | `reach-theme.css`, `home-logic.ts`, `@mcloud/ui/kit/reach` |
 | MS-1 | Live-preview Editor for theme and sections | ✅ | Signed preview token, `postMessage` bridge |
 | MS-2 | Products CRUD with plan limit | ✅ | `lib/admin/catalog-actions.ts` |
 | MS-3 | Services | ✅ | |
