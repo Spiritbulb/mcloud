@@ -1,11 +1,10 @@
 import type { Metadata } from 'next'
 import { getSession } from '@mcloud/auth/server'
-import { getStoreOverview, getStoreSettingsData } from '@mcloud/merchant/store-data'
-import { resolveThemeId, type StoreThemeId } from '@/lib/store-themes'
+import { getStoreOverview } from '@mcloud/merchant/store-data'
 import SettingsHomeClient from './settings-home-client'
 
 export const metadata: Metadata = {
-    title: 'Overview',
+    title: 'Home',
 }
 
 export default async function SettingsHomePage({
@@ -15,20 +14,16 @@ export default async function SettingsHomePage({
 }) {
     const { orgSlug, storeSlug } = await params
 
-    // Fetch the overview during the server render so the dashboard arrives with
-    // its data — no post-mount client round-trip, no skeleton flash.
+    // Fetch Home's data during the server render so it arrives with the page: no post-mount
+    // round-trip, no skeleton flash.
     const session = await getSession()
     let initialData = null
-    let themeId: StoreThemeId | null = null
     if (session?.user) {
-        const [overview, settings] = await Promise.all([
-            getStoreOverview(session.user.id, storeSlug, orgSlug),
-            // Access-checked like the overview; only the theme id leaves the server.
-            getStoreSettingsData(session.user.id, storeSlug, orgSlug),
-        ])
+        const overview = await getStoreOverview(session.user.id, storeSlug, orgSlug)
         if (!overview.error) initialData = overview.data
-        if (!settings.error && settings.data) themeId = resolveThemeId(settings.data.settings)
     }
+    // Only the first name leaves the server, for the greeting.
+    const firstName = session?.user?.name?.trim().split(/\s+/)[0] || null
 
-    return <SettingsHomeClient slug={storeSlug} orgSlug={orgSlug} initialData={initialData} themeId={themeId} />
+    return <SettingsHomeClient slug={storeSlug} orgSlug={orgSlug} initialData={initialData} firstName={firstName} />
 }

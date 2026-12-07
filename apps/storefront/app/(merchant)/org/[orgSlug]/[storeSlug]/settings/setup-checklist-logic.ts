@@ -5,7 +5,8 @@
 
 import { helpPath } from '@/lib/help-links'
 
-export type ChecklistState = { hidden?: boolean; link_shared?: boolean }
+/** Flags in stores.settings.setup_checklist. `first_order_seen`: Home's first-order banner was opened. */
+export type ChecklistState = { hidden?: boolean; link_shared?: boolean; first_order_seen?: boolean }
 
 export type ChecklistInput = {
     productCount: number
@@ -110,6 +111,7 @@ export function parseChecklistState(raw: unknown): ChecklistState {
     const state: ChecklistState = {}
     if (r.hidden === true) state.hidden = true
     if (r.link_shared === true) state.link_shared = true
+    if (r.first_order_seen === true) state.first_order_seen = true
     return state
 }
 

@@ -91,3 +91,11 @@ test('the overview hands over the stored flags themselves, and they are read as 
     assert.deepEqual(parseChecklistState({ hidden: true, link_shared: 'yes' }), { hidden: true })
     assert.deepEqual(parseChecklistState(null), {})
 })
+
+test('the first-order banner remembers it was opened', () => {
+    assert.equal(parseChecklistState({ first_order_seen: true }).first_order_seen, true)
+    assert.equal(parseChecklistState({ first_order_seen: 'yes' }).first_order_seen, undefined)
+    assert.deepEqual(mergeChecklistState({ setup_checklist: { hidden: true } }, { first_order_seen: true }), {
+        setup_checklist: { hidden: true, first_order_seen: true },
+    })
+})

@@ -215,6 +215,7 @@ async function loadStoreOverview(
         { data: trendOrders },
         { count: monthOrdersCount },
         { count: toDeliverCount },
+        { count: paidCount },
         reach,
     ] = await Promise.all([
         getStorePlan(storeId),
@@ -285,6 +286,12 @@ async function loadStoreOverview(
             .eq('store_id', storeId)
             .eq('status', 'paid')
             .or('fulfillment_status.is.null,fulfillment_status.neq.fulfilled'),
+        // Paid orders ever: Home's first-order banner shows only while there is exactly one.
+        supabase
+            .from('orders')
+            .select('*', { count: 'exact', head: true })
+            .eq('store_id', storeId)
+            .eq('status', 'paid'),
         // What it sold through Reach (null when it never listed, or on a failed read).
         loadReachSummary(supabase, storeId, now).catch((err) => {
             console.error('[overview reach]', err)
@@ -381,6 +388,7 @@ custom_domain: store.custom_domain ?? null,
             daily: dailySeries(trendOrders ?? [], { days: 14, now }),
             week: { ...weekSales(trendOrders ?? [], now), views: Number(eventCounts.view) || 0 },
             to_deliver: toDeliverCount ?? 0,
+            paid_count: paidCount ?? 0,
             reach,
             order_nudge: monthlyOrderNudge(plan, monthOrdersCount ?? 0),
         },
