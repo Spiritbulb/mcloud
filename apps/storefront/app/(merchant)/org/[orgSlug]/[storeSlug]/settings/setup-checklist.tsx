@@ -65,7 +65,7 @@ export function SetupChecklist({ storeId, steps, settingsHref, onCopyLink }: {
                     return <Row key={step.id} icon={ICONS[step.id]} tone={tone} title={title} subtitle={subtitle} href={step.done ? undefined : settingsHref(step.tab)} />
                 })}
             </Section>
-            {error && <p role="alert" className="px-1 text-[13px] text-destructive">{error}</p>}
+            {error && <p role="alert" className="px-1 text-[0.8125rem] text-destructive">{error}</p>}
         </div>
     )
 }

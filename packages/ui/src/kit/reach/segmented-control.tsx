@@ -38,7 +38,7 @@ export function SegmentedControl<T extends string>({ label, options, value, onCh
                         tabIndex={on || (current < 0 && i === 0) ? 0 : -1}
                         onClick={() => onChange(o.value)}
                         className={cn(
-                            'rounded-full px-4 py-1.5 text-[14px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                            'rounded-full px-4 py-1.5 text-[0.875rem] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                             on ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
                         )}
                     >

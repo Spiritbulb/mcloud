@@ -150,10 +150,10 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
     )
 
     return (
-        <div className="max-w-[960px] space-y-10">
+        <div className="max-w-[60rem] space-y-10">
             <header className="space-y-4">
                 {/* Kenya time on both renders; suppressHydrationWarning covers a render that straddles the hour. */}
-                <h1 suppressHydrationWarning className="text-[30px] font-extrabold leading-tight sm:text-[36px] tracking-tight text-foreground">
+                <h1 suppressHydrationWarning className="text-[1.875rem] font-extrabold leading-tight sm:text-[2.25rem] tracking-tight text-foreground">
                     {greeting(firstName, hourIn(new Date(), 'Africa/Nairobi'))}
                 </h1>
                 <StoreCard store={store} area={reach?.areaName} onCopied={onLinkCopied} />
@@ -173,8 +173,8 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
             {banner && (
                 <div role="status" className="flex flex-wrap items-center gap-4 rounded-2xl bg-[rgb(var(--highlight))] px-5 py-4 text-[rgb(var(--highlight-foreground))]">
                     <div className="min-w-0 flex-1">
-                        <p className="text-[19px] font-extrabold">{banner.title}</p>
-                        <p className="text-[16px]">{banner.body}</p>
+                        <p className="text-[1.1875rem] font-extrabold">{banner.title}</p>
+                        <p className="text-[1rem]">{banner.body}</p>
                     </div>
                     {banner.reach ? (
                         <Button variant="primary" onClick={openBanner}>Open the Reach app</Button>

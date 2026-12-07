@@ -65,15 +65,15 @@ function NavLink({ item, active, rail, large, onNavigate }: { item: ShellNavItem
                 {item.image ? (
                     // A partner's mark, at the glyph's size. Plain <img>: the kit does not depend on next/image.
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={item.image} alt="" width={rail || large ? 20 : 18} height={rail || large ? 20 : 18} className="shrink-0 rounded-[4px]" />
+                    <img src={item.image} alt="" width={rail || large ? 20 : 18} height={rail || large ? 20 : 18} className="shrink-0 rounded-[0.25rem]" />
                 ) : (
                     <Icon name={item.icon} size={rail || large ? 20 : 18} className={active ? 'text-foreground' : undefined} />
                 )}
                 {!rail && (
                     <>
-                        <span className={cn('flex-1 truncate text-left', large ? 'text-[16px]' : 'text-[14px]')} aria-current={active ? 'page' : undefined}>{item.label}</span>
+                        <span className={cn('flex-1 truncate text-left', large ? 'text-[1rem]' : 'text-[0.875rem]')} aria-current={active ? 'page' : undefined}>{item.label}</span>
                         {item.badge && (
-                            <span className="rounded bg-muted px-1 py-px text-[11px] font-medium leading-3 text-muted-foreground">{item.badge}</span>
+                            <span className="rounded bg-muted px-1 py-px text-[0.6875rem] font-medium leading-3 text-muted-foreground">{item.badge}</span>
                         )}
                         {item.external && <Icon name="open_in_new" size={13} className="text-muted-foreground/70" />}
                     </>
@@ -99,7 +99,7 @@ function ThemeToggle({ rail, onToggle }: { rail: boolean; onToggle: () => void }
             <span className="inline-flex dark:hidden"><Icon name="dark_mode" size={rail ? 20 : 18} /></span>
             <span className="hidden dark:inline-flex"><Icon name="light_mode" size={rail ? 20 : 18} /></span>
             {!rail && (
-                <span className="text-[14px]">
+                <span className="text-[0.875rem]">
                     <span className="dark:hidden">Dark mode</span>
                     <span className="hidden dark:inline">Light mode</span>
                 </span>
@@ -125,8 +125,8 @@ function AccountMenu({ user, links, signOutHref, rail, large }: { user: ShellUse
                         {!rail && (
                             <>
                                 <span className="flex min-w-0 flex-1 flex-col text-left">
-                                    <span className={cn('truncate font-medium leading-tight text-foreground', large ? 'text-[15px]' : 'text-[13px]')}>{user.name}</span>
-                                    <span className={cn('truncate leading-tight text-muted-foreground', large ? 'text-[13px]' : 'text-[12px]')}>{user.email}</span>
+                                    <span className={cn('truncate font-medium leading-tight text-foreground', large ? 'text-[0.9375rem]' : 'text-[0.8125rem]')}>{user.name}</span>
+                                    <span className={cn('truncate leading-tight text-muted-foreground', large ? 'text-[0.8125rem]' : 'text-[0.75rem]')}>{user.email}</span>
                                 </span>
                                 <Icon name="unfold_more" size={16} className="text-muted-foreground" />
                             </>
@@ -137,13 +137,13 @@ function AccountMenu({ user, links, signOutHref, rail, large }: { user: ShellUse
                     <div className="mb-1 flex items-center gap-2 px-2 py-1.5">
                         <Avatar name={user.name} src={user.avatarUrl} shape="circle" />
                         <span className="flex min-w-0 flex-col">
-                            <span className="truncate text-[13px] font-medium text-foreground">{user.name}</span>
-                            <span className="truncate text-[12px] text-muted-foreground">{user.email}</span>
+                            <span className="truncate text-[0.8125rem] font-medium text-foreground">{user.name}</span>
+                            <span className="truncate text-[0.75rem] text-muted-foreground">{user.email}</span>
                         </span>
                     </div>
                     {links.length > 0 && <DropdownMenuSeparator />}
                     {links.map((l) => (
-                        <DropdownMenuItem key={l.label} asChild className="cursor-pointer gap-2 rounded-md text-[14px]">
+                        <DropdownMenuItem key={l.label} asChild className="cursor-pointer gap-2 rounded-md text-[0.875rem]">
                             <AnyLink href={l.href} external={l.external}>
                                 <Icon name={l.icon} size={16} className="text-muted-foreground" />
                                 {l.label}
@@ -151,7 +151,7 @@ function AccountMenu({ user, links, signOutHref, rail, large }: { user: ShellUse
                         </DropdownMenuItem>
                     ))}
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild className="cursor-pointer gap-2 rounded-md text-[14px] text-destructive focus:text-destructive">
+                    <DropdownMenuItem asChild className="cursor-pointer gap-2 rounded-md text-[0.875rem] text-destructive focus:text-destructive">
                         {/* A real link: sign-out is a route, and needs no client-side navigation. */}
                         <a href={signOutHref}>
                             <Icon name="logout" size={16} />
@@ -191,7 +191,7 @@ function Sidebar({
         <aside
             className={cn(
                 'flex h-full flex-col bg-background',
-                onClose ? 'w-full' : cn('border-r border-border transition-[width] duration-200 ease-out', rail ? 'w-[56px]' : p.large ? 'w-[272px]' : 'w-[232px]'),
+                onClose ? 'w-full' : cn('border-r border-border transition-[width] duration-200 ease-out', rail ? 'w-[3.5rem]' : p.large ? 'w-[17rem]' : 'w-[14.5rem]'),
             )}
         >
             <div className={cn('flex shrink-0 items-center border-b border-border', p.large ? 'h-14' : 'h-12', rail ? 'justify-center px-2' : 'justify-between px-4')}>
@@ -199,7 +199,7 @@ function Sidebar({
                     <AnyLink href={p.brandHref} className="flex shrink-0 items-center gap-2">
                         {p.logo ?? <ThemedLogo className="h-5 w-auto" />}
                         {p.brandTag && (
-                            <span className="rounded bg-muted px-1.5 py-px text-[11px] font-medium text-muted-foreground">{p.brandTag}</span>
+                            <span className="rounded bg-muted px-1.5 py-px text-[0.6875rem] font-medium text-muted-foreground">{p.brandTag}</span>
                         )}
                     </AnyLink>
                 )}
@@ -228,7 +228,7 @@ function Sidebar({
                         {rail ? (
                             i > 0 && <div className="mx-2 my-2 h-px bg-border" />
                         ) : section.label ? (
-                            <div className={p.large ? 'px-4 pb-1.5 pt-4' : 'px-3.5 pb-1 pt-3'}><span className={cn('font-medium text-muted-foreground', p.large ? 'text-[13px]' : 'text-[12px]')}>{section.label}</span></div>
+                            <div className={p.large ? 'px-4 pb-1.5 pt-4' : 'px-3.5 pb-1 pt-3'}><span className={cn('font-medium text-muted-foreground', p.large ? 'text-[0.8125rem]' : 'text-[0.75rem]')}>{section.label}</span></div>
                         ) : (
                             <div className="pt-2" />
                         )}
@@ -304,7 +304,7 @@ function MobileDrawer({ open, onOpen, onClose, children }: { open: boolean; onOp
             )}
             <div
                 className={cn(
-                    'fixed inset-y-0 left-0 z-50 flex h-dvh w-[280px] max-w-[85vw] flex-col border-r border-border bg-background shadow-xl md:hidden',
+                    'fixed inset-y-0 left-0 z-50 flex h-dvh w-[17.5rem] max-w-[85vw] flex-col border-r border-border bg-background shadow-xl md:hidden',
                     // No transition while a finger is moving the panel, so it tracks the touch.
                     dragX === 0 && tabDragX === 0 && 'transition-transform duration-200 ease-out',
                     open ? 'translate-x-0' : '-translate-x-full',
@@ -393,7 +393,7 @@ export function AppShell({
                     <button type="button" onClick={() => setDrawer(true)} aria-label="Open navigation" className={cn(ICON_BUTTON, 'h-8 w-8 md:hidden')}>
                         <Icon name="menu" size={20} />
                     </button>
-                    <nav aria-label="Breadcrumb" className={cn('flex min-w-0 flex-1 items-center gap-1.5', large ? 'text-[15px]' : 'text-[14px]')}>
+                    <nav aria-label="Breadcrumb" className={cn('flex min-w-0 flex-1 items-center gap-1.5', large ? 'text-[0.9375rem]' : 'text-[0.875rem]')}>
                         {crumbs.map((c, i) => {
                             const last = i === crumbs.length - 1
                             return (
@@ -455,8 +455,8 @@ export function ContextSwitcher({
         <>
             <Avatar name={name} src={logo} />
             <span className="flex min-w-0 flex-1 flex-col text-left">
-                <span className="truncate text-[14px] font-medium leading-tight text-foreground">{name}</span>
-                {detail && <span className="truncate text-[12px] leading-tight text-muted-foreground">{detail}</span>}
+                <span className="truncate text-[0.875rem] font-medium leading-tight text-foreground">{name}</span>
+                {detail && <span className="truncate text-[0.75rem] leading-tight text-muted-foreground">{detail}</span>}
             </span>
         </>
     )
@@ -471,16 +471,16 @@ export function ContextSwitcher({
                     <Icon name="unfold_more" size={16} className="text-muted-foreground" />
                 </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-[216px] rounded-lg border border-border bg-popover p-1 shadow-lg">
-                {menuLabel && <p className="px-2 pb-1 pt-1.5 text-[12px] font-medium text-muted-foreground">{menuLabel}</p>}
+            <DropdownMenuContent align="start" className="w-[13.5rem] rounded-lg border border-border bg-popover p-1 shadow-lg">
+                {menuLabel && <p className="px-2 pb-1 pt-1.5 text-[0.75rem] font-medium text-muted-foreground">{menuLabel}</p>}
                 {options.map((o) => (
-                    <DropdownMenuItem key={o.key} asChild className="cursor-pointer gap-2 rounded-md text-[14px]">
+                    <DropdownMenuItem key={o.key} asChild className="cursor-pointer gap-2 rounded-md text-[0.875rem]">
                         {/* A full navigation: switching org or store reloads its whole context. */}
                         <a href={o.href}>
                             <Avatar name={o.name} src={o.logo} />
                             <span className="flex min-w-0 flex-col">
                                 <span className={cn('truncate', o.name === name && 'font-medium')}>{o.name}</span>
-                                {o.detail && <span className="truncate text-[12px] text-muted-foreground">{o.detail}</span>}
+                                {o.detail && <span className="truncate text-[0.75rem] text-muted-foreground">{o.detail}</span>}
                             </span>
                             {o.name === name && <Icon name="check" size={15} className="ml-auto text-muted-foreground" />}
                         </a>
@@ -488,7 +488,7 @@ export function ContextSwitcher({
                 ))}
                 {links.length > 0 && options.length > 0 && <DropdownMenuSeparator />}
                 {links.map((l) => (
-                    <DropdownMenuItem key={l.label} asChild className="cursor-pointer gap-2 rounded-md text-[14px]">
+                    <DropdownMenuItem key={l.label} asChild className="cursor-pointer gap-2 rounded-md text-[0.875rem]">
                         <AnyLink href={l.href} external={l.external}>
                             <Icon name={l.icon} size={16} className="text-muted-foreground" />
                             {l.label}

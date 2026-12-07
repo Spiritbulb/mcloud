@@ -34,12 +34,12 @@ function ColourPreview({ label, set, on }: { label: string; set: ColourSet; on: 
                     <div className="h-2 w-16 rounded-full" style={{ background: set.text, opacity: 0.8 }} />
                     <div className="h-2 w-24 rounded-full" style={{ background: set.text, opacity: 0.35 }} />
                     <div className="flex gap-2 pt-1">
-                        <span className="rounded-full px-3 py-1 text-[11px] font-bold" style={{ background: set.primary, color: set.background }}>Shop now</span>
+                        <span className="rounded-full px-3 py-1 text-[0.6875rem] font-bold" style={{ background: set.primary, color: set.background }}>Shop now</span>
                         <span className="h-5 w-5 rounded-full" style={{ background: set.accent }} />
                     </div>
                 </div>
             </div>
-            <p className="mt-1.5 text-center text-[13px] font-semibold text-muted-foreground">{label}{on ? ' · shown' : ''}</p>
+            <p className="mt-1.5 text-center text-[0.8125rem] font-semibold text-muted-foreground">{label}{on ? ' · shown' : ''}</p>
         </div>
     )
 }
@@ -47,7 +47,7 @@ function ColourPreview({ label, set, on }: { label: string; set: ColourSet; on: 
 /* eslint-disable @next/next/no-img-element -- merchant uploads on B2; next/image would need the host allow-listed */
 
 function Initials({ name }: { name: string }) {
-    return <span className="text-[13px] font-bold uppercase tracking-widest text-muted-foreground">{name.slice(0, 2)}</span>
+    return <span className="text-[0.8125rem] font-bold uppercase tracking-widest text-muted-foreground">{name.slice(0, 2)}</span>
 }
 
 export default function BrandSettingsPage({
@@ -125,11 +125,11 @@ export default function BrandSettingsPage({
                                 pathPrefix={`${storeId}/logo-dark`}
                                 aspectRatio="free"
                             />
-                            <p className="text-[12px] text-muted-foreground">Shown in dark mode, for example a white version of your logo.</p>
+                            <p className="text-[0.75rem] text-muted-foreground">Shown in dark mode, for example a white version of your logo.</p>
                         </div>
                     </div>
                     <div className="space-y-2">
-                        <p className="text-[12px] font-medium uppercase tracking-wider text-muted-foreground">Preview</p>
+                        <p className="text-[0.75rem] font-medium uppercase tracking-wider text-muted-foreground">Preview</p>
                         {[
                             { label: 'Light', bg: '#ffffff', fg: '#111111', src: shown(draft.logoUrl) },
                             { label: 'Dark', bg: '#111111', fg: '#ffffff', src: shown(draft.logoDarkUrl) || shown(draft.logoUrl) },
@@ -137,12 +137,12 @@ export default function BrandSettingsPage({
                             <div key={s.label} className="flex h-14 items-center overflow-hidden rounded-md border border-border px-4" style={{ background: s.bg, color: s.fg }}>
                                 {s.src
                                     ? <img src={s.src} alt="" className="w-auto object-contain object-left" style={logoStyle(draft.logoSize)} />
-                                    : <span className="text-[14px] font-semibold">{name}</span>}
+                                    : <span className="text-[0.875rem] font-semibold">{name}</span>}
                             </div>
                         ))}
-                        {!draft.logoUrl && <p className="text-[12px] text-muted-foreground">No logo yet, so visitors see your site name.</p>}
+                        {!draft.logoUrl && <p className="text-[0.75rem] text-muted-foreground">No logo yet, so visitors see your site name.</p>}
                         {draft.logoUrl && !draft.logoDarkUrl && (
-                            <p className="text-[12px] text-muted-foreground">In dark mode the same logo is used. If it&apos;s dark, add a light version so it stays visible.</p>
+                            <p className="text-[0.75rem] text-muted-foreground">In dark mode the same logo is used. If it&apos;s dark, add a light version so it stays visible.</p>
                         )}
                     </div>
                 </div>
@@ -160,21 +160,21 @@ export default function BrandSettingsPage({
                         aspectRatio="square"
                     />
                     <div className="space-y-2">
-                        <p className="text-[12px] font-medium uppercase tracking-wider text-muted-foreground">Preview</p>
+                        <p className="text-[0.75rem] font-medium uppercase tracking-wider text-muted-foreground">Preview</p>
                         <div className="flex items-center gap-2 rounded-t-md border border-border bg-muted px-3 py-2">
                             <span className="flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden">
                                 {iconSrc ? <img src={iconSrc} alt="" className="h-4 w-4 object-contain" /> : <Icon name="language" size={14} />}
                             </span>
-                            <span className="truncate text-[12px]">{name}</span>
+                            <span className="truncate text-[0.75rem]">{name}</span>
                         </div>
                         {!draft.iconUrl && draft.logoUrl && (
-                            <p className="text-[12px] text-muted-foreground">No icon yet, so your logo is squeezed into the tab. Wide logos get tiny: add a square icon.</p>
+                            <p className="text-[0.75rem] text-muted-foreground">No icon yet, so your logo is squeezed into the tab. Wide logos get tiny: add a square icon.</p>
                         )}
                         <div className="flex items-center gap-3">
                             <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-border bg-background">
                                 {iconSrc ? <img src={iconSrc} alt="" className="h-full w-full object-contain" /> : <Initials name={name} />}
                             </div>
-                            <p className="text-[12px] text-muted-foreground">Home-screen icon</p>
+                            <p className="text-[0.75rem] text-muted-foreground">Home-screen icon</p>
                         </div>
                     </div>
                 </div>
@@ -188,7 +188,7 @@ export default function BrandSettingsPage({
                         value={draft.colorMode}
                         onChange={(colorMode) => setDraft((d) => ({ ...d, colorMode }))}
                     />
-                    <p className="text-[14px] text-muted-foreground">{SEES[sees]}</p>
+                    <p className="text-[0.875rem] text-muted-foreground">{SEES[sees]}</p>
                     <div className="grid max-w-md grid-cols-2 gap-4">
                         <ColourPreview label="Light" set={sets.light} on={sees !== 'dark'} />
                         <ColourPreview label="Dark" set={sets.dark} on={sees !== 'light'} />
@@ -211,11 +211,11 @@ export default function BrandSettingsPage({
                         {summary.swatches.map((c) => (
                             <div key={c.label} className="text-center">
                                 <span className="block h-9 w-9 rounded-full border border-border" style={{ background: c.color }} />
-                                <span className="mt-1 block text-[11px] text-muted-foreground">{c.label}</span>
+                                <span className="mt-1 block text-[0.6875rem] text-muted-foreground">{c.label}</span>
                             </div>
                         ))}
                     </div>
-                    <div className="text-[13px] text-muted-foreground">
+                    <div className="text-[0.8125rem] text-muted-foreground">
                         <p><span className="text-foreground">{summary.headingFont}</span> headings</p>
                         <p><span className="text-foreground">{summary.bodyFont}</span> body text</p>
                     </div>

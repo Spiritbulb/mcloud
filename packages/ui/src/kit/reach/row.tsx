@@ -34,10 +34,10 @@ export function Row({ icon, tone = 'default', title, subtitle, value, href, exte
                 </span>
             )}
             <span className="min-w-0 flex-1">
-                <span className={cn('block text-[17px] font-semibold text-foreground', tone === 'done' && 'text-muted-foreground line-through decoration-1')}>{title}</span>
-                {subtitle && <span className="mt-0.5 block text-[15px] text-muted-foreground">{subtitle}</span>}
+                <span className={cn('block text-[1.0625rem] font-semibold text-foreground', tone === 'done' && 'text-muted-foreground line-through decoration-1')}>{title}</span>
+                {subtitle && <span className="mt-0.5 block text-[0.9375rem] text-muted-foreground">{subtitle}</span>}
             </span>
-            {value && <span className="shrink-0 text-[16px] font-semibold tabular-nums text-foreground">{value}</span>}
+            {value && <span className="shrink-0 text-[1rem] font-semibold tabular-nums text-foreground">{value}</span>}
             {interactive && <Icon name={external ? 'open_in_new' : 'chevron_right'} size={18} className="shrink-0 text-muted-foreground" />}
         </>
     )

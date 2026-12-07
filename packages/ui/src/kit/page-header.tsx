@@ -21,7 +21,7 @@ export function PageHeader({
             <div className="min-w-0">
                 <h1 className="font-sans text-xl font-semibold tracking-tight text-foreground">{title}</h1>
                 {(description || help) && (
-                    <p className="mt-1 text-[14px] text-muted-foreground">
+                    <p className="mt-1 text-[0.875rem] text-muted-foreground">
                         {description}
                         {help && (
                             <a
