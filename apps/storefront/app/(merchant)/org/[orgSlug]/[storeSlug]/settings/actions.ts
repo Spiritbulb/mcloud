@@ -160,7 +160,7 @@ export async function adoptTheme(slug: string, themeId: string): Promise<ActionR
 
     const supabase = await createClient()
     const [{ data: store, error: storeError }, themeRead] = await Promise.all([
-        supabase.from('stores').select('settings, type').eq('id', access.storeId).single(),
+        supabase.from('stores').select('settings').eq('id', access.storeId).single(),
         supabase.from('store_themes').select('*').eq('store_id', access.storeId).maybeSingle(),
     ])
     const themeRow = themeRowForAdoption(themeRead)
@@ -170,7 +170,7 @@ export async function adoptTheme(slug: string, themeId: string): Promise<ActionR
         store.settings && typeof store.settings === 'object' && !Array.isArray(store.settings)
             ? (store.settings as Record<string, unknown>)
             : {}
-    const writes = adoptionWrites(themeRow, themeId, getVertical(store.type).commerce)
+    const writes = adoptionWrites(themeRow, themeId)
 
     // Layout first: if the colour write then fails, the store has its new layout in its
     // existing colours, never new colours on the old layout.

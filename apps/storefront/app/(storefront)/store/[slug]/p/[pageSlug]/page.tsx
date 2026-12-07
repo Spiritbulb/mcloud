@@ -1,12 +1,9 @@
 import '@/app/(storefront)/store/[slug]/storefront.css'
 
-import { DonateIsland } from '../../DonateIsland'
 import { castStore } from '@/lib/db-cast'
 import { buildHomeContext } from '@/lib/liquid-context'
-import { loadCampaignsWithProgress } from '@/lib/campaigns'
 import { getPublishedPage } from '@/lib/pages'
 import { renderPage } from '@/lib/render-page'
-import { getVertical } from '@mcloud/verticals'
 import { createPublicClient } from '@mcloud/db/server'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
@@ -64,30 +61,14 @@ export default async function StorePage({ params }: { params: Params }) {
     if (!page || page.sections.length === 0) notFound()
 
     const store = castStore(rawStore)
-    const vertical = getVertical(rawStore.type as string | null | undefined)
-
-    // Campaigns are what the donate sections and the hero CTA bind to. Only
-    // non-commerce verticals have them, and the reader is empty-safe.
-    const campaigns = vertical.commerce
-        ? []
-        : await loadCampaignsWithProgress(store.id, rawStore.settings)
-
-    const context = {
-        ...buildHomeContext({
-            store,
-            products: [],
-            collections: [],
-            featuredProducts: [],
-        }),
-        campaigns,
-    }
+    const context = buildHomeContext({
+        store,
+        products: [],
+        collections: [],
+        featuredProducts: [],
+    })
 
     const html = await renderPage(page.sections, context)
 
-    return (
-        <>
-            <div data-liquid suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
-            {campaigns.length > 0 ? <DonateIsland slug={slug} /> : null}
-        </>
-    )
+    return <div data-liquid suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
 }

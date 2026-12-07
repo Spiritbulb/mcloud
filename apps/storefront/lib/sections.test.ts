@@ -6,7 +6,6 @@ const ctx = {
   products: [{ id: 'p1' }],
   collections: [{ id: 'c1' }],
   featuredProducts: [{ id: 'p1' }],
-  campaigns: [],
 }
 
 // Every type names a section FILE; the theme folder is chosen at render time
@@ -21,25 +20,12 @@ assert.equal(SECTION_REGISTRY.collections.file, 'collections-grid')
 assert.equal(SECTION_REGISTRY.featured.file, 'featured-products')
 assert.equal(SECTION_REGISTRY['all-products'].file, 'all-products')
 
-// NGO section types map to their templates and pick only { store }
-assert.equal(SECTION_REGISTRY.mission.file, 'mission')
-assert.equal(SECTION_REGISTRY.programs.file, 'programs')
-assert.equal(SECTION_REGISTRY.impact.file, 'impact')
-assert.equal(SECTION_REGISTRY.contact.file, 'contact')
-for (const t of ['mission', 'programs', 'impact', 'contact'] as const) {
-  assert.deepEqual(Object.keys(SECTION_REGISTRY[t].pickContext(ctx)), ['store'], `${t} picks only store`)
-}
-
-// The hero needs campaigns as well as the store: on a non-commerce site its CTA
-// opens the donate flow for the lead campaign rather than scrolling to products.
-// Without campaigns in its context that button silently never renders.
-//
-// It also gets `slides`, the whole hero model, with defaults substituted in.
+// The hero gets the store and `slides`, the whole hero model, with defaults substituted in.
 const heroCtx = SECTION_REGISTRY.hero.pickContext({
   ...ctx,
   store: { slug: 's', name: 'Test Store', settings: {} },
 } as any) as any
-assert.deepEqual(Object.keys(heroCtx).sort(), ['campaigns', 'slides', 'store'])
+assert.deepEqual(Object.keys(heroCtx).sort(), ['slides', 'store'])
 assert.equal(heroCtx.slides.length, 1, 'a store with no heroSlides still gets one slide')
 assert.equal(heroCtx.slides[0].title, 'Test Store', 'which DISPLAYS the store name')
 assert.deepEqual(Object.keys(SECTION_REGISTRY.collections.pickContext(ctx)).sort(), ['collections', 'store'])
@@ -62,12 +48,6 @@ assert.ok(SECTION_REGISTRY.featured.schema?.some((f) => f.id === 'productIds' &&
 const all = SECTION_REGISTRY['all-products'].pickContext(ctx)
 assert.deepEqual((all as any).products, ctx.products, 'all-products maps products -> products')
 
-assert.equal(SECTION_REGISTRY.campaigns.file, 'campaigns')
-assert.deepEqual(Object.keys(SECTION_REGISTRY.campaigns.pickContext({
-  store: { slug: 's' }, products: [], collections: [], featuredProducts: [], campaigns: [{ id: 'c1' }],
-} as any)).sort(), ['campaigns', 'store'])
-assert.deepEqual(defaultHomeSections('ngo').map(s => s.type), ['hero', 'programs', 'impact', 'campaigns', 'contact'])
-
 // defaultHomeSections is vertical-aware
 assert.deepEqual(defaultHomeSections('shop').map(s => s.type), ['hero', 'collections', 'featured', 'services', 'all-products'])
 assert.deepEqual(defaultHomeSections('bogus').map(s => s.type), ['hero', 'collections', 'featured', 'services', 'all-products'], 'unknown -> shop')
@@ -86,11 +66,6 @@ const EXPECTED_DEFAULTS: Record<string, { heading?: string; eyebrow?: string }> 
   collections:     { heading: 'Shop by Category',  eyebrow: 'Collections' },
   featured:        { heading: 'Top Picks',         eyebrow: 'Featured Collection' },
   'all-products':  { heading: 'Browse Everything', eyebrow: 'All Products' },
-  programs:        { heading: 'What We Do',        eyebrow: 'Programs' },
-  impact:          { heading: 'Our Impact',        eyebrow: 'Impact' },
-  contact:         { heading: 'Contact Us',        eyebrow: 'Get in Touch' },
-  campaigns:       { heading: 'Support a Cause',   eyebrow: 'Campaigns' },
-  mission:         { eyebrow: 'Our Mission' },
 }
 
 for (const [type, def] of Object.entries(SECTION_REGISTRY)) {

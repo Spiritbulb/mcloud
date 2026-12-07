@@ -70,8 +70,6 @@
 
 /* Cards in the other sections follow the same corners. */
 .storefront-root[data-sf-theme="classic-2"] .sf-collection-card,
-.storefront-root[data-sf-theme="classic-2"] .sf-program-card,
-.storefront-root[data-sf-theme="classic-2"] .sf-campaign-card,
 .storefront-root[data-sf-theme="classic-2"] .sf-service-card {
     border-radius: var(--sf-c2-radius);
     overflow: hidden;
@@ -289,8 +287,7 @@
 /* Pill buttons everywhere a button is drawn by the theme. */
 .storefront-root[data-sf-theme="soft"] .sf-hero__btn,
 .storefront-root[data-sf-theme="soft"] .sf-btn-primary,
-.storefront-root[data-sf-theme="soft"] .sf-pill,
-.storefront-root[data-sf-theme="soft"] .sf-donate {
+.storefront-root[data-sf-theme="soft"] .sf-pill {
     border-radius: 9999px !important;
 }
 .storefront-root[data-sf-theme="soft"] .sf-hero__btn {
@@ -300,16 +297,12 @@
 /* Cards: rounded and lifted. The card_style option still wins when set. */
 .storefront-root[data-sf-theme="soft"] .sf-product-card,
 .storefront-root[data-sf-theme="soft"] .sf-collection-card,
-.storefront-root[data-sf-theme="soft"] .sf-program-card,
-.storefront-root[data-sf-theme="soft"] .sf-campaign-card,
 .storefront-root[data-sf-theme="soft"] .sf-service-card {
     border-radius: var(--sf-soft-radius);
     overflow: hidden;
     background-color: var(--sf-background);
 }
-.storefront-root[data-sf-theme="soft"] .sf-product-card--flat,
-.storefront-root[data-sf-theme="soft"] .sf-program-card,
-.storefront-root[data-sf-theme="soft"] .sf-campaign-card {
+.storefront-root[data-sf-theme="soft"] .sf-product-card--flat {
     box-shadow: var(--sf-soft-shadow);
 }
 .storefront-root[data-sf-theme="soft"] .sf-product-card__image-wrap {
