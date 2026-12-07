@@ -5,7 +5,7 @@
 // knowledge of what data each section consumes. Adding a section type = a new
 // entry here + a .liquid file in packages/liquid.
 
-import { getVertical } from '@mcloud/verticals'
+import { VERTICALS } from '@mcloud/verticals'
 import type { SettingField } from '@mcloud/verticals'
 import { heroSlides } from './hero'
 import { MAX_PICKED_PRODUCTS, selectProducts } from './product-selection'
@@ -196,13 +196,13 @@ export const SECTION_REGISTRY: Record<SectionType, SectionDef> = {
 }
 
 /**
- * The Home page's default section list for a store's vertical. Used as the
- * fallback when a store has no seeded `pages` row. Unknown/null type → shop.
+ * The Home page's default section list. Used as the fallback when a store has no
+ * seeded `pages` row.
  */
-export function defaultHomeSections(storeType?: string | null): PageSection[] {
-  const home = getVertical(storeType).defaultPages.find((p) => p.slug === '')
+export function defaultHomeSections(): PageSection[] {
+  const home = VERTICALS.shop.defaultPages.find((p) => p.slug === '')
   return (home?.sections ?? []).map((s) => ({ type: s.type }))
 }
 
-/** Back-compat: the shop Home section list (existing callers/tests). */
-export const DEFAULT_HOME_SECTIONS: PageSection[] = defaultHomeSections('shop')
+/** Back-compat: the Home section list (existing callers/tests). */
+export const DEFAULT_HOME_SECTIONS: PageSection[] = defaultHomeSections()

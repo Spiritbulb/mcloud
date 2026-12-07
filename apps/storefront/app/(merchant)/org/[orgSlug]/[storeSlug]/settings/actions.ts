@@ -15,7 +15,6 @@ import { SECTION_REGISTRY } from '@/lib/sections'
 import { validateSectionTypes } from './section-validate'
 import { revalidateStore } from '@/lib/revalidate-store'
 import { adoptionWrites, isStoreThemeId, themeDef, themeRowForAdoption } from '@/lib/store-themes'
-import { getVertical } from '@mcloud/verticals'
 
 type ActionResult = { error: string | null }
 
@@ -233,8 +232,7 @@ export async function updatePageSections(
         if (!validateSectionTypes(sections, [], Object.keys(SECTION_REGISTRY))) {
             return { error: 'That section type is not allowed. Reload and try again.' }
         }
-        const { data: store } = await supabase.from('stores').select('type').eq('id', access.storeId).single()
-        const seed = seedPageRows(access.storeId, store?.type).find((r) => r.slug === pageSlug)
+        const seed = seedPageRows(access.storeId).find((r) => r.slug === pageSlug)
         if (!seed) return { error: 'Page not found' }
         const { error } = await supabase
             .from('pages')

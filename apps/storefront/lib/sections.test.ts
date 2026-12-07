@@ -48,11 +48,7 @@ assert.ok(SECTION_REGISTRY.featured.schema?.some((f) => f.id === 'productIds' &&
 const all = SECTION_REGISTRY['all-products'].pickContext(ctx)
 assert.deepEqual((all as any).products, ctx.products, 'all-products maps products -> products')
 
-// defaultHomeSections is vertical-aware
-assert.deepEqual(defaultHomeSections('shop').map(s => s.type), ['hero', 'collections', 'featured', 'services', 'all-products'])
-assert.deepEqual(defaultHomeSections('bogus').map(s => s.type), ['hero', 'collections', 'featured', 'services', 'all-products'], 'unknown -> shop')
-assert.deepEqual(defaultHomeSections(null).map(s => s.type), ['hero', 'collections', 'featured', 'services', 'all-products'], 'null -> shop')
-assert.deepEqual(defaultHomeSections(undefined).map(s => s.type), ['hero', 'collections', 'featured', 'services', 'all-products'], 'undefined -> shop')
+assert.deepEqual(defaultHomeSections().map(s => s.type), ['hero', 'collections', 'featured', 'services', 'all-products'])
 
 // back-compat constant still equals the shop set
 assert.deepEqual(DEFAULT_HOME_SECTIONS.map(s => s.type), ['hero', 'collections', 'featured', 'services', 'all-products'])

@@ -71,7 +71,7 @@ export default async function EditorPage({
     const stored = Array.isArray(page?.sections)
         ? (page.sections as unknown as { type: string; settings?: Record<string, unknown> }[])
         : []
-    const sections = stored.length ? stored : defaultHomeSections(store.type)
+    const sections = stored.length ? stored : defaultHomeSections()
 
     return (
         <EditorClient

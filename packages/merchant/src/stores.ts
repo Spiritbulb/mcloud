@@ -243,7 +243,7 @@ export async function createStoreForUser(
     // Best-effort: seed the vertical's default pages. A failure here must never
     // block store creation — the storefront's vertical-aware fallback renders
     // the correct default even with no page row.
-    const seedRows = seedPageRows(store.id, 'shop').map((r) => ({
+    const seedRows = seedPageRows(store.id).map((r) => ({
         ...r,
         sections: r.sections as unknown as Json,
     }))

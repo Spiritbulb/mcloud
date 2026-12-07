@@ -1,10 +1,5 @@
-// Nav model for the merchant admin, derived from the vertical. Pure data (no
-// React) so it is unit-testable and so the web app is not the only consumer.
-//
-// Gate on vertical.commerce, never on id === 'ngo': a future vertical must
-// inherit correct behaviour without editing this file.
-
-import type { Vertical } from './index'
+// Nav model for the merchant admin. Pure data (no React) so it is unit-testable
+// and so the web app is not the only consumer.
 
 export type NavSubTab = { readonly id: string; readonly label: string }
 
@@ -30,7 +25,6 @@ export type NavSection = {
   readonly tabs: readonly NavTab[]
 }
 
-/** Groups every vertical shows, in order, around the vertical-specific middle. */
 const SITE: NavSection = {
   id: 'site',
   label: 'Site',
@@ -64,7 +58,6 @@ const ADVANCED: NavSection = {
 }
 
 
-/** Commerce verticals: sell things, so they get a catalog and a commerce group. */
 const CATALOG: NavSection = {
   id: 'catalog',
   label: 'Catalog',
@@ -96,44 +89,21 @@ const LOGISTICS: NavSection = {
   ]
 }
 
-/**
- * Non-commerce verticals: no catalog, no customer accounts. Donations ARE
- * orders (tagged metadata.isDonation), so the orders tab stays, relabelled.
- *
- * There is no separate Content group: content authoring is a rail entry inside
- * the Editor, because "write my mission" and "pick my colours" are one job to a
- * merchant, and splitting them across two tabs made them two.
- */
-const DONATIONS: NavSection = {
-  id: 'donations',
-  label: 'Donations',
-  tabs: [
-    { id: 'orders', label: 'Donations', icon: 'volunteer_activism' },
-    { id: 'analytics', label: 'Analytics', icon: 'bar_chart' },
-    { id: 'blog', label: 'Blog', icon: 'article', plan: 'hobby' },
-  ],
-}
-
-/** The admin nav for a vertical. */
-export function sectionsFor(vertical: Vertical): NavSection[] {
-  return vertical.commerce
-    ? [SITE, CATALOG, COMMERCE, LOGISTICS, ADVANCED]
-    : [SITE, DONATIONS, ADVANCED]
+/** The admin nav. */
+export function sectionsFor(): NavSection[] {
+  return [SITE, CATALOG, COMMERCE, LOGISTICS, ADVANCED]
 }
 
 /**
- * Every tab id any vertical can show. Keeps routing/active-tab exhaustive.
+ * Every tab id the nav can show. Keeps routing/active-tab exhaustive.
  *
- * `content` is no longer in any nav group, but its route still exists and is still
- * reachable by URL. It stays listed until that page is retired, so nothing that
- * resolves a tab id from a path falls off the type. `appearance` was retired into
- * `brand` (logo, icon) and the Editor (colours, fonts, slides); its URL redirects.
+ * `appearance` was retired into `brand` (logo, icon) and the Editor (colours, fonts,
+ * slides); its URL redirects.
  */
 export const ALL_TAB_IDS = [
   'home', 'general', 'brand', 'editor',
   'products', 'services',
   'orders', 'reviews', 'analytics', 'customers', 'blog',
-  'content',
   'members', 'domain', 'integrations',
   'billing',
   'logistics', 'tracking',
