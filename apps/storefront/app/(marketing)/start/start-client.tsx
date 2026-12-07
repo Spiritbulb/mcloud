@@ -1,42 +1,21 @@
 'use client'
 
-import { useEffect, useState, useTransition } from 'react'
+import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { Check, Loader2 } from 'lucide-react'
 import { storefrontDisplayUrl, storefrontUrl } from '@mcloud/merchant/storefront-url'
-import { checkSlug, launchStore } from './actions'
-import { launchProblem, nextSlug } from './onboarding-logic'
-
-type Availability = 'idle' | 'checking' | 'ok' | { reason: string }
-type Checked = { slug: string; result: 'ok' | { reason: string } }
+import { baseFromName } from '@mcloud/merchant/slug-candidates'
+import { launchStore } from './actions'
+import { launchProblem } from './onboarding-logic'
 
 export default function StartClient({ firstName }: { firstName: string | null }) {
     const [name, setName] = useState('')
-    const [slug, setSlug] = useState('')
-    const [touched, setTouched] = useState(false)
-    const [checked, setChecked] = useState<Checked | null>(null)
     const [error, setError] = useState<string | null>(null)
     const [done, setDone] = useState<{ orgSlug: string; storeSlug: string } | null>(null)
     const [pending, start] = useTransition()
 
-    const problem = launchProblem({ name, slug })
-
-    // Availability is derived: nothing typed is idle, and an address with no result yet is
-    // still being checked.
-    const availability: Availability = !slug ? 'idle' : checked?.slug === slug ? checked.result : 'checking'
-
-    // Check the address once the person stops typing. The cleanup cancels the stale one.
-    useEffect(() => {
-        if (!slug) return
-        let cancelled = false
-        const t = setTimeout(async () => {
-            const res = await checkSlug(slug).catch(() => ({ ok: false as const, reason: 'Could not check that address' }))
-            if (!cancelled) setChecked({ slug, result: res.ok ? 'ok' : { reason: res.reason } })
-        }, 350)
-        return () => { cancelled = true; clearTimeout(t) }
-    }, [slug])
-
-    const canSubmit = !problem && availability === 'ok' && !pending
+    const problem = launchProblem({ name })
+    const canSubmit = !problem && !pending
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault()
@@ -44,7 +23,7 @@ export default function StartClient({ firstName }: { firstName: string | null })
         setError(null)
         start(async () => {
             try {
-                const res = await launchStore({ name, slug })
+                const res = await launchStore({ name })
                 if (!res.ok) setError(res.error)
                 else setDone({ orgSlug: res.orgSlug, storeSlug: res.storeSlug })
             } catch {
@@ -89,7 +68,7 @@ export default function StartClient({ firstName }: { firstName: string | null })
             <h1 className="text-3xl font-semibold tracking-tight">
                 {firstName ? `Welcome, ${firstName}.` : 'Welcome.'} Let&rsquo;s create your site.
             </h1>
-            <p className="mt-2 text-muted-foreground">Pick a name and an address. You can change both later.</p>
+            <p className="mt-2 text-muted-foreground">Pick a name. You can change it later.</p>
 
             <form onSubmit={submit} className="mt-8 space-y-8">
                 <div className="space-y-5">
@@ -100,41 +79,17 @@ export default function StartClient({ firstName }: { firstName: string | null })
                             value={name}
                             maxLength={60}
                             placeholder="e.g. Wanjiru Crafts"
-                            onChange={(e) => {
-                                setName(e.target.value)
-                                setSlug((s) => nextSlug(e.target.value, s, touched))
-                            }}
+                            onChange={(e) => setName(e.target.value)}
                             className="h-11 w-full rounded-md border border-border bg-background px-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                         />
                     </div>
-                    <div>
-                        <label htmlFor="site-slug" className="mb-1.5 block text-sm font-medium">Site address</label>
-                        <div className="flex items-center rounded-md border border-border bg-background focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
-                            <span className="pl-3 text-sm text-muted-foreground">{storefrontDisplayUrl('').replace(/\/$/, '')}/</span>
-                            <input
-                                id="site-slug"
-                                value={slug}
-                                maxLength={40}
-                                autoCapitalize="none"
-                                autoCorrect="off"
-                                spellCheck={false}
-                                onChange={(e) => {
-                                    setTouched(true)
-                                    setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))
-                                }}
-                                className="h-11 min-w-0 flex-1 bg-transparent px-1 outline-none"
-                            />
-                        </div>
-                        <p className="mt-1.5 min-h-5 text-sm" aria-live="polite">
-                            {availability === 'checking' && (
-                                <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                                    <Loader2 className="size-3.5 animate-spin" aria-hidden /> Checking&hellip;
-                                </span>
-                            )}
-                            {availability === 'ok' && <span className="text-primary">That address is available</span>}
-                            {typeof availability === 'object' && <span className="text-destructive">{availability.reason}</span>}
+                    {name.trim() && (
+                        <p className="text-sm text-muted-foreground" aria-live="polite">
+                            Your address will be{' '}
+                            <span className="font-medium text-foreground">{storefrontDisplayUrl(baseFromName(name))}</span>
+                            , or with a number added if someone has it already. It stays the same if you rename the site.
                         </p>
-                    </div>
+                    )}
                 </div>
 
                 {error && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}

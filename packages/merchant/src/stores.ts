@@ -10,8 +10,9 @@ import { getStorePlan, getStorePlans } from './plans-server'
 import { createClient } from '@mcloud/db/server'
 import type { Json } from '@mcloud/db/types'
 import { seedPageRows } from './seed-pages'
-import { normalizeSlug, RESERVED_STORE_SLUGS, isValidSlug, slugFromName } from './slug'
+import { slugFromName } from './slug'
 import { newStoreRow } from './new-store'
+import { freeSlugForName } from './slug-candidates'
 
 export type Role = 'owner' | 'admin' | 'member' | string
 
@@ -200,19 +201,16 @@ export type CreateStoreResult =
     | { error: null; slug: string }
 
 /**
- * Create a store in an org. Enforces the same rules as the web action:
- * owner/admin only, valid + unique slug. Adds the creator as store owner.
+ * Create a store in an org: owner/admin only. Its address (slug) comes from the name, the plain
+ * name first and then -2, -3 ... when that is taken; nobody chooses it, and it never changes
+ * afterwards (links people shared keep working). Adds the creator as store owner.
  */
 export async function createStoreForUser(
-    input: { orgId: string; name: string; slug: string },
+    input: { orgId: string; name: string },
     userId: string,
 ): Promise<CreateStoreResult> {
     const name = input.name?.trim()
-    const slug = normalizeSlug(input.slug ?? '')
-
-    if (!name || !slug) return { error: 'Name and slug are required', slug: null }
-    if (!isValidSlug(slug)) return { error: 'Slug must be lowercase alphanumeric with hyphens', slug: null }
-    if (RESERVED_STORE_SLUGS.has(slug)) return { error: 'That slug is reserved', slug: null }
+    if (!name) return { error: 'Give your store a name', slug: null }
 
     const supabase = await createClient()
 
@@ -220,19 +218,23 @@ export async function createStoreForUser(
         return { error: 'Only owners and admins can create stores', slug: null }
     }
 
-    const { data: existing } = await supabase
-        .from('stores')
-        .select('id')
-        .eq('slug', slug)
-        .maybeSingle()
-    if (existing) return { error: 'A store with this slug already exists', slug: null }
-
-    const { data: store, error } = await supabase
-        .from('stores')
-        .insert(newStoreRow({ name, slug, orgId: input.orgId, userId }))
-        .select('id, slug')
-        .single()
-    if (error || !store) return { error: error?.message ?? 'Failed to create store', slug: null }
+    // A second attempt covers someone taking the same address between the read and the insert
+    // (stores.slug is unique, so the insert fails rather than duplicating it).
+    const lost = new Set<string>()
+    let store: { id: string; slug: string } | null = null
+    for (let attempt = 0; attempt < 2 && !store; attempt++) {
+        const slug = await freeSlugForName(supabase, name, lost)
+        if (!slug) return { error: 'Could not find a free address for that name. Try a slightly different name.', slug: null }
+        const { data, error } = await supabase
+            .from('stores')
+            .insert(newStoreRow({ name, slug, orgId: input.orgId, userId }))
+            .select('id, slug')
+            .single()
+        if (data) store = data
+        else if (error?.code === '23505') lost.add(slug)
+        else return { error: error?.message ?? 'Failed to create store', slug: null }
+    }
+    if (!store) return { error: 'Please try again in a moment.', slug: null }
 
     await supabase.from('store_members').insert({
         store_id: store.id,

@@ -1,25 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { launchProblem, nextSlug } from './onboarding-logic'
+import { launchProblem } from './onboarding-logic'
 
-test('launchProblem accepts a name and an address', () => {
-    assert.equal(launchProblem({ name: 'Wanjiru Crafts', slug: 'wanjiru-crafts' }), null)
+test('launchProblem accepts a name on its own', () => {
+    assert.equal(launchProblem({ name: 'Wanjiru Crafts' }), null)
 })
 
-test('launchProblem reports the first problem', () => {
-    assert.ok(launchProblem({ name: ' a ', slug: 'abc' }))
-    assert.ok(launchProblem({ name: 'x'.repeat(61), slug: 'abc' }))
-    assert.ok(launchProblem({ name: 'Fine', slug: '' }))
-    assert.ok(launchProblem({ name: 'Fine', slug: 'login' }))
+test('launchProblem reports a name that is too short or too long', () => {
+    assert.ok(launchProblem({ name: ' a ' }))
+    assert.ok(launchProblem({ name: 'x'.repeat(61) }))
+})
+
+test('launchProblem does not ask for an address: it comes from the name', () => {
+    // A name whose address would be reserved is still fine; the server adds "-store".
+    assert.equal(launchProblem({ name: 'Login' }), null)
 })
 
 test('launchProblem never asks what kind of site it is', () => {
-    for (const input of [{ name: '', slug: '' }, { name: 'Fine', slug: 'fine-shop' }, { name: 'x', slug: 'login' }]) {
-        assert.notEqual(launchProblem(input), 'Choose what you are building')
-    }
-})
-
-test('nextSlug follows the name until the address is edited', () => {
-    assert.equal(nextSlug('Wanjiru Crafts', '', false), 'wanjiru-crafts')
-    assert.equal(nextSlug('Wanjiru Crafts Ltd', 'my-own', true), 'my-own')
+    for (const name of ['', 'Fine', 'x']) assert.notEqual(launchProblem({ name }), 'Choose what you are building')
 })
