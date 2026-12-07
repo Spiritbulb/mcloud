@@ -15,11 +15,6 @@ export type SectionType =
   | 'collections'
   | 'featured'
   | 'all-products'
-  | 'mission'
-  | 'programs'
-  | 'impact'
-  | 'contact'
-  | 'campaigns'
   | 'gallery'
   | 'services'
 
@@ -33,7 +28,6 @@ export interface PageRenderContext {
   products: unknown[]
   collections: unknown[]
   featuredProducts: unknown[]
-  campaigns: unknown[]
   services?: unknown[]
 }
 
@@ -100,24 +94,19 @@ export const SECTION_REGISTRY: Record<SectionType, SectionDef> = {
     description: 'Large banner with slides, headline and a call to action.',
     // The hero is ONE shape: a list of slides (a single-image hero is a list of
     // one). heroSlides() normalises whatever a store actually has — including the
-    // legacy flat keys — so the template has no branch to get wrong. Campaigns come
-    // too: on a non-commerce site the CTA opens the donate flow.
+    // legacy flat keys — so the template has no branch to get wrong.
     pickContext: (ctx) => {
       const store = ctx.store as {
         settings?: Record<string, unknown> | null
         name?: string
         description?: string | null
-        commerce?: boolean
       }
       return {
         store: ctx.store,
-        campaigns: ctx.campaigns,
         slides: heroSlides({
           settings: store?.settings,
           storeName: store?.name ?? '',
           storeDescription: store?.description,
-          commerce: !!store?.commerce,
-          hasCampaign: Array.isArray(ctx.campaigns) && ctx.campaigns.length > 0,
         }),
       }
     },
@@ -181,45 +170,6 @@ export const SECTION_REGISTRY: Record<SectionType, SectionDef> = {
     description: 'Every product in your catalog.',
     pickContext: (ctx) => ({ store: ctx.store, products: ctx.products }),
     schema: [...copy('Browse Everything', 'All Products'), columns, cardStyle],
-  },
-  mission: {
-    file: 'mission',
-    label: 'Mission',
-    description: 'Your mission headline and statement.',
-    pickContext: (ctx) => ({ store: ctx.store }),
-    // The mission's headline and body come from store settings
-    // (missionHeadline / mission), so only the eyebrow is per-section.
-    schema: [
-      { id: 'eyebrow', type: 'text', label: 'Label above heading', default: 'Our Mission' },
-    ],
-  },
-  programs: {
-    file: 'programs',
-    label: 'Programs',
-    description: 'Cards describing the work you do.',
-    pickContext: (ctx) => ({ store: ctx.store }),
-    schema: copy('What We Do', 'Programs'),
-  },
-  impact: {
-    file: 'impact',
-    label: 'Impact',
-    description: 'Numbers that show what your work adds up to.',
-    pickContext: (ctx) => ({ store: ctx.store }),
-    schema: copy('Our Impact', 'Impact'),
-  },
-  contact: {
-    file: 'contact',
-    label: 'Contact',
-    description: 'Your address, email and phone number.',
-    pickContext: (ctx) => ({ store: ctx.store }),
-    schema: copy('Contact Us', 'Get in Touch'),
-  },
-  campaigns: {
-    file: 'campaigns',
-    label: 'Campaigns',
-    description: 'Causes visitors can donate to, with progress.',
-    pickContext: (ctx) => ({ store: ctx.store, campaigns: ctx.campaigns }),
-    schema: copy('Support a Cause', 'Campaigns'),
   },
   gallery: {
     file: 'gallery',

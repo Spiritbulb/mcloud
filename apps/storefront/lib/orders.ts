@@ -1,10 +1,9 @@
 // lib/orders.ts
-// Provider-agnostic order creation shared by the product checkout and the NGO
-// donation endpoint. The caller hands in ALREADY-PRICED lines — this core never
-// computes or second-guesses a line price. Checkout authorizes prices by
-// recomputing from product rows; /donate authorizes by validating the donor
-// amount against the campaign. Keeping price authority in the callers preserves
-// the checkout invariant "the client never sets a product price."
+// Provider-agnostic order creation for the product checkout. The caller hands in
+// ALREADY-PRICED lines — this core never computes or second-guesses a line price.
+// Checkout authorizes prices by recomputing from product rows. Keeping price
+// authority in the caller preserves the checkout invariant "the client never sets
+// a product price."
 //
 // Delivery follows the same invariant: the caller passes a delivery zone's
 // SERVER-FETCHED rate (see the checkout route, which looks the zone up by id
@@ -49,7 +48,7 @@ export interface CreateOrderInput {
   lines: OrderLineInput[]
   paymentMethod: 'mpesa' | 'paypal'
   idempotencyKey: string
-  source: 'storefront' | 'donation'
+  source: 'storefront'
   delivery?: DeliveryInput | null
   extraOrderMetadata?: Record<string, unknown>
 }
