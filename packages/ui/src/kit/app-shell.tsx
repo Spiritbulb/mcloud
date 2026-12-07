@@ -169,6 +169,7 @@ type SidebarProps = {
     activeId: string | undefined
     brandHref: string
     brandTag?: string
+    logo?: ReactNode
     context?: ReactNode
     user: ShellUser
     menuLinks: ShellMenuLink[]
@@ -194,7 +195,7 @@ function Sidebar({
             <div className={cn('flex h-12 shrink-0 items-center border-b border-border', rail ? 'justify-center px-2' : 'justify-between px-4')}>
                 {!rail && (
                     <AnyLink href={p.brandHref} className="flex shrink-0 items-center gap-2">
-                        <ThemedLogo className="h-5 w-auto" />
+                        {p.logo ?? <ThemedLogo className="h-5 w-auto" />}
                         {p.brandTag && (
                             <span className="rounded bg-muted px-1.5 py-px text-[11px] font-medium text-muted-foreground">{p.brandTag}</span>
                         )}
@@ -324,6 +325,7 @@ export function AppShell({
     activeId,
     brandHref,
     brandTag,
+    logo,
     context,
     user,
     menuLinks = [],
@@ -341,6 +343,8 @@ export function AppShell({
     brandHref: string
     /** Quiet tag beside the logo, e.g. "Admin". */
     brandTag?: string
+    /** The product mark top-left. Defaults to the MCloud logo; the store dashboard passes Reach's. */
+    logo?: ReactNode
     /** Under the logo: the org or store this nav belongs to (see ContextSwitcher). Hidden in rail mode. */
     context?: ReactNode
     user: ShellUser
@@ -363,7 +367,7 @@ export function AppShell({
 }) {
     const [rail, setRail] = useState(false)
     const [drawer, setDrawer] = useState(false)
-    const sidebar: SidebarProps = { sections, activeId, brandHref, brandTag, context, user, menuLinks, signOutHref, onToggleTheme }
+    const sidebar: SidebarProps = { sections, activeId, brandHref, brandTag, logo, context, user, menuLinks, signOutHref, onToggleTheme }
 
     return (
         <div className="flex h-[100dvh] overflow-hidden bg-background">
