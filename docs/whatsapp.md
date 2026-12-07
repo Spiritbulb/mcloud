@@ -32,7 +32,7 @@ because the id arrives as a tapped list row. A message can never name a user, st
 
 `menu`, `orders`, `new`, `help` work from any step. Orders: pick a store (typing filters when there are
 more than 10), then an order for its detail (read only). New store: pick an org if there are several,
-send the name, the slug is generated from it (`slug-candidates.ts`: `-2`, `-3`, ... on collision).
+send the name; `createStoreForUser` derives the slug from it, as it does for every new store (`packages/merchant/src/slug-candidates.ts`: `-2`, `-3`, ... on collision).
 The state machine is `packages/whatsapp/src/bot-logic.ts`: pure, every step covered in `bot.test.ts`.
 Copy avoids dashes (house rule).
 

@@ -40,13 +40,11 @@ export async function POST(
     if (org.error === 'not_found') return fail(404, 'Org not found')
     if (org.error !== null) return fail(403, 'Not a member of this org')
 
-    const body = (await req.json().catch(() => null)) as { name?: string; slug?: string } | null
+    // The address comes from the name. Older app builds still send a `slug`; it is ignored.
+    const body = (await req.json().catch(() => null)) as { name?: string } | null
     if (!body) return fail(400, 'Invalid JSON body')
 
-    const result = await createStoreForUser(
-        { orgId: org.orgId, name: body.name ?? '', slug: body.slug ?? '' },
-        auth.user.id,
-    )
+    const result = await createStoreForUser({ orgId: org.orgId, name: body.name ?? '' }, auth.user.id)
     if (result.error) {
         // Authorization failure → 403; validation/conflict → 400.
         const status = result.error.startsWith('Only owners') ? 403 : 400

@@ -2,25 +2,8 @@
 
 import { getSession } from '@mcloud/auth/server'
 import { ensureUserRow } from '@mcloud/auth/callback'
-import { createClient } from '@mcloud/db/server'
 import { createOrgForUser, createStoreForUser, findManageableOrg } from '@mcloud/merchant/stores'
-import { slugProblem } from '@mcloud/merchant/slug'
 import { launchProblem } from './onboarding-logic'
-
-export type SlugCheck = { ok: true } | { ok: false; reason: string }
-
-/** Is this address free? Signed-in only, so it can't be used to enumerate stores anonymously. */
-export async function checkSlug(slug: string): Promise<SlugCheck> {
-    const session = await getSession()
-    if (!session?.user) return { ok: false, reason: 'Please sign in again' }
-
-    const problem = slugProblem(slug)
-    if (problem) return { ok: false, reason: problem }
-
-    const supabase = await createClient()
-    const { data } = await supabase.from('stores').select('id').eq('slug', slug).maybeSingle()
-    return data ? { ok: false, reason: 'That address is taken' } : { ok: true }
-}
 
 export type LaunchResult =
     | { ok: false; error: string }
@@ -29,8 +12,9 @@ export type LaunchResult =
 /**
  * Create the person's first (or next) site. Uses an org they already own or administer, or
  * creates one named after the site so a brand-new user needs no separate organisation step.
+ * The address comes from the name; the result says which one it got.
  */
-export async function launchStore(input: { name: string; slug: string }): Promise<LaunchResult> {
+export async function launchStore(input: { name: string }): Promise<LaunchResult> {
     const session = await getSession()
     if (!session?.user) return { ok: false, error: 'Please sign in again' }
 
@@ -48,10 +32,7 @@ export async function launchStore(input: { name: string; slug: string }): Promis
         org = created.org
     }
 
-    const result = await createStoreForUser(
-        { orgId: org.id, name: input.name, slug: input.slug },
-        user.id,
-    )
+    const result = await createStoreForUser({ orgId: org.id, name: input.name }, user.id)
     if (result.error || !result.slug) return { ok: false, error: result.error ?? 'Could not create your site' }
 
     return { ok: true, orgSlug: org.slug, storeSlug: result.slug }
