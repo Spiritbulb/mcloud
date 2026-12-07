@@ -51,24 +51,27 @@ export function StoreCard({ store, area, onCopied }: {
     return (
         <section className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-5">
             <div className="flex flex-wrap items-center gap-4">
-                <Avatar name={store.name} src={store.logo_url} className="h-16 w-16 rounded-xl text-xl" />
+                <Avatar name={store.name} src={store.logo_url} className="h-14 w-14 rounded-xl text-lg sm:h-16 sm:w-16 sm:text-xl" />
                 <div className="min-w-0 flex-1">
-                    <p className="truncate text-[20px] font-extrabold leading-tight text-foreground">{store.name}</p>
+                    <p className="break-words text-[20px] font-extrabold leading-tight text-foreground">{store.name}</p>
                     <p className="text-[14px] text-muted-foreground">
                         {open ? 'Open: visitors can shop' : 'Closed: visitors see a coming soon page'}
                         {area && <> · {area}</>}
                     </p>
                 </div>
-                <Switch
-                    checked={open}
-                    disabled={saving}
-                    label={open ? 'Store open' : 'Store closed'}
-                    onChange={(next) => (next ? save(true) : setConfirmClose(true))}
-                />
+                {/* Its own full-width row on a phone, so the name and status keep the space beside the logo. */}
+                <div className="w-full border-t border-border pt-4 sm:w-auto sm:border-0 sm:pt-0">
+                    <Switch
+                        checked={open}
+                        disabled={saving}
+                        label={open ? 'Store open' : 'Store closed'}
+                        onChange={(next) => (next ? save(true) : setConfirmClose(true))}
+                    />
+                </div>
             </div>
 
             <div className="flex flex-col gap-2 sm:flex-row">
-                <div className="flex h-11 min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-xl border border-border bg-background pl-3">
+                <div className="flex h-11 min-w-0 shrink-0 items-center gap-2 overflow-hidden rounded-xl border border-border bg-background pl-3 sm:flex-1">
                     <Icon name="link" size={16} className="shrink-0 text-muted-foreground" />
                     <span className="min-w-0 flex-1 truncate text-[14px] text-foreground">{storefrontDisplayUrl(store.slug, store.custom_domain)}</span>
                     <button
