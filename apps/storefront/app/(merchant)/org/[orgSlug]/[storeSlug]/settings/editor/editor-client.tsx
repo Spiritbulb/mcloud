@@ -27,6 +27,8 @@ import { withoutThemeParam } from './start-theme'
 import SettingsFields from './settings-fields'
 import SectionContent, { IconAction, hasSectionContent } from './section-content'
 import ImagePicker from './image-picker'
+import { SegmentedControl } from '@mcloud/ui/kit/reach/segmented-control'
+import { COLOR_MODE_OPTIONS, colorModeFrom } from '@/lib/brand'
 import AddSectionDialog, { SECTION_ICONS } from './add-section-dialog'
 import PreviewFrame, { type Device, type PreviewHandle } from './preview-frame'
 import type { PickImage } from './image-field'
@@ -484,6 +486,16 @@ export default function EditorClient({
                                     <div className="space-y-6">
                                         <LayoutPicker current={themeId} onPick={(id) => dispatch({ type: 'setting', key: 'themeId', value: id })} />
                                         <PresetPicker theme={doc.theme} onPick={(values) => dispatch({ type: 'theme-set', values })} />
+                                        <section>
+                                            <h3 className="mb-3 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">Colour mode</h3>
+                                            <SegmentedControl
+                                                label="Colour mode"
+                                                options={COLOR_MODE_OPTIONS}
+                                                value={colorModeFrom(doc.settings)}
+                                                onChange={(mode) => dispatch({ type: 'setting', key: 'colorMode', value: mode })}
+                                            />
+                                            <p className="mt-2 text-[13px] text-muted-foreground">Which colours visitors see: Auto follows their device. Also on the Look page. The preview switches after you save.</p>
+                                        </section>
                                         {THEME_GROUPS.map((g) => (
                                             <section key={g.title}>
                                                 <h3 className="mb-3 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">{g.title}</h3>
