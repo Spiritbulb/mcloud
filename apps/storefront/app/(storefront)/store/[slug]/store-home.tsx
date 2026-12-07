@@ -97,7 +97,7 @@ export async function StoreHome({ slug, preview, token, settings }: HomeProps) {
         const homePage = await getPublishedPage(store.id, '')
         let sections = homePage?.sections?.length
             ? homePage.sections
-            : defaultHomeSections(rawStore.type as string | null | undefined)
+            : defaultHomeSections()
 
         // Is this the Editor's preview? A VALID token is the only way to be one.
         // It gates the unsaved-draft overrides below. The page itself renders the same

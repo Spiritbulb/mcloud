@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { getVertical, sectionsFor } from '@mcloud/verticals'
+import { sectionsFor } from '@mcloud/verticals'
 import { activeNavId, findNavItem } from '@mcloud/ui/kit/nav-logic'
 import { BARE_TABS, UNLISTED_LABELS, settingsPath, settingsSections, tabFromPath } from './settings-nav-logic.ts'
 
-const shop = sectionsFor(getVertical('shop'))
+const shop = sectionsFor()
 
 test('settingsPath: the overview is the settings root, every other tab a sub-path', () => {
     assert.equal(settingsPath('acme', 'reach'), '/org/acme/reach/settings')

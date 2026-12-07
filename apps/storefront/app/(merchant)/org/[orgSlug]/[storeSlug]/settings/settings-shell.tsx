@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation'
 import { AppShell, ContextSwitcher } from '@mcloud/ui/kit/app-shell'
 import { EmptyState } from '@mcloud/ui/kit/empty-state'
 import { findNavItem } from '@mcloud/ui/kit/nav-logic'
-import { getVertical, sectionsFor } from '@mcloud/verticals'
+import { sectionsFor } from '@mcloud/verticals'
 import type { TabId } from '@mcloud/verticals'
 import { storefrontDisplayUrl, storefrontUrl } from '@mcloud/merchant/storefront-url'
 import { useOrgContext } from '@mcloud/merchant/org-context'
@@ -57,7 +57,7 @@ export default function SettingsShell({
 
     // store.plan is resolved from the subscription rows there (resolvePlan), not the legacy is_pro column.
     const isPaid = !!store.is_pro
-    const sections = settingsSections(sectionsFor(getVertical(store.type)), orgSlug, slug, store.plan ?? 'free')
+    const sections = settingsSections(sectionsFor(), orgSlug, slug, store.plan ?? 'free')
     const tab = tabFromPath(pathname)
     const active = findNavItem(sections, tab)
     const activeId = active?.id
