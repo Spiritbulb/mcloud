@@ -1,0 +1,115 @@
+/* ============================================================
+   REACH — "Market day"
+   The store dashboard is part of Reach. globals.css stays an exact copy of apps/web's;
+   every difference lives here, loaded after it, so these tokens win.
+
+   Tokens are set on :root and .dark, never on a wrapper: Radix dialogs, menus and
+   selects portal to <body> and would miss a wrapper's theme. This stylesheet is only
+   loaded by the (merchant) root layout, so nothing reaches apps/web or public stores.
+
+   Light: cream page, deep green actions, marigold highlight.
+   Dark: deep green-black surfaces, a lighter green for actions, the same marigold.
+   Every text/background pair is checked for WCAG AA by reach-theme.test.ts.
+   ============================================================ */
+:root {
+  --background: 251 246 236;
+  --foreground: 31 42 31;
+
+  --card: 255 255 255;
+  --card-foreground: 31 42 31;
+
+  --popover: 255 255 255;
+  --popover-foreground: 31 42 31;
+
+  --primary: 31 90 58;
+  --primary-foreground: 255 255 255;
+
+  --secondary: 220 235 223;
+  --secondary-foreground: 20 61 39;
+
+  --muted: 239 228 204;
+  --muted-foreground: 91 90 76;
+
+  /* Marigold soft fill: highlights, the first-order banner, the active nav item. */
+  --accent: 255 227 163;
+  --accent-foreground: 59 42 0;
+
+  --border: 236 223 197;
+  --input: 201 182 143;
+  --ring: 31 90 58;
+
+  --radius: 1rem;
+
+  --sidebar: 243 234 216;
+  --sidebar-foreground: 31 42 31;
+  --sidebar-border: 230 215 184;
+  --sidebar-accent: 255 227 163;
+
+  --brand: 31 90 58;
+  --brand-foreground: 255 255 255;
+  --brand-container: 255 227 163;
+  --brand-container-foreground: 59 42 0;
+  --brand-dark: 20 61 39;
+
+  --store-avatar-bg: 31 90 58;
+  --store-avatar-fg: 255 255 255;
+
+  --nav-active-bar: 232 163 23;
+  --nav-active-fg: 31 42 31;
+  --nav-hover-bg: 239 228 204;
+  --nav-hover-fg: 31 42 31;
+  --nav-backdrop: 31 42 31;
+
+  --font-sans: var(--font-nunito), system-ui, sans-serif;
+}
+
+.dark {
+  --background: 16 23 18;
+  --foreground: 236 230 214;
+
+  --card: 23 33 25;
+  --card-foreground: 236 230 214;
+
+  --popover: 28 39 30;
+  --popover-foreground: 236 230 214;
+
+  --primary: 127 207 156;
+  --primary-foreground: 11 36 21;
+
+  --secondary: 31 51 38;
+  --secondary-foreground: 207 230 214;
+
+  --muted: 36 48 38;
+  --muted-foreground: 181 176 156;
+
+  --accent: 242 184 75;
+  --accent-foreground: 42 29 0;
+
+  --border: 42 53 44;
+  --input: 61 74 63;
+  --ring: 127 207 156;
+
+  --sidebar: 12 18 14;
+  --sidebar-foreground: 236 230 214;
+  --sidebar-border: 42 53 44;
+  --sidebar-accent: 58 44 8;
+
+  --brand: 127 207 156;
+  --brand-foreground: 11 36 21;
+  --brand-container: 58 44 8;
+  --brand-container-foreground: 255 227 163;
+  --brand-dark: 207 230 214;
+
+  --store-avatar-bg: 31 90 58;
+  --store-avatar-fg: 236 230 214;
+
+  --nav-active-bar: 242 184 75;
+  --nav-active-fg: 236 230 214;
+  --nav-hover-bg: 36 48 38;
+  --nav-hover-fg: 236 230 214;
+  --nav-backdrop: 0 0 0;
+}
+
+body {
+  font-family: var(--font-nunito), system-ui, sans-serif;
+}
