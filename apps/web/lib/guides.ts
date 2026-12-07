@@ -94,29 +94,6 @@ export const GUIDES: Guide[] = [
             },
         ],
     },
-    {
-        slug: "collect-donations-online-for-your-ngo",
-        title: "How to collect donations online for your NGO in Kenya",
-        description:
-            "Set up a donation website for your NGO or charity in Kenya: campaigns with goals, suggested amounts, M-PESA giving and showing donors your impact.",
-        published: "2026-11-02",
-        updated: "2026-11-02",
-        related: ["overview", "general", "editor", "payments"],
-        faq: [
-            {
-                q: "Can donors give with M-PESA?",
-                a: "Yes. Donations are paid like any order on your site, so donors can use manual M-PESA or an STK push prompt straight to your organisation's till or paybill.",
-            },
-            {
-                q: "Can I run more than one campaign at a time?",
-                a: "Yes. Each campaign has its own title, description, image, optional goal and suggested amounts, and donors pick the one they want to support.",
-            },
-            {
-                q: "Can donors give in someone's name?",
-                a: "Yes. Donors can add a dedication to their gift, which is saved with the donation.",
-            },
-        ],
-    },
 ]
 
 export function getGuide(slug: string): Guide | undefined {

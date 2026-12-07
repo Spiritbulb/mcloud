@@ -19,7 +19,7 @@ export interface StoreThemeDef {
   /** One line in the Editor's layout picker. */
   description: string
   /** Preset applied on Update when the store still has the untouched Classic look. */
-  defaultPreset: { shop: string; ngo: string }
+  defaultPreset: string
   /** Presets that suit this layout, named under the picker. */
   suggestedPresets: string[]
   /** Offered to merchants. A theme is released once all its templates exist. */
@@ -31,7 +31,7 @@ export const STORE_THEMES: readonly StoreThemeDef[] = [
     id: 'classic-2',
     name: 'Classic 2',
     description: 'The editorial look, refreshed: more space, larger images, cleaner cards.',
-    defaultPreset: { shop: 'classic', ngo: 'classic' },
+    defaultPreset: 'classic',
     suggestedPresets: ['classic', 'craft', 'minimal'],
     released: true,
   },
@@ -39,7 +39,7 @@ export const STORE_THEMES: readonly StoreThemeDef[] = [
     id: 'studio',
     name: 'Studio',
     description: 'Bold and image-led: big headlines, edge-to-edge grids, a dark footer.',
-    defaultPreset: { shop: 'bold', ngo: 'bold' },
+    defaultPreset: 'bold',
     suggestedPresets: ['bold', 'noir', 'tech', 'minimal'],
     released: true,
   },
@@ -47,7 +47,7 @@ export const STORE_THEMES: readonly StoreThemeDef[] = [
     id: 'soft',
     name: 'Soft',
     description: 'Rounded and airy: pill buttons, soft shadows, warm section colours.',
-    defaultPreset: { shop: 'market', ngo: 'giving' },
+    defaultPreset: 'market',
     suggestedPresets: ['market', 'craft', 'giving'],
     released: true,
   },
@@ -55,7 +55,7 @@ export const STORE_THEMES: readonly StoreThemeDef[] = [
     id: 'classic',
     name: 'Classic (original)',
     description: 'The design your store has always had.',
-    defaultPreset: { shop: 'classic', ngo: 'classic' },
+    defaultPreset: 'classic',
     suggestedPresets: ['classic', 'craft', 'minimal'],
     released: true,
   },
@@ -93,11 +93,9 @@ export function templateKeyFor(themeId: StoreThemeId, file: string, has: (key: s
 export function presetForAdoption(
   currentTheme: Record<string, unknown>,
   target: StoreThemeId,
-  commerce: boolean,
 ): Record<string, string> | null {
   if (activePreset(currentTheme)?.id !== 'classic') return null
-  const def = themeDef(target).defaultPreset
-  const preset = THEME_PRESETS.find((p) => p.id === (commerce ? def.shop : def.ngo))
+  const preset = THEME_PRESETS.find((p) => p.id === themeDef(target).defaultPreset)
   return preset ? { ...preset.values } : null
 }
 
@@ -109,9 +107,8 @@ export function presetForAdoption(
 export function adoptionWrites(
   currentTheme: Record<string, unknown>,
   target: StoreThemeId,
-  commerce: boolean,
 ): { settingsPatch: { themeId: StoreThemeId }; themeValues: Record<string, string> | null } {
-  return { settingsPatch: { themeId: target }, themeValues: presetForAdoption(currentTheme, target, commerce) }
+  return { settingsPatch: { themeId: target }, themeValues: presetForAdoption(currentTheme, target) }
 }
 
 /**

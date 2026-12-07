@@ -17,8 +17,8 @@ test('fillDefaults on undefined schema is empty (e.g. hero has schema [])', () =
   assert.deepEqual(fillDefaults([]), {})
 })
 
-test('seedRecord returns a clickable placeholder for programs', () => {
-  const r = seedRecord('programs')
+test('seedRecord returns a clickable placeholder for a hero slide', () => {
+  const r = seedRecord('heroSlides')
   assert.equal(typeof r.title, 'string')
   assert.ok((r.title as string).length > 0)
 })
@@ -27,17 +27,6 @@ test('seedRecord for an unknown list is an empty object', () => {
   assert.deepEqual(seedRecord('nope'), {})
 })
 
-test('seedRecord for campaigns has a non-empty string id and goalAmount key', () => {
-  const r = seedRecord('campaigns')
-  assert.equal(typeof r.id, 'string')
-  assert.ok((r.id as string).length > 0)
-  assert.ok('goalAmount' in r)
-  assert.ok(!('goal' in r))
-  assert.ok(!('raised' in r))
-})
-
-test('seedRecord for campaigns yields different ids on each call', () => {
-  const a = seedRecord('campaigns')
-  const b = seedRecord('campaigns')
-  assert.notEqual(a.id, b.id)
+test('the NGO lists are gone: programs, campaigns and impact stats seed nothing', () => {
+  for (const list of ['programs', 'campaigns', 'impactStats']) assert.deepEqual(seedRecord(list), {}, list)
 })

@@ -8,5 +8,4 @@ export const GUIDE_BODIES: Record<string, () => Promise<{ default: MDXContent }>
     "accept-mpesa-payments-on-your-website": () => import("./accept-mpesa-payments-on-your-website.mdx"),
     "start-an-online-shop-in-kenya": () => import("./start-an-online-shop-in-kenya.mdx"),
     "custom-domain-for-your-business-website": () => import("./custom-domain-for-your-business-website.mdx"),
-    "collect-donations-online-for-your-ngo": () => import("./collect-donations-online-for-your-ngo.mdx"),
 }

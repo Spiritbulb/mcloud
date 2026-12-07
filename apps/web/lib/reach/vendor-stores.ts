@@ -3,7 +3,7 @@
 // store they already own. Listing itself is @mcloud/merchant/reach-listing (shared with the store
 // dashboard); this file adds the "and make me its vendor" part, which needs no key.
 import { canManage, createOrgForUser, createStoreForUser, findManageableOrg, requireStoreAccess, requireStoreAccessById } from '@mcloud/merchant/stores'
-import { normalizeSlug, slugFromName } from '@mcloud/merchant/slug'
+import { baseFromName } from '@mcloud/merchant/slug-candidates'
 import { storeSettingsUrl } from '@mcloud/merchant/storefront-url'
 import { ensureVendor, saveReachLocation, setReachListed, vendorOfStore } from '@mcloud/merchant/reach-listing'
 import { reachDb } from './db'
@@ -129,7 +129,7 @@ export async function createAndJoin(
     if (blocked) return blocked
 
     let org = await findManageableOrg(userId)
-    const base = normalizeSlug(slugFromName(name)) || 'store'
+    const base = baseFromName(name)
     // A store of theirs with this name in this org is a previous attempt: reuse it.
     let existingStoreSlug: string | null = null
     if (org) {
@@ -144,9 +144,7 @@ export async function createAndJoin(
             if (created.error || !created.org) return { ok: false, status: 400, error: created.error ?? 'Could not create your store' }
             org = created.org
         } else if (step === 'create_store') {
-            const { data: taken } = await db.from('stores').select('id').eq('slug', base).maybeSingle()
-            slug = taken ? `${base}-${Math.floor(1000 + Math.random() * 9000)}` : base
-            const created = await createStoreForUser({ orgId: org!.id, name, slug }, userId)
+            const created = await createStoreForUser({ orgId: org!.id, name }, userId)
             if (created.error !== null) return { ok: false, status: 400, error: created.error }
             slug = created.slug
         }

@@ -7,7 +7,6 @@ import { storefrontUrl } from '@mcloud/merchant/storefront-url'
 import { listAccessibleStores, listCreatableOrgs } from '@mcloud/merchant/user-stores'
 import type { BotDeps, OrderDetail, OrderSummary } from '@mcloud/whatsapp'
 import { listOrders } from '@/lib/merchant/store-sections'
-import { pickFreeSlug, slugCandidates } from './slug-candidates'
 
 const RECENT_ORDERS = 10
 
@@ -49,21 +48,10 @@ export function makeBotDeps(userId: string): BotDeps {
             if (!canManage(await getOrgRole(orgId, userId))) {
                 return { ok: false, error: 'Only owners and admins can create stores' }
             }
-            const supabase = await createClient()
-            const candidates = slugCandidates(name)
-            const { data: used } = await supabase.from('stores').select('slug').in('slug', candidates)
-            const taken = new Set((used ?? []).map((r) => r.slug))
-
-            // A second attempt covers the rare race where someone takes the slug between check and insert.
-            for (let attempt = 0; attempt < 2; attempt++) {
-                const slug = pickFreeSlug(candidates, taken)
-                if (!slug) return { ok: false, error: 'I could not find a free address for that name. Try a slightly different name.' }
-                const res = await createStoreForUser({ orgId, name, slug }, userId)
-                if (res.error === null) return { ok: true, name, url: storefrontUrl(res.slug) }
-                if (!/already exists/i.test(res.error)) return { ok: false, error: res.error }
-                taken.add(slug)
-            }
-            return { ok: false, error: 'Please try again in a moment.' }
+            // The address comes from the name (createStoreForUser picks a free one).
+            const res = await createStoreForUser({ orgId, name }, userId)
+            if (res.error !== null) return { ok: false, error: res.error }
+            return { ok: true, name, url: storefrontUrl(res.slug) }
         },
     }
 }

@@ -15,7 +15,6 @@ import { SECTION_REGISTRY } from '@/lib/sections'
 import { validateSectionTypes } from './section-validate'
 import { revalidateStore } from '@/lib/revalidate-store'
 import { adoptionWrites, isStoreThemeId, themeDef, themeRowForAdoption } from '@/lib/store-themes'
-import { getVertical } from '@mcloud/verticals'
 
 type ActionResult = { error: string | null }
 
@@ -160,7 +159,7 @@ export async function adoptTheme(slug: string, themeId: string): Promise<ActionR
 
     const supabase = await createClient()
     const [{ data: store, error: storeError }, themeRead] = await Promise.all([
-        supabase.from('stores').select('settings, type').eq('id', access.storeId).single(),
+        supabase.from('stores').select('settings').eq('id', access.storeId).single(),
         supabase.from('store_themes').select('*').eq('store_id', access.storeId).maybeSingle(),
     ])
     const themeRow = themeRowForAdoption(themeRead)
@@ -170,7 +169,7 @@ export async function adoptTheme(slug: string, themeId: string): Promise<ActionR
         store.settings && typeof store.settings === 'object' && !Array.isArray(store.settings)
             ? (store.settings as Record<string, unknown>)
             : {}
-    const writes = adoptionWrites(themeRow, themeId, getVertical(store.type).commerce)
+    const writes = adoptionWrites(themeRow, themeId)
 
     // Layout first: if the colour write then fails, the store has its new layout in its
     // existing colours, never new colours on the old layout.
@@ -233,8 +232,7 @@ export async function updatePageSections(
         if (!validateSectionTypes(sections, [], Object.keys(SECTION_REGISTRY))) {
             return { error: 'That section type is not allowed. Reload and try again.' }
         }
-        const { data: store } = await supabase.from('stores').select('type').eq('id', access.storeId).single()
-        const seed = seedPageRows(access.storeId, store?.type).find((r) => r.slug === pageSlug)
+        const seed = seedPageRows(access.storeId).find((r) => r.slug === pageSlug)
         if (!seed) return { error: 'Page not found' }
         const { error } = await supabase
             .from('pages')

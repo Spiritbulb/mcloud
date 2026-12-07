@@ -103,14 +103,14 @@ export default function ReviewsClient({ storeId, storeSlug }: { storeId: string;
                         {reviews.map((r) => (
                             <li key={r.id} className="space-y-2 p-4">
                                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                                    <span className="text-[15px] tracking-wider text-amber-500" role="img" aria-label={`${r.rating} out of 5 stars`}>{ratingStars(r.rating)}</span>
-                                    {r.title && <span className="text-[14px] font-medium">{r.title}</span>}
+                                    <span className="text-[0.9375rem] tracking-wider text-amber-500" role="img" aria-label={`${r.rating} out of 5 stars`}>{ratingStars(r.rating)}</span>
+                                    {r.title && <span className="text-[0.875rem] font-medium">{r.title}</span>}
                                     <Status tone={r.is_published ? 'success' : 'warning'}>{r.is_published ? 'Published' : 'Waiting'}</Status>
                                     {r.is_verified_purchase && <Badge tone="info">Verified purchase</Badge>}
                                 </div>
-                                {r.body && <p className="whitespace-pre-line text-[14px] leading-relaxed">{r.body}</p>}
+                                {r.body && <p className="whitespace-pre-line text-[0.875rem] leading-relaxed">{r.body}</p>}
                                 <div className="flex flex-wrap items-center justify-between gap-3">
-                                    <p className="text-[13px] text-muted-foreground">
+                                    <p className="text-[0.8125rem] text-muted-foreground">
                                         {reviewerName(r.customer)} on{' '}
                                         {r.product
                                             ? <a href={`/store/${storeSlug}/${r.product.slug}`} target="_blank" rel="noreferrer" className="underline underline-offset-2">{r.product.name}</a>
@@ -132,7 +132,7 @@ export default function ReviewsClient({ storeId, storeSlug }: { storeId: string;
                     </ul>
                 )}
                 {pages > 1 && (
-                    <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3 text-[13px] text-muted-foreground">
+                    <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3 text-[0.8125rem] text-muted-foreground">
                         <span>Page {page} of {pages}</span>
                         <div className="flex gap-2">
                             <Button size="sm" disabled={page <= 1 || loading} onClick={() => { setLoading(true); setPage((p) => p - 1) }}>Previous</Button>

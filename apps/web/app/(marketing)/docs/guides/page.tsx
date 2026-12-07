@@ -5,9 +5,9 @@ import { JsonLd } from "@/components/docs/doc-blocks"
 import { breadcrumbJsonLd, DOCS_PATH, guidePath, GUIDES_PATH } from "@/lib/docs-logic"
 import { GUIDES } from "@/lib/guides"
 
-const title = "Guides: selling and fundraising online in Kenya | Menengai Cloud"
+const title = "Guides: selling online in Kenya | Menengai Cloud"
 const description =
-    "Practical guides for Kenyan businesses and NGOs: start an online shop, accept M-PESA on your website, use your own .co.ke domain and collect donations online."
+    "Practical guides for Kenyan businesses: start an online shop, accept M-PESA on your website and use your own .co.ke domain."
 
 export const metadata: Metadata = {
     title,
@@ -28,7 +28,7 @@ export default function GuidesIndexPage() {
             </nav>
             <h1 className="text-3xl sm:text-4xl font-montserrat font-bold text-foreground leading-[1.15]">Guides</h1>
             <p className="mt-3 text-base text-muted-foreground">
-                Step-by-step help for selling, getting paid and fundraising online in Kenya.
+                Step-by-step help for selling and getting paid online in Kenya.
             </p>
             <ul className="mt-8 space-y-3">
                 {guides.map((g) => (

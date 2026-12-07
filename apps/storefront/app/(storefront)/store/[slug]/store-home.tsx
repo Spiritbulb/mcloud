@@ -4,14 +4,11 @@ import { notFound } from 'next/navigation'
 import { castStore, castProducts, castCollections, castServices } from '@/lib/db-cast'
 import { getReviewAggregates, withReviewAggregates } from '@/lib/reviews'
 import { buildHomeContext } from '@/lib/liquid-context'
-import { loadCampaignsWithProgress } from '@/lib/campaigns'
 import { getPublishedPage } from '@/lib/pages'
 import { getStoreRow } from '@/lib/store-queries'
 import { renderPage } from '@/lib/render-page'
 import { defaultHomeSections } from '@/lib/sections'
 import { verifyPreview } from '@/lib/preview'
-import { getVertical } from '@mcloud/verticals'
-import { DonateIsland } from './DonateIsland'
 
 export interface HomeProps {
     slug: string
@@ -30,7 +27,14 @@ export async function StoreHome({ slug, preview, token, settings }: HomeProps) {
 
     // Shared with the layout and generateMetadata (one query per request).
     const rawStore = await getStoreRow(slug)
-    if (!rawStore || !rawStore.is_active) notFound()
+    // Is this the Editor's preview? A VALID token is the only way to be one. It shows a store that
+    // is switched off (so the seller can build before opening) and gates the unsaved-draft overrides below.
+    const previewing =
+        !!rawStore &&
+        !!token &&
+        !!process.env.PREVIEW_SECRET &&
+        verifyPreview(token, rawStore.id, process.env.PREVIEW_SECRET)
+    if (!rawStore || (!rawStore.is_active && !previewing)) notFound()
 
     const [
         { data: rawProducts },
@@ -100,16 +104,9 @@ export async function StoreHome({ slug, preview, token, settings }: HomeProps) {
         const homePage = await getPublishedPage(store.id, '')
         let sections = homePage?.sections?.length
             ? homePage.sections
-            : defaultHomeSections(rawStore.type as string | null | undefined)
+            : defaultHomeSections()
 
-        // Is this the Editor's preview? A VALID token is the only way to be one.
-        // It gates the unsaved-draft overrides below. The page itself renders the same
-        // either way: the preview only displays, all editing is in the Editor.
-        const previewing =
-            !!token &&
-            !!process.env.PREVIEW_SECRET &&
-            verifyPreview(token, store.id, process.env.PREVIEW_SECRET)
-
+        // The page itself renders the same in the preview: it only displays, all editing is in the Editor.
         // The Editor previews UNSAVED copy. Honoured only with that same token:
         // otherwise a crafted URL would let anyone serve a merchant's customers a
         // re-worded version of their own site.
@@ -122,13 +119,11 @@ export async function StoreHome({ slug, preview, token, settings }: HomeProps) {
             }
         }
 
-        // The Editor also previews UNSAVED record edits/CRUD (programs, campaigns,
-        // impact stats, hero slides), which live in the Editor's draft and are never
+        // The Editor also previews UNSAVED record edits (hero slides, gallery photos), which live in the Editor's draft and are never
         // persisted until Save. Same token gate as `preview` above: honoured only for
         // a verified preview, merged over saved settings
         // so any key the draft doesn't touch still comes from the real store.
         let previewStore = store
-        let previewSettingsForCampaigns: unknown = rawStore.settings
         if (previewing && settings) {
             try {
                 const override = JSON.parse(Buffer.from(settings, 'base64url').toString('utf-8'))
@@ -138,34 +133,22 @@ export async function StoreHome({ slug, preview, token, settings }: HomeProps) {
                         : {}
                     const mergedSettings = { ...savedSettings, ...override }
                     previewStore = castStore({ ...rawStore, settings: mergedSettings })
-                    previewSettingsForCampaigns = mergedSettings
                 }
             } catch {
                 // A malformed settings payload falls through to the saved settings.
             }
         }
 
-        const campaigns = await loadCampaignsWithProgress(store.id, previewSettingsForCampaigns)
-        const context = {
-            ...buildHomeContext({
-                store: previewStore,
-                storeType: rawStore.type as string | null | undefined,
-                products,
-                collections,
-                featuredProducts: featured.length > 0 ? featured : products.slice(0, 8),
-                services,
-            }),
-            campaigns,
-        }
+        const context = buildHomeContext({
+            store: previewStore,
+            products,
+            collections,
+            featuredProducts: featured.length > 0 ? featured : products.slice(0, 8),
+            services,
+        })
 
         const html = await renderPage(sections, context)
-        const isNgo = getVertical(rawStore.type as string | null | undefined).id === 'ngo'
-        return (
-            <>
-                <div data-liquid suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
-                {isNgo ? <DonateIsland slug={slug} /> : null}
-            </>
-        )
+        return <div data-liquid suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
     } catch (err) {
         // No second renderer to fall back to (owner's decision, 2026-12-04): log it and say so plainly.
         console.error('[storefront] Liquid home render failed:', err)

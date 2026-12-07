@@ -16,18 +16,25 @@ export function settingsPath(orgSlug: string, storeSlug: string, tab?: string) {
  */
 const PLAN_NAME = { hobby: 'Hobby', pro: 'Pro' } as const
 
-export function settingsSections(groups: readonly NavSection[], orgSlug: string, storeSlug: string, plan: Plan): ShellNavSection[] {
+/** Where the nav's links out go: the store's public site and the org's billing (on the web). */
+export type NavLinksOut = { storefront: string; billing: string }
+
+export function settingsSections(
+    groups: readonly NavSection[], orgSlug: string, storeSlug: string, plan: Plan, out: NavLinksOut,
+): ShellNavSection[] {
     return groups.map((g) => ({
         id: g.id,
         label: g.label,
-        items: g.tabs.map((t) => ({
-            id: t.id,
-            label: t.label,
-            icon: t.icon,
-            image: t.image,
-            href: settingsPath(orgSlug, storeSlug, t.subTabs?.length ? `${t.id}/${t.subTabs[0].id}` : t.id),
-            badge: t.beta ? 'Beta' : t.plan && !planAllowsRequired(plan, t.plan) ? PLAN_NAME[t.plan] : undefined,
-        })),
+        items: g.tabs.map((t) => t.external
+            ? { id: t.id, label: t.label, icon: t.icon, href: out[t.external], external: true }
+            : {
+                id: t.id,
+                label: t.label,
+                icon: t.icon,
+                image: t.image,
+                href: settingsPath(orgSlug, storeSlug, t.subTabs?.length ? `${t.id}/${t.subTabs[0].id}` : t.id),
+                badge: t.beta ? 'Beta' : t.plan && !planAllowsRequired(plan, t.plan) ? PLAN_NAME[t.plan] : undefined,
+            }),
     }))
 }
 
@@ -35,7 +42,7 @@ export function settingsSections(groups: readonly NavSection[], orgSlug: string,
 export const BARE_TABS = new Set(['editor'])
 
 // Routes that exist but have no nav entry: no item is highlighted, and the breadcrumb says where you are.
-export const UNLISTED_LABELS: Record<string, string> = { account: 'Account', content: 'Content' }
+export const UNLISTED_LABELS: Record<string, string> = { account: 'Account' }
 
 /** The settings tab a path is on: "/org/a/s/settings/integrations/payments" -> "integrations". */
 export function tabFromPath(pathname: string): string {

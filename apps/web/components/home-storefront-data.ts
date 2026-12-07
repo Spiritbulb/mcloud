@@ -196,6 +196,6 @@ export const STORE_FAQS: FaqEntry[] = [
     },
     {
         q: 'Can I run more than one shop?',
-        a: 'Yes. One account can run several shops or non-profit sites, each with its own plan, settings and team.',
+        a: 'Yes. One account can run several shops, each with its own plan, settings and team.',
     },
 ]
