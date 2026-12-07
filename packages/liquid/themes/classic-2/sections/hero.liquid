@@ -6,18 +6,10 @@
   It used to branch: a carousel path and a single-slide path, with duplicated card
   markup. That meant the hero was editable in one shape and not the other, and any
   hero feature had to be built twice. Now there is one loop, so a slide is editable
-  exactly like a program or a campaign — the same editable-item channel.
+  exactly like any other repeated item — the same editable-item channel.
 
-  The CTA still asks two SEPARATE questions, which an earlier version conflated:
-    store.commerce      does this site sell?        (the vertical -> the copy)
-    campaigns.size > 0  is there something to fund? (the data     -> the behaviour)
-  An NGO with no campaign yet is still an NGO, and must not be sold "New Arrivals".
+  The CTA scrolls to the products on this page.
 {%- endcomment -%}
-{%- assign is_giving = false -%}
-{%- if campaigns and campaigns.size > 0 -%}
-  {%- assign is_giving = true -%}
-  {%- assign lead_campaign = campaigns[0] -%}
-{%- endif -%}
 
 {%- comment -%}
   `slides` comes from SECTION_REGISTRY.hero.pickContext (lib/hero.ts),
@@ -65,48 +57,16 @@
                 <p class="font-light" style="color: var(--sf-foreground-subtle); font-size: clamp(0.95rem, 2vw, 1.125rem)">{{ slide.subtitle }}</p>
               {%- endif -%}
 
-              {%- if is_giving -%}
-                {%- comment -%} There IS a campaign: the CTA opens the donate flow. {%- endcomment -%}
-                <button
-                  class="sf-btn-primary sf-donate sf-hero__btn inline-flex items-center gap-2 border rounded-none px-6 py-3 text-sm font-medium"
-                  data-campaign-id="{{ lead_campaign.id }}"
-                  data-campaign-title="{{ lead_campaign.title }}"
-                  data-presets="{{ lead_campaign.presets | join: ',' }}"
-                  data-allow-custom="{% if lead_campaign.allowCustomAmount == false %}false{% else %}true{% endif %}"
-                >
-                  <span>{{ slide.buttonText }}</span>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M5 12h14M12 5l7 7-7 7"/>
-                  </svg>
-                </button>
-              {%- elsif store.commerce -%}
-                {%- comment -%} A shop: scroll to the products on this page. {%- endcomment -%}
-                <a
-                  href="#products"
-                  class="sf-btn-primary sf-hero__btn inline-flex items-center gap-2 border rounded-none px-6 py-3 text-sm font-medium"
-                  onclick="document.getElementById('products')?.scrollIntoView({behavior:'smooth'}); return false;"
-                >
-                  <span>{{ slide.buttonText }}</span>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M5 12h14M12 5l7 7-7 7"/>
-                  </svg>
-                </a>
-              {%- else -%}
-                {%- comment -%}
-                  A giving site with no campaign yet. Scrolling to #products would be a
-                  dead click (no such section), so send them to what this site DOES have.
-                {%- endcomment -%}
-                <a
-                  href="#contact"
-                  class="sf-btn-primary sf-hero__btn inline-flex items-center gap-2 border rounded-none px-6 py-3 text-sm font-medium"
-                  onclick="document.querySelector('.sf-contact')?.scrollIntoView({behavior:'smooth'}); return false;"
-                >
-                  <span>{{ slide.buttonText }}</span>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M5 12h14M12 5l7 7-7 7"/>
-                  </svg>
-                </a>
-              {%- endif -%}
+              <a
+                href="#products"
+                class="sf-btn-primary sf-hero__btn inline-flex items-center gap-2 border rounded-none px-6 py-3 text-sm font-medium"
+                onclick="document.getElementById('products')?.scrollIntoView({behavior:'smooth'}); return false;"
+              >
+                <span>{{ slide.buttonText }}</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 12h14M12 5l7 7-7 7"/>
+                </svg>
+              </a>
             </div>
         {%- endcapture -%}
 
