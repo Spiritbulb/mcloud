@@ -136,7 +136,7 @@ A small set in `packages/ui/src/kit/reach/` (shared, token-driven, no app import
 
 Replaces the Overview content (the route stays `settings/`).
 
-1. Greeting: "Habari, {first name} 👋" (or "Karibu" before the first order), store name and town below.
+1. Greeting by the time of day in Kenya: "Morning, {first name} 👋", "Afternoon" or "Evening" (changed from Habari/Karibu after review), then the store card: logo and name, open or closed, link and visit.
 2. **Sentence** summarising the week, each number linking to its page. With sales: "This week 38 people
    visited your shop and you sold KES 1,450 from 1 order." When some of it came through Reach: "...you sold
    KES 2,350, KES 900 of it through Reach." Before any sales: "Your shop is live. 12 people

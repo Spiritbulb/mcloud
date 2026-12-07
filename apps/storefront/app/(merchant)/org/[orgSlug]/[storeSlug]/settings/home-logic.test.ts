@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { joinParts, type SentencePart } from '@mcloud/ui/kit/reach/sentence-logic'
-import { firstOrderBanner, greeting, hasSold, money, todoRows, weekSentence } from './home-logic.ts'
+import { firstOrderBanner, greeting, hasSold, hourIn, money, todoRows, weekSentence } from './home-logic.ts'
 
 const LINKS = { orders: '/o', toFulfil: '/o?filter=to-fulfil', analytics: '/a', reach: '/r', billing: '/b', reachApp: 'https://app' }
 const week = (over: Partial<Parameters<typeof weekSentence>[0]> = {}) => weekSentence({
@@ -9,11 +9,22 @@ const week = (over: Partial<Parameters<typeof weekSentence>[0]> = {}) => weekSen
 })
 const href = (parts: SentencePart[], text: string) => parts.find((p) => typeof p !== 'string' && p.text === text) as { href: string } | undefined
 
-test('greeting: Habari once they have sold, Karibu before', () => {
-    assert.equal(greeting('Wanjiru', true), 'Habari, Wanjiru 👋')
-    assert.equal(greeting('Wanjiru', false), 'Karibu, Wanjiru 👋')
-    assert.equal(greeting(null, true), 'Habari 👋')
-    assert.equal(greeting('  ', false), 'Karibu 👋')
+test('greeting: by the time of day', () => {
+    assert.equal(greeting('Wanjiru', 5), 'Morning, Wanjiru 👋')
+    assert.equal(greeting('Wanjiru', 11), 'Morning, Wanjiru 👋')
+    assert.equal(greeting('Wanjiru', 12), 'Afternoon, Wanjiru 👋')
+    assert.equal(greeting('Wanjiru', 16), 'Afternoon, Wanjiru 👋')
+    assert.equal(greeting('Wanjiru', 17), 'Evening, Wanjiru 👋')
+    assert.equal(greeting('Wanjiru', 23), 'Evening, Wanjiru 👋')
+    assert.equal(greeting('Wanjiru', 2), 'Evening, Wanjiru 👋')
+    assert.equal(greeting(null, 9), 'Morning 👋')
+    assert.equal(greeting('  ', 14), 'Afternoon 👋')
+})
+
+test('hourIn: the hour where the seller is, the same on the server and in the browser', () => {
+    // 06:30 UTC is 09:30 in Nairobi (UTC+3).
+    assert.equal(hourIn(new Date('2026-12-07T06:30:00Z'), 'Africa/Nairobi'), 9)
+    assert.equal(hourIn(new Date('2026-12-07T22:10:00Z'), 'Africa/Nairobi'), 1)
 })
 
 test('money: the currency code, then the amount', () => {
