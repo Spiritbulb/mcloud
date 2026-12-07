@@ -4,12 +4,12 @@
 -- The `ngo` and `events` verticals are gone from the code (2026-12-07,
 -- docs/superpowers/specs/2026-12-07-one-vertical-design.md). This file:
 --
--- 1. Deletes the two hand-made NGO sites, `spiritbulb-foundation` and `kfs`, and
---    every row that references them. Only those two slugs, and only while they
---    are still typed `ngo`. On 2026-12-07 they held 1 order (no items, payments
---    or other children), 3 customers, 2 members, 1 integration and 1 theme row.
---    Every foreign key to stores is NO ACTION except reach_vendors (SET NULL), so
---    a referencing row this file misses fails the delete and rolls it all back.
+-- 1. Deletes the two hand-made NGO sites, `spiritbulb-foundation` and `kfs`, through
+--    delete_store_cascade, the same path as deleting any store. Only those two slugs, and only
+--    while they are still typed `ngo`. On 2026-12-07 they held 1 order (no items, payments or
+--    other children), 3 customers, 2 members, 1 integration and 1 theme row. A row in another
+--    store that points at them (an order of one of their customers, say) fails its foreign key
+--    and rolls the whole file back instead of being deleted.
 -- 2. Redefines store_overview_totals without the donation keys (total_raised,
 --    donation_count, raised_by_campaign). Otherwise identical to
 --    20261204_paid_revenue.sql. Apply only after the code that stopped reading
@@ -22,60 +22,16 @@
 
 do $$
 declare
-  v_ids uuid[];
+  v_id uuid;
 begin
-  select coalesce(array_agg(id), '{}') into v_ids
-    from stores
-   where slug in ('spiritbulb-foundation', 'kfs') and type = 'ngo';
-
-  if cardinality(v_ids) = 0 then
-    return;
-  end if;
-
-  -- Children of the stores' orders and customers.
-  delete from order_items          where order_id in (select id from orders where store_id = any(v_ids));
-  delete from payment_links        where order_id in (select id from orders where store_id = any(v_ids));
-  delete from payment_transactions where order_id in (select id from orders where store_id = any(v_ids));
-  delete from whatsapp_messages    where order_id in (select id from orders where store_id = any(v_ids));
-  delete from store_analytics      where order_id in (select id from orders where store_id = any(v_ids));
-  delete from product_reviews      where order_id in (select id from orders where store_id = any(v_ids));
-  delete from product_reviews      where customer_id in (select id from customers where store_id = any(v_ids));
-  delete from whatsapp_conversations where customer_id in (select id from customers where store_id = any(v_ids));
-  delete from wishlists            where customer_id in (select id from customers where store_id = any(v_ids));
-  delete from orders               where customer_id in (select id from customers where store_id = any(v_ids));
-
-  -- Every table with a foreign key to stores (pg_constraint, 2026-12-07).
-  delete from api_keys              where store_id = any(v_ids);
-  delete from blog_authors          where store_id = any(v_ids);
-  delete from blog_posts            where store_id = any(v_ids);
-  delete from collections           where store_id = any(v_ids);
-  delete from contact_submissions   where store_id = any(v_ids);
-  delete from delivery_options      where store_id = any(v_ids);
-  delete from delivery_zones        where store_id = any(v_ids);
-  delete from discount_codes        where store_id = any(v_ids);
-  delete from pages                 where store_id = any(v_ids);
-  delete from payment_links         where store_id = any(v_ids);
-  delete from payment_transactions  where store_id = any(v_ids);
-  delete from product_reviews       where store_id = any(v_ids);
-  delete from wishlists             where store_id = any(v_ids);
-  delete from whatsapp_conversations where store_id = any(v_ids);
-  delete from store_analytics       where store_id = any(v_ids);
-  delete from orders                where store_id = any(v_ids);
-  delete from customers             where store_id = any(v_ids);
-  delete from products              where store_id = any(v_ids);
-  delete from services              where store_id = any(v_ids);
-  delete from store_integrations    where store_id = any(v_ids);
-  delete from store_invites         where store_id = any(v_ids);
-  delete from store_join_requests   where store_id = any(v_ids);
-  delete from store_members         where store_id = any(v_ids);
-  delete from store_subscriptions   where store_id = any(v_ids);
-  delete from store_themes          where store_id = any(v_ids);
-  delete from store_visits          where store_id = any(v_ids);
-  delete from wallet_ledger_entries where store_id = any(v_ids);
-  delete from webhook_logs          where store_id = any(v_ids);
-  -- reach_vendors.store_id is ON DELETE SET NULL: left to the foreign key.
-
-  delete from stores where id = any(v_ids);
+  for v_id in
+    select id from stores
+     where slug in ('spiritbulb-foundation', 'kfs') and type = 'ngo'
+  loop
+    -- The one store-delete path (20261108_close_org_and_delete_personal_stores.sql): every child
+    -- table in order, refuses on unpaid Reach payouts, and keeps the org's wallet history.
+    perform delete_store_cascade(v_id);
+  end loop;
 end
 $$;
 
