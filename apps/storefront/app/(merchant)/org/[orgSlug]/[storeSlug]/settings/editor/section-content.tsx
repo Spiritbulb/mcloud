@@ -5,8 +5,6 @@ import { Button } from '@mcloud/ui/kit/button'
 import { Icon } from '@mcloud/ui/kit/icon'
 import { Field, Switch, TextArea, TextInput } from '@mcloud/ui/kit/form'
 import { cn } from '@mcloud/ui/utils'
-import { ProGateInline } from '@/components/pro'
-import type { Plan } from '@mcloud/merchant/plans'
 import ImageField, { type PickImage } from './image-field'
 import { listFor, type EditorAction, type Settings } from './editor-state'
 import type { ItemOp } from './item-ops'
@@ -43,21 +41,6 @@ const LISTS: Record<string, ListSpec> = {
             { key: 'buttonText', label: 'Button text', kind: 'text', placeholder: 'Shop now' },
         ],
     },
-    programs: {
-        list: 'programs', noun: 'program', titleKey: 'title',
-        fields: [
-            { key: 'title', label: 'Title', kind: 'text', placeholder: 'Wells' },
-            { key: 'description', label: 'Description', kind: 'textarea', placeholder: 'What it does' },
-            { key: 'image', label: 'Image', kind: 'image' },
-        ],
-    },
-    impactStats: {
-        list: 'impactStats', noun: 'stat', titleKey: 'label',
-        fields: [
-            { key: 'value', label: 'Number', kind: 'text', placeholder: '1,200' },
-            { key: 'label', label: 'Label', kind: 'text', placeholder: 'Wells dug' },
-        ],
-    },
     galleryPhotos: {
         list: 'galleryPhotos', noun: 'photo', titleKey: 'caption',
         fields: [
@@ -65,97 +48,34 @@ const LISTS: Record<string, ListSpec> = {
             { key: 'caption', label: 'Caption', kind: 'text' },
         ],
     },
-    campaigns: {
-        list: 'campaigns', noun: 'campaign', titleKey: 'title',
-        fields: [
-            { key: 'title', label: 'Title', kind: 'text', placeholder: 'Clean water for Kajiado', hint: 'Required. Without it the campaign does not appear on your site.' },
-            { key: 'description', label: 'Description', kind: 'textarea' },
-            { key: 'image', label: 'Image', kind: 'image' },
-            { key: 'goalAmount', label: 'Goal', kind: 'text', inputMode: 'decimal', placeholder: '500000', hint: 'Optional. Shows a progress bar.' },
-            { key: 'presets', label: 'Suggested amounts', kind: 'text', placeholder: '500, 1000, 2500', hint: 'Separate with commas.' },
-            { key: 'allowCustomAmount', label: 'Allow any amount', kind: 'toggle', defaultOn: true },
-            { key: 'minAmount', label: 'Minimum donation', kind: 'text', inputMode: 'decimal', placeholder: 'No minimum' },
-        ],
-    },
 }
 
 /** Which content block a section type edits, beyond its own schema fields. */
 const CONTENT_FOR: Record<string, string> = {
     hero: 'heroSlides',
-    programs: 'programs',
-    impact: 'impactStats',
     gallery: 'galleryPhotos',
-    campaigns: 'campaigns',
 }
-
-/** NGO content, which the Content screen gated on Hobby+. Kept gated here. */
-const GATED = new Set(['mission', 'programs', 'impact', 'contact', 'campaigns'])
 
 /** Does this section type have content (in stores.settings) the sidebar can edit? */
 export function hasSectionContent(type: string): boolean {
-    return type in CONTENT_FOR || type === 'mission' || type === 'contact'
+    return type in CONTENT_FOR
 }
 
 export default function SectionContent({
-    type, settings, dispatch, pickImage, plan, onShowRecord,
+    type, settings, dispatch, pickImage, onShowRecord,
 }: {
     type: string
     settings: Settings
     dispatch: (a: EditorAction) => void
     pickImage: PickImage
-    plan: Plan
     /** A record was opened for editing (the preview pages the hero to that slide). */
     onShowRecord?: (list: string, index: number) => void
 }) {
-    let body: React.ReactNode = null
-    if (type === 'mission') body = <MissionFields settings={settings} dispatch={dispatch} />
-    else if (type === 'contact') body = <ContactFields settings={settings} dispatch={dispatch} />
-    else if (CONTENT_FOR[type]) body = <RecordList spec={LISTS[CONTENT_FOR[type]]} settings={settings} dispatch={dispatch} pickImage={pickImage} onShow={onShowRecord} />
-    if (!body) return null
-
-    if (!GATED.has(type)) return body
-    return (
-        <ProGateInline plan={plan} requires="hobby" feature="Site content" description="Edit your mission, programs, impact and campaigns on the Hobby plan and higher.">
-            {body}
-        </ProGateInline>
-    )
+    if (!CONTENT_FOR[type]) return null
+    return <RecordList spec={LISTS[CONTENT_FOR[type]]} settings={settings} dispatch={dispatch} pickImage={pickImage} onShow={onShowRecord} />
 }
 
 const text = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : Array.isArray(v) ? v.join(', ') : '')
-
-function MissionFields({ settings, dispatch }: { settings: Settings; dispatch: (a: EditorAction) => void }) {
-    return (
-        <div className="space-y-4">
-            <Field label="Headline">
-                <TextInput
-                    value={text(settings.missionHeadline)}
-                    placeholder="Clean water for every village"
-                    onChange={(e) => dispatch({ type: 'setting', key: 'missionHeadline', value: e.target.value })}
-                />
-            </Field>
-            <Field label="Mission" hint="What your organisation is for, in a sentence or two.">
-                <TextArea
-                    rows={4}
-                    value={text(settings.mission)}
-                    placeholder="We dig wells in communities that walk hours for water."
-                    onChange={(e) => dispatch({ type: 'setting', key: 'mission', value: e.target.value })}
-                />
-            </Field>
-        </div>
-    )
-}
-
-function ContactFields({ settings, dispatch }: { settings: Settings; dispatch: (a: EditorAction) => void }) {
-    const contact = (settings.contact && typeof settings.contact === 'object' ? settings.contact : {}) as Record<string, unknown>
-    const set = (key: string, value: string) => dispatch({ type: 'setting', key: 'contact', value: { ...contact, [key]: value } })
-    return (
-        <div className="space-y-4">
-            <Field label="Address"><TextInput value={text(contact.address)} placeholder="Nairobi, Kenya" onChange={(e) => set('address', e.target.value)} /></Field>
-            <Field label="Email"><TextInput type="email" value={text(contact.email)} placeholder="hello@example.org" onChange={(e) => set('email', e.target.value)} /></Field>
-            <Field label="Phone"><TextInput type="tel" value={text(contact.phone)} placeholder="+254 700 000 000" onChange={(e) => set('phone', e.target.value)} /></Field>
-        </div>
-    )
-}
 
 function RecordList({
     spec, settings, dispatch, pickImage, onShow,

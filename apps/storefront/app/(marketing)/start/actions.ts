@@ -5,7 +5,7 @@ import { ensureUserRow } from '@mcloud/auth/callback'
 import { createClient } from '@mcloud/db/server'
 import { createOrgForUser, createStoreForUser, findManageableOrg } from '@mcloud/merchant/stores'
 import { slugProblem } from '@mcloud/merchant/slug'
-import { launchProblem, isSiteType } from './onboarding-logic'
+import { launchProblem } from './onboarding-logic'
 
 export type SlugCheck = { ok: true } | { ok: false; reason: string }
 
@@ -30,13 +30,12 @@ export type LaunchResult =
  * Create the person's first (or next) site. Uses an org they already own or administer, or
  * creates one named after the site so a brand-new user needs no separate organisation step.
  */
-export async function launchStore(input: { type: string; name: string; slug: string }): Promise<LaunchResult> {
+export async function launchStore(input: { name: string; slug: string }): Promise<LaunchResult> {
     const session = await getSession()
     if (!session?.user) return { ok: false, error: 'Please sign in again' }
 
     const problem = launchProblem(input)
     if (problem) return { ok: false, error: problem }
-    if (!isSiteType(input.type)) return { ok: false, error: 'Choose what you are building' }
 
     const user = session.user
     // The users row must exist before org/store rows that reference it.
@@ -50,7 +49,7 @@ export async function launchStore(input: { type: string; name: string; slug: str
     }
 
     const result = await createStoreForUser(
-        { orgId: org.id, name: input.name, slug: input.slug, type: input.type },
+        { orgId: org.id, name: input.name, slug: input.slug, type: 'shop' },
         user.id,
     )
     if (result.error || !result.slug) return { ok: false, error: result.error ?? 'Could not create your site' }

@@ -55,9 +55,6 @@ test('plan badges name the plan that unlocks the tab, and only to stores below i
     assert.equal(badge(items('free'), 'logistics'), 'Beta')
     assert.equal(badge(items('pro'), 'tracking'), 'Beta')
     assert.equal(badge(items('free'), 'orders'), undefined)
-    // An NGO's blog is gated the same way (blog-actions.ts checks blogPages for every vertical).
-    const ngo = sectionsFor(getVertical('ngo'))
-    assert.equal(badge(items('free', ngo), 'blog'), 'Hobby')
 })
 
 test('unlisted and full-bleed routes are not nav items', () => {

@@ -64,11 +64,6 @@ export const SECTION_ICONS: Record<string, string> = {
     collections: 'category',
     featured: 'star',
     'all-products': 'grid_view',
-    mission: 'flag',
-    programs: 'volunteer_activism',
-    impact: 'monitoring',
-    contact: 'contact_mail',
-    campaigns: 'campaign',
     gallery: 'photo_library',
     services: 'design_services',
 }

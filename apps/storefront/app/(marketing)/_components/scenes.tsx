@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 // currentColor (text-primary) and fills use the theme tokens, so they follow light and dark mode.
 // Decorative, so hidden from screen readers; the text beside each one says the same thing.
 
-export type SceneName = 'shop-live' | 'editor' | 'mpesa-prompt' | 'nonprofit'
+export type SceneName = 'shop-live' | 'editor' | 'mpesa-prompt'
 
 const TINT = 'rgb(var(--primary) / 0.12)'
 const SOFT = 'rgb(var(--primary) / 0.24)'
@@ -69,20 +69,6 @@ const SCENES: Record<SceneName, ReactNode> = {
             <circle cx="124" cy="30" r="12" fill={CARD} />
             <path d="M118 30 l4 4 l8 -8" stroke={OK} />
             <path d="M24 52 c6 -4 10 -4 16 0 M28 60 c4 -3 6 -3 10 0" />
-        </>
-    ),
-    // A donation jar filling with hearts, with a progress bar toward a goal.
-    nonprofit: (
-        <>
-            <Ground />
-            <path d="M56 36 h48 v6 c8 6 10 16 10 26 v30 a8 8 0 0 1 -8 8 h-52 a8 8 0 0 1 -8 -8 v-30 c0 -10 2 -20 10 -26 z" fill={CARD} />
-            <rect x="54" y="28" width="52" height="10" rx="3" fill={SOFT} />
-            <path d="M54 72 h52 v26 a6 6 0 0 1 -6 6 h-40 a6 6 0 0 1 -6 -6 z" fill={TINT} stroke="none" />
-            <path d="M80 92 c-6 -4 -10 -7 -10 -12 a5 5 0 0 1 10 -2 a5 5 0 0 1 10 2 c0 5 -4 8 -10 12 z" fill={SOFT} />
-            <path d="M120 22 c-3 -2 -5 -4 -5 -6 a2.6 2.6 0 0 1 5 -1 a2.6 2.6 0 0 1 5 1 c0 2 -2 4 -5 6 z" fill={SOFT} />
-            <path d="M34 48 c-3 -2 -5 -4 -5 -6 a2.6 2.6 0 0 1 5 -1 a2.6 2.6 0 0 1 5 1 c0 2 -2 4 -5 6 z" fill={TINT} />
-            <rect x="126" y="50" width="8" height="54" rx="4" fill={CARD} />
-            <rect x="126" y="70" width="8" height="34" rx="4" fill={SOFT} stroke="none" />
         </>
     ),
 }

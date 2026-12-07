@@ -5,7 +5,6 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import Link from 'next/link'
-import { getVertical } from '@mcloud/verticals'
 import { PLAN_PRICE_KES, monthlyOrderMessage, type OrderNudge, type Plan } from '@mcloud/merchant/plans'
 import { isRetiredImageUrl } from '@mcloud/merchant/retired-images'
 import { storefrontUrl, storefrontDisplayUrl, openExternal } from '@mcloud/merchant/storefront-url'
@@ -46,9 +45,6 @@ type StoreOverview = {
     name: string
     slug: string
     logo_url?: string
-    // The vertical. Drives which tiles this dashboard shows: a non-commerce site
-    // has no products, revenue, or cart funnel to report on.
-    type?: string | null
     active: boolean
     product_count: number
     order_count: number
@@ -71,14 +67,6 @@ type StoreOverview = {
     setup_checklist?: unknown
 }
 
-type CampaignProgress = {
-    id: string
-    title: string
-    raised: number
-    goal: number
-    percent: number
-}
-
 type Funnel = {
     views: number
     add_to_carts: number
@@ -99,9 +87,6 @@ type OverviewData = {
     recent_orders: Order[]
     funnel?: Funnel
     top_product?: TopProduct
-    total_raised?: number
-    donation_count?: number
-    campaign_progress?: CampaignProgress[]
     daily?: DailyPoint[]
     /** Set when this month's orders are near or past the plan's monthly orders (a nudge, never a block). */
     order_nudge?: OrderNudge | null
@@ -236,16 +221,10 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
     const settings = (tab: string) => `/org/${orgSlug}/${slug}/settings/${tab}`
     const store = data?.store
 
-    // Gate on the vertical's `commerce` flag, never on a specific id: a future non-commerce vertical
-    // must inherit the donation dashboard for free. An NGO has no products, revenue or cart.
-    const commerce = getVertical(store?.type).commerce
-    const campaigns = data?.campaign_progress ?? []
-    const topCampaign = campaigns[0]
     const orders = data?.recent_orders ?? []
     const currency = store?.currency ?? 'KES'
     const pendingAllTime = store ? pendingRevenueHint(store.pending_revenue, store.pending_orders, currency) : null
-    const raised = data?.total_raised ?? 0
-    const hasMoney = commerce ? (store?.revenue_total ?? 0) > 0 : raised > 0
+    const hasMoney = (store?.revenue_total ?? 0) > 0
     // payments_enabled already aggregates mpesa || paypal || stripe (set server-side)
     const siteUrl = store ? storefrontUrl(store.slug, store.custom_domain) : ''
 
@@ -256,14 +235,12 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
     const steps = store
         ? checklistSteps({
             productCount: store.product_count,
-            campaignCount: campaigns.length,
             paymentsEnabled: !!store.payments_enabled,
             deliveryZoneCount: store.delivery_zone_count ?? 0,
             hasLogo: !!store.logo_url,
             orderCount: store.order_count,
-            customDomainSet: !!store.custom_domain_set,
             linkShared,
-        }, commerce)
+        })
         : []
     const onLinkCopied = () => {
         if (!store || linkShared) return
@@ -287,7 +264,7 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
         <div className="space-y-6">
             {store ? (
                 <PageHeader
-                    title={overviewHeadline(store.name, commerce, hasMoney)}
+                    title={overviewHeadline(store.name, hasMoney)}
                     description={
                         <span className="flex flex-wrap items-center gap-2">
                             <Status tone={store.active ? 'success' : 'danger'}>{store.active ? 'Live' : 'Offline'}</Status>
@@ -321,13 +298,13 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
 
             {store && (
                 <p className="max-w-2xl text-[14px] text-muted-foreground">
-                    {overviewSummary({ commerce, revenue: store.revenue_total, raised, currency })}
+                    {overviewSummary({ revenue: store.revenue_total, currency })}
                 </p>
             )}
 
             {store?.plan && data?.order_nudge && (
                 <Notice tone={data.order_nudge.level === 'over' ? 'warning' : 'info'}>
-                    {monthlyOrderMessage(data.order_nudge, store.plan, commerce ? 'orders' : 'donations')}{' '}
+                    {monthlyOrderMessage(data.order_nudge, store.plan, 'orders')}{' '}
                     <a href={webUrl(`/org/${orgSlug}/billing`)} className="font-medium text-primary underline-offset-2 hover:underline">
                         See plans
                     </a>
@@ -335,33 +312,22 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
             )}
 
             <StatStrip className="grid-cols-1 sm:grid-cols-3">
-                {commerce ? (
-                    <>
-                        <Stat
-                            label="Revenue (paid)"
-                            value={formatCurrency(store?.revenue_total ?? 0, currency)}
-                            hint={pendingAllTime
-                                ? <Link href={`${settings('orders')}?filter=pending`} className="underline-offset-2 hover:underline">All time · {pendingAllTime}</Link>
-                                : 'All time'}
-                            loading={loading}
-                        />
-                        <Stat label="Orders" value={String(store?.order_count ?? 0)} loading={loading} />
-                        <Stat label="Products" value={String(store?.product_count ?? 0)} loading={loading} />
-                    </>
-                ) : (
-                    <>
-                        <Stat label="Total raised" value={formatCurrency(raised, currency)} hint="All time" loading={loading} />
-                        <Stat label="Donations" value={String(data?.donation_count ?? 0)} loading={loading} />
-                        <Stat label="Campaigns" value={String(campaigns.length)} loading={loading} />
-                    </>
-                )}
+                <Stat
+                    label="Revenue (paid)"
+                    value={formatCurrency(store?.revenue_total ?? 0, currency)}
+                    hint={pendingAllTime
+                        ? <Link href={`${settings('orders')}?filter=pending`} className="underline-offset-2 hover:underline">All time · {pendingAllTime}</Link>
+                        : 'All time'}
+                    loading={loading}
+                />
+                <Stat label="Orders" value={String(store?.order_count ?? 0)} loading={loading} />
+                <Stat label="Products" value={String(store?.product_count ?? 0)} loading={loading} />
             </StatStrip>
 
             {store && !loading && !checklist.hidden && (
                 <SetupChecklist
                     storeId={store.id}
                     steps={steps}
-                    commerce={commerce}
                     settingsHref={settings}
                     onCopyLink={copyLink}
                 />
@@ -370,15 +336,14 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
             {themeId && <ThemeUpgradePanel slug={slug} orgSlug={orgSlug} themeId={themeId} />}
 
             {store && store.order_count > 0 && data?.daily && (
-                <TrendPanel daily={data.daily} currency={currency} commerce={commerce} />
+                <TrendPanel daily={data.daily} currency={currency} />
             )}
 
-            {/* The funnel is commerce only: an NGO's visitors never add to cart. */}
-            {commerce && <FunnelPanel funnel={data?.funnel} loading={loading} analyticsHref={settings('analytics')} />}
+            <FunnelPanel funnel={data?.funnel} loading={loading} analyticsHref={settings('analytics')} />
 
             <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                 <Panel
-                    title={commerce ? 'Recent orders' : 'Recent donations'}
+                    title="Recent orders"
                     action={<Link href={settings('orders')} className="text-primary hover:underline">View all</Link>}
                     flush
                 >
@@ -386,23 +351,15 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
                         <div className="p-4"><SkeletonLines lines={4} /></div>
                     ) : orders.length === 0 ? (
                         <EmptyState
-                            illustration={<Illustration name={commerce ? 'first-sale' : 'first-donation'} />}
-                            title={commerce ? 'Your first sale is close' : 'Your first donation is close'}
-                            description={commerce
-                                ? (store && store.product_count > 0
-                                    ? 'Your products are live. Share your store link and watch the orders roll in.'
-                                    : 'Add a product, then share your link. Orders show up here the moment a customer checks out.')
-                                : (campaigns.length > 0
-                                    ? 'Your campaigns are live. Share your link and donations show up here.'
-                                    : 'Add a campaign, then share your link. Donations show up here the moment someone gives.')}
+                            illustration={<Illustration name="first-sale" />}
+                            title="Your first sale is close"
+                            description={store && store.product_count > 0
+                                ? 'Your products are live. Share your store link and watch the orders roll in.'
+                                : 'Add a product, then share your link. Orders show up here the moment a customer checks out.'}
                             action={
-                                commerce
-                                    ? (store && store.product_count > 0
-                                        ? <Link href={settings('orders')} className={buttonClass('secondary', 'sm')}>View orders</Link>
-                                        : <Link href={settings('products')} className={buttonClass('primary', 'sm')}>Add your first product</Link>)
-                                    : (campaigns.length > 0
-                                        ? <Link href={settings('orders')} className={buttonClass('secondary', 'sm')}>View donations</Link>
-                                        : <Link href={settings('content')} className={buttonClass('primary', 'sm')}>Add your first campaign</Link>)
+                                store && store.product_count > 0
+                                    ? <Link href={settings('orders')} className={buttonClass('secondary', 'sm')}>View orders</Link>
+                                    : <Link href={settings('products')} className={buttonClass('primary', 'sm')}>Add your first product</Link>
                             }
                         />
                     ) : (
@@ -424,42 +381,22 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
                 </Panel>
 
                 <div className="space-y-6">
-                    {commerce ? (
-                        (loading || data?.top_product) && (
-                            <Panel title="Top product" flush>
-                                {loading || !data?.top_product ? (
-                                    <div className="p-4"><SkeletonLines lines={2} /></div>
-                                ) : (
-                                    <HighlightRow
-                                        icon="inventory_2"
-                                        image={isRetiredImageUrl(data.top_product.image_url) ? undefined : data.top_product.image_url}
-                                        eyebrow="Best seller this month"
-                                        title={data.top_product.name}
-                                        detail={`${data.top_product.units_sold} sold this month`}
-                                        value={formatCurrency(data.top_product.revenue, currency)}
-                                        href={settings('products')}
-                                    />
-                                )}
-                            </Panel>
-                        )
-                    ) : (
-                        (loading || topCampaign) && (
-                            <Panel title="Top campaign" flush>
-                                {loading || !topCampaign ? (
-                                    <div className="p-4"><SkeletonLines lines={2} /></div>
-                                ) : (
-                                    <HighlightRow
-                                        icon="volunteer_activism"
-                                        eyebrow="Raised the most"
-                                        title={topCampaign.title}
-                                        detail={topCampaign.goal > 0 ? `${topCampaign.percent}% of ${formatCurrency(topCampaign.goal, currency)} goal` : 'No goal set'}
-                                        value={formatCurrency(topCampaign.raised, currency)}
-                                        href={settings('content')}
-                                        progress={topCampaign.goal > 0 ? topCampaign.percent : undefined}
-                                    />
-                                )}
-                            </Panel>
-                        )
+                    {(loading || data?.top_product) && (
+                        <Panel title="Top product" flush>
+                            {loading || !data?.top_product ? (
+                                <div className="p-4"><SkeletonLines lines={2} /></div>
+                            ) : (
+                                <HighlightRow
+                                    icon="inventory_2"
+                                    image={isRetiredImageUrl(data.top_product.image_url) ? undefined : data.top_product.image_url}
+                                    eyebrow="Best seller this month"
+                                    title={data.top_product.name}
+                                    detail={`${data.top_product.units_sold} sold this month`}
+                                    value={formatCurrency(data.top_product.revenue, currency)}
+                                    href={settings('products')}
+                                />
+                            )}
+                        </Panel>
                     )}
 
                     {!loading && store && !store.is_pro && (

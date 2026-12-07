@@ -1,10 +1,8 @@
 import { redirect } from 'next/navigation'
 import { getSession } from '@mcloud/auth/server'
-import { getVertical } from '@mcloud/verticals'
 import { signPreview } from '@mcloud/verticals/preview'
 import { getStoreSettingsData } from '@mcloud/merchant/store-data'
 import { createClient } from '@mcloud/db/server'
-import { getStorePlan } from '@mcloud/merchant/plans-server'
 import EditorClient from './editor-client'
 import { webUrl } from '@/lib/host'
 import { loginUrlWithReturn } from '@mcloud/auth/routes'
@@ -75,8 +73,6 @@ export default async function EditorPage({
         : []
     const sections = stored.length ? stored : defaultHomeSections(store.type)
 
-    const plan = await getStorePlan(store.id)
-
     return (
         <EditorClient
             slug={storeSlug}
@@ -85,9 +81,7 @@ export default async function EditorPage({
             sections={sections}
             previewToken={token}
             storefrontOrigin={process.env.NEXT_PUBLIC_STOREFRONT_ORIGIN ?? 'http://localhost:3001'}
-            commerce={getVertical(store.type).commerce}
             storeSettings={settings}
-            plan={plan}
             liveUrl={storefrontUrl(store.slug, store.custom_domain)}
             startTheme={startTheme}
         />

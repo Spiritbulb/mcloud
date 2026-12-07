@@ -8,7 +8,6 @@ import { Notice } from '@mcloud/ui/kit/notice'
 import { Spinner } from '@mcloud/ui/kit/skeleton'
 import { cn } from '@mcloud/ui/utils'
 import type { SettingField } from '@mcloud/verticals'
-import type { Plan } from '@mcloud/merchant/plans'
 import { COMMON_SECTION_SCHEMA, SECTION_REGISTRY } from '@/lib/sections'
 import { THEME_SCHEMA } from '@/lib/theme-schema'
 import { THEME_PRESETS, activePreset } from '@/lib/theme-presets'
@@ -16,7 +15,7 @@ import { STORE_THEMES, resolveThemeId, type StoreThemeId } from '@/lib/store-the
 import { LAYOUT_MESSAGE } from '@/lib/layout-message'
 import { patchStoreSettings, updatePageSections, updateStoreTheme } from '../actions'
 import {
-    contentErrors, editorReducer, initEditor, isDocDirty, listFor,
+    editorReducer, initEditor, isDocDirty, listFor,
     remapIndex, sameValue, settingsPatch, themePatch,
     type EditorAction, type EditorDoc, type EditorState, type Section,
 } from './editor-state'
@@ -44,11 +43,8 @@ function sectionDef(type: string | undefined): SectionDef | undefined {
     return (SECTION_REGISTRY as Record<string, SectionDef>)[type]
 }
 
-/** What each vertical may add. A shop is not offered programs; an NGO is not offered products. */
-const ADDABLE: Record<'shop' | 'ngo', string[]> = {
-    shop: ['hero', 'collections', 'featured', 'all-products', 'services', 'gallery'],
-    ngo: ['hero', 'mission', 'programs', 'impact', 'campaigns', 'contact', 'gallery'],
-}
+/** The sections a merchant may add. */
+const ADDABLE = ['hero', 'collections', 'featured', 'all-products', 'services', 'gallery']
 
 const THEME_GROUPS: { title: string; hint?: string; match: (id: string) => boolean }[] = [
     { title: 'Colours', match: (id) => id.endsWith('_color') && !id.startsWith('dark_') },
@@ -80,7 +76,7 @@ function useEditorState(initial: EditorDoc) {
 
 export default function EditorClient({
     slug, storeId, theme, sections: initialSections, previewToken, storefrontOrigin,
-    commerce, storeSettings, plan, liveUrl, startTheme,
+    storeSettings, liveUrl, startTheme,
 }: {
     slug: string
     storeId: string
@@ -88,12 +84,8 @@ export default function EditorClient({
     sections: Section[]
     previewToken: string
     storefrontOrigin: string
-    /** From getVertical(store.type).commerce: decides which sections can be added. */
-    commerce: boolean
-    /** stores.settings: hero slides, mission, programs, campaigns ... */
+    /** stores.settings: hero slides, gallery photos ... */
     storeSettings: Record<string, unknown>
-    /** NGO content editing is Hobby+. */
-    plan: Plan
     liveUrl: string
     /** From the dashboard's Preview button: open with this layout as an unsaved edit. */
     startTheme?: StoreThemeId
@@ -257,14 +249,6 @@ export default function EditorClient({
         const snapshot = st.present
         const base = st.saved
 
-        // A campaign that would silently vanish or never take money is caught here,
-        // because the live site will not complain.
-        const problems = contentErrors(base.settings, snapshot.settings)
-        if (problems.length) {
-            setErrors(problems)
-            return
-        }
-
         inFlight.current = true
         setSaving(true)
         setErrors([])
@@ -380,7 +364,7 @@ export default function EditorClient({
 
     // ── Render ──────────────────────────────────────────────────────────────────
 
-    const addable = (commerce ? ADDABLE.shop : ADDABLE.ngo).map((type) => ({
+    const addable = ADDABLE.map((type) => ({
         type,
         label: sectionDef(type)?.label ?? type,
         description: sectionDef(type)?.description,
@@ -524,7 +508,6 @@ export default function EditorClient({
                             section={doc.sections[open]}
                             count={doc.sections.length}
                             settings={doc.settings}
-                            plan={plan}
                             pickImage={pickImage}
                             storeId={storeId}
                             dispatch={sidebarDispatch}
@@ -697,13 +680,12 @@ function SectionList({
 // ── Sidebar: one section's settings ─────────────────────────────────────────────
 
 function SectionPanel({
-    index, section, count, settings, plan, pickImage, storeId, dispatch, onShowRecord, onBack, onOp,
+    index, section, count, settings, pickImage, storeId, dispatch, onShowRecord, onBack, onOp,
 }: {
     index: number
     section: Section
     count: number
     settings: Record<string, unknown>
-    plan: Plan
     pickImage: PickImage
     storeId: string
     dispatch: (a: EditorAction) => void
@@ -746,7 +728,7 @@ function SectionPanel({
                 )}
                 {content && (
                     <div className={cn(schema.length > 0 && 'border-t border-border pt-5')}>
-                        <SectionContent type={section.type} settings={settings} dispatch={dispatch} pickImage={pickImage} plan={plan} onShowRecord={onShowRecord} />
+                        <SectionContent type={section.type} settings={settings} dispatch={dispatch} pickImage={pickImage} onShowRecord={onShowRecord} />
                     </div>
                 )}
                 {def?.description && (

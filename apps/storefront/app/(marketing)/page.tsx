@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
-import { Check, Globe, Palette, Smartphone, BarChart3, Users, HeartHandshake, ShoppingBag } from 'lucide-react'
+import { Check, Globe, Palette, Smartphone, BarChart3, Users, ShoppingBag, Sparkles } from 'lucide-react'
 import { PLAN_LIMITS, PLAN_PRICE_KES } from '@mcloud/merchant/plans'
 import { Scene, type SceneName } from './_components/scenes'
 
@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 }
 
 const STEPS: { n: string; title: string; body: string; scene: SceneName }[] = [
-    { n: '01', title: 'Name your site', body: 'Choose a shop or a non-profit site and pick its address. It goes live straight away on a free mcloud.co.ke address.', scene: 'shop-live' },
-    { n: '02', title: 'Make it look like you', body: 'Add your logo, colours and photos in the visual editor, then your products, services or campaigns.', scene: 'editor' },
+    { n: '01', title: 'Name your site', body: 'Name your shop and pick its address. It goes live straight away on a free mcloud.co.ke address.', scene: 'shop-live' },
+    { n: '02', title: 'Make it look like you', body: 'Add your logo, colours and photos in the visual editor, then your products and services.', scene: 'editor' },
     { n: '03', title: 'Share it and get paid', body: 'Add your till or paybill and share your link on WhatsApp and Instagram. Customers pay you by M-PESA.', scene: 'mpesa-prompt' },
 ]
 
@@ -103,12 +103,11 @@ export default function Home() {
                         Products, services, a cart and M-PESA checkout, with your orders and customers in one place.
                     </p>
                 </div>
-                <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-6 sm:pr-36">
-                    <Scene name="nonprofit" className="absolute -bottom-3 -right-3 h-24 opacity-90 max-sm:hidden" />
-                    <HeartHandshake className="mb-4 size-6 text-primary" aria-hidden />
-                    <h2 className="text-xl font-semibold">For non-profits</h2>
+                <div className="rounded-2xl border border-border bg-card p-6">
+                    <Sparkles className="mb-4 size-6 text-primary" aria-hidden />
+                    <h2 className="text-xl font-semibold">For creators</h2>
                     <p className="mt-2 text-muted-foreground">
-                        Tell your story, show your programmes and impact, and take donations by M-PESA.
+                        One link for your bio, so the people who follow you can buy what you make and pay by M-PESA.
                     </p>
                 </div>
             </section>

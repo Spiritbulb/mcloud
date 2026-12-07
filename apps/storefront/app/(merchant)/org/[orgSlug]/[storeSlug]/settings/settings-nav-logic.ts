@@ -35,7 +35,7 @@ export function settingsSections(groups: readonly NavSection[], orgSlug: string,
 export const BARE_TABS = new Set(['editor'])
 
 // Routes that exist but have no nav entry: no item is highlighted, and the breadcrumb says where you are.
-export const UNLISTED_LABELS: Record<string, string> = { account: 'Account', content: 'Content' }
+export const UNLISTED_LABELS: Record<string, string> = { account: 'Account' }
 
 /** The settings tab a path is on: "/org/a/s/settings/integrations/payments" -> "integrations". */
 export function tabFromPath(pathname: string): string {

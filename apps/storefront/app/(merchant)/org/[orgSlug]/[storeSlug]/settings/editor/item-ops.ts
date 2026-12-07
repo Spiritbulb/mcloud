@@ -7,8 +7,8 @@ export type ItemOp =
 const inBounds = (i: number, len: number) => Number.isInteger(i) && i >= 0 && i < len
 
 /**
- * Apply a structural op to a repeated-record list (programs, campaigns,
- * impactStats, heroSlides). Pure. `arr` is the CURRENT list, already resolved
+ * Apply a structural op to a repeated-record list (heroSlides,
+ * galleryPhotos). Pure. `arr` is the CURRENT list, already resolved
  * by listFor(); returns a NEW array, or the input unchanged if the op is out
  * of bounds.
  *
