@@ -17,11 +17,20 @@ export function hasSold(ownPaid: number, reachEver: number): boolean {
     return ownPaid > 0 || reachEver > 0
 }
 
-/** "Habari, Wanjiru 👋" once they have sold; "Karibu" (welcome) before. */
-export function greeting(firstName: string | null, sold: boolean): string {
-    const word = sold ? 'Habari' : 'Karibu'
+/** "Morning, Wanjiru 👋" (5 to 11), "Afternoon" (12 to 16), "Evening" (17 to 4). */
+export function greeting(firstName: string | null, hour: number): string {
+    const word = hour >= 5 && hour < 12 ? 'Morning' : hour >= 12 && hour < 17 ? 'Afternoon' : 'Evening'
     const name = firstName?.trim()
     return name ? `${word}, ${name} 👋` : `${word} 👋`
+}
+
+/**
+ * The hour (0 to 23) at `date` in `timeZone`. Home renders on the server and then in the browser;
+ * reading the hour in one fixed zone keeps both the same, where the browser's own clock would not.
+ */
+export function hourIn(date: Date, timeZone: string): number {
+    const h = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone }).format(date)
+    return Number(h) % 24
 }
 
 const people = (n: number) => (n === 1 ? '1 person' : `${n} people`)

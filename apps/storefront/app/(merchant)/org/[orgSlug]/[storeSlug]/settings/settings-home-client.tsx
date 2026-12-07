@@ -18,7 +18,7 @@ import { Sentence } from '@mcloud/ui/kit/reach/sentence'
 import { Skeleton } from '@mcloud/ui/kit/skeleton'
 import { reachLinks } from '@/lib/reach-links'
 import { updateSetupChecklist } from '@/lib/admin/setup-checklist-actions'
-import { firstOrderBanner, greeting, hasSold, todoRows, weekSentence, type HomeLinks } from './home-logic'
+import { firstOrderBanner, greeting, hasSold, hourIn, todoRows, weekSentence, type HomeLinks } from './home-logic'
 import { SetupChecklist } from './setup-checklist'
 import { StoreCard } from './store-card'
 import { checklistSteps, parseChecklistState } from './setup-checklist-logic'
@@ -152,7 +152,10 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
     return (
         <div className="mx-auto max-w-3xl space-y-8">
             <header className="space-y-4">
-                <h1 className="text-[28px] font-extrabold leading-tight tracking-tight text-foreground">{greeting(firstName, sold)}</h1>
+                {/* Kenya time on both renders; suppressHydrationWarning covers a render that straddles the hour. */}
+                <h1 suppressHydrationWarning className="text-[28px] font-extrabold leading-tight tracking-tight text-foreground">
+                    {greeting(firstName, hourIn(new Date(), 'Africa/Nairobi'))}
+                </h1>
                 <StoreCard store={store} area={reach?.areaName} onCopied={onLinkCopied} />
             </header>
 
