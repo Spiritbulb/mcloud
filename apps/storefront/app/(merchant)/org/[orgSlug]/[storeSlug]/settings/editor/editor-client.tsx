@@ -54,7 +54,7 @@ const THEME_GROUPS: { title: string; hint?: string; match: (id: string) => boole
     { title: 'Colours', match: (id) => id.endsWith('_color') && !id.startsWith('dark_') },
     {
         title: 'Dark mode colours',
-        hint: 'Used when a visitor\'s device is set to dark mode, so the preview shows them only if yours is.',
+        hint: 'Shown when your colour mode (Brand settings) is Dark, or Auto and the visitor\'s device is set to dark. The preview follows the same rule.',
         match: (id) => id.startsWith('dark_'),
     },
     { title: 'Typography', match: (id) => id.endsWith('_font') || id === 'font_scale' },
