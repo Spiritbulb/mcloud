@@ -5,12 +5,17 @@ import { createContext, useContext, useEffect, useState, useCallback } from 'rea
 import type { User, Session } from '@supabase/supabase-js'
 import { createCustomerClient } from '@mcloud/db/customer-client'
 
+// Supabase's AuthError carries a machine-readable `code` (e.g. email_not_confirmed, otp_expired).
+type AuthResultError = (Error & { code?: string }) | null
+
 interface CustomerAuthContextType {
     user: User | null
     session: Session | null
     loading: boolean
-    signUp: (email: string, password: string, redirectTo?: string) => Promise<{ error: Error | null }>
-    signIn: (email: string, password: string) => Promise<{ error: Error | null }>
+    signUp: (email: string, password: string, redirectTo?: string) => Promise<{ error: AuthResultError }>
+    signIn: (email: string, password: string) => Promise<{ error: AuthResultError }>
+    verifySignupCode: (email: string, code: string) => Promise<{ error: AuthResultError }>
+    resendSignupCode: (email: string) => Promise<{ error: AuthResultError }>
     signOut: () => Promise<void>
     refreshUser: () => Promise<void>
 }
@@ -36,19 +41,20 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
         })
 
         return () => subscription.unsubscribe()
-    }, [])
+    }, [supabase.auth])
 
     const refreshUser = useCallback(async () => {
         const { data: { user } } = await supabase.auth.getUser()
         setUser(user)
-    }, [])
+    }, [supabase.auth])
 
     const signUp = useCallback(async (email: string, password: string, redirectTo?: string) => {
         // Auth signup only. The customers row is provisioned lazily on the first
         // authenticated load (getStoreCustomer), since email confirmation means
         // there's no session here to authorize a write.
-        // redirectTo brings the shopper back to the store they signed up on; without it the
-        // confirmation link lands on the Supabase project's default Site URL.
+        // The email carries a code ({{ .Token }}) that the page checks with verifySignupCode.
+        // redirectTo only matters to a template that still sends {{ .ConfirmationURL }}: it
+        // brings the shopper back to the store they signed up on, not the project's Site URL.
         const { error } = await supabase.auth.signUp({
             email,
             password,
@@ -56,19 +62,30 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
         })
         if (error) return { error }
         return { error: null }
-    }, [])
+    }, [supabase.auth])
 
     const signIn = useCallback(async (email: string, password: string) => {
         const { error } = await supabase.auth.signInWithPassword({ email, password })
         return { error: error ?? null }
-    }, [])
+    }, [supabase.auth])
+
+    // A good code confirms the email and signs the shopper in; onAuthStateChange picks up the session.
+    const verifySignupCode = useCallback(async (email: string, code: string) => {
+        const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' })
+        return { error: error ?? null }
+    }, [supabase.auth])
+
+    const resendSignupCode = useCallback(async (email: string) => {
+        const { error } = await supabase.auth.resend({ type: 'signup', email })
+        return { error: error ?? null }
+    }, [supabase.auth])
 
     const signOut = useCallback(async () => {
         await supabase.auth.signOut()
-    }, [])
+    }, [supabase.auth])
 
     return (
-        <CustomerAuthContext.Provider value={{ user, session, loading, signUp, signIn, signOut, refreshUser }}>
+        <CustomerAuthContext.Provider value={{ user, session, loading, signUp, signIn, verifySignupCode, resendSignupCode, signOut, refreshUser }}>
             {children}
         </CustomerAuthContext.Provider>
     )
