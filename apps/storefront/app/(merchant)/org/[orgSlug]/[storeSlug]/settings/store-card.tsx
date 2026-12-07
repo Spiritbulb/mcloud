@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@mcloud/ui/kit/confirm-dialog'
 import { Switch } from '@mcloud/ui/kit/form'
 import { Icon } from '@mcloud/ui/kit/icon'
 import { Notice } from '@mcloud/ui/kit/notice'
+import { cn } from '@mcloud/ui/utils'
 import { updateStoreSettings } from './actions'
 
 export function StoreCard({ store, area, onCopied }: {
@@ -48,7 +49,7 @@ export function StoreCard({ store, area, onCopied }: {
     }
 
     return (
-        <section className="space-y-5 rounded-2xl border border-border bg-card p-5">
+        <section className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-5">
             <div className="flex flex-wrap items-center gap-4">
                 <Avatar name={store.name} src={store.logo_url} className="h-16 w-16 rounded-xl text-xl" />
                 <div className="min-w-0 flex-1">
@@ -67,13 +68,13 @@ export function StoreCard({ store, area, onCopied }: {
             </div>
 
             <div className="flex flex-col gap-2 sm:flex-row">
-                <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-border bg-background pl-3">
+                <div className="flex h-11 min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-xl border border-border bg-background pl-3">
                     <Icon name="link" size={16} className="shrink-0 text-muted-foreground" />
                     <span className="min-w-0 flex-1 truncate text-[14px] text-foreground">{storefrontDisplayUrl(store.slug, store.custom_domain)}</span>
                     <button
                         type="button"
                         onClick={copy}
-                        className="flex h-10 shrink-0 items-center gap-1.5 rounded-r-xl border-l border-border px-3 text-[13px] font-semibold text-foreground transition-colors hover:bg-muted"
+                        className="flex h-full shrink-0 items-center gap-1.5 border-l border-border px-3 text-[13px] font-semibold text-foreground transition-colors hover:bg-muted"
                     >
                         <Icon name={copied ? 'check' : 'content_copy'} size={15} />
                         {copied ? 'Copied' : 'Copy'}
@@ -85,7 +86,8 @@ export function StoreCard({ store, area, onCopied }: {
                     rel="noopener noreferrer"
                     // The storefront is customer-facing: open it in the browser, not inside the app shell.
                     onClick={(e) => { e.preventDefault(); openExternal(url) }}
-                    className={buttonClass('primary')}
+                    // Same height as the link box beside it.
+                    className={cn(buttonClass('primary'), 'h-11 shrink-0 px-4')}
                 >
                     <Icon name="open_in_new" size={16} />
                     Visit storefront
@@ -94,6 +96,7 @@ export function StoreCard({ store, area, onCopied }: {
 
             {error && <Notice tone="error">{error}</Notice>}
 
+            {/* gap, not space-y: a closed dialog is display:none, so it adds no space here. */}
             <ConfirmDialog
                 open={confirmClose}
                 title={`Close ${store.name}?`}
