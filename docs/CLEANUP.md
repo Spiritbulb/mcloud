@@ -215,7 +215,7 @@ lookup cache, web's org layout no longer loads picker data. Remaining, by expect
   `fulfilled` at last count); the order page says "Awaiting payment confirmation". Decide whether manual-code orders
   need an explicit "confirm payment" step.
 - **Shop stores have no contact email setting.** The checkout's "don't see your area?" line uses
-  `settings.contact.email` (NGO vertical only) or the store's WhatsApp link, else plain text. Add the field to shop
+  `settings.contact.email` (only the removed NGO editor ever set it) or the store's WhatsApp link, else plain text. Add the field to shop
   settings.
 - **Cookie hygiene.** Cookies set before `WORKOS_COOKIE_DOMAIN` existed are host-only and can coexist with the shared
   one ("logged out on one app"). Consider clearing both host-only and domain cookies on logout.

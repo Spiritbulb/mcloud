@@ -139,9 +139,10 @@ Supabase clients exist only for Auth calls, and a test pins the files allowed to
    back to the React theme in `packages/themes`, so a template bug cannot take a store down.
 5. A visit is counted after the response (`after()`), skipping editor previews.
 
-Verticals (`packages/verticals`) define what kind of site a store is (`shop`, `ngo`): its
-default pages and sections, and the settings navigation. NGO sites replace the catalog
-with programs, campaigns and donations (donations are orders tagged `isDonation`).
+`packages/verticals` holds the one kind of store, `shop`: its default pages and sections,
+and the settings navigation. `stores.type` is constrained to `'shop'`
+(`migrations/20261207_one_vertical.sql`); the `ngo` and `events` verticals were removed on
+2026-12-07.
 
 ## The Editor
 

@@ -43,7 +43,7 @@ Size: **S** under a day, **M** a few days, **L** a week or more. Area tags: `SF`
 | X9 | Push reliability | WEB, MOB | `@mcloud/merchant/send-push` logs ticket errors but has no receipts check and no dead-token pruning. Notification tap should open the order (`orderId` is already in the payload). | M |
 | X10 | SEO basics for stores | SF | No sitemap, robots or JSON-LD for stores; OG data only on home, product and blog. Add per-page SEO fields and `sitemap.xml` per store domain. | M |
 | X11 | Accessibility pass | SF, MOB, NUR, RCH | Checkout and cart have no labels; mobile and nuru have almost no `accessibilityLabel`; Reach has none outside login. Fix touch targets under 44px (Reach stepper) and low-contrast text (Reach `_theme.ts`). | M |
-| X12 | Replace `window.confirm/alert` with the app's dialog | SF | Used for destructive actions in services and campaigns (the Editor no longer uses them). | S |
+| X12 | Replace `window.confirm/alert` with the app's dialog | SF | Used for destructive actions in services (the Editor no longer uses them). | S |
 | X13 | Onboarding: first-run checklist | SF, WEB | `/start` is three fields (good), then an empty store. Add a checklist: add product, set payment, set delivery, share link. | M |
 | X14 | Consolidate duplicated payment routes and `lib/merchant/*` | WEB, SF | Divergence is already causing bugs. CLEANUP §2.5–2.6. | L |
 | X15 | Rate-limit and validate route input | WEB, SF | No schema library yet; order status endpoint is unlimited. | M |
@@ -55,9 +55,9 @@ Size: **S** under a day, **M** a few days, **L** a week or more. Area tags: `SF`
 | L1 | More payment rails: card (Pesapal or Flutterwave), Airtel Money | SF | Decide the provider first; a new rail adds its checkout button, theme props and integrations provider back. | L |
 | L2 | Courier and delivery: rate tables, labels, courier role, live tracking | SF, RCH | Reach has no courier role, no delivery address in the order payload, and no maps. | L |
 | L3 | Swahili and i18n; multi-currency | SF, MOB, SB | `currency.ts` is KSh and USD only; PayPal uses a fixed 0.0077 rate. | L |
-| L4 | Theme layouts for product, cart and checkout pages; finish the `events` vertical | SF | Home, nav and footer have four themes (2026-11-12). Product, cart and checkout keep one layout; a themed version needs CLEANUP §2.9 fixed first. `events` references sections with no templates. | L |
+| L4 | Theme layouts for product, cart and checkout pages | SF | Home, nav and footer have four themes (2026-11-12). Product, cart and checkout keep one layout; a themed version needs CLEANUP §2.9 fixed first. The `events` vertical was dropped (2026-12-07). | L |
 | L5 | Abandoned cart, low-stock alerts, product CSV import/export | SF, MOB | Standard merchant expectations. | M each |
-| L6 | NGO: donor receipts, recurring donations | SF | Donations exist; receipts and monthly giving do not. | M |
+| L6 | ~~NGO: donor receipts, recurring donations~~ | SF | Dropped 2026-12-07: the NGO vertical was removed. | - |
 | L7 | Barcode scan and POS mode in the mobile app | MOB | Barcode is typed by hand today. | L |
 | L8 | Roles and team management in mobile; notification preferences | MOB | Web-only today. | M |
 | L9 | Mobile parity: services, blog, discounts, customers | MOB | Mobile covers products and orders only; everything else hands off to web. | L |

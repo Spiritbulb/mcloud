@@ -5,7 +5,7 @@ import { cn } from '../utils'
 // no assets. Strokes use currentColor (the wrapper is text-primary) and fills use the theme
 // tokens, so they follow light and dark mode. Decorative: hidden from screen readers.
 
-export type IllustrationName = 'setup' | 'all-done' | 'first-sale' | 'first-donation'
+export type IllustrationName = 'setup' | 'all-done' | 'first-sale'
 
 const TINT = 'rgb(var(--primary) / 0.12)'
 const SOFT = 'rgb(var(--primary) / 0.22)'
@@ -57,16 +57,6 @@ const ART: Record<IllustrationName, ReactNode> = {
             <circle cx="88" cy="28" r="6" />
             <path d="M85 25.5 a4 4 0 0 1 4 -2" />
             <path d="M48 64 h14" />
-        </>
-    ),
-    // An open hand holding a heart.
-    'first-donation': (
-        <>
-            <Ground />
-            <path d="M60 52 c-10 -7 -18 -12 -18 -21 a8.5 8.5 0 0 1 18 -4 a8.5 8.5 0 0 1 18 4 c0 9 -8 14 -18 21 z" fill={SOFT} />
-            <path d="M20 66 h14 l12 -4 h18 a5 5 0 0 1 0 10 h-14" fill="none" />
-            <path d="M34 66 v14 h-14" fill={TINT} />
-            <path d="M50 72 h20 l18 -10 a5 5 0 0 1 6 8 l-22 14 h-38" fill={CARD} />
         </>
     ),
 }
