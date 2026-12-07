@@ -2,7 +2,7 @@
 // brand's logo (spiritbulb's reach.png / reach-w.png). The letters are currentColor, so they follow
 // the dashboard's text colour in light and dark; the bars are the brand gold in both.
 // Standalone files for other uses: /brand/reach-wordmark-light.svg and -dark.svg.
-export function ReachLogo({ className = 'h-[22px] w-auto text-foreground' }: { className?: string }) {
+export function ReachLogo({ className = 'h-[30px] w-auto text-foreground' }: { className?: string }) {
     return (
         <svg viewBox="40 90 2052 590" role="img" aria-label="Reach" className={className}>
             <g fill="currentColor">
