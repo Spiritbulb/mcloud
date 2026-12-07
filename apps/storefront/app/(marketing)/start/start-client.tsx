@@ -2,22 +2,15 @@
 
 import { useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
-import { Check, HeartHandshake, Loader2, ShoppingBag } from 'lucide-react'
+import { Check, Loader2 } from 'lucide-react'
 import { storefrontDisplayUrl, storefrontUrl } from '@mcloud/merchant/storefront-url'
-import { cn } from '@mcloud/ui/utils'
 import { checkSlug, launchStore } from './actions'
-import { launchProblem, nextSlug, type SiteType } from './onboarding-logic'
-
-const TYPES: { id: SiteType; title: string; body: string; icon: typeof ShoppingBag }[] = [
-    { id: 'shop', title: 'A shop', body: 'Sell products or services and get paid by M-PESA.', icon: ShoppingBag },
-    { id: 'ngo', title: 'A non-profit or cause', body: 'Tell your story, show your programmes and take donations by M-PESA.', icon: HeartHandshake },
-]
+import { launchProblem, nextSlug } from './onboarding-logic'
 
 type Availability = 'idle' | 'checking' | 'ok' | { reason: string }
 type Checked = { slug: string; result: 'ok' | { reason: string } }
 
 export default function StartClient({ firstName }: { firstName: string | null }) {
-    const [type, setType] = useState<SiteType | null>(null)
     const [name, setName] = useState('')
     const [slug, setSlug] = useState('')
     const [touched, setTouched] = useState(false)
@@ -26,7 +19,7 @@ export default function StartClient({ firstName }: { firstName: string | null })
     const [done, setDone] = useState<{ orgSlug: string; storeSlug: string } | null>(null)
     const [pending, start] = useTransition()
 
-    const problem = launchProblem({ type: type ?? '', name, slug })
+    const problem = launchProblem({ name, slug })
 
     // Availability is derived: nothing typed is idle, and an address with no result yet is
     // still being checked.
@@ -47,11 +40,11 @@ export default function StartClient({ firstName }: { firstName: string | null })
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault()
-        if (!canSubmit || !type) return
+        if (!canSubmit) return
         setError(null)
         start(async () => {
             try {
-                const res = await launchStore({ type, name, slug })
+                const res = await launchStore({ name, slug })
                 if (!res.ok) setError(res.error)
                 else setDone({ orgSlug: res.orgSlug, storeSlug: res.storeSlug })
             } catch {
@@ -77,9 +70,9 @@ export default function StartClient({ firstName }: { firstName: string | null })
                 </p>
                 <ol className="mt-8 divide-y divide-border rounded-2xl border border-border bg-card">
                     <NextStep
-                        href={`${base}/${type === 'ngo' ? 'content' : 'products'}`}
-                        title={type === 'ngo' ? 'Add a campaign' : 'Add your first product'}
-                        body={type === 'ngo' ? 'Say what you are raising money for, so supporters can give.' : 'A name, a price and a photo are enough to take an order.'}
+                        href={`${base}/products`}
+                        title="Add your first product"
+                        body="A name, a price and a photo are enough to take an order."
                     />
                     <NextStep href={`${base}/integrations/payments`} title="Add your M-PESA till or paybill" body="So the money lands in your account the moment someone pays." />
                     <NextStep href={`${base}/editor`} title="Make it look like you" body="Your logo, colours and photos, with a live preview." />
@@ -96,31 +89,9 @@ export default function StartClient({ firstName }: { firstName: string | null })
             <h1 className="text-3xl font-semibold tracking-tight">
                 {firstName ? `Welcome, ${firstName}.` : 'Welcome.'} Let&rsquo;s create your site.
             </h1>
-            <p className="mt-2 text-muted-foreground">Two quick questions. You can change everything later.</p>
+            <p className="mt-2 text-muted-foreground">Pick a name and an address. You can change both later.</p>
 
             <form onSubmit={submit} className="mt-8 space-y-8">
-                <fieldset>
-                    <legend className="mb-3 text-sm font-medium">What are you building?</legend>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        {TYPES.map(({ id, title, body, icon: Icon }) => (
-                            <button
-                                key={id}
-                                type="button"
-                                aria-pressed={type === id}
-                                onClick={() => setType(id)}
-                                className={cn(
-                                    'rounded-2xl border bg-card p-4 text-left transition-colors hover:bg-muted',
-                                    type === id ? 'border-primary ring-2 ring-primary/20' : 'border-border',
-                                )}
-                            >
-                                <Icon className="mb-2 size-5 text-primary" aria-hidden />
-                                <span className="block font-medium">{title}</span>
-                                <span className="mt-1 block text-sm text-muted-foreground">{body}</span>
-                            </button>
-                        ))}
-                    </div>
-                </fieldset>
-
                 <div className="space-y-5">
                     <div>
                         <label htmlFor="site-name" className="mb-1.5 block text-sm font-medium">Site name</label>
@@ -128,7 +99,7 @@ export default function StartClient({ firstName }: { firstName: string | null })
                             id="site-name"
                             value={name}
                             maxLength={60}
-                            placeholder={type === 'ngo' ? 'e.g. Hope Community Trust' : 'e.g. Wanjiru Crafts'}
+                            placeholder="e.g. Wanjiru Crafts"
                             onChange={(e) => {
                                 setName(e.target.value)
                                 setSlug((s) => nextSlug(e.target.value, s, touched))

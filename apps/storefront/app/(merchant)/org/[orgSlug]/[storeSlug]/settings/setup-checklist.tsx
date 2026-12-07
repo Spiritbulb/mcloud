@@ -78,10 +78,9 @@ function StepRow({ step, settingsHref, onShare }: { step: ChecklistStep; setting
     )
 }
 
-export function SetupChecklist({ storeId, steps, commerce, settingsHref, onCopyLink }: {
+export function SetupChecklist({ storeId, steps, settingsHref, onCopyLink }: {
     storeId: string
     steps: ChecklistStep[]
-    commerce: boolean
     settingsHref: (tab: string) => string
     /** Copies the store link; the checklist records it so the share step ticks. */
     onCopyLink: () => void
@@ -113,7 +112,7 @@ export function SetupChecklist({ storeId, steps, commerce, settingsHref, onCopyL
                     <div className="min-w-0 flex-1">
                         <p className="text-[15px] font-semibold text-foreground">You&apos;re all set</p>
                         <p className="text-[14px] text-muted-foreground">
-                            {commerce ? 'Your store is ready for customers.' : 'Your site is ready for supporters.'}
+                            Your store is ready for customers.
                         </p>
                         {error && <p role="alert" className="mt-1 text-[13px] text-destructive">{error}</p>}
                     </div>
@@ -129,7 +128,7 @@ export function SetupChecklist({ storeId, steps, commerce, settingsHref, onCopyL
                 <Illustration name="setup" className="hidden h-16 sm:block" />
                 <div className="min-w-0 flex-1">
                     <p className="text-[15px] font-semibold text-foreground">
-                        {commerce ? 'Get your store ready' : 'Get your site ready'}
+                        Get your store ready
                     </p>
                     <p className="text-[13px] text-muted-foreground">{done} of {total} done</p>
                     {error && <p role="alert" className="mt-1 text-[13px] text-destructive">{error}</p>}

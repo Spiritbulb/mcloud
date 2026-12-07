@@ -23,7 +23,7 @@ test('duplicate is an independent copy', () => {
   assert.equal(r[0].title, 'A')
 })
 test('add seeds a placeholder record for the list', () => {
-  const r: any[] = applyItemOp(progs(), { op: 'add', index: 3, list: 'programs' }, seed)
+  const r: any[] = applyItemOp(progs(), { op: 'add', index: 3, list: 'galleryPhotos' }, seed)
   assert.equal(r.length, 4)
   assert.ok(typeof r[3].title === 'string' && r[3].title.length > 0)
 })

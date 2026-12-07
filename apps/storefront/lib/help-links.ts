@@ -11,7 +11,6 @@ export const DOC_PATHS: readonly string[] = [
     '/docs/overview', '/docs/payments', '/docs/products', '/docs/reach', '/docs/services',
     '/docs/socials', '/docs/tracking',
     '/docs/guides/accept-mpesa-payments-on-your-website',
-    '/docs/guides/collect-donations-online-for-your-ngo',
     '/docs/guides/custom-domain-for-your-business-website',
     '/docs/guides/start-an-online-shop-in-kenya',
 ]
