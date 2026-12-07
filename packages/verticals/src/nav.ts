@@ -17,81 +17,79 @@ export type NavTab = {
    */
   readonly plan?: 'hobby' | 'pro'
   readonly subTabs?: readonly NavSubTab[]
+  /** A link out instead of a settings page: the store's public site, or the org's billing on the web. */
+  readonly external?: 'storefront' | 'billing'
 }
 
 export type NavSection = {
   readonly id: string
-  readonly label: string
+  /** Omitted for the unlabelled top (Home) and bottom (Billing) groups. */
+  readonly label?: string
   readonly tabs: readonly NavTab[]
 }
 
-const SITE: NavSection = {
-  id: 'site',
-  label: 'Site',
-  tabs: [
-    { id: 'home', label: 'Overview', icon: 'home' },
-    { id: 'general', label: 'General', icon: 'storefront' },
-    { id: 'brand', label: 'Brand', icon: 'palette' },
-    // One Editor: theme and content are the same job ("make my site look right").
-    // Future customisation surfaces land here as rail entries, not as new nav tabs.
-    { id: 'editor', label: 'Editor', icon: 'edit_note' },
-  ],
-}
-
-const ADVANCED: NavSection = {
-  id: 'advanced',
-  label: 'Advanced',
-  tabs: [
-    { id: 'members', label: 'Members', icon: 'group', plan: 'hobby' },
-    { id: 'domain', label: 'Domain', icon: 'language', plan: 'hobby' },
-    {
-      id: 'integrations',
-      label: 'Integrations',
-      icon: 'link',
-      subTabs: [
-        { id: 'payments', label: 'Payments' },
-        { id: 'notifications', label: 'Notifications' },
-        { id: 'social', label: 'Socials' },
-      ],
-    },
-  ],
-}
-
-
-const CATALOG: NavSection = {
-  id: 'catalog',
-  label: 'Catalog',
-  tabs: [
-    { id: 'products', label: 'Products', icon: 'inventory_2' },
-    { id: 'services', label: 'Services', icon: 'home_repair_service' },
-  ],
-}
-
-const COMMERCE: NavSection = {
-  id: 'commerce',
-  label: 'Commerce',
-  tabs: [
-    { id: 'orders', label: 'Orders', icon: 'receipt_long' },
-    { id: 'reviews', label: 'Reviews', icon: 'reviews' },
-    { id: 'analytics', label: 'Analytics', icon: 'bar_chart' },
-    { id: 'reach', label: 'Reach marketplace', icon: 'hub', image: '/brand/reach.png' },
-    { id: 'customers', label: 'Customers', icon: 'person', plan: 'hobby' },
-    { id: 'blog', label: 'Blog', icon: 'article', plan: 'hobby' },
-  ],
-}
-
-const LOGISTICS: NavSection = {
-  id: 'logistics',
-  label: 'Logistics',
-  tabs: [
-    { id: 'logistics', label: 'Delivery Options', icon: 'box', beta: true },
-    { id: 'tracking', label: 'Track orders', icon: 'map', beta: true },
-  ]
-}
+// The Reach seller app's groups, so things are in the same place on phone and web
+// (docs/superpowers/specs/2026-12-07-reach-dashboard-design.md §3). Route ids never change
+// with a label: `brand` is labelled Look and keeps its URL.
+const NAV: readonly NavSection[] = [
+  { id: 'top', tabs: [{ id: 'home', label: 'Home', icon: 'home' }] },
+  {
+    id: 'sell',
+    label: 'Sell',
+    tabs: [
+      { id: 'orders', label: 'Orders', icon: 'receipt_long' },
+      { id: 'products', label: 'Products', icon: 'inventory_2' },
+      { id: 'services', label: 'Services', icon: 'home_repair_service' },
+      { id: 'customers', label: 'Customers', icon: 'person', plan: 'hobby' },
+      { id: 'reviews', label: 'Reviews', icon: 'reviews' },
+      { id: 'logistics', label: 'Delivery options', icon: 'box', beta: true },
+      { id: 'tracking', label: 'Track orders', icon: 'map', beta: true },
+    ],
+  },
+  {
+    id: 'storefront',
+    label: 'Your storefront',
+    tabs: [
+      { id: 'brand', label: 'Look', icon: 'palette' },
+      // One Editor: theme and content are the same job ("make my site look right").
+      { id: 'editor', label: 'Editor', icon: 'edit_note' },
+      { id: 'blog', label: 'Blog', icon: 'article', plan: 'hobby' },
+      { id: 'domain', label: 'Domain', icon: 'language', plan: 'hobby' },
+      { id: 'visit', label: 'Visit storefront', icon: 'public', external: 'storefront' },
+    ],
+  },
+  { id: 'reach', label: 'Selling on Reach', tabs: [{ id: 'reach', label: 'Reach', icon: 'hub', image: '/brand/reach.png' }] },
+  {
+    id: 'team',
+    label: 'Team and numbers',
+    tabs: [
+      { id: 'analytics', label: 'Analytics', icon: 'bar_chart' },
+      { id: 'members', label: 'Members', icon: 'group', plan: 'hobby' },
+    ],
+  },
+  {
+    id: 'settings',
+    label: 'Settings',
+    tabs: [
+      { id: 'general', label: 'General', icon: 'storefront' },
+      {
+        id: 'integrations',
+        label: 'Integrations',
+        icon: 'link',
+        subTabs: [
+          { id: 'payments', label: 'Payments' },
+          { id: 'notifications', label: 'Notifications' },
+          { id: 'social', label: 'Socials' },
+        ],
+      },
+    ],
+  },
+  { id: 'bottom', tabs: [{ id: 'billing', label: 'Billing', icon: 'credit_card', external: 'billing' }] },
+]
 
 /** The admin nav. */
 export function sectionsFor(): NavSection[] {
-  return [SITE, CATALOG, COMMERCE, LOGISTICS, ADVANCED]
+  return [...NAV]
 }
 
 /**
@@ -108,6 +106,7 @@ export const ALL_TAB_IDS = [
   'billing',
   'logistics', 'tracking',
   'reach',
+  'visit',
 ] as const
 
 export type TabId = (typeof ALL_TAB_IDS)[number]

@@ -59,7 +59,10 @@ export default function SettingsShell({
 
     // store.plan is resolved from the subscription rows there (resolvePlan), not the legacy is_pro column.
     const isPaid = !!store.is_pro
-    const sections = settingsSections(sectionsFor(), orgSlug, slug, store.plan ?? 'free')
+    const sections = settingsSections(sectionsFor(), orgSlug, slug, store.plan ?? 'free', {
+        storefront: storefrontUrl(store.slug, store.custom_domain),
+        billing: links.billing,
+    })
     const tab = tabFromPath(pathname)
     const active = findNavItem(sections, tab)
     const activeId = active?.id

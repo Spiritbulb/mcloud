@@ -68,7 +68,7 @@ export default function BrandSettingsPage({
 
     return (
         <div className="space-y-6">
-            <PageHeader help={helpFor('brand')} title="Brand" description="Your logo, icon and light or dark look. Colours and fonts live in the Editor, next to a live preview." />
+            <PageHeader help={helpFor('brand')} title="Look" description="Your logo, icon and light or dark look. Colours and fonts live in the Editor, next to a live preview." />
 
             {error && <Notice tone="error">{error}</Notice>}
 
