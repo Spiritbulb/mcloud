@@ -37,4 +37,7 @@ assert.deepEqual(light.sidebar, [243, 234, 216])
 const selectors = [...reach.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{[^{}]*--[a-z-]+\s*:/g)].map((m) => m[1].trim())
 for (const s of selectors) assert.ok(s === ':root' || s === '.dark', `tokens only on :root/.dark, found "${s}"`)
 
+// globals.css sets h1/h2 in Lora; the dashboard overrides them so headings are Nunito like the rest.
+assert.match(reach, /h1,\s*h2\s*\{[^}]*--font-nunito/, 'h1/h2 use Nunito, not globals\' serif')
+
 console.log('reach-theme.test.ts OK')

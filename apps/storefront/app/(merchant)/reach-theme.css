@@ -113,3 +113,8 @@
 body {
   font-family: var(--font-nunito), system-ui, sans-serif;
 }
+
+/* globals.css sets h1/h2 in Lora (web's display serif); the dashboard's headings are Nunito too. */
+h1, h2 {
+  font-family: var(--font-nunito), system-ui, sans-serif;
+}
