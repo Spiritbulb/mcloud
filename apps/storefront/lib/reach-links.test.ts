@@ -13,6 +13,7 @@ assert.equal(l.changelog, 'https://mcloud.co.ke/changelog')
 assert.equal(l.status, 'https://status.mcloud.co.ke')
 assert.equal(l.support, 'https://mcloud.co.ke/support')
 assert.equal(l.contact, 'https://mcloud.co.ke/contact')
+assert.equal(l.reachApp, 'https://play.google.com/store/apps/details?id=app.spiritb.reach')
 assert.equal(reachLinks('a b').billing, webUrl('/org/a%20b/billing'), 'org slug is encoded')
 
 console.log('reach-links.test.ts OK')

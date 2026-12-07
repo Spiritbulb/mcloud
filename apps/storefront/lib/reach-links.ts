@@ -14,6 +14,8 @@ export type ReachLinks = {
     status: string
     support: string
     contact: string
+    /** The Reach seller app (where Reach orders are delivered and marked). */
+    reachApp: string
 }
 
 export function reachLinks(orgSlug: string): ReachLinks {
@@ -29,5 +31,6 @@ export function reachLinks(orgSlug: string): ReachLinks {
         status: 'https://status.mcloud.co.ke',
         support: 'https://mcloud.co.ke/support',
         contact: 'https://mcloud.co.ke/contact',
+        reachApp: 'https://play.google.com/store/apps/details?id=app.spiritb.reach',
     }
 }
