@@ -8,7 +8,8 @@ import { sectionsFor } from '@mcloud/verticals'
 import type { TabId } from '@mcloud/verticals'
 import { storefrontDisplayUrl, storefrontUrl } from '@mcloud/merchant/storefront-url'
 import { useOrgContext } from '@mcloud/merchant/org-context'
-import { webUrl } from '@/lib/host'
+import { reachLinks } from '@/lib/reach-links'
+import { ReachLogo } from '@/components/reach-logo'
 import { SettingsHeaderActions } from './settings-header'
 import { BARE_TABS, UNLISTED_LABELS, settingsPath, settingsSections, tabFromPath } from './settings-nav-logic'
 
@@ -33,6 +34,7 @@ export default function SettingsShell({
     const error = initialError
     const { stores: pickerStores, orgSlug: ctxOrgSlug } = useOrgContext()
     const pathname = usePathname()
+    const links = reachLinks(orgSlug)
 
     if (error || !store) {
         return (
@@ -47,8 +49,8 @@ export default function SettingsShell({
                     }
                     description={
                         error === 'unauthenticated'
-                            ? <a href={webUrl('/auth/login')} className="underline underline-offset-4">Sign in</a>
-                            : <a href={webUrl('/auth/logout')} className="underline underline-offset-4">Sign out and try again</a>
+                            ? <a href={links.signIn} className="underline underline-offset-4">Sign in</a>
+                            : <a href={links.signOut} className="underline underline-offset-4">Sign out and try again</a>
                     }
                 />
             </div>
@@ -82,7 +84,7 @@ export default function SettingsShell({
             }))}
             links={[
                 { label: 'View site', href: storefrontUrl(store.slug, store.custom_domain), icon: 'open_in_new', external: true },
-                { label: 'All stores', href: webUrl(`/org/${orgSlug}/stores`), icon: 'storefront' },
+                { label: 'All stores', href: links.allStores, icon: 'storefront' },
             ]}
         />
     )
@@ -91,18 +93,19 @@ export default function SettingsShell({
         <AppShell
             sections={sections}
             activeId={activeId}
-            brandHref={webUrl(`/org/${orgSlug}`)}
+            brandHref={links.org}
+            logo={<ReachLogo />}
             context={context}
             user={user}
             menuLinks={[
                 { label: 'Account settings', href: settingsPath(orgSlug, slug, 'account'), icon: 'manage_accounts' },
-                { label: 'Billing', href: webUrl(`/org/${orgSlug}/billing`), icon: 'credit_card' },
-                { label: 'Contact', href: 'https://mcloud.co.ke/contact', icon: 'call', external: true },
-                { label: 'Support', href: 'https://mcloud.co.ke/support', icon: 'help', external: true },
+                { label: 'Billing', href: links.billing, icon: 'credit_card' },
+                { label: 'Contact', href: links.contact, icon: 'call', external: true },
+                { label: 'Support', href: links.support, icon: 'help', external: true },
             ]}
-            signOutHref={webUrl('/auth/logout')}
+            signOutHref={links.signOut}
             crumbs={[
-                ...(store.org ? [{ label: store.org.name as string, href: webUrl(`/org/${orgSlug}`) }] : []),
+                ...(store.org ? [{ label: store.org.name as string, href: links.org }] : []),
                 { label: store.name as string, href: settingsPath(orgSlug, slug) },
                 { label: active?.label ?? UNLISTED_LABELS[tab] ?? 'Settings' },
             ]}
