@@ -8,10 +8,8 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import type { OrderNudge, Plan } from '@mcloud/merchant/plans'
 import type { ReachHome } from '@mcloud/merchant/reach-sales'
-import { storefrontDisplayUrl, storefrontUrl, openExternal } from '@mcloud/merchant/storefront-url'
-import { Status } from '@mcloud/ui/kit/badge'
+import { storefrontUrl, openExternal } from '@mcloud/merchant/storefront-url'
 import { Button, buttonClass } from '@mcloud/ui/kit/button'
-import { Icon } from '@mcloud/ui/kit/icon'
 import { LoadError } from '@mcloud/ui/kit/load-error'
 import { Panel } from '@mcloud/ui/kit/panel'
 import { Row } from '@mcloud/ui/kit/reach/row'
@@ -22,6 +20,7 @@ import { reachLinks } from '@/lib/reach-links'
 import { updateSetupChecklist } from '@/lib/admin/setup-checklist-actions'
 import { firstOrderBanner, greeting, hasSold, todoRows, weekSentence, type HomeLinks } from './home-logic'
 import { SetupChecklist } from './setup-checklist'
+import { StoreCard } from './store-card'
 import { checklistSteps, parseChecklistState } from './setup-checklist-logic'
 
 type HomeStore = {
@@ -50,23 +49,6 @@ type HomeData = {
     reach?: ReachHome | null
     /** Set when this month's orders are near or past the plan's monthly orders (a nudge, never a block). */
     order_nudge?: OrderNudge | null
-}
-
-function CopyLink({ url, onCopied }: { url: string; onCopied: () => void }) {
-    const [copied, setCopied] = useState(false)
-    const copy = () => {
-        navigator.clipboard?.writeText(url).then(() => {
-            setCopied(true)
-            onCopied()
-            setTimeout(() => setCopied(false), 2000)
-        })
-    }
-    return (
-        <Button size="sm" variant="secondary" onClick={copy}>
-            <Icon name={copied ? 'check' : 'content_copy'} size={15} />
-            {copied ? 'Copied' : 'Copy link'}
-        </Button>
-    )
 }
 
 export default function SettingsHomeClient({ slug, orgSlug, initialData = null, firstName = null }: {
@@ -169,28 +151,9 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
 
     return (
         <div className="mx-auto max-w-3xl space-y-8">
-            <header className="space-y-3">
+            <header className="space-y-4">
                 <h1 className="text-[28px] font-extrabold leading-tight tracking-tight text-foreground">{greeting(firstName, sold)}</h1>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px] text-muted-foreground">
-                    <span className="font-semibold text-foreground">{store.name}</span>
-                    {reach?.areaName && <span>· {reach.areaName}</span>}
-                    <Status tone={store.active ? 'success' : 'danger'}>{store.active ? 'Live' : 'Offline'}</Status>
-                    <span className="truncate">{storefrontDisplayUrl(store.slug, store.custom_domain)}</span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                    <CopyLink url={siteUrl} onCopied={onLinkCopied} />
-                    <a
-                        href={siteUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        // The storefront is customer-facing: open it in the browser, not inside the app shell.
-                        onClick={(e) => { e.preventDefault(); openExternal(siteUrl) }}
-                        className={buttonClass('secondary', 'sm')}
-                    >
-                        <Icon name="open_in_new" size={15} />
-                        Visit storefront
-                    </a>
-                </div>
+                <StoreCard store={store} area={reach?.areaName} onCopied={onLinkCopied} />
             </header>
 
             <Sentence parts={weekSentence({
