@@ -74,6 +74,8 @@ test('a listed store: its own payouts only, its area name, and what Home needs a
     })
     assert.ok(f.filters.some(([t, c, v]) => t === 'reach_vendor_payouts' && c === 'vendor_id' && v === 'v1'), 'scoped to the vendor')
     assert.ok(f.filters.some(([t, c, v]) => t === 'reach_vendor_payouts' && c === 'status' && JSON.stringify(v) === '["held","released","paid_out"]'))
+    assert.ok(f.filters.some(([t, c, v]) => t === 'reach_vendor_payouts' && c === 'order.status' && v === 'paid'),
+        'a refunded or cancelled Reach order is not a sale, whatever its payout row says')
 })
 
 test('a failed payouts read gives null, not "no Reach sales"', async () => {

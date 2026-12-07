@@ -62,9 +62,12 @@ export async function loadReachSummary(db: Db, storeId: string, now: Date): Prom
     const [payouts, area] = await Promise.all([
         db
             .from('reach_vendor_payouts')
-            .select('amount_kes, status, order:orders(created_at)')
+            // Only paid orders: the Reach store can refund or cancel an order without moving its
+            // payout rows (the vendor earnings route applies the same rule).
+            .select('amount_kes, status, order:orders!inner(created_at, status)')
             .eq('vendor_id', vendor.id)
-            .in('status', [...SOLD]),
+            .in('status', [...SOLD])
+            .eq('order.status', 'paid'),
         vendor.area_id
             ? db.from('reach_areas').select('name').eq('id', vendor.area_id).maybeSingle()
             : Promise.resolve({ data: null, error: null }),

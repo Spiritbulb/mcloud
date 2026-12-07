@@ -5,7 +5,7 @@ import type { SentencePart } from '@mcloud/ui/kit/reach/sentence-logic'
 import { monthlyOrderMessage, type OrderNudge, type Plan } from '@mcloud/merchant/plans'
 import type { ReachHome } from '@mcloud/merchant/reach-sales'
 
-export type HomeLinks = { orders: string; analytics: string; reach: string; billing: string; reachApp: string }
+export type HomeLinks = { orders: string; toFulfil: string; analytics: string; reach: string; billing: string; reachApp: string }
 
 /** "KES 1,450", "USD 20.00": the code then the amount. KES has no cents in practice. */
 export function money(amount: number, currency: string): string {
@@ -72,11 +72,18 @@ export function weekSentence(input: {
 
 /**
  * Shown when the store's first ever paid order has arrived, on its site or through Reach, until
- * the seller opens it. Only while that is the one paid order, so an established store never sees it.
+ * the seller opens it. Only while that is the one paid order, and only if it came this week: an
+ * established store, or one whose single order is old, is never told "someone just bought".
  */
-export function firstOrderBanner(input: { ownPaid: number; reachEver: number; seen: boolean }): { title: string; body: string; reach: boolean } | null {
-    const { ownPaid, reachEver, seen } = input
-    if (seen || ownPaid + reachEver !== 1) return null
+export function firstOrderBanner(input: {
+    ownPaid: number
+    reachEver: number
+    /** Paid orders this week, own site plus Reach. */
+    weekOrders: number
+    seen: boolean
+}): { title: string; body: string; reach: boolean } | null {
+    const { ownPaid, reachEver, weekOrders, seen } = input
+    if (seen || ownPaid + reachEver !== 1 || weekOrders < 1) return null
     const reach = ownPaid === 0
     return {
         title: 'Your first order is in! 🎉',
@@ -101,7 +108,7 @@ export function todoRows(input: {
     const { toDeliver, reachToDeliver, nudge, plan, reach, links } = input
     const rows: HomeRow[] = []
     if (toDeliver > 0) {
-        rows.push({ id: 'deliver', icon: 'local_shipping', title: `Deliver ${orders(toDeliver)}`, href: links.orders, tone: 'highlight' })
+        rows.push({ id: 'deliver', icon: 'local_shipping', title: `Deliver ${orders(toDeliver)}`, href: links.toFulfil, tone: 'highlight' })
     }
     if (reach && reachToDeliver > 0) {
         rows.push({
