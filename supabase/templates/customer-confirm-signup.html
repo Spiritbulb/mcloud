@@ -1,0 +1,52 @@
+<!--
+  Shopper (customer) auth project → Authentication → Emails → "Confirm signup".
+  Suggested subject: {{ .Token }} is your confirmation code
+  The storefront checks the code with verifyOtp (apps/storefront/components/store/VerifyEmailCode.tsx).
+  Only Supabase's own variables appear here: never user_metadata ({{ .Data.* }}), which anyone
+  calling signUp can set, so it would let strangers put their own text in mail we send.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Your confirmation code</title>
+</head>
+<body style="margin:0;padding:0;background:#f4f4f2;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Your code is {{ .Token }}. Enter it on the page where you signed up.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f4f2;">
+  <tr>
+    <td align="center" style="padding:40px 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:440px;background:#ffffff;border:1px solid #e6e6e3;">
+        <tr>
+          <td style="padding:40px 36px 8px 36px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#111111;">
+            <p style="margin:0 0 28px 0;font-size:12px;letter-spacing:0.14em;text-transform:uppercase;color:#8a8a85;">Confirm your email</p>
+            <h1 style="margin:0 0 12px 0;font-size:24px;line-height:1.3;font-weight:300;letter-spacing:-0.01em;">Here's your code</h1>
+            <p style="margin:0;font-size:15px;line-height:1.6;color:#555550;">
+              Enter it on the page where you signed up to finish creating your account.
+            </p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:28px 36px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td align="center" style="padding:22px 12px;background:#f7f7f5;border-top:2px solid #111111;font-family:'SFMono-Regular',Menlo,Consolas,'Liberation Mono',monospace;font-size:34px;line-height:1;letter-spacing:0.32em;font-weight:600;color:#111111;">{{ .Token }}</td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:0 36px 36px 36px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#8a8a85;">
+            <p style="margin:0 0 12px 0;">The code expires soon. If it has, ask for a new one on the same page.</p>
+            <p style="margin:0;">Didn't try to sign up with {{ .Email }}? You can safely ignore this email.</p>
+          </td>
+        </tr>
+      </table>
+      <p style="margin:20px 0 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;color:#a3a39e;">Never share this code. Nobody from the shop will ask for it.</p>
+    </td>
+  </tr>
+</table>
+</body>
+</html>
