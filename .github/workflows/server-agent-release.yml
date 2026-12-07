@@ -66,8 +66,15 @@ jobs:
           git add apps/web/lib/server-agent/agent-cloud-init.ts
           git commit -m "chore(server-agent): pin $VERSION"
           git push origin "$branch"
-          gh pr create --base "$BASE" --head "$branch" \
+          # The repo does not let Actions create pull requests (Settings → Actions → General), on purpose:
+          # that switch would also let workflows approve them. So when this is refused, the release still
+          # passes and the run says where to open the pin pull request by hand.
+          if ! gh pr create --base "$BASE" --head "$branch" \
             --title "chore(server-agent): pin $VERSION" \
             --body "Pins server agent $VERSION (sha256 \`$sha\`) in \`AGENT_RELEASE\`, so new servers install it and enrolled agents are offered it on their next heartbeat.
 
-          Opened by the release workflow with \`GITHUB_TOKEN\`, so CI does not run on this pull request by itself; \`agent-cloud-init.test.ts\` and \`pin-agent-release.test.ts\` cover the change."
+          Opened by the release workflow with \`GITHUB_TOKEN\`, so CI does not run on this pull request by itself; \`agent-cloud-init.test.ts\` and \`pin-agent-release.test.ts\` cover the change."; then
+            url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$BASE...$branch?expand=1"
+            echo "::notice title=Open the pin pull request::Server agent $VERSION is released; open the pin pull request by hand: $url"
+            echo "Server agent $VERSION is released. Open the pin pull request by hand: $url (sha256 \`$sha\`)" >> "$GITHUB_STEP_SUMMARY"
+          fi
