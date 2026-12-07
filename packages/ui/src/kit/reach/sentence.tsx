@@ -9,7 +9,7 @@ export function Sentence({ parts, className }: { parts: readonly SentencePart[];
             {parts.map((p, i) => typeof p === 'string'
                 ? <span key={i}>{p}</span>
                 : (
-                    <Link key={i} href={p.href} className="font-bold text-primary underline decoration-accent decoration-2 underline-offset-4 hover:decoration-primary">
+                    <Link key={i} href={p.href} className="font-bold text-primary underline decoration-[rgb(var(--highlight))] decoration-2 underline-offset-4 hover:decoration-primary">
                         {p.text}
                     </Link>
                 ))}

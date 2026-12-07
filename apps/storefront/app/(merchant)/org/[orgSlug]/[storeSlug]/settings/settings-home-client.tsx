@@ -205,7 +205,7 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
             })} />
 
             {banner && (
-                <div role="status" className="flex flex-wrap items-center gap-4 rounded-2xl bg-accent px-5 py-4 text-accent-foreground">
+                <div role="status" className="flex flex-wrap items-center gap-4 rounded-2xl bg-[rgb(var(--highlight))] px-5 py-4 text-[rgb(var(--highlight-foreground))]">
                     <div className="min-w-0 flex-1">
                         <p className="text-[17px] font-extrabold">{banner.title}</p>
                         <p className="text-[14px]">{banner.body}</p>

@@ -1,4 +1,4 @@
-// The store dashboard's Market day look: every text/background token pair meets WCAG AA (4.5:1),
+// The store dashboard's plain white-and-grey look: every text/background token pair meets WCAG AA (4.5:1),
 // in light and dark. reach-theme.css overrides globals.css (a copy of web's), so a token it leaves
 // out falls back to globals'.
 import assert from 'node:assert/strict'
@@ -16,7 +16,7 @@ const PAIRS: [string, string][] = [
     ['primary-foreground', 'primary'], ['brand-foreground', 'brand'], ['secondary-foreground', 'secondary'],
     ['accent-foreground', 'accent'], ['brand-container-foreground', 'brand-container'],
     ['sidebar-foreground', 'sidebar'], ['destructive-foreground', 'destructive'], ['foreground', 'muted'],
-    ['muted-foreground', 'sidebar'], ['muted-foreground', 'muted'],
+    ['muted-foreground', 'sidebar'], ['muted-foreground', 'muted'], ['highlight-foreground', 'highlight'],
 ]
 
 for (const sel of [':root', '.dark'] as const) {
@@ -29,9 +29,19 @@ for (const sel of [':root', '.dark'] as const) {
 }
 
 const light = parseTokens(reach, ':root')
-assert.deepEqual(light.background, [251, 246, 236], 'cream background')
+assert.deepEqual(light.background, [246, 246, 247], 'light neutral grey page')
+assert.deepEqual(light.card, [255, 255, 255], 'white cards')
 assert.deepEqual(light.primary, [31, 90, 58], 'deep green primary')
-assert.deepEqual(light.sidebar, [243, 234, 216])
+// Backgrounds carry no hue: the page, sidebar, muted and selected-item greys are neutral (r, g, b within 8).
+const dark = parseTokens(reach, '.dark')
+for (const [sel, t] of [[':root', light], ['.dark', dark]] as const) {
+    for (const k of ['background', 'card', 'sidebar', 'muted', 'accent', 'nav-hover-bg']) {
+        const v = t[k]
+        assert.ok(v && Math.max(...v) - Math.min(...v) <= 8, `${sel} --${k} is a neutral grey, got ${v}`)
+    }
+}
+// Marigold is only the highlight, never the selected nav item.
+assert.notDeepEqual(light.accent, light.highlight)
 
 // Tokens sit on :root and .dark only: Radix dialogs and menus portal to <body>, outside any wrapper.
 const selectors = [...reach.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{[^{}]*--[a-z-]+\s*:/g)].map((m) => m[1].trim())

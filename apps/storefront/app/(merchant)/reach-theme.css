@@ -1,5 +1,5 @@
 /* ============================================================
-   REACH — "Market day"
+   REACH
    The store dashboard is part of Reach. globals.css stays an exact copy of apps/web's;
    every difference lives here, loaded after it, so these tokens win.
 
@@ -7,106 +7,114 @@
    selects portal to <body> and would miss a wrapper's theme. This stylesheet is only
    loaded by the (merchant) root layout, so nothing reaches apps/web or public stores.
 
-   Light: cream page, deep green actions, marigold highlight.
-   Dark: deep green-black surfaces, a lighter green for actions, the same marigold.
+   Plain and familiar: white cards on a light neutral grey, grey for the sidebar, hover and
+   the selected nav item. Green is for actions (buttons, links). Marigold (--highlight) is
+   kept for small highlights such as the first-order banner; use it as
+   bg-[rgb(var(--highlight))] text-[rgb(var(--highlight-foreground))].
+   Dark is a neutral charcoal with the same roles.
    Every text/background pair is checked for WCAG AA by reach-theme.test.ts.
    ============================================================ */
 :root {
-  --background: 251 246 236;
-  --foreground: 31 42 31;
+  --background: 246 246 247;
+  --foreground: 24 24 27;
 
   --card: 255 255 255;
-  --card-foreground: 31 42 31;
+  --card-foreground: 24 24 27;
 
   --popover: 255 255 255;
-  --popover-foreground: 31 42 31;
+  --popover-foreground: 24 24 27;
 
   --primary: 31 90 58;
   --primary-foreground: 255 255 255;
 
-  --secondary: 220 235 223;
-  --secondary-foreground: 20 61 39;
+  --secondary: 240 240 242;
+  --secondary-foreground: 39 39 42;
 
-  --muted: 239 228 204;
-  --muted-foreground: 91 90 76;
+  --muted: 236 236 239;
+  --muted-foreground: 95 95 104;
 
-  /* Marigold soft fill: highlights, the first-order banner, the active nav item. */
-  --accent: 255 227 163;
-  --accent-foreground: 59 42 0;
+  --accent: 236 236 239;
+  --accent-foreground: 24 24 27;
 
-  --border: 236 223 197;
-  --input: 201 182 143;
+  --highlight: 255 227 163;
+  --highlight-foreground: 59 42 0;
+
+  --border: 228 228 231;
+  --input: 200 200 206;
   --ring: 31 90 58;
 
   --radius: 1rem;
 
-  --sidebar: 243 234 216;
-  --sidebar-foreground: 31 42 31;
-  --sidebar-border: 230 215 184;
-  --sidebar-accent: 255 227 163;
+  --sidebar: 246 246 247;
+  --sidebar-foreground: 24 24 27;
+  --sidebar-border: 228 228 231;
+  --sidebar-accent: 236 236 239;
 
   --brand: 31 90 58;
   --brand-foreground: 255 255 255;
-  --brand-container: 255 227 163;
-  --brand-container-foreground: 59 42 0;
+  --brand-container: 236 236 239;
+  --brand-container-foreground: 24 24 27;
   --brand-dark: 20 61 39;
 
   --store-avatar-bg: 31 90 58;
   --store-avatar-fg: 255 255 255;
 
-  --nav-active-bar: 232 163 23;
-  --nav-active-fg: 31 42 31;
-  --nav-hover-bg: 239 228 204;
-  --nav-hover-fg: 31 42 31;
-  --nav-backdrop: 31 42 31;
+  --nav-active-bar: 31 90 58;
+  --nav-active-fg: 24 24 27;
+  --nav-hover-bg: 236 236 239;
+  --nav-hover-fg: 24 24 27;
+  --nav-backdrop: 24 24 27;
 
   --font-sans: var(--font-nunito), system-ui, sans-serif;
 }
 
 .dark {
-  --background: 16 23 18;
-  --foreground: 236 230 214;
+  --background: 17 17 19;
+  --foreground: 236 236 239;
 
-  --card: 23 33 25;
-  --card-foreground: 236 230 214;
+  --card: 24 24 27;
+  --card-foreground: 236 236 239;
 
-  --popover: 28 39 30;
-  --popover-foreground: 236 230 214;
+  --popover: 30 30 33;
+  --popover-foreground: 236 236 239;
 
   --primary: 127 207 156;
   --primary-foreground: 11 36 21;
 
-  --secondary: 31 51 38;
-  --secondary-foreground: 207 230 214;
+  --secondary: 39 39 42;
+  --secondary-foreground: 228 228 231;
 
-  --muted: 36 48 38;
-  --muted-foreground: 181 176 156;
+  --muted: 39 39 42;
+  --muted-foreground: 161 161 170;
 
-  --accent: 242 184 75;
-  --accent-foreground: 42 29 0;
+  --accent: 39 39 42;
+  --accent-foreground: 236 236 239;
 
-  --border: 42 53 44;
-  --input: 61 74 63;
+  --highlight: 242 184 75;
+  --highlight-foreground: 42 29 0;
+
+  --border: 39 39 42;
+  --input: 63 63 70;
   --ring: 127 207 156;
 
-  --sidebar: 12 18 14;
-  --sidebar-foreground: 236 230 214;
-  --sidebar-border: 42 53 44;
-  --sidebar-accent: 58 44 8;
+  --sidebar: 17 17 19;
+  --sidebar-foreground: 236 236 239;
+  --sidebar-border: 39 39 42;
+  --sidebar-accent: 39 39 42;
 
   --brand: 127 207 156;
   --brand-foreground: 11 36 21;
-  --brand-container: 58 44 8;
-  --brand-container-foreground: 255 227 163;
+  --brand-container: 39 39 42;
+  --brand-container-foreground: 228 228 231;
   --brand-dark: 207 230 214;
 
   --store-avatar-bg: 31 90 58;
-  --store-avatar-fg: 236 230 214;
+  --store-avatar-fg: 236 236 239;
 
-  --nav-active-bar: 242 184 75;
-  --nav-active-fg: 236 230 214;
-  --nav-hover-bg: 36 48 38;
-  --nav-hover-fg: 236 230 214;
+  --nav-active-bar: 127 207 156;
+  --nav-active-fg: 236 236 239;
+  --nav-hover-bg: 39 39 42;
+  --nav-hover-fg: 236 236 239;
   --nav-backdrop: 0 0 0;
 }
 
