@@ -119,7 +119,7 @@ export function GettingStartedDrawer({
                         exit={{ opacity: 0 }}
                         transition={{ duration: 0.2 }}
                         onClick={onClose}
-                        className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[2px]"
+                        className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[0.125rem]"
                     />
 
                     {/* Drawer panel */}
@@ -137,7 +137,7 @@ export function GettingStartedDrawer({
                                 <div className="flex items-center gap-3">
                                     <div className="relative flex-shrink-0">
                                         <ProgressRing done={doneCount} total={steps.length} />
-                                        <span className="absolute inset-0 flex items-center justify-center text-[12px] font-semibold text-foreground">
+                                        <span className="absolute inset-0 flex items-center justify-center text-[0.75rem] font-semibold text-foreground">
                                             {doneCount}/{steps.length}
                                         </span>
                                     </div>
@@ -256,7 +256,7 @@ export function GettingStartedButton({
         >
             <Rocket className="w-3.5 h-3.5 text-[#425e7b]" />
             <span className="hidden sm:inline">Getting started</span>
-            <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#425e7b] text-white text-[11px] font-bold">
+            <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#425e7b] text-white text-[0.6875rem] font-bold">
                 {total - doneCount}
             </span>
         </button>
