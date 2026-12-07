@@ -220,7 +220,7 @@ function Sidebar({
 
             {p.context && !rail && <div className="shrink-0 border-b border-border p-2">{p.context}</div>}
 
-            <nav aria-label="Main" className="flex-1 overflow-y-auto overflow-x-hidden pb-2">
+            <nav aria-label="Main" className="relative flex-1 overflow-y-auto overflow-x-hidden pb-2">
                 {p.sections.map((section, i) => (
                     <div key={section.id}>
                         {rail ? (
@@ -404,12 +404,14 @@ export function AppShell({
                     {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
                 </header>
 
+                {/* relative: anything absolutely positioned inside (sr-only labels) is clipped by this
+                    scroller; without it, it anchored to the page and stretched the page past the shell. */}
                 {content === 'page' ? (
-                    <main className="min-h-0 flex-1 overflow-y-auto">
+                    <main className="relative min-h-0 flex-1 overflow-y-auto">
                         <div className="mx-auto w-full max-w-page px-4 py-6 md:px-8 md:py-8">{children}</div>
                     </main>
                 ) : (
-                    <main className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</main>
+                    <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">{children}</main>
                 )}
             </div>
         </div>
