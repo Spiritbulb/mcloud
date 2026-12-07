@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { joinParts, type SentencePart } from '@mcloud/ui/kit/reach/sentence-logic'
 import { firstOrderBanner, greeting, hasSold, money, todoRows, weekSentence } from './home-logic.ts'
 
-const LINKS = { orders: '/o', analytics: '/a', reach: '/r', billing: '/b', reachApp: 'https://app' }
+const LINKS = { orders: '/o', toFulfil: '/o?filter=to-fulfil', analytics: '/a', reach: '/r', billing: '/b', reachApp: 'https://app' }
 const week = (over: Partial<Parameters<typeof weekSentence>[0]> = {}) => weekSentence({
     currency: 'KES', ownSales: 0, ownOrders: 0, views: 38, reachKes: 0, reachOrders: 0, everSold: true, links: LINKS, ...over,
 })
@@ -70,15 +70,16 @@ test('never a zero', () => {
 })
 
 test('first-order banner: the first paid order, until opened', () => {
-    assert.equal(firstOrderBanner({ ownPaid: 1, reachEver: 0, seen: true }), null)
-    assert.equal(firstOrderBanner({ ownPaid: 0, reachEver: 0, seen: false }), null)
-    assert.equal(firstOrderBanner({ ownPaid: 5, reachEver: 2, seen: false }), null, 'an established store never sees it')
-    const own = firstOrderBanner({ ownPaid: 1, reachEver: 0, seen: false })
+    assert.equal(firstOrderBanner({ ownPaid: 1, reachEver: 0, weekOrders: 1, seen: true }), null)
+    assert.equal(firstOrderBanner({ ownPaid: 0, reachEver: 0, weekOrders: 0, seen: false }), null)
+    assert.equal(firstOrderBanner({ ownPaid: 5, reachEver: 2, weekOrders: 1, seen: false }), null, 'an established store never sees it')
+    const own = firstOrderBanner({ ownPaid: 1, reachEver: 0, weekOrders: 1, seen: false })
     assert.equal(own?.title, 'Your first order is in! 🎉')
     assert.equal(own?.reach, false)
-    const viaReach = firstOrderBanner({ ownPaid: 0, reachEver: 1, seen: false })
+    const viaReach = firstOrderBanner({ ownPaid: 0, reachEver: 1, weekOrders: 1, seen: false })
     assert.equal(viaReach?.reach, true)
     assert.match(viaReach!.body, /Reach app/)
+    assert.equal(firstOrderBanner({ ownPaid: 1, reachEver: 0, weekOrders: 0, seen: false }), null, 'a first order from before this week is not news')
 })
 
 const NO_TODO = { toDeliver: 0, reachToDeliver: 0, nudge: null, plan: 'free' as const, reach: null, links: LINKS }
@@ -90,7 +91,7 @@ test('to do: nothing to do is no rows', () => {
 })
 
 test('to do: deliveries, Reach deliveries, the plan nudge and the listing', () => {
-    assert.deepEqual(todoRows({ ...NO_TODO, toDeliver: 2 }).map((r) => [r.title, r.href]), [['Deliver 2 orders', '/o']])
+    assert.deepEqual(todoRows({ ...NO_TODO, toDeliver: 2 }).map((r) => [r.title, r.href]), [['Deliver 2 orders', '/o?filter=to-fulfil']], 'lands on the list the count is of')
     assert.equal(todoRows({ ...NO_TODO, toDeliver: 1 })[0].title, 'Deliver 1 order')
     const reach = todoRows({ ...NO_TODO, reachToDeliver: 1, reach: { ...REACH, toDeliver: 1 } })[0]
     assert.deepEqual([reach.title, reach.href, reach.external], ['Deliver 1 Reach order. Open the Reach app', 'https://app', true])

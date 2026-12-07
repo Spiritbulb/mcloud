@@ -115,7 +115,7 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
     const settings = (tab: string) => `/org/${orgSlug}/${slug}/settings/${tab}`
     const out = reachLinks(orgSlug)
     const links: HomeLinks = {
-        orders: settings('orders'), analytics: settings('analytics'), reach: settings('reach'),
+        orders: settings('orders'), toFulfil: `${settings('orders')}?filter=to-fulfil`, analytics: settings('analytics'), reach: settings('reach'),
         billing: out.billing, reachApp: out.reachApp,
     }
     const reach = data?.reach ?? null
@@ -143,7 +143,12 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
         navigator.clipboard?.writeText(siteUrl).then(onLinkCopied)
     }
 
-    const banner = firstOrderBanner({ ownPaid, reachEver: reach?.everSold ?? 0, seen: bannerSeen || !!checklist.first_order_seen })
+    const banner = firstOrderBanner({
+        ownPaid,
+        reachEver: reach?.everSold ?? 0,
+        weekOrders: (data?.week?.orders ?? 0) + (reach?.weekOrders ?? 0),
+        seen: bannerSeen || !!checklist.first_order_seen,
+    })
     const openBanner = () => {
         setBannerSeen(true)
         updateSetupChecklist(store.id, { first_order_seen: true }).catch(() => {})
