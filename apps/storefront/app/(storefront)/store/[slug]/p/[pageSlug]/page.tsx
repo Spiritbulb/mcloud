@@ -53,7 +53,8 @@ export default async function StorePage({ params }: { params: Params }) {
     const { slug, pageSlug } = await params
 
     const rawStore = await loadStore(slug)
-    if (!rawStore) notFound()
+    // A store that is switched off shows coming soon (store-gate-logic.ts), never its pages.
+    if (!rawStore || !rawStore.is_active) notFound()
 
     // Unpublished or nonexistent pages are indistinguishable from the outside:
     // both are simply not there.

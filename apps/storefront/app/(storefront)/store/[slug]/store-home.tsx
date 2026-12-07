@@ -27,7 +27,14 @@ export async function StoreHome({ slug, preview, token, settings }: HomeProps) {
 
     // Shared with the layout and generateMetadata (one query per request).
     const rawStore = await getStoreRow(slug)
-    if (!rawStore || !rawStore.is_active) notFound()
+    // Is this the Editor's preview? A VALID token is the only way to be one. It shows a store that
+    // is switched off (so the seller can build before opening) and gates the unsaved-draft overrides below.
+    const previewing =
+        !!rawStore &&
+        !!token &&
+        !!process.env.PREVIEW_SECRET &&
+        verifyPreview(token, rawStore.id, process.env.PREVIEW_SECRET)
+    if (!rawStore || (!rawStore.is_active && !previewing)) notFound()
 
     const [
         { data: rawProducts },
@@ -99,14 +106,7 @@ export async function StoreHome({ slug, preview, token, settings }: HomeProps) {
             ? homePage.sections
             : defaultHomeSections()
 
-        // Is this the Editor's preview? A VALID token is the only way to be one.
-        // It gates the unsaved-draft overrides below. The page itself renders the same
-        // either way: the preview only displays, all editing is in the Editor.
-        const previewing =
-            !!token &&
-            !!process.env.PREVIEW_SECRET &&
-            verifyPreview(token, store.id, process.env.PREVIEW_SECRET)
-
+        // The page itself renders the same in the preview: it only displays, all editing is in the Editor.
         // The Editor previews UNSAVED copy. Honoured only with that same token:
         // otherwise a crafted URL would let anyone serve a merchant's customers a
         // re-worded version of their own site.

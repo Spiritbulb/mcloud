@@ -10,6 +10,8 @@ import WishlistIsland from './WishlistIsland'
 import { resolveThemeId, type StoreThemeId } from '@/lib/store-themes'
 import { layoutThemeFrom } from '@/lib/layout-message'
 import { colorModeFrom } from '@/lib/brand'
+import ComingSoon from './coming-soon'
+import { showsComingSoon } from './store-gate-logic'
 
 function LiquidScriptRunner() {
     const pathname = usePathname()
@@ -68,12 +70,20 @@ export default function LayoutWrapper({
             data-sf-mode={colorModeFrom(settings)}
             style={cssVars}
         >
-            <StoreNav store={store} pages={pages} theme={theme} />
-            {children}
-            <StoreFooter store={store} settings={settings} themeId={theme} />
-            <CartIsland />
-            <WishlistIsland />
-            <LiquidScriptRunner />
+            {showsComingSoon(store?.is_active, pathname) ? (
+                // Switched off: only the coming soon page, no menu, cart or footer. The page itself
+                // has already answered "not found" (so search engines drop it), never its content.
+                <ComingSoon store={store} />
+            ) : (
+                <>
+                    <StoreNav store={store} pages={pages} theme={theme} />
+                    {children}
+                    <StoreFooter store={store} settings={settings} themeId={theme} />
+                    <CartIsland />
+                    <WishlistIsland />
+                    <LiquidScriptRunner />
+                </>
+            )}
         </div>
     )
 }
