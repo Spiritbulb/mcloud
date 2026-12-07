@@ -8,7 +8,6 @@ import { unstable_cache } from 'next/cache'
 import { createClient, createPublicClient } from '@mcloud/db/server'
 import { isPaidPlan, monthlyOrderNudge, nairobiMonthStart } from './plans'
 import { getStorePlan } from './plans-server'
-import { getVertical } from '@mcloud/verticals'
 import { dailySeries } from './overview-series'
 
 export type StoreSettingsResult =
@@ -128,18 +127,12 @@ type OverviewTotals = {
     revenue_total: number
     pending_revenue?: number
     pending_orders?: number
-    total_raised: number
-    donation_count: number
-    raised_by_campaign: Record<string, number>
     events: { view: number; add_to_cart: number; checkout_started: number; order_placed: number }
 }
 
 const EMPTY_TOTALS: OverviewTotals = {
     order_count: 0,
     revenue_total: 0,
-    total_raised: 0,
-    donation_count: 0,
-    raised_by_campaign: {},
     events: { view: 0, add_to_cart: 0, checkout_started: 0, order_placed: 0 },
 }
 
@@ -223,10 +216,7 @@ async function loadStoreOverview(
         getStorePlan(storeId),
         supabase
             .from('stores')
-            // `type` carries the vertical through to the Overview. Without it the
-            // dashboard cannot tell a shop from an NGO and shows commerce tiles to
-            // everyone.
-            .select('id, name, slug, logo_url, is_active, currency, custom_domain, settings, is_pro, views, type')
+            .select('id, name, slug, logo_url, is_active, currency, custom_domain, settings, is_pro, views')
             .eq('id', storeId)
             .single(),
         supabase
@@ -273,7 +263,7 @@ async function loadStoreOverview(
         // The 14-day trend reads only its own window, so a busy store's row cap cannot cut it short.
         supabase
             .from('orders')
-            .select('total, status, metadata, created_at')
+            .select('total, status, created_at')
             .eq('store_id', storeId)
             .gte('created_at', sinceTrend),
         // This Nairobi month's orders, for the plan's monthly-orders notice (a nudge, never a block).
@@ -334,41 +324,6 @@ async function loadStoreOverview(
         ? [...productMap.values()].sort((a, b) => b.revenue - a.revenue)[0]
         : null
 
-    // ── Donations ────────────────────────────────────────────────────────────
-    // Donations are orders tagged in metadata, not a separate table. This mirrors
-    // apps/storefront/lib/campaigns.ts:loadCampaignsWithProgress exactly, which
-    // filters at the DB with `metadata->>isDonation = 'true'` and
-    // `metadata->>payment_status = 'completed'`, then sums `total` by campaignId.
-    // `->>` renders JSON to text, so the boolean `true` written by
-    // buildDonationMetadata matches the string 'true'. store_overview_totals() applies the same
-    // filter, so the two readers cannot disagree on what counts as a completed donation (if they
-    // did, the Overview and the storefront progress bars would show different numbers).
-    const campaigns = Array.isArray((settings as any).campaigns)
-        ? ((settings as any).campaigns as any[])
-        : []
-
-    // Summed by store_overview_totals(); same rule as lib/campaigns.ts (isDonation true + completed).
-    const raisedById = totals.raised_by_campaign ?? {}
-    const totalRaised = Number(totals.total_raised) || 0
-    const donationCount = Number(totals.donation_count) || 0
-
-    // Same tolerance as readCampaigns(): a campaign without a string id AND title
-    // is not a campaign the storefront would render, so do not report on it.
-    const campaignProgress = campaigns
-        .filter((c) => c && typeof c.id === 'string' && typeof c.title === 'string')
-        .map((c) => {
-            const raised = Number(raisedById[c.id]) || 0
-            const goal = typeof c.goalAmount === 'number' && c.goalAmount > 0 ? c.goalAmount : 0
-            return {
-                id: c.id as string,
-                title: c.title as string,
-                raised,
-                goal,
-                percent: goal > 0 ? Math.min(100, Math.round((raised / goal) * 100)) : 0,
-            }
-        })
-        .sort((a, b) => b.raised - a.raised)
-
     return {
         error: null,
         data: {
@@ -377,7 +332,6 @@ async function loadStoreOverview(
                 name: store.name,
                 slug: store.slug,
                 logo_url: store.logo_url,
-                type: store.type ?? null,
                 active: store.is_active ?? false,
                 product_count: productCount ?? 0,
                 order_count: orderCount,
@@ -408,10 +362,7 @@ custom_domain: store.custom_domain ?? null,
             })),
             funnel,
             top_product: topProduct,
-            total_raised: totalRaised,
-            donation_count: donationCount,
-            campaign_progress: campaignProgress,
-            daily: dailySeries(trendOrders ?? [], { days: 14, now, commerce: getVertical(store.type).commerce }),
+            daily: dailySeries(trendOrders ?? [], { days: 14, now }),
             order_nudge: monthlyOrderNudge(plan, monthOrdersCount ?? 0),
         },
     }
