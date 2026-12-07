@@ -6,6 +6,7 @@ import { useCustomerAuth } from '@/contexts/CustomerAuthContext'
 import { useStoreHref } from '@/contexts/StoreContext'
 import { useSearchParam } from '@/hooks/useSearchParam'
 import Link from 'next/link'
+import { VerifyEmailCode } from '@/components/store/VerifyEmailCode'
 
 export default function RegisterPage() {
     const href = useStoreHref()
@@ -26,39 +27,20 @@ export default function RegisterPage() {
         setLoading(true)
         setError(null)
 
-        // Back to this store's sign-in (keeping a pending return path) after the email is confirmed.
+        // Only used if the email template still sends a link instead of the code: back to this
+        // store's sign-in, keeping a pending return path.
         const back = `${window.location.origin}${href('/account/login')}${next ? `?next=${encodeURIComponent(next)}` : ''}`
         const { error } = await signUp(email, password, back)
         if (error) {
             setError(error.message)
             setLoading(false)
         } else {
+            setLoading(false)
             setDone(true)
         }
     }
 
-    if (done) return (
-        <div className="min-h-screen flex items-center justify-center px-4">
-            <div className="max-w-sm text-center space-y-4">
-                <div className="w-12 h-12 rounded-full bg-black flex items-center justify-center mx-auto">
-                    <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                </div>
-                <h2 className="text-xl font-light">Check your email</h2>
-                <p className="text-sm text-muted-foreground">
-                    We sent a confirmation link to <strong>{email}</strong>.
-                    Click it to activate your account, then sign in.
-                </p>
-                <Link
-                    href={`${href('/account/login')}${next ? `?next=${encodeURIComponent(next)}` : ''}`}
-                    className="inline-block text-sm underline underline-offset-4"
-                >
-                    Back to sign in
-                </Link>
-            </div>
-        </div>
-    )
+    if (done) return <VerifyEmailCode email={email} onBack={() => setDone(false)} />
 
     return (
         <div className="min-h-screen flex items-center justify-center px-4">
