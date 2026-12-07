@@ -1,7 +1,12 @@
+import type { Metadata } from 'next'
 import { getStore, createClient } from '@mcloud/db/server'
 import { notFound } from 'next/navigation'
 import BrandSettingsPage from './brand-settings-page'
 import { draftFromStore } from './brand-logic'
+
+export const metadata: Metadata = {
+    title: 'Look',
+}
 
 export default async function BrandPage({
     params,
