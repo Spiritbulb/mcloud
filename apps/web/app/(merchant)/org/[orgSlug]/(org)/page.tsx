@@ -161,8 +161,6 @@ async function loadOrders(
                         .in('store_id', storeIds)
                         .eq('status', 'paid')
                         .or('fulfillment_status.is.null,fulfillment_status.neq.fulfilled')
-                        // Donations are never fulfilled, and an old one counts for nothing here.
-                        .isDistinct('metadata->>isDonation', 'true')
                         .lt('created_at', since)
                         .order('created_at', { ascending: false })
                         .order('id', { ascending: false })
