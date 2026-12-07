@@ -15,7 +15,9 @@ export async function generateMetadata({ params }: Props) {
     const { slug } = await params
     const store = await getStoreRow(slug)
 
-    if (!store || !store.is_active) return { title: 'Store not found' }
+    if (!store) return { title: 'Store not found' }
+    // Switched off: visitors see coming soon (store-gate-logic.ts); keep it out of search results.
+    if (!store.is_active) return { title: `${store.name} · Coming soon`, robots: { index: false, follow: false } }
 
     const settings = (store.settings && typeof store.settings === 'object' && !Array.isArray(store.settings))
         ? store.settings as Record<string, unknown>

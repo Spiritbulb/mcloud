@@ -4,13 +4,12 @@
 // One document holds everything the Editor changes:
 //   theme    -> store_themes columns
 //   sections -> pages.sections for the home page
-//   settings -> stores.settings (hero slides, mission, programs, campaigns ...)
+//   settings -> stores.settings (hero slides, gallery photos ...)
 //
 // The sidebar and the image picker edit it through the same actions, and undo/redo
 // covers all of them. The preview only displays it.
 
 import { authoredSlides } from '@/lib/hero'
-import { draftFromSettings, settingsFromDraft, validateDraft } from '@/lib/content-draft'
 import { applySectionOp, type Section, type SectionOp } from './section-ops'
 import { applyItemOp, type ItemOp } from './item-ops'
 import { seedRecord } from './section-seeds'
@@ -51,9 +50,6 @@ export type EditorAction =
     | { type: 'discard' }
     /** A save finished. Each part is marked saved only if its write succeeded. */
     | { type: 'saved'; snapshot: EditorDoc; theme: boolean; sections: boolean; settingsPatch: Settings | null }
-
-/** Settings written through content-draft's normaliser (trimmed, blank rows dropped, numbers parsed). */
-const CONTENT_KEYS = new Set(['missionHeadline', 'mission', 'programs', 'impactStats', 'contact', 'campaigns'])
 
 const HISTORY_LIMIT = 100
 
@@ -198,8 +194,7 @@ function markSaved(
 }
 
 /**
- * The stores.settings keys to write: those that differ from what was saved, with
- * content keys normalised the way the Content editor always saved them. The server
+ * The stores.settings keys to write: those that differ from what was saved. The server
  * merges this onto the CURRENT row, so keys this tab never touched are never sent,
  * and a change saved from another screen meanwhile is not overwritten.
  */
@@ -208,25 +203,9 @@ export function settingsPatch(saved: Settings, current: Settings): Settings {
         .filter((k) => !sameValue(saved[k], current[k]))
     if (touched.length === 0) return {}
 
-    const out = touched.some((k) => CONTENT_KEYS.has(k))
-        ? settingsFromDraft(draftFromSettings(current), current)
-        : current
-
     const patch: Settings = {}
-    for (const k of touched) {
-        if (!sameValue(saved[k], out[k])) patch[k] = out[k] ?? null
-    }
+    for (const k of touched) patch[k] = current[k] ?? null
     return patch
-}
-
-/**
- * Problems that would make saved content silently fail on the live site (a campaign
- * with no title vanishes; one with no amounts can never take money). Only checked
- * when campaigns changed, so an untouched legacy campaign never blocks a theme save.
- */
-export function contentErrors(saved: Settings, current: Settings): string[] {
-    if (sameValue(saved.campaigns, current.campaigns)) return []
-    return validateDraft(draftFromSettings(current))
 }
 
 export function isDocDirty(state: EditorState): boolean {

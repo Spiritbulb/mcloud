@@ -12,6 +12,8 @@
     "./kit/ui-logic": "./src/kit/ui-logic.ts",
     "./kit/list-query": "./src/kit/list-query.ts",
     "./kit/nav-logic": "./src/kit/nav-logic.ts",
+    "./kit/reach/sentence-logic": "./src/kit/reach/sentence-logic.ts",
+    "./kit/reach/segmented-logic": "./src/kit/reach/segmented-logic.ts",
     "./*": "./src/*.tsx"
   },
   "dependencies": {

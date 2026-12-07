@@ -2,6 +2,7 @@
 // colours/fonts summary. Colours, fonts and layout are edited in the Editor, not here.
 
 import { colorModeFrom, logoSizeFrom, type ColorMode, type LogoSize } from '@/lib/brand'
+import { THEME_SCHEMA } from '@/lib/theme-schema'
 
 export type BrandDraft = {
     logoUrl: string
@@ -80,4 +81,35 @@ export function themeSummary(theme: Record<string, unknown> | null | undefined):
         headingFont: font(t.heading_font, 'Playfair Display'),
         bodyFont: font(t.body_font, 'Inter'),
     }
+}
+
+export type ColourSet = { background: string; text: string; primary: string; accent: string }
+
+const schemaDefault = (id: string) => {
+    const f = THEME_SCHEMA.find((x) => x.id === id)
+    return f && 'default' in f && typeof f.default === 'string' ? f.default : '#000000'
+}
+
+/**
+ * The store's light and dark colours for the Look page's preview. A missing or non-hex value takes
+ * the theme's default for that column, so every swatch is a safe colour.
+ */
+export function themeSets(theme: Record<string, unknown> | null | undefined): { light: ColourSet; dark: ColourSet } {
+    const t = theme ?? {}
+    const pick = (id: string) => {
+        const v = t[id]
+        return typeof v === 'string' && HEX.test(v) ? v : schemaDefault(id)
+    }
+    const set = (prefix: '' | 'dark_'): ColourSet => ({
+        background: pick(`${prefix}background_color`),
+        text: pick(`${prefix}foreground_color`),
+        primary: pick(`${prefix}primary_color`),
+        accent: pick(`${prefix}accent_color`),
+    })
+    return { light: set(''), dark: set('dark_') }
+}
+
+/** Which colours visitors get: always light, always dark, or whichever their device uses. */
+export function visitorsSee(mode: ColorMode): 'light' | 'dark' | 'device' {
+    return mode === 'auto' ? 'device' : mode
 }

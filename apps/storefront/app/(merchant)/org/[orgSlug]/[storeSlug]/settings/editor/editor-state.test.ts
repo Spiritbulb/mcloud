@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-    contentErrors, editorReducer, initEditor, isDocDirty, listFor, remapIndex, settingsPatch, themePatch,
+    editorReducer, initEditor, isDocDirty, listFor, remapIndex, settingsPatch, themePatch,
     type EditorDoc,
 } from './editor-state'
 
@@ -86,30 +86,18 @@ test('an item edit past the end is dropped, not grown into a hole', () => {
     assert.equal(editorReducer(s, { type: 'item-edit', list: 'programs', index: 3, key: 'title', value: 'x' }), s)
 })
 
-test('settingsPatch sends only changed keys, normalising content', () => {
-    const saved = { mission: 'Wells', campaigns: [], socials: { x: 1 } }
-    const current = {
-        ...saved,
-        mission: '  Clean wells  ',
-        campaigns: [{ id: 'c1', title: ' Water ', description: '', image: '', goalAmount: '5000', presets: '500, 1000', allowCustomAmount: true, minAmount: '' }],
-    }
+test('settingsPatch sends only changed keys, as typed', () => {
+    const saved = { mission: 'Wells', galleryPhotos: [], socials: { x: 1 } }
+    const current = { ...saved, mission: '  Clean wells  ', galleryPhotos: [{ image: 'g.jpg', caption: ' Hi ' }] }
     const patch = settingsPatch(saved, current)
-    assert.deepEqual(Object.keys(patch).sort(), ['campaigns', 'mission'])
-    assert.equal(patch.mission, 'Clean wells')
-    assert.deepEqual(patch.campaigns, [{ id: 'c1', title: 'Water', allowCustomAmount: true, goalAmount: 5000, presets: [500, 1000] }])
+    assert.deepEqual(patch, { mission: '  Clean wells  ', galleryPhotos: [{ image: 'g.jpg', caption: ' Hi ' }] })
 })
 
-test('settingsPatch leaves non-content keys alone and is empty when nothing changed', () => {
+test('settingsPatch is empty when nothing changed', () => {
     const saved = { heroSlides: [{ title: 'A' }] }
     assert.deepEqual(settingsPatch(saved, saved), {})
     const patch = settingsPatch(saved, { heroSlides: [{ title: ' B ' }] })
     assert.deepEqual(patch, { heroSlides: [{ title: ' B ' }] })
-})
-
-test('content errors only when campaigns changed', () => {
-    const bad = [{ id: 'c1', title: '', presets: '', allowCustomAmount: false }]
-    assert.deepEqual(contentErrors({ campaigns: bad }, { campaigns: bad, mission: 'x' }), [])
-    assert.ok(contentErrors({ campaigns: [] }, { campaigns: bad }).length >= 2)
 })
 
 test('a save marks only the parts that succeeded, and adopts normalised settings', () => {

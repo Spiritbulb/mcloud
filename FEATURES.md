@@ -45,18 +45,13 @@ last column. Add new features as rows; keep the **ID** stable so the roadmap can
 
 ## 2. NGO vertical (SF)
 
-| ID | Feature | Status | Notes |
-|---|---|---|---|
-| NG-1 | Programs, campaigns, impact, mission sections | ✅ | |
-| NG-2 | One-off donations (orders tagged `isDonation`) | ✅ | `api/store/[slug]/donate` |
-| NG-3 | Donor receipts / tax certificates | ❌ | |
-| NG-4 | Recurring donations | ❌ | Not seen |
-| NG-5 | Events vertical | 🟡 | Defined, no templates, not in `/start` |
+Removed 2026-12-07: every store is a shop (`docs/superpowers/specs/2026-12-07-one-vertical-design.md`).
 
 ## 3. Merchant settings (SF, `/org/{org}/{store}/settings`)
 
 | ID | Feature | Status | Notes |
 |---|---|---|---|
+| MS-0 | The dashboard is Reach: Market day look, Reach nav groups, Home in sentences (incl. Reach sales), Look page | ✅ | `reach-theme.css`, `home-logic.ts`, `@mcloud/ui/kit/reach` |
 | MS-1 | Live-preview Editor for theme and sections | ✅ | Signed preview token, `postMessage` bridge |
 | MS-2 | Products CRUD with plan limit | ✅ | `lib/admin/catalog-actions.ts` |
 | MS-3 | Services | ✅ | |
@@ -74,7 +69,7 @@ last column. Add new features as rows; keep the **ID** stable so the roadmap can
 | MS-15 | Domain settings | ✅ 🔒 | |
 | MS-16 | Integrations: payments, socials | ✅ 🔒 | |
 | MS-17 | Integrations: notifications (WhatsApp) | 🟡 | Pro-gate stub only |
-| MS-18 | Shop contact email setting | ❌ | NGO only today |
+| MS-18 | Shop contact email setting | ❌ | Only the removed NGO editor set it |
 | MS-19 | Product CSV import / export | ❌ | |
 | MS-20 | Low-stock alerts | ❌ | |
 | MS-21 | Monthly order limit enforcement | 🟡 | Marketing copy only |

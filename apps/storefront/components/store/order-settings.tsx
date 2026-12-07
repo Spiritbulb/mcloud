@@ -58,7 +58,6 @@ interface Order {
     discount: number
     notes: string | null
     created_at: string
-    is_donation?: string | boolean | null
     payment_status?: string | null
     item_count?: number
     preview_items?: OrderPreviewItem[]

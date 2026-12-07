@@ -25,14 +25,13 @@ type OrderLike = {
     status: string
     fulfillment_status: string
     total: number | string
-    is_donation?: string | boolean | null
     payment_status?: string | null
     created_at?: string | null
 }
 
 /** The shared rules take nullable facts; callers that did not select them leave them out. */
 function facts(o: OrderLike) {
-    return { ...o, is_donation: o.is_donation ?? null, payment_status: o.payment_status ?? null, created_at: o.created_at ?? null }
+    return { ...o, payment_status: o.payment_status ?? null, created_at: o.created_at ?? null }
 }
 
 /**

@@ -18,7 +18,7 @@ export const metadata: Metadata = {
         template: '%s | MCloud Storefronts',
     },
     description:
-        'Sell online in Kenya: a shop or non-profit website with M-PESA payments straight to your till or paybill, a visual editor and your own domain. Free to start.',
+        'Sell online in Kenya: a shop website with M-PESA payments straight to your till or paybill, a visual editor and your own domain. Free to start.',
     icons: { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' },
 }
 

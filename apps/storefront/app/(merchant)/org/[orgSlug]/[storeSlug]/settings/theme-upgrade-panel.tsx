@@ -51,7 +51,7 @@ export default function ThemeUpgradePanel({ slug, orgSlug, themeId }: { slug: st
     return (
         <Panel title="New designs are available for your store.">
             <div className="space-y-3">
-                <p className="text-[14px] text-muted-foreground">
+                <p className="text-[0.875rem] text-muted-foreground">
                     {target.name}: {target.description} Your colours, products and pages stay as they are, and you can switch back in the Editor.
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
@@ -61,7 +61,7 @@ export default function ThemeUpgradePanel({ slug, orgSlug, themeId }: { slug: st
                     <Button variant="primary" size="sm" onClick={() => void update()} disabled={busy}>
                         {busy ? 'Updating…' : 'Update'}
                     </Button>
-                    <button type="button" onClick={notNow} className="ml-auto text-[13px] text-muted-foreground underline-offset-2 hover:underline">
+                    <button type="button" onClick={notNow} className="ml-auto text-[0.8125rem] text-muted-foreground underline-offset-2 hover:underline">
                         Not now
                     </button>
                 </div>

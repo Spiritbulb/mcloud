@@ -96,6 +96,13 @@ copy is deleted. Store access takes the higher of the store and org roles (`role
 `apps/storefront/app/(merchant)/globals.css` is a ~1000-line copy of `apps/web/app/globals.css`. Move the shared
 tokens into a package (for example `packages/ui/src/theme.css`) and `@import` it from both. Until then, token
 changes are made twice. The no-flash theme script and font setup in the root layouts are copied too.
+The store dashboard's Reach look is deliberately separate (`reach-theme.css`, loaded after the copy).
+
+### 2.12 Overview data Home no longer shows
+`getStoreOverview` (`packages/merchant/src/store-data.ts`) still loads recent orders, the 14-day `daily` series, the
+funnel and the top product, which the old Overview showed. Reach Home (2026-12-07) shows none of them; Analytics and
+Orders have their own queries. Drop those queries and fields (and `overview-series` if nothing else uses it) once the
+`/api/store/[slug]/overview` route has no other caller.
 
 ### 2.9 `packages/themes` imports from `apps/storefront`
 `packages/themes/src/classic/{ProductDetailPage,CheckoutPage,ServiceDetailsPage,ProductsPage,ReviewsSection,CartPage}.tsx`
@@ -215,7 +222,7 @@ lookup cache, web's org layout no longer loads picker data. Remaining, by expect
   `fulfilled` at last count); the order page says "Awaiting payment confirmation". Decide whether manual-code orders
   need an explicit "confirm payment" step.
 - **Shop stores have no contact email setting.** The checkout's "don't see your area?" line uses
-  `settings.contact.email` (NGO vertical only) or the store's WhatsApp link, else plain text. Add the field to shop
+  `settings.contact.email` (only the removed NGO editor ever set it) or the store's WhatsApp link, else plain text. Add the field to shop
   settings.
 - **Cookie hygiene.** Cookies set before `WORKOS_COOKIE_DOMAIN` existed are host-only and can coexist with the shared
   one ("logged out on one app"). Consider clearing both host-only and domain cookies on logout.
