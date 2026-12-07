@@ -9,6 +9,8 @@ import { createClient, createPublicClient } from '@mcloud/db/server'
 import { isPaidPlan, monthlyOrderNudge, nairobiMonthStart } from './plans'
 import { getStorePlan } from './plans-server'
 import { dailySeries } from './overview-series'
+import { loadReachSummary } from './reach-sales'
+import { weekSales } from './week-sales'
 
 export type StoreSettingsResult =
     | { error: 'forbidden' | 'not_found' | 'unknown'; data: null }
@@ -212,6 +214,8 @@ async function loadStoreOverview(
         { count: deliveryZoneCount },
         { data: trendOrders },
         { count: monthOrdersCount },
+        { count: toDeliverCount },
+        reach,
     ] = await Promise.all([
         getStorePlan(storeId),
         supabase
@@ -274,6 +278,18 @@ async function loadStoreOverview(
             .eq('store_id', storeId)
             .gte('created_at', nairobiMonthStart(now).toISOString())
             .not('status', 'in', '(cancelled,refunded)'),
+        // Home's "Deliver N orders": paid and not yet fulfilled (a null status counts as not fulfilled).
+        supabase
+            .from('orders')
+            .select('*', { count: 'exact', head: true })
+            .eq('store_id', storeId)
+            .eq('status', 'paid')
+            .or('fulfillment_status.is.null,fulfillment_status.neq.fulfilled'),
+        // What it sold through Reach (null when it never listed, or on a failed read).
+        loadReachSummary(supabase, storeId, now).catch((err) => {
+            console.error('[overview reach]', err)
+            return null
+        }),
     ])
 
     if (!store) return { error: 'not_found', data: null }
@@ -363,6 +379,9 @@ custom_domain: store.custom_domain ?? null,
             funnel,
             top_product: topProduct,
             daily: dailySeries(trendOrders ?? [], { days: 14, now }),
+            week: { ...weekSales(trendOrders ?? [], now), views: Number(eventCounts.view) || 0 },
+            to_deliver: toDeliverCount ?? 0,
+            reach,
             order_nudge: monthlyOrderNudge(plan, monthOrdersCount ?? 0),
         },
     }
