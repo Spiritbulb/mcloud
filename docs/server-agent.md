@@ -686,6 +686,9 @@ and `main` that touch the agent:
    install it, and enrolled agents are offered it on their next heartbeat. The pull request is opened with
    `GITHUB_TOKEN`, so CI does not run on it by itself; `pin-agent-release.test.ts` and
    `agent-cloud-init.test.ts` cover the change.
+   The repo does not let Actions create pull requests (that switch would also let them approve one), so
+   today the workflow only pushes the `release/pin-server-agent-vX.Y.Z` branch and puts a link to open the
+   pull request in the run's notice and summary. Open it from there; the run still passes.
 
 Version comparison follows semver precedence on both sides (`isNewerVersion`, Go `update.Newer`, shared
 cases in `vectors/update.json`): `0.5.0-rc.1` is newer than `0.4.0`, `rc.2` than `rc.1`, and `0.5.0` than any
