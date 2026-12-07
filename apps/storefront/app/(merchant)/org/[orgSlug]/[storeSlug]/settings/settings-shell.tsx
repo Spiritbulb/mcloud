@@ -114,6 +114,7 @@ export default function SettingsShell({
             ]}
             actions={<SettingsHeaderActions isPro={isPaid} orgSlug={orgSlug} />}
             content={BARE_TABS.has(tab) ? 'bare' : 'page'}
+            size="large"
         >
             {children}
         </AppShell>

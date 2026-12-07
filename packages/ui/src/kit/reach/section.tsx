@@ -18,8 +18,8 @@ export function Section({ caption, action, className, children }: {
         <section className={cn('space-y-2', className)}>
             {(caption || action) && (
                 <div className="flex items-center justify-between gap-3 px-1">
-                    {caption && <h2 className="text-[13px] font-bold uppercase tracking-wide text-muted-foreground">{caption}</h2>}
-                    {action && <div className="shrink-0 text-[13px]">{action}</div>}
+                    {caption && <h2 className="text-[14px] font-bold uppercase tracking-wide text-muted-foreground">{caption}</h2>}
+                    {action && <div className="shrink-0 text-[14px]">{action}</div>}
                 </div>
             )}
             <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">{rows}</div>
