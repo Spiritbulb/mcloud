@@ -73,12 +73,15 @@ export const COMMON_SECTION_SCHEMA: readonly SettingField[] = [
 ]
 
 /**
- * The scheme a section wears when the merchant has not picked one: the hero keeps the
- * band it always had (the old primary colour, now the Dark scheme); everything else
- * sits on the page.
+ * The scheme a section wears when the merchant has not picked one. A full-layout hero keeps
+ * the band it always had (the old primary colour, now the Dark scheme). Split and minimal
+ * heroes always put their copy on the page background, so they sit on the page, like every
+ * other section. The templates treat any other layout value as full.
  */
-export function defaultSchemeFor(type: string, system: ColorSystem): string {
-  return type === 'hero' ? HERO_DEFAULT_SCHEME : system.page
+export function defaultSchemeFor(type: string, system: ColorSystem, settings?: Record<string, unknown>): string {
+  if (type !== 'hero') return system.page
+  const layout = settings?.layout
+  return layout === 'split' || layout === 'minimal' ? system.page : HERO_DEFAULT_SCHEME
 }
 
 /** How many cards across. `auto` is the fluid grid the templates always had. */

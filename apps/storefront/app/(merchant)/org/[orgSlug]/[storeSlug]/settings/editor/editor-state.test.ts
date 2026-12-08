@@ -218,3 +218,12 @@ test('themePatch never sends colours; a save marks colours saved only if their w
     const ok = editorReducer(s, { type: 'saved', snapshot, theme: true, colors: true, sections: true, settingsPatch: null })
     assert.equal(isDocDirty(ok), false)
 })
+
+test('picking the preset that is already on adds no undo step', () => {
+    const colors = colorSystemFromLegacy(null, undefined)
+    let s = initEditor(doc({ theme: { heading_font: 'Inter', colors } }))
+    // Equal but not the same object, as after a reload (the saved copy came through jsonb).
+    s = editorReducer(s, { type: 'theme-set', values: { heading_font: 'Inter', colors: structuredClone(colors) } })
+    assert.equal(s.past.length, 0)
+    assert.equal(isDocDirty(s), false)
+})

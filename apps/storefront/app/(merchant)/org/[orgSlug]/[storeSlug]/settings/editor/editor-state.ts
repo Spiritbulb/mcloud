@@ -127,7 +127,8 @@ function applyEdit(doc: EditorDoc, action: EditorAction): EditorDoc {
             return { ...doc, theme: { ...doc.theme, [action.id]: action.value } }
 
         case 'theme-set': {
-            const changed = Object.entries(action.values).filter(([id, v]) => doc.theme[id] !== v)
+            // By value: a preset's colours are an object, equal to the document's after a reload but never the same one.
+            const changed = Object.entries(action.values).filter(([id, v]) => !sameValue(doc.theme[id], v))
             if (changed.length === 0) return doc
             return { ...doc, theme: { ...doc.theme, ...Object.fromEntries(changed) } }
         }

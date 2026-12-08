@@ -740,7 +740,7 @@ function SectionPanel({
                     schema={COMMON_SECTION_SCHEMA}
                     values={section.settings ?? {}}
                     colors={colors}
-                    defaultScheme={defaultSchemeFor(section.type, colors)}
+                    defaultScheme={defaultSchemeFor(section.type, colors, section.settings)}
                     pickImage={pickImage}
                     onChange={(field, value) => dispatch({ type: 'section-field', index, field, value })}
                 />
