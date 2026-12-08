@@ -104,8 +104,15 @@ for (const t of ['featured', 'all-products'] as const) {
 }
 assert.equal(field('collections', 'columns').default, 'auto')
 
-// The visibility toggle is common to every section, declared once.
-import { COMMON_SECTION_SCHEMA } from './sections'
-assert.deepEqual(COMMON_SECTION_SCHEMA.map((f) => f.id), ['hidden'])
-assert.equal(COMMON_SECTION_SCHEMA[0].type, 'toggle')
+// The colour scheme and visibility toggle are common to every section, declared once.
+import { COMMON_SECTION_SCHEMA, defaultSchemeFor } from './sections'
+import { colorSystemFromLegacy } from './color-legacy-logic'
+assert.deepEqual(COMMON_SECTION_SCHEMA.map((f) => f.id), ['color_scheme', 'hidden'])
+assert.equal(COMMON_SECTION_SCHEMA[0].type, 'scheme')
+assert.equal(COMMON_SECTION_SCHEMA[1].type, 'toggle')
+// Unset scheme: the hero keeps its old band, everything else sits on the page.
+assert.equal(defaultSchemeFor('hero', colorSystemFromLegacy(null, undefined)), 'dark')
+assert.equal(defaultSchemeFor('featured', { ...colorSystemFromLegacy(null, undefined), page: 'soft' }), 'soft')
+// Darken photo defaults to the overlay each layout always drew.
+assert.equal(field('hero', 'overlay').default, 'light')
 console.log('sections.test.ts: layout variant schema assertions passed')

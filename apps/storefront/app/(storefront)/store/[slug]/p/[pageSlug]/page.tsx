@@ -7,6 +7,7 @@ import { renderPage } from '@/lib/render-page'
 import { createPublicClient } from '@mcloud/db/server'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { storeColors } from '@/lib/store-colors'
 
 // A store's own pages (About, Contact, anything the merchant authors) live as
 // rows in `pages` with a section list, exactly like the home page. Home is
@@ -69,7 +70,7 @@ export default async function StorePage({ params }: { params: Params }) {
         featuredProducts: [],
     })
 
-    const html = await renderPage(page.sections, context)
+    const html = await renderPage(page.sections, { ...context, colors: await storeColors(rawStore.id, rawStore.settings) })
 
     return <div data-liquid suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
 }

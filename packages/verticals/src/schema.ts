@@ -14,6 +14,8 @@ export type SettingField =
   | { id: string; type: 'toggle';   label: string; default?: boolean }
   /** An ordered list of product ids the merchant picks (stored as a string array). No default: empty means "let the section choose". */
   | { id: string; type: 'products'; label: string; max?: number }
+  /** One of the store's colour schemes, by id. Unset means the section type's default. */
+  | { id: string; type: 'scheme';   label: string }
 
 /** The values a schema's fields hold, keyed by field id. */
 export type SettingValues = Record<string, unknown>
