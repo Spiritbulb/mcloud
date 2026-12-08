@@ -1,4 +1,7 @@
 // app/(storefront)/store/[slug]/layout.tsx
+// The scheme rules live here: every store page wears them, the account pages included
+// (they imported nothing and rendered in the admin's colours).
+import './storefront.css'
 import { CartProvider } from '@/contexts/CartContext'
 import { CustomerAuthProvider } from '@/contexts/CustomerAuthContext'
 import { StoreProvider } from '@/contexts/StoreContext'

@@ -23,11 +23,11 @@ export default function ClassicBlogPostPage({ storeSlug, post, relatedPosts, con
                         {post.tags.length > 0 && (
                             <div className="flex flex-wrap gap-2 mb-3">
                                 {post.tags.map(t => (
-                                    <span key={t} className="text-xs text-white/80 bg-white/20 backdrop-blur-sm px-2.5 py-0.5 border border-white/20">{t}</span>
+                                    <span key={t} /* sf-allow-fixed: on the cover photo's dark fade */ className="text-xs text-white/80 bg-white/20 backdrop-blur-sm px-2.5 py-0.5 border border-white/20">{t}</span>
                                 ))}
                             </div>
                         )}
-                        <h1 className="sf-heading text-3xl md:text-5xl font-light text-white leading-tight">{post.title}</h1>
+                        <h1 /* sf-allow-fixed: on the cover photo */ className="sf-heading text-3xl md:text-5xl font-light text-white leading-tight">{post.title}</h1>
                     </div>
                 </div>
             )}

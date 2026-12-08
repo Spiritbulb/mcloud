@@ -136,7 +136,7 @@ export default function StoreNav({ store, pages = [], theme = 'classic', scheme 
                     >
                         <User className="w-4 h-4" />
                         {user && (
-                            <span className="absolute bottom-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-green-500" />
+                            <span className="absolute bottom-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-(--sf-success)" />
                         )}
                     </Link>
 
@@ -148,7 +148,7 @@ export default function StoreNav({ store, pages = [], theme = 'classic', scheme 
                     >
                         <ShoppingBag className="w-4 h-4" />
                         {cartItems.length > 0 && (
-                            <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-red-500 rounded-full flex items-center justify-center text-xs font-medium text-white" >
+                            <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-(--sf-danger) rounded-full flex items-center justify-center text-xs font-medium text-(--sf-background)" >
                                 {cartItems.length}
                             </span>
                         )}

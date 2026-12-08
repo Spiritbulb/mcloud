@@ -62,8 +62,8 @@ function ProductCard({ product }: { product: ProductItem }) {
                 )}
                 {!inStock && (
                     <div className="absolute inset-0 sf-bg-sold-out flex items-center justify-center z-10">
-                        <BadgeCheck className="w-6 h-6 mr-1 text-white" />
-                        <span className="text-white font-medium">Sold Out</span>
+                        <BadgeCheck className="w-6 h-6 mr-1" />
+                        <span className="font-medium">Sold Out</span>
                     </div>
                 )}
             </Link>
