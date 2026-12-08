@@ -7,6 +7,9 @@ import { Field, TextInput } from '@mcloud/ui/kit/form'
 import { Icon } from '@mcloud/ui/kit/icon'
 import { LoadError } from '@mcloud/ui/kit/load-error'
 import { PageHeader } from '@mcloud/ui/kit/page-header'
+import { Row } from '@mcloud/ui/kit/reach/row'
+import { Section } from '@mcloud/ui/kit/reach/section'
+import type { ReachLinks } from '@/lib/reach-links'
 import { Panel } from '@mcloud/ui/kit/panel'
 import { SkeletonLines, Spinner } from '@mcloud/ui/kit/skeleton'
 import { initials } from '@mcloud/ui/kit/ui-logic'
@@ -260,7 +263,33 @@ function DeletePanel() {
 
 // ─── Main Page ─────────────────────────────────────────────────────────────────
 
-export default function AccountPage({ user }: { user: User }) {
+// What was in the header's help and "more" menus and the account dropdown, now that the dashboard has the Reach
+// app's shape (docs/superpowers/specs/2026-12-08-reach-shell-design.md).
+function HelpAndSignOut({ links, isPaid }: { links: ReachLinks; isPaid: boolean }) {
+    return (
+        <>
+            {!isPaid && (
+                <Section caption="Plan">
+                    {/* Plans are bought from the org wallet in Billing; there is no app-store purchase. */}
+                    <Row icon="workspace_premium" tone="highlight" title="Upgrade" subtitle="Custom domain, team, blog and more" href={links.billing} />
+                </Section>
+            )}
+            <Section caption="Help">
+                <Row icon="help" title="Support" href={links.support} external />
+                <Row icon="call" title="Contact" href={links.contact} external />
+                <Row icon="menu_book" title="Documentation" href={links.docs} external />
+                <Row icon="new_releases" title="Changelog" href={links.changelog} external />
+                <Row icon="monitor_heart" title="System status" href={links.status} external />
+            </Section>
+            <Section>
+                {/* A plain link: sign-out is a route on the web app. */}
+                <Row icon="logout" title="Sign out" href={links.signOut} />
+            </Section>
+        </>
+    )
+}
+
+export default function AccountPage({ user, links, isPaid }: { user: User; links: ReachLinks; isPaid: boolean }) {
     const [avatarUrl, setAvatarUrl] = useState(user.avatar_url)
 
     return (
@@ -269,6 +298,7 @@ export default function AccountPage({ user }: { user: User }) {
             <PhotoPanel user={{ ...user, avatar_url: avatarUrl }} onUpdate={setAvatarUrl} />
             <ProfilePanel user={user} />
             <ActivityPanel />
+            <HelpAndSignOut links={links} isPaid={isPaid} />
             <DeletePanel />
         </div>
     )

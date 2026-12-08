@@ -1,6 +1,6 @@
 // How the Orders actions (order-actions.ts) build their queries, kept out of the 'use server' file so it can be
 // tested with a recording fake. Every query starts scoped to one store; the caller has run requireManagedStore.
-import { orderViewQuery, toPostgrest, type OrderView } from '@/components/store/order-logic'
+import { TO_DELIVER, orderViewQuery, toPostgrest, type OrderView } from '@/components/store/order-logic'
 
 export const ORDER_PAGE_SIZE = 100
 
@@ -21,6 +21,11 @@ export function buildListQuery<Q extends QueryLike>(q: Q, opts: { storeId: strin
     if (opts.view === 'todo') return query.order('created_at', { ascending: false })
     if (opts.before) query = query.lt('created_at', opts.before)
     return query.order('created_at', { ascending: false }).limit(ORDER_PAGE_SIZE + 1)
+}
+
+/** Orders to deliver, for the count on the Orders tab (the caller selects with count: 'exact', head: true). */
+export function buildToDeliverCount<Q extends QueryLike>(q: Q, storeId: string): Q {
+    return q.eq('store_id', storeId).or(toPostgrest(TO_DELIVER))
 }
 
 /** One order by its number (what links and the Reach app carry), only within the store. */

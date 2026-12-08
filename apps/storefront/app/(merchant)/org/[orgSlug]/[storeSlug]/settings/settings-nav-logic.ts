@@ -1,6 +1,6 @@
 // Pure helpers for the store settings shell: the nav model as shell sections, and which tab a URL
 // is on. No React, so they run under bare `node --test` (see settings-nav-logic.test.ts).
-import type { NavSection } from '@mcloud/verticals'
+import { STORE_TAB_IDS, type NavSection } from '@mcloud/verticals'
 import { planAllowsRequired, type Plan } from '@mcloud/merchant/plans'
 import type { ShellNavSection } from '@mcloud/ui/kit/nav-logic'
 
@@ -42,8 +42,22 @@ export function settingsSections(
 // Pages that manage their own scrolling and bleed to the edges.
 export const BARE_TABS = new Set(['editor'])
 
-// Routes that exist but have no nav entry: no item is highlighted, and the breadcrumb says where you are.
-export const UNLISTED_LABELS: Record<string, string> = { account: 'Account' }
+const PLACES = new Set(['home', 'orders', 'products', 'store', 'account'])
+
+/** The place (sidebar item, phone tab) a page belongs to: itself, or Store for a page listed on the Store page. */
+export function placeOf(tab: string): string | undefined {
+    if (PLACES.has(tab)) return tab
+    return STORE_TAB_IDS.has(tab) ? 'store' : undefined
+}
+
+/**
+ * "‹ Store" above a page listed on the Store page, in place of breadcrumbs. Not on the Editor: it has its own
+ * toolbar and full-height layout, and the sidebar or tab bar is its way back.
+ */
+export function backLinkFor(tab: string, orgSlug: string, storeSlug: string): { label: string; href: string } | null {
+    if (!STORE_TAB_IDS.has(tab) || BARE_TABS.has(tab)) return null
+    return { label: 'Store', href: settingsPath(orgSlug, storeSlug, 'store') }
+}
 
 /** The settings tab a path is on: "/org/a/s/settings/integrations/payments" -> "integrations". */
 export function tabFromPath(pathname: string): string {

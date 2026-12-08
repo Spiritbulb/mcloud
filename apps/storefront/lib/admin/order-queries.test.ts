@@ -75,3 +75,11 @@ test('a Show more cursor from the browser is a timestamp, else no cursor is acce
     assert.equal(cursorParam('nonsense'), null)
     assert.equal(cursorParam(5), null)
 })
+
+test('to-deliver count: scoped to the store, the TO_DELIVER filter', async () => {
+    const { TO_DELIVER } = await import('../../components/store/order-logic.ts')
+    const { buildToDeliverCount } = await import('./order-queries.ts')
+    const q = recorder()
+    buildToDeliverCount(q, 's1')
+    assert.deepEqual(q.calls, [['eq', 'store_id', 's1'], ['or', toPostgrest(TO_DELIVER)]])
+})
