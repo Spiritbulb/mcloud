@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict'
+import {
+  GENERATED_IDS, JOBS, MAX_SCHEMES, contrastRatio, generateSchemes, parseColorSystem, readabilityIssues,
+  readableFix, resolveScheme, schemeAttrs, schemeCss, toneOf,
+  type ColorSystem, type Palette,
+} from './color-logic'
+
+const palette: Palette = { light: '#fff8f0', soft: '#f6e3ef', accent: '#ff4f8b', dark: '#3b1f4a', ink: '#16101c' }
+const sys = (): ColorSystem => ({ version: 1, palette, schemes: generateSchemes(palette), page: 'light' })
+
+// ── generate ──
+{
+  const schemes = generateSchemes(palette)
+  assert.deepEqual(schemes.map((s) => s.id), ['light', 'soft', 'accent', 'dark', 'ink'])
+  assert.deepEqual(GENERATED_IDS, ['light', 'soft', 'accent', 'dark', 'ink'])
+  const by = Object.fromEntries(schemes.map((s) => [s.id, s]))
+  assert.deepEqual(by.light.jobs.background, { palette: 'light' })
+  assert.deepEqual(by.light.jobs.button, { palette: 'dark' })
+  assert.deepEqual(by.dark.jobs.text, { palette: 'light' })
+  assert.deepEqual(by.ink.jobs.buttonText, { palette: 'ink' })
+  for (const s of schemes) assert.deepEqual(Object.keys(s.jobs).sort(), [...JOBS].sort(), `${s.id} has all six jobs`)
+}
+
+// ── generate with duplicate palette colours ──
+{
+  const dup: Palette = { light: '#ffffff', soft: '#f5f5f5', accent: '#000000', dark: '#000000', ink: '#000000' }
+  const s: ColorSystem = { version: 1, palette: dup, schemes: generateSchemes(dup), page: 'light' }
+  assert.equal(s.schemes.length, 5)
+  assert.equal(resolveScheme(s, 'accent').colors.text, '#ffffff', 'text on a black accent resolves to white')
+}
+
+// ── contrast ──
+assert.equal(Math.round(contrastRatio('#000000', '#ffffff')), 21)
+{
+  const r = contrastRatio('#777777', '#ffffff')
+  assert.ok(r > 4.4 && r < 4.5, `#777 on white is just under 4.5 (got ${r})`)
+}
+assert.equal(toneOf('#0a0a0a'), 'dark')
+assert.equal(toneOf('#fff8f0'), 'light')
+
+// ── resolve unknown id falls back to light ──
+assert.equal(resolveScheme(sys(), 'gone').id, 'light')
+assert.equal(resolveScheme(sys(), undefined).id, 'light')
+assert.equal(resolveScheme(sys(), 'dark').colors.background, '#3b1f4a')
+
+// ── readability ──
+{
+  const s = sys()
+  const accent = s.schemes.find((x) => x.id === 'accent')!
+  accent.jobs.background = { palette: 'accent' }
+  accent.jobs.text = { hex: '#ffd1e1' }
+  const issues = readabilityIssues(resolveScheme(s, 'accent').colors)
+  const text = issues.find((i) => i.job === 'text')
+  assert.ok(text, 'pale pink on hot pink is flagged')
+  assert.equal(text.target, 4.5)
+  assert.deepEqual(readableFix(s, 'accent', 'text'), { palette: 'ink' })
+  assert.deepEqual(readabilityIssues(resolveScheme(s, 'light').colors), [], 'the generated light scheme reads fine')
+}
+
+// ── parse rejects ──
+{
+  const good = () => JSON.parse(JSON.stringify(sys()))
+  const bad: unknown[] = [null, 'x', 42, []]
+  const inject = good(); inject.palette.light = '#fff;}body{color:red'; bad.push(inject)
+  const many = good(); many.schemes = Array.from({ length: MAX_SCHEMES + 1 }, (_, i) => ({ ...many.schemes[0], id: `s${i}` })); bad.push(many)
+  const dupe = good(); dupe.schemes.push({ ...dupe.schemes[0] }); bad.push(dupe)
+  const badId = good(); badId.schemes[1].id = 'Bad Id'; bad.push(badId)
+  const teal = good(); teal.schemes[0].jobs.text = { palette: 'teal' }; bad.push(teal)
+  const missingPage = good(); missingPage.page = 'missing'; bad.push(missingPage)
+  const extra = good(); extra.evil = 1; bad.push(extra)
+  const missingJob = good(); delete missingJob.schemes[0].jobs.accent; bad.push(missingJob)
+  const noName = good(); noName.schemes[0].name = ''; bad.push(noName)
+  for (const [i, b] of bad.entries()) assert.equal(parseColorSystem(b), null, `case ${i} is rejected`)
+}
+
+// ── parse accepts and normalises ──
+{
+  const raw = JSON.parse(JSON.stringify(sys()))
+  raw.palette.light = '#FFF'
+  const parsed = parseColorSystem(raw)
+  assert.ok(parsed)
+  assert.equal(parsed.palette.light, '#ffffff')
+  const clean = sys()
+  assert.deepEqual(parseColorSystem(JSON.parse(JSON.stringify(clean))), clean, 'a valid system round-trips')
+  const withHeader = { ...JSON.parse(JSON.stringify(clean)), header: 'ink', footer: 'dark' }
+  assert.equal(parseColorSystem(withHeader)?.header, 'ink')
+}
+
+// ── css ──
+{
+  const css = schemeCss(sys())
+  assert.ok(css.includes('[data-sf-scheme="dark"]{--sf-background:#3b1f4a;'), css.slice(0, 200))
+  assert.ok(!css.includes('<'), 'no markup')
+  for (const rule of css.split('}').filter(Boolean)) {
+    assert.match(rule, /^\[data-sf-scheme="[a-z0-9-]+"\]\{(--sf-[a-z-]+:#[0-9a-f]{6};)+$/, `rule shape: ${rule}`)
+  }
+}
+
+// ── attrs ──
+assert.deepEqual(schemeAttrs(sys(), 'ink'), { 'data-sf-scheme': 'ink', 'data-sf-tone': 'dark' })
+assert.deepEqual(schemeAttrs(sys(), 'nope'), { 'data-sf-scheme': 'light', 'data-sf-tone': 'light' })
+
+console.log('color-logic.test.ts OK')
