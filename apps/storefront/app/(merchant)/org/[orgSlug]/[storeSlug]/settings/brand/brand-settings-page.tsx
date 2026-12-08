@@ -8,42 +8,16 @@ import ImageUpload from '@/components/store/image-upload'
 import { isRetiredImageUrl } from '@mcloud/merchant/retired-images'
 import { buttonClass } from '@mcloud/ui/kit/button'
 import { Field, Select } from '@mcloud/ui/kit/form'
-import { SegmentedControl } from '@mcloud/ui/kit/reach/segmented-control'
 import { Icon } from '@mcloud/ui/kit/icon'
 import { Notice } from '@mcloud/ui/kit/notice'
 import { PageHeader } from '@mcloud/ui/kit/page-header'
 import { helpFor } from '@/lib/help-links'
 import { Panel } from '@mcloud/ui/kit/panel'
 import { SaveBar, SaveStatus } from '@mcloud/ui/kit/save-bar'
-import { brandPatch, isBrandDirty, themeSets, themeSummary, visitorsSee, type BrandDraft, type ColourSet } from './brand-logic'
-import { COLOR_MODE_OPTIONS, LOGO_SIZES, logoStyle, type LogoSize } from '@/lib/brand'
+import { brandPatch, isBrandDirty, themeSummary, type BrandDraft } from './brand-logic'
+import { LOGO_SIZES, logoStyle, type LogoSize } from '@/lib/brand'
 
 const SIZE_LABELS: Record<LogoSize, string> = { sm: 'Small', md: 'Medium', lg: 'Large' }
-const SEES: Record<ReturnType<typeof visitorsSee>, string> = {
-    device: 'Visitors see your light or dark colours, whichever their phone or computer is set to.',
-    light: 'Visitors always see your light colours.',
-    dark: 'Visitors always see your dark colours.',
-}
-
-/** A tiny page in one colour set: what a visitor would see. */
-function ColourPreview({ label, set, on }: { label: string; set: ColourSet; on: boolean }) {
-    return (
-        <div className={on ? 'rounded-2xl ring-2 ring-primary ring-offset-2 ring-offset-background' : 'rounded-2xl opacity-60'}>
-            <div className="overflow-hidden rounded-2xl border border-border" style={{ background: set.background, color: set.text }}>
-                <div className="space-y-2 p-4">
-                    <div className="h-2 w-16 rounded-full" style={{ background: set.text, opacity: 0.8 }} />
-                    <div className="h-2 w-24 rounded-full" style={{ background: set.text, opacity: 0.35 }} />
-                    <div className="flex gap-2 pt-1">
-                        <span className="rounded-full px-3 py-1 text-[0.6875rem] font-bold" style={{ background: set.primary, color: set.background }}>Shop now</span>
-                        <span className="h-5 w-5 rounded-full" style={{ background: set.accent }} />
-                    </div>
-                </div>
-            </div>
-            <p className="mt-1.5 text-center text-[0.8125rem] font-semibold text-muted-foreground">{label}{on ? ' · shown' : ''}</p>
-        </div>
-    )
-}
-
 /* eslint-disable @next/next/no-img-element -- merchant uploads on B2; next/image would need the host allow-listed */
 
 function Initials({ name }: { name: string }) {
@@ -51,7 +25,7 @@ function Initials({ name }: { name: string }) {
 }
 
 export default function BrandSettingsPage({
-    orgSlug, slug, storeId, name, initial, theme, upgrade,
+    orgSlug, slug, storeId, name, initial, theme, colorMode, upgrade,
 }: {
     orgSlug: string
     slug: string
@@ -59,6 +33,8 @@ export default function BrandSettingsPage({
     name: string
     initial: BrandDraft
     theme: Record<string, unknown> | null
+    /** The old settings.colorMode, frozen: how unsaved colours convert for the summary. */
+    colorMode: string | null
     /** The theme update offer (ThemeUpgradePanel), rendered under the header. */
     upgrade?: ReactNode
 }) {
@@ -69,9 +45,7 @@ export default function BrandSettingsPage({
     const [error, setError] = useState<string | null>(null)
 
     const dirty = isBrandDirty(draft, saved)
-    const summary = themeSummary(theme)
-    const sets = themeSets(theme)
-    const sees = visitorsSee(draft.colorMode)
+    const summary = themeSummary(theme, colorMode)
     // Previews skip images on the retired R2 storage (the upload boxes above say to re-upload them).
     const shown = (url: string | null | undefined) => (url && !isRetiredImageUrl(url) ? url : '')
     const iconSrc = shown(draft.iconUrl) || shown(draft.logoUrl)
@@ -92,7 +66,7 @@ export default function BrandSettingsPage({
 
     return (
         <div className="space-y-6">
-            <PageHeader help={helpFor('brand')} title="Look" description="Your logo, icon and light or dark look. Colours and fonts live in the Editor, next to a live preview." />
+            <PageHeader help={helpFor('brand')} title="Look" description="Your logo and icon. Colours and fonts live in the Editor, next to a live preview." />
 
             {error && <Notice tone="error">{error}</Notice>}
 
@@ -125,7 +99,7 @@ export default function BrandSettingsPage({
                                 pathPrefix={`${storeId}/logo-dark`}
                                 aspectRatio="free"
                             />
-                            <p className="text-[0.75rem] text-muted-foreground">Shown in dark mode, for example a white version of your logo.</p>
+                            <p className="text-[0.75rem] text-muted-foreground">Shown on a header in a dark colour scheme, for example a white version of your logo.</p>
                         </div>
                     </div>
                     <div className="space-y-2">
@@ -142,7 +116,7 @@ export default function BrandSettingsPage({
                         ))}
                         {!draft.logoUrl && <p className="text-[0.75rem] text-muted-foreground">No logo yet, so visitors see your site name.</p>}
                         {draft.logoUrl && !draft.logoDarkUrl && (
-                            <p className="text-[0.75rem] text-muted-foreground">In dark mode the same logo is used. If it&apos;s dark, add a light version so it stays visible.</p>
+                            <p className="text-[0.75rem] text-muted-foreground">On a dark header the same logo is used. If it&apos;s dark, add a light version so it stays visible.</p>
                         )}
                     </div>
                 </div>
@@ -180,25 +154,9 @@ export default function BrandSettingsPage({
                 </div>
             </Panel>
 
-            <Panel title="Colour mode" description="Your site has a light and a dark set of colours. Choose which one visitors see.">
-                <div className="space-y-4">
-                    <SegmentedControl
-                        label="Colour mode"
-                        options={COLOR_MODE_OPTIONS}
-                        value={draft.colorMode}
-                        onChange={(colorMode) => setDraft((d) => ({ ...d, colorMode }))}
-                    />
-                    <p className="text-[0.875rem] text-muted-foreground">{SEES[sees]}</p>
-                    <div className="grid max-w-md grid-cols-2 gap-4">
-                        <ColourPreview label="Light" set={sets.light} on={sees !== 'dark'} />
-                        <ColourPreview label="Dark" set={sets.dark} on={sees !== 'light'} />
-                    </div>
-                </div>
-            </Panel>
-
             <Panel
                 title="Colours and fonts"
-                description="Set in the Editor, so you see changes on your real pages as you make them."
+                description="Your palette, colour schemes and fonts are set in the Editor (Theme), so you see changes on your real pages as you make them."
                 action={
                     <Link href={settingsPath(orgSlug, slug, 'editor')} className={buttonClass('secondary', 'sm')}>
                         <Icon name="edit_note" size={15} />

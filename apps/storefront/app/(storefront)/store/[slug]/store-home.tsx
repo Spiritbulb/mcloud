@@ -7,6 +7,7 @@ import { buildHomeContext } from '@/lib/liquid-context'
 import { getPublishedPage } from '@/lib/pages'
 import { getStoreRow } from '@/lib/store-queries'
 import { storeColors } from '@/lib/store-colors'
+import { withDraftSchemes } from '@/lib/color-logic'
 import { renderPage } from '@/lib/render-page'
 import { defaultHomeSections } from '@/lib/sections'
 import { verifyPreview } from '@/lib/preview'
@@ -16,14 +17,16 @@ export interface HomeProps {
     preview?: string
     token?: string
     settings?: string
+    /** Unsaved page scheme and new scheme ids (color-logic draftSchemesParam), base64url JSON. */
+    schemes?: string
 }
 
 /**
- * The store's home. `preview`/`token`/`settings` are the Editor's unsaved-copy handshake
+ * The store's home. `preview`/`token`/`settings`/`schemes` are the Editor's unsaved-copy handshake
  * and only ever arrive from the dynamic `-preview` route: the public route passes none,
  * so it never reads the request and can be cached.
  */
-export async function StoreHome({ slug, preview, token, settings }: HomeProps) {
+export async function StoreHome({ slug, preview, token, settings, schemes }: HomeProps) {
     const supabase = createPublicClient()
 
     // Shared with the layout and generateMetadata (one query per request).
@@ -148,7 +151,17 @@ export async function StoreHome({ slug, preview, token, settings }: HomeProps) {
             services,
         })
 
-        const html = await renderPage(sections, { ...context, colors: await storeColors(rawStore.id, rawStore.settings) })
+        // Colours: the saved ones, plus (only for a verified preview) the draft's page scheme and
+        // new scheme ids. The draft COLOURS are posted to the preview live, never rendered here.
+        let colors = await storeColors(rawStore.id, rawStore.settings)
+        if (previewing && schemes) {
+            try {
+                colors = withDraftSchemes(colors, JSON.parse(Buffer.from(schemes, 'base64url').toString('utf-8')))
+            } catch {
+                // A malformed payload renders the saved colours.
+            }
+        }
+        const html = await renderPage(sections, { ...context, colors })
         return <div data-liquid suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
     } catch (err) {
         // No second renderer to fall back to (owner's decision, 2026-12-04): log it and say so plainly.

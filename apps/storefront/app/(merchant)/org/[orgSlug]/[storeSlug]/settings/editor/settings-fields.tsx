@@ -5,6 +5,8 @@ import { Field, Select, Switch, TextArea, TextInput } from '@mcloud/ui/kit/form'
 import type { SettingField, SettingValues } from '@mcloud/verticals'
 import ImageField, { type PickImage } from './image-field'
 import ProductPicker from './product-picker'
+import SchemePicker from './scheme-picker'
+import type { ColorSystem } from '@/lib/color-logic'
 
 /** Families offered for a font field. Any other name can still be typed. */
 const FONT_SUGGESTIONS = [
@@ -28,6 +30,8 @@ export default function SettingsFields({
     onChange,
     pickImage,
     storeId,
+    colors,
+    defaultScheme,
 }: {
     schema: readonly SettingField[]
     values: SettingValues
@@ -35,12 +39,15 @@ export default function SettingsFields({
     pickImage: PickImage
     /** Needed by a `products` field, which lists the store's products. */
     storeId?: string
+    /** Needed by a `scheme` field: the store's (unsaved) colour system and what "Default" means here. */
+    colors?: ColorSystem
+    defaultScheme?: string
 }) {
     if (schema.length === 0) return null
     return (
         <div className="space-y-4">
             {schema.map((f) => (
-                <SettingControl key={f.id} field={f} raw={values[f.id]} onChange={(v) => onChange(f.id, v)} pickImage={pickImage} storeId={storeId} />
+                <SettingControl key={f.id} field={f} raw={values[f.id]} onChange={(v) => onChange(f.id, v)} pickImage={pickImage} storeId={storeId} colors={colors} defaultScheme={defaultScheme} />
             ))}
         </div>
     )
@@ -52,12 +59,16 @@ function SettingControl({
     onChange,
     pickImage,
     storeId,
+    colors,
+    defaultScheme,
 }: {
     field: SettingField
     raw: unknown
     onChange: (value: unknown) => void
     pickImage: PickImage
     storeId?: string
+    colors?: ColorSystem
+    defaultScheme?: string
 }) {
     const id = useId()
     const str = typeof raw === 'string' ? raw : raw === undefined || raw === null ? '' : String(raw)
@@ -161,6 +172,17 @@ function SettingControl({
                 <Field label={f.label} as="div">
                     <ProductPicker storeId={storeId} value={raw} max={f.max} onChange={onChange} />
                 </Field>
+            ) : null
+        case 'scheme':
+            // "Default" clears the setting (undefined), so the section follows its default again.
+            return colors ? (
+                <SchemePicker
+                    label={f.label}
+                    system={colors}
+                    value={raw}
+                    defaultId={defaultScheme ?? colors.page}
+                    onChange={(schemeId) => onChange(schemeId ?? undefined)}
+                />
             ) : null
         default:
             return null

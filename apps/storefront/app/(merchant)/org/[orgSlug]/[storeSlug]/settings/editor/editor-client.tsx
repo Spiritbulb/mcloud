@@ -8,12 +8,13 @@ import { Notice } from '@mcloud/ui/kit/notice'
 import { Spinner } from '@mcloud/ui/kit/skeleton'
 import { cn } from '@mcloud/ui/utils'
 import type { SettingField } from '@mcloud/verticals'
-import { COMMON_SECTION_SCHEMA, SECTION_REGISTRY } from '@/lib/sections'
+import { COMMON_SECTION_SCHEMA, SECTION_REGISTRY, defaultSchemeFor } from '@/lib/sections'
 import { THEME_SCHEMA } from '@/lib/theme-schema'
-import { THEME_PRESETS, activePreset } from '@/lib/theme-presets'
+import { THEME_PRESETS, activePreset, type ThemePreset } from '@/lib/theme-presets'
 import { STORE_THEMES, resolveThemeId, type StoreThemeId } from '@/lib/store-themes'
-import { LAYOUT_MESSAGE } from '@/lib/layout-message'
-import { patchStoreSettings, updatePageSections, updateStoreTheme } from '../actions'
+import { COLORS_MESSAGE, LAYOUT_MESSAGE } from '@/lib/layout-message'
+import { draftSchemesParam, type ColorSystem } from '@/lib/color-logic'
+import { patchStoreSettings, updatePageSections, updateStoreColors, updateStoreTheme } from '../actions'
 import {
     editorReducer, initEditor, isDocDirty, listFor,
     remapIndex, sameValue, settingsPatch, themePatch,
@@ -27,8 +28,7 @@ import { withoutThemeParam } from './start-theme'
 import SettingsFields from './settings-fields'
 import SectionContent, { IconAction, hasSectionContent } from './section-content'
 import ImagePicker from './image-picker'
-import { SegmentedControl } from '@mcloud/ui/kit/reach/segmented-control'
-import { COLOR_MODE_OPTIONS, colorModeFrom } from '@/lib/brand'
+import ColorsPanel from './colors-panel'
 import AddSectionDialog, { SECTION_ICONS } from './add-section-dialog'
 import PreviewFrame, { type Device, type PreviewHandle } from './preview-frame'
 import type { PickImage } from './image-field'
@@ -49,15 +49,14 @@ function sectionDef(type: string | undefined): SectionDef | undefined {
 const ADDABLE = ['hero', 'collections', 'featured', 'all-products', 'services', 'gallery']
 
 const THEME_GROUPS: { title: string; hint?: string; match: (id: string) => boolean }[] = [
-    { title: 'Colours', match: (id) => id.endsWith('_color') && !id.startsWith('dark_') },
-    {
-        title: 'Dark mode colours',
-        hint: 'Shown when your colour mode (Look) is Dark, or Auto and the visitor\'s device is set to dark. The preview follows the same rule.',
-        match: (id) => id.startsWith('dark_'),
-    },
     { title: 'Typography', match: (id) => id.endsWith('_font') || id === 'font_scale' },
     { title: 'Layout', match: (id) => id === 'border_radius' },
 ]
+
+/** The document's colour system. The page always loads one (effectiveColorSystem), so this is never missing. */
+function colorsOf(theme: Record<string, unknown>): ColorSystem {
+    return theme.colors as ColorSystem
+}
 
 /**
  * useReducer, except the latest state is readable synchronously. Messages from the
@@ -129,6 +128,9 @@ export default function EditorClient({
         if (!sameValue(st.saved.sections, st.present.sections)) params.set('preview', toBase64Url(JSON.stringify(st.present.sections)))
         const patch = settingsPatch(st.saved.settings, st.present.settings)
         if (Object.keys(patch).length) params.set('settings', toBase64Url(JSON.stringify(patch)))
+        // Colours are posted live; only a new page scheme or new scheme ids change what is rendered.
+        const schemes = draftSchemesParam(colorsOf(st.saved.theme), colorsOf(st.present.theme))
+        if (schemes) params.set('schemes', toBase64Url(JSON.stringify(schemes)))
         return `${storefrontOrigin}/store/${slug}/-preview?${params.toString()}`
     }, [previewToken, storefrontOrigin, slug])
 
@@ -160,6 +162,14 @@ export default function EditorClient({
     }, [stateRef])
 
     useEffect(() => { preview.current?.post(themeMessage()) }, [doc.theme, themeMessage])
+
+    // Unsaved colours re-colour the preview live (components/store/layout-wrapper.tsx).
+    const colorsMessage = useCallback(
+        () => ({ type: COLORS_MESSAGE, system: colorsOf(stateRef.current.present.theme) }),
+        [stateRef],
+    )
+    const colors = colorsOf(doc.theme)
+    useEffect(() => { preview.current?.post(colorsMessage()) }, [colors, colorsMessage])
 
     // The nav and footer are drawn from the saved store, so the unsaved layout is posted
     // to the preview (lib/layout-message.ts). Home sections follow it via the draft settings.
@@ -258,22 +268,24 @@ export default function EditorClient({
         const theme = themePatch(base.theme, snapshot.theme, THEME_SCHEMA)
         const settings = settingsPatch(base.settings, snapshot.settings)
         const sectionsChanged = !sameValue(base.sections, snapshot.sections)
+        const colorsChanged = !sameValue(base.theme.colors, snapshot.theme.colors)
 
-        const [a, b, c] = await Promise.all([
+        const [a, b, c, d] = await Promise.all([
             Object.keys(theme).length ? updateStoreTheme(slug, theme) : ok,
             sectionsChanged ? updatePageSections(slug, '', snapshot.sections) : ok,
             Object.keys(settings).length ? patchStoreSettings(slug, settings) : ok,
+            colorsChanged ? updateStoreColors(slug, snapshot.theme.colors) : ok,
         ]).catch((e: unknown) => {
             const failed = { error: e instanceof Error ? e.message : 'Could not reach the server.' }
-            return [failed, failed, failed]
+            return [failed, failed, failed, failed]
         })
 
         // Each part is marked saved only if its write succeeded; the draft is kept
         // on failure, so the merchant never loses what they typed.
-        dispatch({ type: 'saved', snapshot, theme: !a.error, sections: !b.error, settingsPatch: c.error ? null : settings })
+        dispatch({ type: 'saved', snapshot, theme: !a.error, colors: !d.error, sections: !b.error, settingsPatch: c.error ? null : settings })
         inFlight.current = false
         setSaving(false)
-        const failed = [...new Set([a.error, b.error, c.error].filter((e): e is string => !!e))]
+        const failed = [...new Set([a.error, b.error, c.error, d.error].filter((e): e is string => !!e))]
         if (failed.length) setErrors(failed)
         else {
             setJustSaved(true)
@@ -313,6 +325,7 @@ export default function EditorClient({
     function onPreviewReady(post: (msg: Record<string, unknown>) => void, data: Record<string, unknown>) {
         post(themeMessage())
         post(layoutMessage())
+        post(colorsMessage())
         // Scroll and outline belong to the bridge; the theme listener's announcement
         // may arrive before the bridge is listening.
         if (data.from !== 'bridge') return
@@ -485,17 +498,15 @@ export default function EditorClient({
                                 ) : (
                                     <div className="space-y-6">
                                         <LayoutPicker current={themeId} onPick={(id) => dispatch({ type: 'setting', key: 'themeId', value: id })} />
-                                        <PresetPicker theme={doc.theme} onPick={(values) => dispatch({ type: 'theme-set', values })} />
-                                        <section>
-                                            <h3 className="mb-3 text-[0.75rem] font-semibold uppercase tracking-wider text-muted-foreground">Colour mode</h3>
-                                            <SegmentedControl
-                                                label="Colour mode"
-                                                options={COLOR_MODE_OPTIONS}
-                                                value={colorModeFrom(doc.settings)}
-                                                onChange={(mode) => dispatch({ type: 'setting', key: 'colorMode', value: mode })}
-                                            />
-                                            <p className="mt-2 text-[0.8125rem] text-muted-foreground">Which colours visitors see: Auto follows their device. Also on the Look page. The preview switches after you save.</p>
-                                        </section>
+                                        <PresetPicker
+                                            theme={doc.theme}
+                                            onPick={(p) => dispatch({ type: 'theme-set', values: { ...p.values, colors: p.colors } })}
+                                        />
+                                        <ColorsPanel
+                                            system={colors}
+                                            themeId={themeId}
+                                            onChange={(system, key) => dispatch({ type: 'colors', system, key })}
+                                        />
                                         {THEME_GROUPS.map((g) => (
                                             <section key={g.title}>
                                                 <h3 className="mb-3 text-[0.75rem] font-semibold uppercase tracking-wider text-muted-foreground">{g.title}</h3>
@@ -508,7 +519,7 @@ export default function EditorClient({
                                                 />
                                             </section>
                                         ))}
-                                        <p className="text-[0.8125rem] text-muted-foreground">Clear a field to go back to the theme default.</p>
+                                        <p className="text-[0.8125rem] text-muted-foreground">Clear a font to go back to the theme default.</p>
                                     </div>
                                 )}
                             </div>
@@ -520,6 +531,7 @@ export default function EditorClient({
                             section={doc.sections[open]}
                             count={doc.sections.length}
                             settings={doc.settings}
+                            colors={colors}
                             pickImage={pickImage}
                             storeId={storeId}
                             dispatch={sidebarDispatch}
@@ -692,12 +704,13 @@ function SectionList({
 // ── Sidebar: one section's settings ─────────────────────────────────────────────
 
 function SectionPanel({
-    index, section, count, settings, pickImage, storeId, dispatch, onShowRecord, onBack, onOp,
+    index, section, count, settings, colors, pickImage, storeId, dispatch, onShowRecord, onBack, onOp,
 }: {
     index: number
     section: Section
     count: number
     settings: Record<string, unknown>
+    colors: ColorSystem
     pickImage: PickImage
     storeId: string
     dispatch: (a: EditorAction) => void
@@ -726,6 +739,8 @@ function SectionPanel({
                 <SettingsFields
                     schema={COMMON_SECTION_SCHEMA}
                     values={section.settings ?? {}}
+                    colors={colors}
+                    defaultScheme={defaultSchemeFor(section.type, colors)}
                     pickImage={pickImage}
                     onChange={(field, value) => dispatch({ type: 'section-field', index, field, value })}
                 />
@@ -815,12 +830,12 @@ function LayoutPicker({ current, onPick }: { current: StoreThemeId; onPick: (id:
 // ── Sidebar: theme presets ──────────────────────────────────────────────────────
 
 /**
- * One click sets every theme value. The active tile is derived from the document
+ * One click sets every theme value and the colours. The active tile is derived from the document
  * (activePreset), so a hand-tweaked theme shows no tile selected, and Undo after a
  * pick restores every value at once (one `theme-set` step).
  */
-function PresetPicker({ theme, onPick }: { theme: Record<string, unknown>; onPick: (values: Record<string, string>) => void }) {
-    const active = activePreset(theme)?.id ?? null
+function PresetPicker({ theme, onPick }: { theme: Record<string, unknown>; onPick: (preset: ThemePreset) => void }) {
+    const active = activePreset(theme, colorsOf(theme))?.id ?? null
     return (
         <section>
             <h3 className="mb-3 text-[0.75rem] font-semibold uppercase tracking-wider text-muted-foreground">Presets</h3>
@@ -832,7 +847,7 @@ function PresetPicker({ theme, onPick }: { theme: Record<string, unknown>; onPic
                         role="radio"
                         aria-checked={active === p.id}
                         title={p.description}
-                        onClick={() => onPick(p.values)}
+                        onClick={() => onPick(p)}
                         className={cn(
                             'rounded-md border p-2 text-left transition-colors',
                             active === p.id ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-foreground/40',

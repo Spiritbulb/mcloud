@@ -116,3 +116,26 @@ import { sameColorSystem } from './color-logic'
   assert.ok(!sameColorSystem(sys, null) && !sameColorSystem(null, null), 'an invalid value is never the same')
 }
 console.log('color-logic.test.ts: sameColorSystem passed')
+
+// ── the Editor preview's draft schemes ──
+import { draftSchemesParam, withDraftSchemes } from './color-logic'
+{
+  const saved = sys()
+  const draft = { ...saved, page: 'ink', schemes: [...saved.schemes, { id: 'scheme-1', name: 'Banner', jobs: saved.schemes[0].jobs }] }
+  assert.equal(draftSchemesParam(saved, saved), null, 'nothing to send when ids and page match')
+  assert.equal(draftSchemesParam(saved, { ...saved, palette: { ...saved.palette, accent: '#000000' } }), null,
+    'a colour edit never reloads the preview (it is posted live)')
+  const p = draftSchemesParam(saved, draft)!
+  assert.deepEqual(p, { page: 'ink', ids: ['scheme-1'] })
+  const previewed = withDraftSchemes(saved, p)
+  assert.equal(previewed.page, 'ink')
+  assert.ok(previewed.schemes.some((s) => s.id === 'scheme-1'), 'a new id renders on its section')
+  assert.ok(parseColorSystem(previewed), 'still a valid system')
+  // Hostile or broken input never escapes: bad ids dropped, unknown page ignored, capped at the limit.
+  const hostile = withDraftSchemes(saved, { page: 'nope', ids: ['"><x', 'ok-1', ...Array.from({ length: 40 }, (_, i) => `x${i}`)] })
+  assert.equal(hostile.page, saved.page)
+  assert.ok(!hostile.schemes.some((s) => s.id.includes('"')))
+  assert.ok(hostile.schemes.length <= MAX_SCHEMES)
+  assert.deepEqual(withDraftSchemes(saved, 'junk'), saved)
+}
+console.log('color-logic.test.ts: draft schemes passed')
