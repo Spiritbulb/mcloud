@@ -1,6 +1,6 @@
 // Pure helpers for the store settings shell: the nav model as shell sections, and which tab a URL
 // is on. No React, so they run under bare `node --test` (see settings-nav-logic.test.ts).
-import { STORE_TAB_IDS, type NavSection } from '@mcloud/verticals'
+import { placesFor, STORE_TAB_IDS, type NavSection } from '@mcloud/verticals'
 import { planAllowsRequired, type Plan } from '@mcloud/merchant/plans'
 import type { ShellNavSection } from '@mcloud/ui/kit/nav-logic'
 
@@ -42,7 +42,7 @@ export function settingsSections(
 // Pages that manage their own scrolling and bleed to the edges.
 export const BARE_TABS = new Set(['editor'])
 
-const PLACES = new Set(['home', 'orders', 'products', 'store', 'account'])
+const PLACES = new Set(placesFor().map((t) => t.id))
 
 /** The place (sidebar item, phone tab) a page belongs to: itself, or Store for a page listed on the Store page. */
 export function placeOf(tab: string): string | undefined {

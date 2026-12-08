@@ -32,22 +32,25 @@ const ICON_BUTTON =
     'flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
 
 /** Absolute URLs (the other app, docs) are plain anchors; app paths use client navigation. */
-function AnyLink({ href, external, className, children, onClick, title }: {
+function AnyLink({ href, external, className, children, onClick, title, current }: {
     href: string
     external?: boolean
     className?: string
     children: ReactNode
     onClick?: () => void
     title?: string
+    /** The page this link points at is the one on screen (`aria-current`, on the link itself so it is announced). */
+    current?: boolean
 }) {
+    const ariaCurrent = current ? ('page' as const) : undefined
     if (external || /^https?:\/\//.test(href)) {
         return (
-            <a href={href} className={className} onClick={onClick} title={title} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+            <a href={href} className={className} onClick={onClick} title={title} aria-current={ariaCurrent} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
                 {children}
             </a>
         )
     }
-    return <Link href={href} className={className} onClick={onClick} title={title}>{children}</Link>
+    return <Link href={href} className={className} onClick={onClick} title={title} aria-current={ariaCurrent}>{children}</Link>
 }
 
 // ─── Sidebar pieces ───────────────────────────────────────────────────────────
@@ -60,8 +63,9 @@ function NavLink({ item, active, rail, large, onNavigate }: { item: ShellNavItem
                 external={item.external}
                 title={rail ? item.label : undefined}
                 onClick={onNavigate}
+                current={active}
                 className={cn(
-                    'flex w-full items-center gap-2.5 rounded-md transition-colors duration-100',
+                    'relative flex w-full items-center gap-2.5 rounded-md transition-colors duration-100',
                     rail ? 'mx-auto h-9 w-9 justify-center' : large ? 'h-10 px-3' : 'h-8 px-2.5',
                     active ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
                 )}
@@ -81,13 +85,16 @@ function NavLink({ item, active, rail, large, onNavigate }: { item: ShellNavItem
                 ) : (
                     <Icon name={item.icon} size={rail || large ? 20 : 18} className={active ? 'text-foreground' : undefined} />
                 )}
+                {rail && !!item.count && <span aria-hidden className="absolute right-1 top-1 h-2 w-2 rounded-full bg-primary" />}
+                {rail && <CountText item={item} />}
                 {!rail && (
                     <>
-                        <span className={cn('flex-1 truncate text-left', large ? 'text-[1rem]' : 'text-[0.875rem]')} aria-current={active ? 'page' : undefined}>{item.label}</span>
+                        <span className={cn('flex-1 truncate text-left', large ? 'text-[1rem]' : 'text-[0.875rem]')}>{item.label}</span>
                         {item.badge && (
                             <span className="rounded bg-muted px-1 py-px text-[0.6875rem] font-medium leading-3 text-muted-foreground">{item.badge}</span>
                         )}
                         {!!item.count && <CountBadge count={item.count} />}
+                        <CountText item={item} />
                         {item.external && <Icon name="open_in_new" size={13} className="text-muted-foreground/70" />}
                     </>
                 )}
@@ -96,9 +103,15 @@ function NavLink({ item, active, rail, large, onNavigate }: { item: ShellNavItem
     )
 }
 
+/** What a count badge says, for screen readers ("Orders, 3 to deliver"); the badge itself is hidden from them. */
+function CountText({ item }: { item: ShellNavItem }) {
+    if (!item.count) return null
+    return <span className="sr-only">, {item.count} {item.countLabel ?? ''}</span>
+}
+
 function CountBadge({ count, className }: { count: number; className?: string }) {
     return (
-        <span className={cn('flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.75rem] font-semibold leading-none text-primary-foreground tabular-nums', className)}>
+        <span aria-hidden className={cn('flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.75rem] font-semibold leading-none text-primary-foreground tabular-nums', className)}>
             {count > 99 ? '99+' : count}
         </span>
     )
@@ -115,6 +128,7 @@ export function ShellAccountLink({ user, href, active = false, rail, large }: { 
         <AnyLink
             href={href}
             title={rail ? user.name : undefined}
+            current={active}
             className={cn(
                 'flex w-full items-center gap-2.5 rounded-md transition-colors duration-100',
                 rail ? 'mx-auto h-9 w-9 justify-center' : 'px-2 py-1.5',
@@ -123,7 +137,7 @@ export function ShellAccountLink({ user, href, active = false, rail, large }: { 
         >
             <Avatar name={user.name} src={user.avatarUrl} shape="circle" />
             {!rail && (
-                <span className="flex min-w-0 flex-1 flex-col text-left" aria-current={active ? 'page' : undefined}>
+                <span className="flex min-w-0 flex-1 flex-col text-left">
                     <span className={cn('truncate font-medium leading-tight text-foreground', large ? 'text-[0.9375rem]' : 'text-[0.8125rem]')}>{user.name}</span>
                     <span className={cn('truncate leading-tight text-muted-foreground', large ? 'text-[0.8125rem]' : 'text-[0.75rem]')}>Account</span>
                 </span>
@@ -132,10 +146,14 @@ export function ShellAccountLink({ user, href, active = false, rail, large }: { 
     )
 }
 
+const TAB_BAR_SPACE = ':root{--shell-bottom:calc(3.5rem + env(safe-area-inset-bottom))}@media (min-width:768px){:root{--shell-bottom:0px}}'
+
 /** Phone tab bar, like the Reach app's: icon over label, the active one in the primary colour. */
 function BottomTabs({ tabs, activeId }: { tabs: ShellNavItem[]; activeId: string | undefined }) {
     return (
         <nav aria-label="Main" className="shrink-0 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden">
+            {/* How much of the screen's foot the bar takes, so toasts and SaveStatus sit above it (0 elsewhere). */}
+            <style>{TAB_BAR_SPACE}</style>
             <ul className="grid list-none p-0" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
                 {tabs.map((t) => {
                     const active = t.id === activeId
@@ -144,13 +162,15 @@ function BottomTabs({ tabs, activeId }: { tabs: ShellNavItem[]; activeId: string
                             <AnyLink
                                 href={t.href}
                                 external={t.external}
+                                current={active}
                                 className={cn('flex h-14 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium', active ? 'text-primary' : 'text-muted-foreground')}
                             >
                                 <span className="relative">
                                     <Icon name={t.icon} size={24} filled={active} />
                                     {!!t.count && <CountBadge count={t.count} className="absolute -right-3 -top-1 h-4 min-w-4 px-1 text-[0.625rem]" />}
                                 </span>
-                                <span aria-current={active ? 'page' : undefined}>{t.label}</span>
+                                <span>{t.label}</span>
+                                <CountText item={t} />
                             </AnyLink>
                         </li>
                     )
