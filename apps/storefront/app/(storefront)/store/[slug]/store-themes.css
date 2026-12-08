@@ -198,16 +198,10 @@
 .storefront-root[data-sf-theme="studio"] .sf-nav {
     border-bottom: 2px solid var(--sf-foreground);
 }
-/* Studio nav rule in dark mode: the text colour is near-white there, so the rule would be a
-   bright bar across the page. Use the stronger border tone instead. Written twice, like the
-   dark tokens in storefront.css: forced dark, and "auto" on a dark device. */
-.storefront-root[data-sf-theme="studio"][data-sf-mode="dark"] .sf-nav {
+/* On a dark header the text colour is near-white, so the heavy rule would be a bright bar
+   across the page. Use the stronger border tone there instead. */
+.storefront-root[data-sf-theme="studio"] .sf-nav[data-sf-tone="dark"] {
     border-bottom-color: var(--sf-border-strong);
-}
-@media (prefers-color-scheme: dark) {
-    .storefront-root[data-sf-theme="studio"]:not([data-sf-mode="light"]):not([data-sf-mode="dark"]) .sf-nav {
-        border-bottom-color: var(--sf-border-strong);
-    }
 }
 .storefront-root[data-sf-theme="studio"] .sf-nav__bar {
     position: relative;
@@ -234,18 +228,10 @@
     font-weight: 700;
 }
 
-/* Footer: inverted. */
+/* Footer: studio's footer wears the Ink scheme by default (colorDefaults in
+   lib/store-themes.ts), so the inverted look is the merchant's to change. */
 .storefront-root[data-sf-theme="studio"] .sf-footer {
-    background-color: var(--sf-foreground);
-    color: var(--sf-background);
     border-top: 0;
-}
-.storefront-root[data-sf-theme="studio"] .sf-footer p,
-.storefront-root[data-sf-theme="studio"] .sf-footer a {
-    color: color-mix(in srgb, var(--sf-background) 75%, transparent) !important;
-}
-.storefront-root[data-sf-theme="studio"] .sf-footer a:hover {
-    color: var(--sf-background) !important;
 }
 .storefront-root[data-sf-theme="studio"] .sf-footer > div {
     padding-top: 3rem;

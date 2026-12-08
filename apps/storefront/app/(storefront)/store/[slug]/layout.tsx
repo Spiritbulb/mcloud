@@ -1,4 +1,7 @@
 // app/(storefront)/store/[slug]/layout.tsx
+// The scheme rules live here: every store page wears them, the account pages included
+// (they imported nothing and rendered in the admin's colours).
+import './storefront.css'
 import { CartProvider } from '@/contexts/CartContext'
 import { CustomerAuthProvider } from '@/contexts/CustomerAuthContext'
 import { StoreProvider } from '@/contexts/StoreContext'
@@ -6,6 +9,8 @@ import { WishlistProvider } from '@/contexts/WishlistContext'
 import { planHasFeature } from '@mcloud/merchant/plans'
 import { getStorePlanCached, getStoreRow, getStoreTheme } from '@/lib/store-queries'
 import { fontScalePercent, googleFontsHref } from '@/lib/fonts'
+import { schemeCss } from '@/lib/color-logic'
+import { effectiveColorSystem } from '@/lib/color-legacy-logic'
 import { getNavPages } from '@/lib/pages'
 import LayoutWrapper from '@/components/store/layout-wrapper'
 import PreviewListener from '@/components/store/preview-listener'
@@ -70,20 +75,12 @@ export default async function StoreLayout({
         getNavPages(store.id),
     ])
 
+    // Colours are the store's colour schemes (lib/color-logic.ts): one stylesheet rule per
+    // scheme, worn by the page, header, footer and each section through data-sf-scheme.
+    // A store that has not saved schemes yet renders its old colours, converted.
+    const colors = effectiveColorSystem(theme, (store?.settings as { colorMode?: string } | null)?.colorMode)
     const cssVars = theme
         ? ({
-            '--sf-primary': theme.primary_color,
-            '--sf-secondary': theme.secondary_color,
-            '--sf-accent': theme.accent_color,
-            '--sf-background': theme.background_color,
-            '--sf-foreground': theme.foreground_color,
-            '--sf-muted': theme.muted_color,
-            '--sf-dark-primary': theme.dark_primary_color,
-            '--sf-dark-background': theme.dark_background_color,
-            '--sf-dark-foreground': theme.dark_foreground_color,
-            '--sf-dark-muted': theme.dark_muted_color,
-            '--sf-dark-accent': theme.dark_accent_color,
-            '--sf-dark-secondary': theme.dark_secondary_color,
             '--sf-font-heading': `'${theme.heading_font}', serif`,
             '--sf-font-body': `'${theme.body_font}', sans-serif`,
             '--sf-font-scale': theme.font_scale,
@@ -109,6 +106,8 @@ export default async function StoreLayout({
                 <link rel="stylesheet" href={fontHref} />
             )}
             {textScale !== null && <style>{`html{font-size:${textScale}%}`}</style>}
+            {/* Only parsed hex colours and slug ids reach this (schemeCss re-checks both). */}
+            <style id="sf-schemes">{schemeCss(colors)}</style>
             {/* Applies unsaved theme values from the Editor. Inert unless framed by
                 this app (CSP frame-ancestors 'self'): a visitor is never framed. */}
             <PreviewListener />
@@ -119,7 +118,7 @@ export default async function StoreLayout({
                 {/* WishlistProvider resolves the store + customer server-side via the slug. */}
                 <WishlistProvider storeSlug={slug}>
                     <CartProvider storeSlug={slug}>
-                        <LayoutWrapper store={store} settings={store?.settings} cssVars={cssVars} pages={navPages}>
+                        <LayoutWrapper store={store} settings={store?.settings} cssVars={cssVars} colors={colors} pages={navPages}>
                             {children}
                         </LayoutWrapper>
                     </CartProvider>

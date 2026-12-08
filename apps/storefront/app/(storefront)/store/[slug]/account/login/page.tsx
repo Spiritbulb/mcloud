@@ -46,7 +46,7 @@ export default function LoginPage() {
             <div className="w-full max-w-sm space-y-8">
                 <div className="space-y-1">
                     <h1 className="text-2xl font-light tracking-tight">Sign in</h1>
-                    <p className="text-sm text-muted-foreground">Welcome back</p>
+                    <p className="text-sm text-(--sf-foreground-subtle)">Welcome back</p>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
@@ -58,7 +58,7 @@ export default function LoginPage() {
                             onChange={e => setEmail(e.target.value)}
                             required
                             autoComplete="email"
-                            className="w-full border-b border-gray-300 focus:border-black outline-none py-2 text-sm transition-colors bg-transparent"
+                            className="w-full border-b border-(--sf-border-strong) focus:border-(--sf-foreground) outline-none py-2 text-sm transition-colors bg-transparent"
                         />
                     </div>
                     <div className="space-y-1.5">
@@ -69,26 +69,26 @@ export default function LoginPage() {
                             onChange={e => setPassword(e.target.value)}
                             required
                             autoComplete="current-password"
-                            className="w-full border-b border-gray-300 focus:border-black outline-none py-2 text-sm transition-colors bg-transparent"
+                            className="w-full border-b border-(--sf-border-strong) focus:border-(--sf-foreground) outline-none py-2 text-sm transition-colors bg-transparent"
                         />
                     </div>
 
                     {error && (
-                        <p className="text-sm text-red-500">{error}</p>
+                        <p className="text-sm text-(--sf-danger)">{error}</p>
                     )}
 
                     <button
                         type="submit"
                         disabled={loading}
-                        className="w-full bg-black text-white py-2.5 text-sm tracking-wide hover:bg-black/80 transition-colors disabled:opacity-40 mt-2"
+                        className="w-full bg-(--sf-primary) text-(--sf-on-primary) py-2.5 text-sm tracking-wide hover:opacity-80 transition-colors disabled:opacity-40 mt-2"
                     >
                         {loading ? 'Signing in…' : 'Sign in'}
                     </button>
                 </form>
 
-                <p className="text-center text-sm text-muted-foreground">
+                <p className="text-center text-sm text-(--sf-foreground-subtle)">
                     No account?{' '}
-                    <Link href={`${href('/account/register')}${next ? `?next=${encodeURIComponent(next)}` : ''}`} className="text-black underline underline-offset-4">
+                    <Link href={`${href('/account/register')}${next ? `?next=${encodeURIComponent(next)}` : ''}`} className="text-(--sf-foreground) underline underline-offset-4">
                         Create one
                     </Link>
                 </p>

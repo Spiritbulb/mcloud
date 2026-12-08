@@ -31,6 +31,13 @@
 {%- unless layout == 'split' or layout == 'minimal' -%}{%- assign layout = 'full' -%}{%- endunless -%}
 {%- assign height = section.height | default: 'standard' -%}
 {%- unless height == 'short' or height == 'tall' -%}{%- assign height = 'standard' -%}{%- endunless -%}
+{%- comment -%}
+  Darken photo: light is the overlay this layout always drew; medium and strong add a black
+  layer on top; none drops it. Studio's card is see-through, so it wears the hero's
+  scheme (it carries no scheme of its own).
+{%- endcomment -%}
+{%- assign overlay = section.overlay | default: 'light' -%}
+{%- unless overlay == 'none' or overlay == 'medium' or overlay == 'strong' -%}{%- assign overlay = 'light' -%}{%- endunless -%}
 
 <section class="sf-t-studio sf-hero sf-hero--{{ layout }} sf-hero--h-{{ height }} relative w-full overflow-hidden">
   <div class="sf-hero__track" id="sf-hero-track">
@@ -97,7 +104,10 @@
               alt="{{ slide.title }}"
               class="w-full h-full object-cover"
             >
-            <div class="absolute inset-0" style="background: linear-gradient(0deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.25) 55%, rgba(0,0,0,0.05) 100%)"></div>
+            {%- unless overlay == 'none' -%}
+            <div class="absolute inset-0" data-sf-overlay="{{ overlay }}" style="background: linear-gradient(0deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.25) 55%, rgba(0,0,0,0.05) 100%)"></div>
+            {%- if overlay == 'medium' -%}<div class="absolute inset-0" style="background: rgba(0,0,0,0.25)"></div>{%- elsif overlay == 'strong' -%}<div class="absolute inset-0" style="background: rgba(0,0,0,0.45)"></div>{%- endif -%}
+            {%- endunless -%}
           {%- else -%}
             <div class="sf-hero-fallback absolute inset-0"></div>
           {%- endif -%}

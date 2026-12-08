@@ -277,6 +277,12 @@ from settings and back.
   through the admin screen if needed, then delete it so the record is honest.
 - Two stores have `org_id = null`. That is "Personal" and is by design (SPI-79 can close as such) unless a specific
   store should belong to an org.
+- **Frozen colour columns** (colour schemes, 2026-12-08). Colours now live in `store_themes.colors`. The twelve old
+  columns (`primary_color` … `dark_secondary_color`, listed as `LEGACY_COLOR_COLUMNS` in
+  `apps/storefront/lib/theme-schema.ts`) and `stores.settings.colorMode` are no longer written, and only
+  `lib/color-legacy-logic.ts` reads them, to convert a store that has never saved colours. To retire them: write each
+  store's converted system into `colors` (a migration, or a script over `effectiveColorSystem`), then drop the
+  columns, the `colorMode` key and the conversion's fallback path.
 
 ---
 

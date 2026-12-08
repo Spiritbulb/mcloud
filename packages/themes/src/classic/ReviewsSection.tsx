@@ -33,7 +33,7 @@ function StarRow({ rating, interactive = false, onChange }: {
                     className={cn(
                         'h-4 w-4 transition-colors',
                         (interactive ? (hovered || rating) : rating) >= i
-                            ? 'fill-amber-400 text-amber-400'
+                            ? 'fill-(--sf-accent) text-(--sf-accent)'
                             : 'fill-none',
                         interactive && 'cursor-pointer'
                     )}
@@ -115,10 +115,10 @@ function RatingSummary({ reviews }: { reviews: Review[] }) {
                         <span className="text-xs w-4 text-right flex-shrink-0" style={{ color: 'var(--sf-foreground-subtle)' }}>
                             {star}
                         </span>
-                        <Star className="h-3 w-3 flex-shrink-0 fill-amber-400 text-amber-400" />
+                        <Star className="h-3 w-3 flex-shrink-0 fill-(--sf-accent) text-(--sf-accent)" />
                         <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--sf-muted)' }}>
                             <div
-                                className="h-full rounded-full bg-amber-400 transition-all"
+                                className="h-full rounded-full bg-(--sf-accent) transition-all"
                                 style={{ width: reviews.length ? `${(count / reviews.length) * 100}%` : '0%' }}
                             />
                         </div>
@@ -218,7 +218,7 @@ function ReviewForm({ storeSlug, productId, onSubmitted, onCancel, apiBaseUrl }:
             </div>
 
             {error && (
-                <p className="text-xs" style={{ color: '#ef4444' }}>{error}</p>
+                <p className="text-xs" style={{ color: 'var(--sf-danger)' }}>{error}</p>
             )}
 
             <div className="flex gap-3">

@@ -10,6 +10,7 @@
 // that resolve templates pass `has` in.
 
 import { THEME_PRESETS, activePreset } from './theme-presets'
+import { resolveScheme, type ColorSystem } from './color-logic'
 
 export type StoreThemeId = 'classic' | 'classic-2' | 'studio' | 'soft'
 
@@ -24,6 +25,8 @@ export interface StoreThemeDef {
   suggestedPresets: string[]
   /** Offered to merchants. A theme is released once all its templates exist. */
   released: boolean
+  /** The schemes the header and footer wear until the merchant picks their own. */
+  colorDefaults: { header: string; footer: string }
 }
 
 export const STORE_THEMES: readonly StoreThemeDef[] = [
@@ -34,6 +37,7 @@ export const STORE_THEMES: readonly StoreThemeDef[] = [
     defaultPreset: 'classic',
     suggestedPresets: ['classic', 'craft', 'minimal'],
     released: true,
+    colorDefaults: { header: 'light', footer: 'light' },
   },
   {
     id: 'studio',
@@ -42,6 +46,7 @@ export const STORE_THEMES: readonly StoreThemeDef[] = [
     defaultPreset: 'bold',
     suggestedPresets: ['bold', 'noir', 'tech', 'minimal'],
     released: true,
+    colorDefaults: { header: 'light', footer: 'ink' },
   },
   {
     id: 'soft',
@@ -50,6 +55,7 @@ export const STORE_THEMES: readonly StoreThemeDef[] = [
     defaultPreset: 'market',
     suggestedPresets: ['market', 'craft', 'giving'],
     released: true,
+    colorDefaults: { header: 'light', footer: 'light' },
   },
   {
     id: 'classic',
@@ -58,6 +64,7 @@ export const STORE_THEMES: readonly StoreThemeDef[] = [
     defaultPreset: 'classic',
     suggestedPresets: ['classic', 'craft', 'minimal'],
     released: true,
+    colorDefaults: { header: 'light', footer: 'light' },
   },
 ]
 
@@ -79,6 +86,15 @@ export function themeDef(id: StoreThemeId): StoreThemeDef {
   return STORE_THEMES.find((t) => t.id === id)!
 }
 
+/** The header's and footer's schemes: the store's choice, else the layout's default. Unknown ids are Light. */
+export function headerFooterSchemes(system: ColorSystem, themeId: StoreThemeId): { header: string; footer: string } {
+  const d = themeDef(themeId).colorDefaults
+  return {
+    header: resolveScheme(system, system.header ?? d.header).id,
+    footer: resolveScheme(system, system.footer ?? d.footer).id,
+  }
+}
+
 /** `<theme>/sections/<file>` if that template exists, else Classic's. */
 export function templateKeyFor(themeId: StoreThemeId, file: string, has: (key: string) => boolean): string {
   const own = `${themeId}/sections/${file}`
@@ -86,29 +102,33 @@ export function templateKeyFor(themeId: StoreThemeId, file: string, has: (key: s
 }
 
 /**
- * The colours to apply when a store adopts `target`, or null to keep its own.
- * Only a store still on the untouched Classic look (including no theme row at all)
- * takes the theme's default; anyone who chose colours keeps them.
+ * The look to apply when a store adopts `target`, or null to keep its own. Only a store
+ * still on the untouched Classic look (including no theme row at all) takes the theme's
+ * default preset; anyone who chose fonts or colours keeps them. `colorMode` is the store's
+ * old settings.colorMode, which decides how unsaved colours convert.
  */
 export function presetForAdoption(
   currentTheme: Record<string, unknown>,
   target: StoreThemeId,
-): Record<string, string> | null {
-  if (activePreset(currentTheme)?.id !== 'classic') return null
+  colorMode?: string | null,
+): { values: Record<string, string>; colors: ColorSystem } | null {
+  if (activePreset(currentTheme, undefined, colorMode)?.id !== 'classic') return null
   const preset = THEME_PRESETS.find((p) => p.id === themeDef(target).defaultPreset)
-  return preset ? { ...preset.values } : null
+  return preset ? { values: { ...preset.values }, colors: preset.colors } : null
 }
 
 /**
  * What adopting `target` writes: always `settings.themeId` (and nothing else in
- * settings), plus the theme's default colours only when presetForAdoption says the
- * store has not chosen its own.
+ * settings), plus the theme's default fonts and colours only when presetForAdoption says
+ * the store has not chosen its own.
  */
 export function adoptionWrites(
   currentTheme: Record<string, unknown>,
   target: StoreThemeId,
-): { settingsPatch: { themeId: StoreThemeId }; themeValues: Record<string, string> | null } {
-  return { settingsPatch: { themeId: target }, themeValues: presetForAdoption(currentTheme, target) }
+  colorMode?: string | null,
+): { settingsPatch: { themeId: StoreThemeId }; themeValues: Record<string, string> | null; colors: ColorSystem | null } {
+  const preset = presetForAdoption(currentTheme, target, colorMode)
+  return { settingsPatch: { themeId: target }, themeValues: preset?.values ?? null, colors: preset?.colors ?? null }
 }
 
 /**
