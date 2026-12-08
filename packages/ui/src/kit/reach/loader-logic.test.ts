@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { LETTERS, REACH_LOADER_DURATION, WORDMARK_GOLD, mixColor, reachFrame } from './loader-logic.ts'
+import { LETTERS, REACH_LOADER_DURATION, WORDMARK_GOLD, mixColor, reachFrame, reachLoaderEngine } from './loader-logic.ts'
 
 const near = (a: number, b: number, msg: string, eps = 0.5) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} vs ${b}`)
 const tx = (transform: string) => Number(/translate\(([-\d.]+),/.exec(transform)?.[1])
@@ -84,4 +84,11 @@ test('mixColor blends hex colours', () => {
     assert.equal(mixColor('#000000', '#FFFFFF', 0), '#000000')
     assert.equal(mixColor('#000000', '#FFFFFF', 1), '#FFFFFF')
     assert.equal(mixColor('#000000', '#FFFFFF', 0.5), '#808080')
+})
+
+test('the engine runs from its own source text, as the inline script that starts it on a cold load does', () => {
+    const rebuilt = new Function(`return (${reachLoaderEngine.toString()})()`)() as ReturnType<typeof reachLoaderEngine>
+    for (const t of [0, 0.4, 0.7, 0.95, 1.25, 1.5, 2.2, REACH_LOADER_DURATION]) {
+        assert.deepEqual(rebuilt.reachFrame(t, 2.4), reachFrame(t), `frame at ${t} s`)
+    }
 })
