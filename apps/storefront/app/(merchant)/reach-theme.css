@@ -119,9 +119,12 @@
 }
 
 /* Everything one step larger, like browser zoom at 110% but without its side effects: the kit
-   sizes in rem, so text, icons, spacing and the sidebar all follow this root size. */
-html {
-  font-size: 110%;
+   sizes in rem, so text, icons, spacing and the sidebar all follow this root size. Only from the
+   sidebar's breakpoint (Tailwind md) up: on a phone 110% made everything too big. */
+@media (min-width: 768px) {
+  html {
+    font-size: 110%;
+  }
 }
 
 body {

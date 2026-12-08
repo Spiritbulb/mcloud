@@ -47,8 +47,10 @@ assert.notDeepEqual(light.accent, light.highlight)
 const selectors = [...reach.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{[^{}]*--[a-z-]+\s*:/g)].map((m) => m[1].trim())
 for (const s of selectors) assert.ok(s === ':root' || s === '.dark', `tokens only on :root/.dark, found "${s}"`)
 
-// The dashboard reads at 110% (the kit sizes in rem, so everything follows the root).
-assert.match(reach, /html\s*\{[^}]*font-size:\s*110%/, 'root font size 110%')
+// The dashboard reads at 110% from the sidebar's breakpoint up (the kit sizes in rem, so everything
+// follows the root); phones stay at the browser's size, where 110% made everything too big.
+assert.match(reach, /@media\s*\(min-width:\s*768px\)\s*\{\s*html\s*\{[^}]*font-size:\s*110%/, 'root 110% from 768px up')
+assert.doesNotMatch(reach.replace(/@media[^{]*\{\s*html\s*\{[^}]*\}\s*\}/g, ''), /html\s*\{[^}]*font-size/, 'no unconditional root font size')
 
 // globals.css sets h1/h2 in Lora; the dashboard overrides them so headings are Nunito like the rest.
 assert.match(reach, /h1,\s*h2\s*\{[^}]*--font-nunito/, 'h1/h2 use Nunito, not globals\' serif')
