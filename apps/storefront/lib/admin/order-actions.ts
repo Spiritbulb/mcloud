@@ -4,7 +4,7 @@
 import { createClient } from '@mcloud/db/server'
 import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from '@/components/store/order-logic'
 import { requireManagedStore, type ActionResult } from './access'
-import { buildListQuery, buildOrderLookup, orderNumberParam, pageOf } from './order-queries'
+import { buildListQuery, buildOrderLookup, cursorParam, orderNumberParam, pageOf, pagedViewParam } from './order-queries'
 import type { OrderView } from '@/components/store/order-logic'
 
 // The lists the Orders screen offers, so the two cannot drift apart. Not re-exported: a
@@ -59,13 +59,12 @@ export async function listTodoOrders(storeId: string) {
 export async function listOrders(storeId: string, opts: { view: Exclude<OrderView, 'todo'>; before?: string }) {
     const gate = await requireManagedStore(storeId)
     if (!gate.ok) return { ok: false as const, error: gate.error }
+    // Both reach PostgREST filter syntax, and a server action can be called with anything.
+    const view = pagedViewParam(opts?.view)
+    const before = cursorParam(opts?.before)
+    if (!view || before === null) return { ok: false as const, error: 'Could not load orders' }
     const supabase = await createClient()
-    const { data, error } = await buildListQuery(supabase.from('orders').select(ORDER_COLUMNS), {
-        storeId: gate.storeId,
-        view: opts.view,
-        now: Date.now(),
-        before: typeof opts.before === 'string' ? opts.before : undefined,
-    })
+    const { data, error } = await buildListQuery(supabase.from('orders').select(ORDER_COLUMNS), { storeId: gate.storeId, view, now: Date.now(), before })
     if (error) return { ok: false as const, error: 'Could not load orders' }
     const { rows, hasMore } = pageOf((data ?? []) as OrderRow[])
     return { ok: true as const, orders: rows, itemRows: await itemRowsFor(supabase, rows.map((o) => o.id)), hasMore }

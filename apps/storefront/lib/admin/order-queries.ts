@@ -39,3 +39,18 @@ export function orderNumberParam(raw: unknown): string | null {
 export function pageOf<T>(rows: readonly T[]): { rows: T[]; hasMore: boolean } {
     return { rows: rows.slice(0, ORDER_PAGE_SIZE), hasMore: rows.length > ORDER_PAGE_SIZE }
 }
+
+const PAGED_VIEWS: readonly string[] = ['done', 'all', 'paid', 'fulfilled', 'cancelled']
+
+/** A paged view from the browser: one of the known lists, else null (it reaches PostgREST filter syntax). */
+export function pagedViewParam(raw: unknown): Exclude<OrderView, 'todo'> | null {
+    return typeof raw === 'string' && PAGED_VIEWS.includes(raw) ? (raw as Exclude<OrderView, 'todo'>) : null
+}
+
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/
+
+/** A "Show more" cursor from the browser: undefined for none, the timestamp if it is one, else null (refuse). */
+export function cursorParam(raw: unknown): string | undefined | null {
+    if (raw === undefined) return undefined
+    return typeof raw === 'string' && TIMESTAMP.test(raw) && Number.isFinite(Date.parse(raw)) ? raw : null
+}
