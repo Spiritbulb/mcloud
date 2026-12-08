@@ -86,7 +86,7 @@ test('mixColor blends hex colours', () => {
     assert.equal(mixColor('#000000', '#FFFFFF', 0.5), '#808080')
 })
 
-test('the engine runs from its own source text, as the inline script that starts it on a cold load does', () => {
+test('the engine runs from its own source text, as it does in the render script\'s browser page', () => {
     const rebuilt = new Function(`return (${reachLoaderEngine.toString()})()`)() as ReturnType<typeof reachLoaderEngine>
     for (const t of [0, 0.4, 0.7, 0.95, 1.25, 1.5, 2.2, REACH_LOADER_DURATION]) {
         assert.deepEqual(rebuilt.reachFrame(t, 2.4), reachFrame(t), `frame at ${t} s`)

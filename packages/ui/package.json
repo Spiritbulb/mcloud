@@ -3,7 +3,8 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "test": "node ../../scripts/run-tests.mjs"
+    "test": "node ../../scripts/run-tests.mjs",
+    "render:loader": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ../../scripts/ts-resolve.mjs scripts/render-reach-loader.ts"
   },
   "exports": {
     "./utils": "./src/utils.ts",
