@@ -33,6 +33,8 @@ export interface PageRenderContext {
   services?: unknown[]
   /** The store's colours. Absent: the default look (a store with no saved colours). */
   colors?: ColorSystem
+  /** The Editor preview: a section with nothing to show renders a note instead of nothing. Never for visitors. */
+  placeholders?: boolean
 }
 
 export interface SectionDef {

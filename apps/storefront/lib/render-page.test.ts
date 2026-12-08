@@ -240,3 +240,15 @@ import { colorSystemFromLegacy } from './color-legacy-logic'
   }
 }
 console.log('render-page.test.ts: section scheme assertions passed')
+
+// ── Empty sections: a placeholder in the Editor preview only ──
+{
+  const empty = { ...ctx, collections: [], services: [] }
+  const live = await renderPage([{ type: 'collections' }, { type: 'services' }], empty)
+  assert.ok(!live.includes('data-sf-placeholder'), 'visitors never see a placeholder')
+  const preview = await renderPage([{ type: 'collections' }, { type: 'services' }, { type: 'all-products' }], { ...empty, placeholders: true })
+  assert.match(preview, /data-mcloud-section="0"[^>]*>\s*<div data-sf-placeholder[^>]*>[\s\S]*Collections/, 'an empty collections section says so')
+  assert.match(preview, /data-mcloud-section="1"[^>]*>\s*<div data-sf-placeholder[^>]*>[\s\S]*Services/, 'an empty services section says so')
+  assert.ok(!/data-mcloud-section="2"[^>]*>\s*<div data-sf-placeholder/.test(preview), 'a section with content gets none')
+}
+console.log('render-page.test.ts: empty section placeholders passed')
