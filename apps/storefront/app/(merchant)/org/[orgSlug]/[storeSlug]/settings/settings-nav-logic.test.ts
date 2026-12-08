@@ -1,10 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sectionsFor } from '@mcloud/verticals'
+import { placesFor, storeSectionsFor } from '@mcloud/verticals'
 import { activeNavId, findNavItem } from '@mcloud/ui/kit/nav-logic'
-import { BARE_TABS, UNLISTED_LABELS, settingsPath, settingsSections, tabFromPath } from './settings-nav-logic.ts'
+import { BARE_TABS, backLinkFor, placeOf, settingsPath, settingsSections, tabFromPath } from './settings-nav-logic.ts'
 
-const shop = sectionsFor()
+// The sidebar's places as one unlabelled group, then the Store page's sections: every page the dashboard links to.
+const shop = [{ id: 'places', tabs: placesFor() }, ...storeSectionsFor()]
 const OUT = { storefront: 'https://reach.example/store/s', billing: 'https://web.example/org/a/billing' }
 
 test('settingsPath: the overview is the settings root, every other tab a sub-path', () => {
@@ -58,11 +59,23 @@ test('plan badges name the plan that unlocks the tab, and only to stores below i
     assert.equal(badge(items('free'), 'orders'), undefined)
 })
 
-test('unlisted and full-bleed routes are not nav items', () => {
+test('the Editor is full-bleed and listed', () => {
     const sections = settingsSections(shop, 'a', 's', 'pro', OUT)
-    for (const tab of Object.keys(UNLISTED_LABELS)) assert.equal(findNavItem(sections, tab), undefined, tab)
     assert.ok(BARE_TABS.has('editor'))
-    assert.ok(findNavItem(sections, 'editor'), 'the editor is in the nav')
+    assert.ok(findNavItem(sections, 'editor'), 'the editor is on the Store page')
+})
+
+test('placeOf: the place a page belongs to, so the sidebar and tab bar mark it', () => {
+    for (const p of ['home', 'orders', 'products', 'store', 'account']) assert.equal(placeOf(p), p)
+    for (const t of ['brand', 'editor', 'domain', 'reach', 'integrations', 'analytics', 'members', 'general', 'services'])
+        assert.equal(placeOf(t), 'store', t)
+    assert.equal(placeOf('nope'), undefined)
+})
+
+test('backLinkFor: pages from the Store page lead back to it, except the Editor (it has its own toolbar)', () => {
+    assert.deepEqual(backLinkFor('domain', 'a', 's'), { label: 'Store', href: '/org/a/s/settings/store' })
+    assert.deepEqual(backLinkFor('integrations', 'a', 's'), { label: 'Store', href: '/org/a/s/settings/store' })
+    for (const t of ['home', 'orders', 'products', 'store', 'account', 'editor', 'nope']) assert.equal(backLinkFor(t, 'a', 's'), null, t)
 })
 
 test('links out: Visit storefront and Billing go where the shell says, never badged', () => {
@@ -79,8 +92,8 @@ test('a partner mark reaches the shell with its dark-theme version', () => {
     assert.deepEqual([reach?.image, reach?.imageDark], ['/brand/reach-mark-light.svg', '/brand/reach-mark-dark.svg'])
 })
 
-test('unlabelled top and bottom groups stay unlabelled', () => {
+test('the places group is unlabelled and every Store section is labelled', () => {
     const sections = settingsSections(shop, 'a', 's', 'pro', OUT)
     assert.equal(sections[0].label, undefined)
-    assert.equal(sections.at(-1)?.label, undefined)
+    for (const s of sections.slice(1)) assert.ok(s.label, s.id)
 })

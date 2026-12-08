@@ -48,7 +48,7 @@ export function getVertical(type: string | null | undefined): Vertical {
   return VERTICALS.shop
 }
 
-export { sectionsFor, ALL_TAB_IDS } from './nav'
+export { placesFor, storeSectionsFor, STORE_TAB_IDS, ALL_TAB_IDS } from './nav'
 export type { NavSection, NavTab, NavSubTab, TabId } from './nav'
 
 export { defaultsFor } from './schema'

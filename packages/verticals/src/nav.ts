@@ -25,29 +25,25 @@ export type NavTab = {
 
 export type NavSection = {
   readonly id: string
-  /** Omitted for the unlabelled top (Home) and bottom (Billing) groups. */
+  /** A heading for the group (the Store page shows every group with one). */
   readonly label?: string
   readonly tabs: readonly NavTab[]
 }
 
-// The Reach seller app's groups, so things are in the same place on phone and web
-// (docs/superpowers/specs/2026-12-07-reach-dashboard-design.md §3). Route ids never change
-// with a label: `brand` is labelled Look and keeps its URL.
-const NAV: readonly NavSection[] = [
-  { id: 'top', tabs: [{ id: 'home', label: 'Home', icon: 'home' }] },
-  {
-    id: 'sell',
-    label: 'Sell',
-    tabs: [
-      { id: 'orders', label: 'Orders', icon: 'receipt_long' },
-      { id: 'products', label: 'Products', icon: 'inventory_2' },
-      { id: 'services', label: 'Services', icon: 'home_repair_service' },
-      { id: 'customers', label: 'Customers', icon: 'person', plan: 'hobby' },
-      { id: 'reviews', label: 'Reviews', icon: 'reviews' },
-      { id: 'logistics', label: 'Delivery options', icon: 'box', beta: true },
-      { id: 'tracking', label: 'Track orders', icon: 'map', beta: true },
-    ],
-  },
+// The Reach seller app's shape, so things are in the same place on phone and web
+// (docs/superpowers/specs/2026-12-08-reach-shell-design.md). A few places in the sidebar (the bottom tab bar on a
+// phone), and a Store page listing the rest in the app's sections. Route ids never change with a label: `brand` is
+// labelled Look and keeps its URL.
+const PLACES: readonly NavTab[] = [
+  { id: 'home', label: 'Home', icon: 'home' },
+  { id: 'orders', label: 'Orders', icon: 'receipt_long' },
+  { id: 'products', label: 'Products', icon: 'inventory_2' },
+  { id: 'store', label: 'Store', icon: 'storefront' },
+  { id: 'account', label: 'Account', icon: 'account_circle' },
+]
+
+const STORE_PAGE: readonly NavSection[] = [
+  { id: 'reach', label: 'Selling on Reach', tabs: [{ id: 'reach', label: 'Reach', icon: 'hub', image: '/brand/reach-mark-light.svg', imageDark: '/brand/reach-mark-dark.svg' }] },
   {
     id: 'storefront',
     label: 'Your storefront',
@@ -60,7 +56,17 @@ const NAV: readonly NavSection[] = [
       { id: 'visit', label: 'Visit storefront', icon: 'public', external: 'storefront' },
     ],
   },
-  { id: 'reach', label: 'Selling on Reach', tabs: [{ id: 'reach', label: 'Reach', icon: 'hub', image: '/brand/reach-mark-light.svg', imageDark: '/brand/reach-mark-dark.svg' }] },
+  {
+    id: 'selling',
+    label: 'Selling',
+    tabs: [
+      { id: 'services', label: 'Services', icon: 'home_repair_service' },
+      { id: 'customers', label: 'Customers', icon: 'person', plan: 'hobby' },
+      { id: 'reviews', label: 'Reviews', icon: 'reviews' },
+      { id: 'logistics', label: 'Delivery options', icon: 'box', beta: true },
+      { id: 'tracking', label: 'Track orders', icon: 'map', beta: true },
+    ],
+  },
   {
     id: 'team',
     label: 'Team and numbers',
@@ -73,7 +79,7 @@ const NAV: readonly NavSection[] = [
     id: 'settings',
     label: 'Settings',
     tabs: [
-      { id: 'general', label: 'General', icon: 'storefront' },
+      { id: 'general', label: 'General', icon: 'tune' },
       {
         id: 'integrations',
         label: 'Integrations',
@@ -86,13 +92,21 @@ const NAV: readonly NavSection[] = [
       },
     ],
   },
-  { id: 'bottom', tabs: [{ id: 'billing', label: 'Billing', icon: 'credit_card', external: 'billing' }] },
+  { id: 'plan', label: 'Plan and billing', tabs: [{ id: 'billing', label: 'Billing', icon: 'credit_card', external: 'billing' }] },
 ]
 
-/** The admin nav. */
-export function sectionsFor(): NavSection[] {
-  return [...NAV]
+/** The sidebar's places (the bottom tab bar on a phone). */
+export function placesFor(): NavTab[] {
+  return [...PLACES]
 }
+
+/** The Store page's sections. */
+export function storeSectionsFor(): NavSection[] {
+  return [...STORE_PAGE]
+}
+
+/** Pages listed on the Store page (not links out): they show "‹ Store" and mark Store active. */
+export const STORE_TAB_IDS: ReadonlySet<string> = new Set(STORE_PAGE.flatMap((s) => s.tabs).filter((t) => !t.external).map((t) => t.id))
 
 /**
  * Every tab id the nav can show. Keeps routing/active-tab exhaustive.
@@ -109,6 +123,7 @@ export const ALL_TAB_IDS = [
   'logistics', 'tracking',
   'reach',
   'visit',
+  'store', 'account',
 ] as const
 
 export type TabId = (typeof ALL_TAB_IDS)[number]

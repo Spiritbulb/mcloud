@@ -164,14 +164,19 @@ export type Cond =
 export type OrderQuery = readonly (readonly Cond[])[]
 export type OrderView = 'todo' | 'done' | 'all' | 'paid' | 'fulfilled' | 'cancelled'
 
+/** Paid and not delivered (isToFulfil): To do's "To deliver", and the count on the Orders tab. */
+export const TO_DELIVER: OrderQuery = [
+    // PostgREST's neq drops NULLs, and a paid order with no fulfilment value still needs delivering.
+    [['status', 'eq', 'paid'], ['fulfillment_status', 'is', null]],
+    [['status', 'eq', 'paid'], ['fulfillment_status', 'neq', 'fulfilled']],
+]
+
 /** The filter for a list; null means every order. */
 export function orderViewQuery(view: OrderView, now: number): OrderQuery | null {
     const cutoff = new Date(now - UNPAID_AFTER_MS).toISOString()
     switch (view) {
         case 'todo': return [
-            // PostgREST's neq drops NULLs, and a paid order with no fulfilment value still needs delivering.
-            [['status', 'eq', 'paid'], ['fulfillment_status', 'is', null]],
-            [['status', 'eq', 'paid'], ['fulfillment_status', 'neq', 'fulfilled']],
+            ...TO_DELIVER,
             // Exactly UNPAID_AFTER_DAYS old is Not paid (orderStage), so To do is strictly newer.
             [['status', 'eq', 'pending'], ['created_at', 'gt', cutoff]],
         ]
