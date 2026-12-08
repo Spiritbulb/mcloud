@@ -203,9 +203,10 @@ html:has(.storefront-root[data-sf-tone="dark"]) { color-scheme: dark; }
 }
 
 /* ── Logo ────────────────────────────────────────────────────────────────────── */
+/* The monogram when a store has no logo: its button colours, as before schemes. */
 .sf-logo-fallback {
-    background-color: var(--sf-heading);
-    color: var(--sf-background);
+    background-color: var(--sf-primary);
+    color: var(--sf-on-primary);
 }
 
 /* ── Hero ────────────────────────────────────────────────────────────────────── */
