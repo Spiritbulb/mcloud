@@ -233,3 +233,13 @@ test('switch choices: every value is one the action accepts, and the current one
     assert.deepEqual(choiceChange('fulfillment_status', 'fulfilled'), { field: 'fulfillment_status', value: 'fulfilled', label: 'Delivered' })
     assert.deepEqual(choiceChange('status', 'pending'), { field: 'status', value: 'pending', label: 'Waiting' })
 })
+
+test('TO_DELIVER: the shell badge counts exactly what Home and To do call "to deliver" (isToFulfil)', async () => {
+    const { isToFulfil } = await import('@mcloud/merchant/order-rules')
+    const { TO_DELIVER, matches } = await import('./order-logic.ts')
+    for (const status of ['paid', 'pending', 'cancelled', 'refunded', 'fulfilled'])
+        for (const fulfillment_status of [null, 'unfulfilled', 'partially_fulfilled', 'fulfilled']) {
+            const order = o({ status, fulfillment_status })
+            assert.equal(matches(TO_DELIVER, order), isToFulfil(order), JSON.stringify({ status, fulfillment_status }))
+        }
+})

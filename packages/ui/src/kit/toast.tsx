@@ -11,6 +11,9 @@ export function Toaster() {
     return (
         <Sonner
             position="bottom-center"
+            // Above a phone tab bar when one is on screen (AppShell sets --shell-bottom); sonner's defaults otherwise.
+            offset={{ bottom: 'calc(24px + var(--shell-bottom, 0px))' }}
+            mobileOffset={{ bottom: 'calc(16px + var(--shell-bottom, 0px))' }}
             style={{
                 '--normal-bg': 'rgb(var(--popover))',
                 '--normal-text': 'rgb(var(--popover-foreground))',

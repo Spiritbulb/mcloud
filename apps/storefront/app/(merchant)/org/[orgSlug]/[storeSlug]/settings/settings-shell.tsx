@@ -1,17 +1,18 @@
 ﻿'use client'
 
+import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
-import { AppShell, ContextSwitcher } from '@mcloud/ui/kit/app-shell'
+import { AppShell, ContextSwitcher, ShellAccountLink, ShellLink } from '@mcloud/ui/kit/app-shell'
 import { EmptyState } from '@mcloud/ui/kit/empty-state'
-import { findNavItem } from '@mcloud/ui/kit/nav-logic'
-import { sectionsFor } from '@mcloud/verticals'
+import { placesFor } from '@mcloud/verticals'
 import type { TabId } from '@mcloud/verticals'
 import { storefrontDisplayUrl, storefrontUrl } from '@mcloud/merchant/storefront-url'
 import { useOrgContext } from '@mcloud/merchant/org-context'
 import { reachLinks } from '@/lib/reach-links'
 import { ReachLogo } from '@/components/reach-logo'
-import { SettingsHeaderActions } from './settings-header'
-import { BARE_TABS, UNLISTED_LABELS, settingsPath, settingsSections, tabFromPath } from './settings-nav-logic'
+import { countToDeliver } from '@/lib/admin/order-actions'
+import { ORDERS_CHANGED } from '@/components/store/use-order-changes'
+import { BARE_TABS, backLinkFor, placeOf, settingsPath, settingsSections, tabFromPath } from './settings-nav-logic'
 
 // The nav model lives in @mcloud/verticals (it is data about the vertical, not about React).
 // Re-exported here so existing consumers keep their import.
@@ -35,6 +36,7 @@ export default function SettingsShell({
     const { stores: pickerStores, orgSlug: ctxOrgSlug } = useOrgContext()
     const pathname = usePathname()
     const links = reachLinks(orgSlug)
+    const toDeliver = useToDeliver(store?.id, pathname)
 
     if (error || !store) {
         return (
@@ -59,13 +61,16 @@ export default function SettingsShell({
 
     // store.plan is resolved from the subscription rows there (resolvePlan), not the legacy is_pro column.
     const isPaid = !!store.is_pro
-    const sections = settingsSections(sectionsFor(), orgSlug, slug, store.plan ?? 'free', {
+    // The Reach app's shape (docs/superpowers/specs/2026-12-08-reach-shell-design.md): five places in the sidebar
+    // and the phone's tab bar; everything else is on the Store page, whose pages lead back to it.
+    const [places] = settingsSections([{ id: 'places', tabs: placesFor() }], orgSlug, slug, store.plan ?? 'free', {
         storefront: storefrontUrl(store.slug, store.custom_domain),
         billing: links.billing,
     })
+    const items = places.items.map((i) => (i.id === 'orders' ? { ...i, count: toDeliver, countLabel: 'to deliver' } : i))
     const tab = tabFromPath(pathname)
-    const active = findNavItem(sections, tab)
-    const activeId = active?.id
+    const activeId = placeOf(tab)
+    const account = items.find((i) => i.id === 'account')!
 
     const user = {
         name: store.user?.name ?? 'Account',
@@ -94,29 +99,42 @@ export default function SettingsShell({
 
     return (
         <AppShell
-            sections={sections}
+            sections={[{ id: 'places', items: items.filter((i) => i.id !== 'account') }]}
+            tabs={items}
             activeId={activeId}
             brandHref={links.org}
             logo={<ReachLogo />}
             context={context}
-            user={user}
-            menuLinks={[
-                { label: 'Account settings', href: settingsPath(orgSlug, slug, 'account'), icon: 'manage_accounts' },
-                { label: 'Billing', href: links.billing, icon: 'credit_card' },
-                { label: 'Contact', href: links.contact, icon: 'call', external: true },
-                { label: 'Support', href: links.support, icon: 'help', external: true },
-            ]}
-            signOutHref={links.signOut}
-            crumbs={[
-                ...(store.org ? [{ label: store.org.name as string, href: links.org }] : []),
-                { label: store.name as string, href: settingsPath(orgSlug, slug) },
-                { label: active?.label ?? UNLISTED_LABELS[tab] ?? 'Settings' },
-            ]}
-            actions={<SettingsHeaderActions isPro={isPaid} orgSlug={orgSlug} />}
+            back={backLinkFor(tab, orgSlug, slug)}
+            footer={(rail) => (
+                <>
+                    {!isPaid && (
+                        <ShellLink rail={rail} large item={{ id: 'upgrade', label: 'Upgrade', icon: 'workspace_premium', href: links.billing }} />
+                    )}
+                    <ShellAccountLink user={user} href={account.href} active={activeId === 'account'} rail={rail} large />
+                </>
+            )}
             content={BARE_TABS.has(tab) ? 'bare' : 'page'}
             size="large"
         >
             {children}
         </AppShell>
     )
+}
+
+/**
+ * Orders waiting to be delivered, for the Orders badge: fetched after the page shows (never holding it up), again on
+ * each navigation, and when Orders saves a change.
+ */
+function useToDeliver(storeId: string | undefined, pathname: string): number {
+    const [count, setCount] = useState(0)
+    useEffect(() => {
+        if (!storeId) return
+        let live = true
+        const load = () => countToDeliver(storeId).then((n) => { if (live) setCount(n) }, () => {})
+        load()
+        window.addEventListener(ORDERS_CHANGED, load)
+        return () => { live = false; window.removeEventListener(ORDERS_CHANGED, load) }
+    }, [storeId, pathname])
+    return count
 }

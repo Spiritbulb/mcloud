@@ -14,6 +14,9 @@ export type UpdateOrders = (fn: <T extends Changeable>(orders: T[]) => T[]) => v
 
 const UNDO_MS = 6000
 
+/** Fired on window after an order change is saved, so the shell's Orders badge can recount. */
+export const ORDERS_CHANGED = 'reach:orders-changed'
+
 /** `changed` hears the order as it is after each change or revert, e.g. to add it to To do. */
 export function useOrderChanges<O extends Changeable>(storeId: string, update: UpdateOrders, changed?: (order: O) => void) {
     const [pending, setPending] = useState<Record<string, true>>({})
@@ -31,7 +34,7 @@ export function useOrderChanges<O extends Changeable>(storeId: string, update: U
             update((list) => applyChange(list, order.id, revertTo).orders)
             changed?.(applyChange([order], order.id, revertTo).orders[0])
             toast.error(`Couldn't update #${shortOrderNumber(order.order_number)}. Try again.`)
-        }
+        } else window.dispatchEvent(new Event(ORDERS_CHANGED))
         return res.ok
     }, [storeId, update, changed])
 

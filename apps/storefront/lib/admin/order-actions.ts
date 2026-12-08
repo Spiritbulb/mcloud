@@ -4,7 +4,7 @@
 import { createClient } from '@mcloud/db/server'
 import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from '@/components/store/order-logic'
 import { requireManagedStore, type ActionResult } from './access'
-import { buildListQuery, buildOrderLookup, cursorParam, orderNumberParam, pageOf, pagedViewParam } from './order-queries'
+import { buildListQuery, buildToDeliverCount, buildOrderLookup, cursorParam, orderNumberParam, pageOf, pagedViewParam } from './order-queries'
 import type { OrderView } from '@/components/store/order-logic'
 
 // The lists the Orders screen offers, so the two cannot drift apart. Not re-exported: a
@@ -53,6 +53,15 @@ export async function listTodoOrders(storeId: string) {
     if (error) return { ok: false as const, error: 'Could not load orders' }
     const orders = (data ?? []) as OrderRow[]
     return { ok: true as const, orders, itemRows: await itemRowsFor(supabase, orders.map((o) => o.id)) }
+}
+
+/** How many orders wait to be delivered: the badge on the Orders tab. 0 when it can't tell. */
+export async function countToDeliver(storeId: string): Promise<number> {
+    const gate = await requireManagedStore(storeId)
+    if (!gate.ok) return 0
+    const supabase = await createClient()
+    const { count, error } = await buildToDeliverCount(supabase.from('orders').select('id', { count: 'exact', head: true }), gate.storeId)
+    return error ? 0 : count ?? 0
 }
 
 /** A page of Done, All, or one status (`paid`, `fulfilled`, `cancelled`), newest first, before `before`. */
