@@ -14,7 +14,14 @@ const lora = Lora({ variable: '--font-lora', subsets: ['latin'], style: ['normal
 export const metadata: Metadata = {
     title: 'Reach',
     // `favicon.ico` only works at the top of app/, and this app has one root layout per route group.
-    icons: { icon: '/brand/reach.png', apple: '/brand/reach.png' },
+    // The tab icon is the SVG alone: the Reach app icon's R and bars, traced, on a transparent ground, with
+    // the R dark or white to follow light/dark. A sized PNG next to it would win in Chrome, so reach.png
+    // (the app icon cropped, opaque, 180px) is only the Apple icon. Bump ?v= when the drawing changes:
+    // browsers cache favicons outside the page cache.
+    icons: {
+        icon: [{ url: '/brand/reach-icon.svg?v=3', type: 'image/svg+xml', sizes: 'any' }],
+        apple: '/brand/reach.png',
+    },
     robots: { index: false, follow: false },
 }
 

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="307 310 410 410">
+  <style>
+    .r { fill: #1C2228; }
+    @media (prefers-color-scheme: dark) { .r { fill: #FFFFFF; } }
+  </style>
+  <g fill="#C0B243">
+    <rect x="311" y="325" width="402" height="81"/>
+    <rect x="311" y="623" width="402" height="82"/>
+  </g>
+  <path class="r" fill-rule="evenodd" d="M383 355 H520 C607 355 660 402 660 471 C660 521 634 557 593 573 L666 675 H586 L525 586 H457 V675 H383 Z M457 414 H519 C563 414 586 436 586 471 C586 506 563 528 519 528 H457 Z"/>
+</svg>
