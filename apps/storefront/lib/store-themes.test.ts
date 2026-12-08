@@ -78,3 +78,15 @@ import { themeRowForAdoption } from './store-themes'
   assert.deepEqual(themeRowForAdoption({ data: { primary_color: '#123456' }, error: null }), { primary_color: '#123456' })
 }
 console.log('store-themes.test.ts: read-error assertions passed')
+
+// ── Header and footer schemes: the layout's default unless the store chose ────────
+import { headerFooterSchemes } from './store-themes'
+import { colorSystemFromLegacy } from './color-legacy-logic'
+{
+  const sys = colorSystemFromLegacy(null, undefined)
+  assert.deepEqual(headerFooterSchemes(sys, 'studio'), { header: 'light', footer: 'ink' }, 'studio inverts its footer')
+  assert.deepEqual(headerFooterSchemes(sys, 'classic'), { header: 'light', footer: 'light' })
+  assert.deepEqual(headerFooterSchemes({ ...sys, header: 'dark', footer: 'soft' }, 'studio'), { header: 'dark', footer: 'soft' }, 'a stored choice wins')
+  assert.deepEqual(headerFooterSchemes({ ...sys, header: 'gone' }, 'classic'), { header: 'light', footer: 'light' }, 'an unknown id is Light')
+}
+console.log('store-themes.test.ts: header/footer scheme assertions passed')
