@@ -161,7 +161,7 @@ const PAYMENT_CHANGES: readonly OrderChange[] = [
 ]
 
 /** The opened order's buttons: every change that would change something (fulfilment first, then payment). */
-export function otherChanges(o: StageFacts, _now: number): OrderChange[] {
+export function otherChanges(o: StageFacts): OrderChange[] {
     const fulfilment = o.fulfillment_status ?? 'unfulfilled'
     return [
         ...FULFILMENT_CHANGES.filter((c) => c.value !== fulfilment),
