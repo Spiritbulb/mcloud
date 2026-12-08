@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { orderViewQuery, toPostgrest } from '../../components/store/order-logic.ts'
-import { ORDER_PAGE_SIZE, buildListQuery, buildOrderLookup, orderNumberParam, pageOf, type QueryLike } from './order-queries.ts'
+import { ORDER_PAGE_SIZE, buildListQuery, buildOrderLookup, cursorParam, orderNumberParam, pageOf, pagedViewParam, type QueryLike } from './order-queries.ts'
 
 // Records every builder call, in order.
 function recorder() {
@@ -61,4 +61,17 @@ test('pageOf: keeps 100 and says whether there is more', () => {
     const rows = Array.from({ length: 101 }, (_, i) => i)
     assert.deepEqual(pageOf(rows), { rows: rows.slice(0, 100), hasMore: true })
     assert.deepEqual(pageOf(rows.slice(0, 100)), { rows: rows.slice(0, 100), hasMore: false })
+})
+
+test('a view from the browser is one of the known lists, never filter syntax', () => {
+    for (const v of ['done', 'all', 'paid', 'fulfilled', 'cancelled']) assert.equal(pagedViewParam(v), v)
+    for (const v of ['todo', 'paid,status.eq.x', 'pending', '', 42, null, undefined]) assert.equal(pagedViewParam(v), null, String(v))
+})
+
+test('a Show more cursor from the browser is a timestamp, else no cursor is accepted', () => {
+    assert.equal(cursorParam(undefined), undefined)
+    assert.equal(cursorParam('2026-12-01T10:00:00.123456+00:00'), '2026-12-01T10:00:00.123456+00:00')
+    assert.equal(cursorParam('2026-12-01T10:00:00Z,status.eq.x'), null)
+    assert.equal(cursorParam('nonsense'), null)
+    assert.equal(cursorParam(5), null)
 })
