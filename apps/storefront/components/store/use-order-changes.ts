@@ -5,7 +5,7 @@ import { useCallback, useRef, useState } from 'react'
 import { toast } from '@mcloud/ui/kit/toast'
 import { setOrderStatus } from '@/lib/admin/order-actions'
 import { applyChange, doneMessage } from './order-changes-logic'
-import type { OrderChange } from './order-logic'
+import { shortOrderNumber, type OrderChange } from './order-logic'
 
 type Changeable = { id: string; order_number: string; status: string; fulfillment_status: string | null }
 type Change = Pick<OrderChange, 'field' | 'value'>
@@ -30,7 +30,7 @@ export function useOrderChanges<O extends Changeable>(storeId: string, update: U
         if (!res.ok) {
             update((list) => applyChange(list, order.id, revertTo).orders)
             changed?.(applyChange([order], order.id, revertTo).orders[0])
-            toast.error(`Couldn't update #${order.order_number}. Try again.`)
+            toast.error(`Couldn't update #${shortOrderNumber(order.order_number)}. Try again.`)
         }
         return res.ok
     }, [storeId, update, changed])
@@ -40,7 +40,7 @@ export function useOrderChanges<O extends Changeable>(storeId: string, update: U
         const { previous } = applyChange([order], order.id, c)
         if (!previous) return
         if (!(await save(order, c, previous))) return
-        toast(doneMessage(order.order_number, c), {
+        toast(doneMessage(shortOrderNumber(order.order_number), c), {
             duration: UNDO_MS,
             action: { label: 'Undo', onClick: () => { if (!busy.current.has(order.id)) void save(order, previous, c) } },
         })
