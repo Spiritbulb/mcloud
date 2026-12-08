@@ -6,6 +6,7 @@ import { getReviewAggregates, withReviewAggregates } from '@/lib/reviews'
 import { buildHomeContext } from '@/lib/liquid-context'
 import { getPublishedPage } from '@/lib/pages'
 import { getStoreRow } from '@/lib/store-queries'
+import { storeColors } from '@/lib/store-colors'
 import { renderPage } from '@/lib/render-page'
 import { defaultHomeSections } from '@/lib/sections'
 import { verifyPreview } from '@/lib/preview'
@@ -147,7 +148,7 @@ export async function StoreHome({ slug, preview, token, settings }: HomeProps) {
             services,
         })
 
-        const html = await renderPage(sections, context)
+        const html = await renderPage(sections, { ...context, colors: await storeColors(rawStore.id, rawStore.settings) })
         return <div data-liquid suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
     } catch (err) {
         // No second renderer to fall back to (owner's decision, 2026-12-04): log it and say so plainly.

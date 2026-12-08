@@ -20,6 +20,28 @@ for (const theme of themeIds()) {
     assert.match(html, /<img[^>]+a\.jpg/, 'the image renders as the background')
   })
 
+  test(`${theme}: hero darken-photo setting`, async () => {
+    const base = { store, slides, page_scheme: 'light', page_tone: 'light' }
+    const none = await renderTemplate(`${theme}/sections/hero`, { ...base, section: { overlay: 'none' } })
+    assert.doesNotMatch(none, /data-sf-overlay/, 'none draws no overlay')
+    const light = await renderTemplate(`${theme}/sections/hero`, { ...base, section: {} })
+    assert.match(light, /data-sf-overlay="light"/, 'the default is today\'s overlay')
+    const strong = await renderTemplate(`${theme}/sections/hero`, { ...base, section: { overlay: 'strong' } })
+    assert.match(strong, /rgba\(0,0,0,0\.45\)/, 'strong adds a 45% black layer')
+    const odd = await renderTemplate(`${theme}/sections/hero`, { ...base, section: { overlay: '"><b>' } })
+    assert.match(odd, /data-sf-overlay="light"/, 'an unknown value is light')
+    // A solid card wears the page scheme; a see-through one (split, minimal, Studio) wears
+    // the hero's, or its text would be in the page's colours on the hero's band.
+    const ink = { ...base, page_scheme: 'ink', page_tone: 'dark' }
+    const full = await renderTemplate(`${theme}/sections/hero`, { ...ink, section: {} })
+    if (theme === 'studio') assert.doesNotMatch(full, /sf-hero-card[^>]*data-sf-scheme/, 'studio\'s card is see-through')
+    else assert.match(full, /sf-hero-card[^>]*data-sf-scheme="ink" data-sf-tone="dark"/, 'the solid card wears the page scheme')
+    for (const layout of ['split', 'minimal']) {
+      const html = await renderTemplate(`${theme}/sections/hero`, { ...ink, section: { layout } })
+      assert.doesNotMatch(html, /sf-hero-card[^>]*data-sf-scheme/, `${layout}: the card wears the hero's scheme`)
+    }
+  })
+
   test(`${theme}: hero split layout keeps the image beside the copy`, async () => {
     const html = await renderTemplate(`${theme}/sections/hero`, { store, slides, section: { layout: 'split', height: 'tall' } })
     assert.match(html, /sf-hero--split/)

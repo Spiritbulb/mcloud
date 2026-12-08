@@ -46,9 +46,15 @@ export function colorSystemFromLegacy(theme: Record<string, unknown> | null, col
       dark: col(theme, 'dark_primary_color'),
       ink: col(theme, 'dark_background_color'),
     }
-    const schemes = withJobs(generateSchemes(palette), 'ink', {
+    let schemes = withJobs(generateSchemes(palette), 'ink', {
       background: { palette: 'ink' }, text: { palette: 'light' }, headings: { palette: 'light' },
       button: { palette: 'dark' }, buttonText: { palette: 'ink' }, accent: { palette: 'accent' },
+    })
+    // In dark mode the old primary was usually a light colour, and the hero band drew
+    // near-white text on it. Keep the band, write on it in the page's ink.
+    schemes = withJobs(schemes, HERO_DEFAULT_SCHEME, {
+      background: { palette: 'dark' }, text: { palette: 'ink' }, headings: { palette: 'ink' },
+      button: { palette: 'ink' }, buttonText: { palette: 'dark' }, accent: { palette: 'accent' },
     })
     return { version: 1, palette, schemes, page: 'ink', header: 'ink', footer: 'ink' }
   }

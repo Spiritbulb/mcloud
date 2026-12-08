@@ -42,6 +42,14 @@ assert.deepEqual(colorSystemFromLegacy({ primary_color: '#0f766e' }, 'auto'), co
   assert.deepEqual(resolveScheme(s, 'ink').colors, {
     background: '#0a0a0a', text: '#f5f5f5', headings: '#f5f5f5', button: '#ffffff', buttonText: '#0a0a0a', accent: '#ff6a33',
   })
+  // The hero band keeps the old dark-mode primary, but its text is the page's ink, not
+  // near-white on near-white (the unreadable hero Weird Candy had before schemes).
+  const hero = resolveScheme(s, HERO_DEFAULT_SCHEME).colors
+  assert.equal(hero.background, '#ffffff')
+  assert.equal(hero.text, '#0a0a0a')
+  assert.equal(hero.headings, '#0a0a0a')
+  assert.equal(hero.button, '#0a0a0a')
+  assert.equal(hero.buttonText, '#ffffff')
 }
 
 // ── forced dark with no dark columns uses the old dark defaults ──

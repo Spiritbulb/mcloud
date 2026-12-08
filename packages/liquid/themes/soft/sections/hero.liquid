@@ -31,6 +31,17 @@
 {%- unless layout == 'split' or layout == 'minimal' -%}{%- assign layout = 'full' -%}{%- endunless -%}
 {%- assign height = section.height | default: 'standard' -%}
 {%- unless height == 'short' or height == 'tall' -%}{%- assign height = 'standard' -%}{%- endunless -%}
+{%- comment -%}
+  Darken photo: light is the overlay this layout always drew; medium and strong add a black
+  layer on top; none drops it. In the full layout the card is a solid box on the band,
+  so it wears the page's scheme; in split and minimal it is see-through and wears the hero's.
+{%- endcomment -%}
+{%- assign overlay = section.overlay | default: 'light' -%}
+{%- unless overlay == 'none' or overlay == 'medium' or overlay == 'strong' -%}{%- assign overlay = 'light' -%}{%- endunless -%}
+{%- assign card_scheme = page_scheme | default: 'light' -%}
+{%- assign card_tone = page_tone | default: 'light' -%}
+{%- assign card_scheme_attrs = '' -%}
+{%- if layout == 'full' -%}{%- capture card_scheme_attrs -%} data-sf-scheme="{{ card_scheme }}" data-sf-tone="{{ card_tone }}"{%- endcapture -%}{%- endif -%}
 
 <section class="sf-t-soft sf-hero sf-hero--{{ layout }} sf-hero--h-{{ height }} relative w-full overflow-hidden">
   <div class="sf-hero__track" id="sf-hero-track">
@@ -43,7 +54,7 @@
           The copy card is the same in every layout, so it is captured once.
         {%- endcomment -%}
         {%- capture card -%}
-            <div class="sf-hero-card max-w-xl space-y-4 p-5 sf-hero__card-animate{% if forloop.first %} sf-hero__card-animate--load{% endif %}">
+            <div class="sf-hero-card max-w-xl space-y-4 p-5 sf-hero__card-animate{% if forloop.first %} sf-hero__card-animate--load{% endif %}"{{ card_scheme_attrs | raw }}>
               {%- if slide.accent and slide.accent != '' -%}
                 <span class="sf-eyebrow block text-center">{{ slide.accent }}</span>
               {%- endif -%}
@@ -97,7 +108,10 @@
               alt="{{ slide.title }}"
               class="w-full h-full object-cover"
             >
-            <div class="absolute inset-0" style="background: linear-gradient(90deg, rgba(0,0,0,0.32), rgba(0,0,0,0.08))"></div>
+            {%- unless overlay == 'none' -%}
+            <div class="absolute inset-0" data-sf-overlay="{{ overlay }}" style="background: linear-gradient(90deg, rgba(0,0,0,0.32), rgba(0,0,0,0.08))"></div>
+            {%- if overlay == 'medium' -%}<div class="absolute inset-0" style="background: rgba(0,0,0,0.25)"></div>{%- elsif overlay == 'strong' -%}<div class="absolute inset-0" style="background: rgba(0,0,0,0.45)"></div>{%- endif -%}
+            {%- endunless -%}
           {%- else -%}
             <div class="sf-hero-fallback absolute inset-0"></div>
           {%- endif -%}
