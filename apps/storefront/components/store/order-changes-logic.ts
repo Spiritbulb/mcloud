@@ -1,6 +1,6 @@
 // Applying an order change to the page's list, and what the toast says. Pure; the hook (use-order-changes.ts)
 // saves and offers Undo.
-import type { OrderChange } from './order-logic'
+import { tabOf, type OrderChange, type StageFacts } from './order-logic'
 
 type Changeable = { id: string; status: string; fulfillment_status: string | null }
 type Change = Pick<OrderChange, 'field' | 'value'>
@@ -30,4 +30,13 @@ const STATE_WORDS: Record<string, string> = {
 /** "#1042 marked delivered." */
 export function doneMessage(orderNumber: string, change: OrderChange): string {
     return `#${orderNumber} marked ${STATE_WORDS[`${change.field}:${change.value}`] ?? change.label.toLowerCase()}.`
+}
+
+/**
+ * To do's own list after a change: an order that now needs a step joins it (once). Without this, an order sent
+ * back to To do from Done or All lives only in that paged list and drops off To do when the tab changes.
+ */
+export function promoteToTodo<T extends StageFacts & { id: string }>(todo: T[], changed: T, now: number): T[] {
+    if (tabOf(changed, now) !== 'todo' || todo.some((o) => o.id === changed.id)) return todo
+    return [...todo, changed]
 }
