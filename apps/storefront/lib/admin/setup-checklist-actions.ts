@@ -7,7 +7,7 @@ import { requireManagedStore, type ActionResult } from './access'
 
 export async function updateSetupChecklist(
     storeId: string,
-    patch: { hidden?: boolean; link_shared?: boolean },
+    patch: { hidden?: boolean; link_shared?: boolean; first_order_seen?: boolean },
 ): Promise<ActionResult> {
     const gate = await requireManagedStore(storeId)
     if (!gate.ok) return { ok: false, error: gate.error }

@@ -4,6 +4,8 @@
 import { createClient } from '@mcloud/db/server'
 import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from '@/components/store/order-logic'
 import { requireManagedStore, type ActionResult } from './access'
+import { buildListQuery, buildOrderLookup, cursorParam, orderNumberParam, pageOf, pagedViewParam } from './order-queries'
+import type { OrderView } from '@/components/store/order-logic'
 
 // The lists the Orders screen offers, so the two cannot drift apart. Not re-exported: a
 // 'use server' file may only export async functions.
@@ -11,28 +13,74 @@ const ORDER_STATUSES = PAYMENT_STATUSES
 
 
 const ORDER_COLUMNS =
-    'id, order_number, status, fulfillment_status, total, currency, customer_email, customer_phone, subtotal, tax, shipping, discount, notes, created_at, is_donation:metadata->>isDonation, payment_status:metadata->>payment_status'
+    'id, order_number, status, fulfillment_status, total, currency, customer_email, customer_phone, subtotal, tax, shipping, discount, notes, created_at, payment_status:metadata->>payment_status, amount_paid:metadata->>mpesa_amount_paid'
 
-export async function listOrders(storeId: string) {
+export type OrderRow = {
+    id: string
+    order_number: string
+    status: string
+    fulfillment_status: string | null
+    total: number
+    currency: string
+    customer_email: string | null
+    customer_phone: string | null
+    subtotal: number
+    tax: number
+    shipping: number
+    discount: number
+    notes: string | null
+    created_at: string
+    payment_status: string | null
+    amount_paid: string | null
+}
+export type ItemRow = { order_id: string; title: string; image_url: string | null }
+
+type Supabase = Awaited<ReturnType<typeof createClient>>
+
+/** Thumbnails and counts for a set of orders, in one query (no N+1 per row). */
+async function itemRowsFor(supabase: Supabase, ids: string[]): Promise<ItemRow[]> {
+    if (ids.length === 0) return []
+    const { data } = await supabase.from('order_items').select('order_id, title, image_url').in('order_id', ids)
+    return data ?? []
+}
+
+/** Every order that still needs a step (To do). Uncapped: the list empties as orders are handled. */
+export async function listTodoOrders(storeId: string) {
     const gate = await requireManagedStore(storeId)
     if (!gate.ok) return { ok: false as const, error: gate.error }
     const supabase = await createClient()
-
-    const { data: orders, error } = await supabase
-        .from('orders')
-        .select(ORDER_COLUMNS)
-        .eq('store_id', gate.storeId)
-        .order('created_at', { ascending: false })
-        .limit(100)
+    const { data, error } = await buildListQuery(supabase.from('orders').select(ORDER_COLUMNS), { storeId: gate.storeId, view: 'todo', now: Date.now() })
     if (error) return { ok: false as const, error: 'Could not load orders' }
+    const orders = (data ?? []) as OrderRow[]
+    return { ok: true as const, orders, itemRows: await itemRowsFor(supabase, orders.map((o) => o.id)) }
+}
 
-    const ids = (orders ?? []).map((o) => o.id)
-    // One batched fetch for preview thumbnails and counts (no N+1 per row).
-    const { data: itemRows } = ids.length
-        ? await supabase.from('order_items').select('order_id, title, image_url').in('order_id', ids)
-        : { data: [] as { order_id: string; title: string; image_url: string | null }[] }
+/** A page of Done, All, or one status (`paid`, `fulfilled`, `cancelled`), newest first, before `before`. */
+export async function listOrders(storeId: string, opts: { view: Exclude<OrderView, 'todo'>; before?: string }) {
+    const gate = await requireManagedStore(storeId)
+    if (!gate.ok) return { ok: false as const, error: gate.error }
+    // Both reach PostgREST filter syntax, and a server action can be called with anything.
+    const view = pagedViewParam(opts?.view)
+    const before = cursorParam(opts?.before)
+    if (!view || before === null) return { ok: false as const, error: 'Could not load orders' }
+    const supabase = await createClient()
+    const { data, error } = await buildListQuery(supabase.from('orders').select(ORDER_COLUMNS), { storeId: gate.storeId, view, now: Date.now(), before })
+    if (error) return { ok: false as const, error: 'Could not load orders' }
+    const { rows, hasMore } = pageOf((data ?? []) as OrderRow[])
+    return { ok: true as const, orders: rows, itemRows: await itemRowsFor(supabase, rows.map((o) => o.id)), hasMore }
+}
 
-    return { ok: true as const, orders: orders ?? [], itemRows: itemRows ?? [] }
+/** One order by its number (from `?order=`), only if it belongs to this store. */
+export async function getOrder(storeId: string, orderNumber: string) {
+    const gate = await requireManagedStore(storeId)
+    if (!gate.ok) return { ok: false as const, error: gate.error }
+    const number = orderNumberParam(orderNumber)
+    if (!number) return { ok: true as const, order: null, itemRows: [] as ItemRow[] }
+    const supabase = await createClient()
+    const { data, error } = await buildOrderLookup(supabase.from('orders').select(ORDER_COLUMNS), { storeId: gate.storeId, orderNumber: number })
+    if (error) return { ok: false as const, error: 'Could not load the order' }
+    const order = ((data ?? [])[0] ?? null) as OrderRow | null
+    return { ok: true as const, order, itemRows: order ? await itemRowsFor(supabase, [order.id]) : [] }
 }
 
 export async function listOrderItems(storeId: string, orderId: string) {

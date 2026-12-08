@@ -27,7 +27,7 @@ const ORG = { id: "org-preview", name: "Spiritbulb", slug: "spiritbulb", type: "
 const STORES: OverviewStoreRow[] = [
     { id: "s1", name: "spiritb", slug: "spiritb", logo_url: null, icon_url: null, custom_domain: null, plan: "pro", orgSlug: ORG.slug },
     { id: "s2", name: "Munch Hub", slug: "munch-hub", logo_url: null, icon_url: null, custom_domain: "munchhub.co.ke", plan: "free", orgSlug: ORG.slug },
-    { id: "s3", name: "Kisumu Feminist Society", slug: "kisumu-feminist-society", logo_url: null, icon_url: null, custom_domain: null, plan: "hobby", orgSlug: ORG.slug },
+    { id: "s3", name: "Kisumu Crafts", slug: "kisumu-crafts", logo_url: null, icon_url: null, custom_domain: null, plan: "hobby", orgSlug: ORG.slug },
     { id: "s4", name: "Nuru Notes", slug: "nuru-notes", logo_url: null, icon_url: null, custom_domain: null, plan: "free", orgSlug: ORG.slug },
 ]
 const OTHER_STORES: OverviewStoreRow[] = [
@@ -40,7 +40,6 @@ function order(now: number, o: Partial<OverviewOrder> & { store_id: string }): O
     return {
         status: "paid",
         fulfillment_status: "fulfilled",
-        is_donation: null,
         payment_status: "completed",
         created_at: iso(now - 5 * DAY),
         total: 1000,
@@ -49,7 +48,7 @@ function order(now: number, o: Partial<OverviewOrder> & { store_id: string }): O
     }
 }
 
-/** 60 days of settled orders: KES sales in two shops, USD sales in one, KES donations to the NGO. */
+/** 60 days of settled orders: KES sales in two shops, USD sales in one and none in the fourth. */
 function history(now: number): OverviewOrder[] {
     const out: OverviewOrder[] = []
     const shops: [string, string, number][] = [["s1", "KES", 2400], ["s2", "KES", 850], ["s4", "USD", 18]]
@@ -62,14 +61,6 @@ function history(now: number): OverviewOrder[] {
                 created_at: iso(now - (((i * 1.43 + 0.3) % 58) + 0.1) * DAY),
             }))
         }
-    }
-    for (let i = 0; i < 12; i++) {
-        out.push(order(now, {
-            store_id: "s3",
-            is_donation: "true",
-            total: 500 + ((i * 271) % 2000),
-            created_at: iso(now - ((i * 4.7 + 0.5) % 55) * DAY),
-        }))
     }
     return out
 }

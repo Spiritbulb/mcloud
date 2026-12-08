@@ -23,9 +23,9 @@ function Row({ product, children }: { product: Product | null; children: React.R
                 {img ? <img src={img} alt="" className="h-full w-full object-cover" /> : <Icon name="inventory_2" size={15} className="text-muted-foreground" />}
             </span>
             <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-medium">{product?.name ?? 'Product no longer available'}</span>
-                {product && !product.is_active && <span className="block text-[12px] text-muted-foreground">Hidden, so not shown on your site</span>}
-                {!product && <span className="block text-[12px] text-muted-foreground">Deleted. It is skipped on your site.</span>}
+                <span className="block truncate text-[0.8125rem] font-medium">{product?.name ?? 'Product no longer available'}</span>
+                {product && !product.is_active && <span className="block text-[0.75rem] text-muted-foreground">Hidden, so not shown on your site</span>}
+                {!product && <span className="block text-[0.75rem] text-muted-foreground">Deleted. It is skipped on your site.</span>}
             </span>
             {children}
         </li>
@@ -66,12 +66,12 @@ export default function ProductPicker({
     }, [products, ids, q])
     const full = ids.length >= max
 
-    if (error) return <p role="alert" className="text-[13px] text-destructive">{error}</p>
-    if (!products) return <p className="text-[13px] text-muted-foreground">Loading products…</p>
+    if (error) return <p role="alert" className="text-[0.8125rem] text-destructive">{error}</p>
+    if (!products) return <p className="text-[0.8125rem] text-muted-foreground">Loading products…</p>
 
     return (
         <div className="space-y-3">
-            <p className="text-[12px] text-muted-foreground">
+            <p className="text-[0.75rem] text-muted-foreground">
                 {ids.length === 0 ? 'None chosen: this section shows your featured products, or your newest.' : `${ids.length} of ${max} chosen. Shown in this order.`}
             </p>
 
@@ -88,9 +88,9 @@ export default function ProductPicker({
             )}
 
             {full ? (
-                <p className="text-[12px] text-muted-foreground">That is the most this section can show. Remove one to add another.</p>
+                <p className="text-[0.75rem] text-muted-foreground">That is the most this section can show. Remove one to add another.</p>
             ) : products.length === 0 ? (
-                <p className="text-[13px] text-muted-foreground">You have no products yet. Add some under Products first.</p>
+                <p className="text-[0.8125rem] text-muted-foreground">You have no products yet. Add some under Products first.</p>
             ) : (
                 <div className="space-y-1.5">
                     <TextInput value={q} placeholder="Search your products" className="h-8" onChange={(e) => setQ(e.target.value)} />
@@ -100,7 +100,7 @@ export default function ProductPicker({
                                 <Button size="sm" onClick={() => onChange(addId(ids, p.id, max))}><Icon name="add" size={14} />Add</Button>
                             </Row>
                         ))}
-                        {available.length === 0 && <li className="px-1 text-[13px] text-muted-foreground">{q ? 'No products match.' : 'Every active product is already chosen.'}</li>}
+                        {available.length === 0 && <li className="px-1 text-[0.8125rem] text-muted-foreground">{q ? 'No products match.' : 'Every active product is already chosen.'}</li>}
                     </ul>
                 </div>
             )}

@@ -25,9 +25,8 @@ export async function createStore(formData: FormData) {
     const orgId = formData.get('orgId') as string
     const orgSlug = formData.get('orgSlug') as string
     const name = formData.get('name') as string
-    const slug = formData.get('slug') as string
 
-    const result = await createStoreForUser({ orgId, name, slug }, session.user.id)
+    const result = await createStoreForUser({ orgId, name }, session.user.id)
     if (result.error) return { error: result.error }
 
     revalidatePath(`/org/${orgSlug}/stores`)

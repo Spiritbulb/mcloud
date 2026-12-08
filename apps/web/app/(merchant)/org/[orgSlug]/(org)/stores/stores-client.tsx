@@ -1,6 +1,7 @@
 'use client'
 
 import { storefrontDisplayUrl } from '@mcloud/merchant/storefront-url'
+import { baseFromName } from '@mcloud/merchant/slug-candidates'
 import { useState, useTransition } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -35,26 +36,19 @@ interface Props {
     role: string | null
 }
 
-/** "My Awesome Store" -> "my-awesome-store". */
-function slugify(v: string) {
-    return v.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-}
-
 function CreateStoreDialog({ orgId, orgSlug, onClose }: { orgId: string; orgSlug: string; onClose: () => void }) {
     const [name, setName] = useState('')
-    const [slug, setSlug] = useState('')
     const [error, setError] = useState<string | null>(null)
     const [isPending, start] = useTransition()
     const router = useRouter()
 
     const submit = () => {
-        if (!name || !slug || isPending) return
+        if (!name.trim() || isPending) return
         setError(null)
         const fd = new FormData()
         fd.append('orgId', orgId)
         fd.append('orgSlug', orgSlug)
         fd.append('name', name)
-        fd.append('slug', slug)
         start(async () => {
             const res = await createStore(fd)
             if (res.error) { setError(res.error); return }
@@ -73,11 +67,13 @@ function CreateStoreDialog({ orgId, orgSlug, onClose }: { orgId: string; orgSlug
             onCancel={onClose}
         >
             <form onSubmit={(e) => { e.preventDefault(); submit() }} className="space-y-4">
-                <Field label="Store name">
-                    <TextInput autoFocus value={name} required placeholder="My Awesome Store" onChange={(e) => { setName(e.target.value); setSlug(slugify(e.target.value)) }} />
-                </Field>
-                <Field label="Address" hint={storefrontDisplayUrl(slug || '…')}>
-                    <TextInput value={slug} required placeholder="my-awesome-store" onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))} />
+                <Field
+                    label="Store name"
+                    hint={name.trim()
+                        ? `Address: ${storefrontDisplayUrl(baseFromName(name))}, or with a number added if it's taken. It stays the same if you rename the store.`
+                        : 'The address comes from the name.'}
+                >
+                    <TextInput autoFocus value={name} required placeholder="My Awesome Store" onChange={(e) => setName(e.target.value)} />
                 </Field>
                 {error && <Notice tone="error">{error}</Notice>}
                 {/* Enter submits; the dialog's own button does the same. */}

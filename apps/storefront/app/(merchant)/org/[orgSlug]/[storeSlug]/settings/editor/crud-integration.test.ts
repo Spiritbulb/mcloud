@@ -9,7 +9,7 @@ const seedSec = (type: string) => ({ type, settings: {} })
 
 test('default-trap: a cleared seeded field is saved as empty, not the placeholder', () => {
   // Add a record (seeded), then the merchant clears the title in the preview.
-  const arr = applyItemOp([], { op: 'add', index: 0, list: 'programs' }, seedItem) as any[]
+  const arr = applyItemOp([], { op: 'add', index: 0, list: 'heroSlides' }, seedItem) as any[]
   assert.ok(arr[0].title.length > 0, 'seed provides a starting title')
   arr[0].title = '' // merchant cleared it
   // The stored value must be '' (the template re-defaults on render); it must

@@ -1,7 +1,14 @@
+import type { Metadata } from 'next'
 import { getStore, createClient } from '@mcloud/db/server'
 import { notFound } from 'next/navigation'
 import BrandSettingsPage from './brand-settings-page'
 import { draftFromStore } from './brand-logic'
+import { resolveThemeId } from '@/lib/store-themes'
+import ThemeUpgradePanel from '../theme-upgrade-panel'
+
+export const metadata: Metadata = {
+    title: 'Look',
+}
 
 export default async function BrandPage({
     params,
@@ -15,13 +22,14 @@ export default async function BrandPage({
     const supabase = await createClient()
     const { data: theme } = await supabase
         .from('store_themes')
-        .select('primary_color, secondary_color, accent_color, background_color, heading_font, body_font')
+        .select('primary_color, secondary_color, accent_color, background_color, foreground_color, dark_primary_color, dark_background_color, dark_foreground_color, dark_accent_color, heading_font, body_font')
         .eq('store_id', store.id)
         .maybeSingle()
 
     const settings = (store.settings ?? {}) as Record<string, unknown>
     return (
         <BrandSettingsPage
+            upgrade={<ThemeUpgradePanel slug={store.slug} orgSlug={orgSlug} themeId={resolveThemeId(settings)} />}
             orgSlug={orgSlug}
             slug={store.slug}
             storeId={store.id}

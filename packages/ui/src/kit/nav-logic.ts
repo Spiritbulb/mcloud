@@ -8,6 +8,8 @@ export type ShellNavItem = {
     icon: string
     /** Square image shown instead of the icon, for a partner's own mark (e.g. Reach). */
     image?: string
+    /** `image` for the dark theme (shown under `.dark` instead of `image`). */
+    imageDark?: string
     href: string
     /** Small tag after the label, e.g. "Beta" or "Pro". */
     badge?: string

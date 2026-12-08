@@ -19,7 +19,7 @@ type Utm = { utm_source?: string; utm_medium?: string; utm_campaign?: string }
 // Capture UTM params from the LANDING url and remember them for the whole
 // session. By the time a user reaches a product/cart page the original
 // query string is gone, so the first read is the only chance to attribute
-// the visit to its campaign.
+// the visit to its source.
 function getUtm(): Utm {
     if (typeof window === 'undefined') return {}
 

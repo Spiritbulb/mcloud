@@ -27,10 +27,9 @@ assert.equal(validateKeyLabel(null).ok, false)
 assert.equal(validateKeyLabel('x'.repeat(41)).ok, false)
 assert.equal(validateKeyLabel('x'.repeat(40)).ok, true)
 
-assert.equal(canListOnReach({ type: 'shop', is_active: true }).ok, true)
-assert.equal(canListOnReach({ type: 'shop' }).ok, true)
-assert.equal(canListOnReach({ type: 'ngo', is_active: true }).ok, false)
-assert.equal(canListOnReach({ type: 'shop', is_active: false }).ok, false)
+assert.equal(canListOnReach({ is_active: true }).ok, true)
+assert.equal(canListOnReach({}).ok, true)
+assert.equal(canListOnReach({ is_active: false }).ok, false)
 
 assert.equal(maskStoreKey('RCH-ABCD-EFGH-JKMN'), 'RCH-••••-••••-JKMN')
 assert.equal(maskStoreKey('E874-0421'), 'E874-0421')
