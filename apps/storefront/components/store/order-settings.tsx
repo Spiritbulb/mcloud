@@ -161,7 +161,7 @@ export default function OrderSettings({ storeId, initial }: { storeId: string; i
         const saving = !!pending[order.id]
         return (
             <OrderRow key={order.id} order={order} items={previews[order.id] ?? []} now={now} open={openId === order.id} saving={saving} onToggle={() => toggle(order)} onChange={onChange}>
-                <OrderDetail order={order} items={details[order.id]} now={now} saving={saving} onChange={onChange} />
+                <OrderDetail order={order} items={details[order.id]} saving={saving} onChange={onChange} />
             </OrderRow>
         )
     }

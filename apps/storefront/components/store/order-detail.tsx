@@ -1,11 +1,13 @@
 'use client'
-// An opened order, under its row: contact, items, the customer's note, totals, and the less common changes.
-import { Button } from '@mcloud/ui/kit/button'
+// An opened order, under its row: contact, items, the customer's note, totals, and two switches for payment
+// and delivery.
 import { Icon } from '@mcloud/ui/kit/icon'
 import { SkeletonLines } from '@mcloud/ui/kit/skeleton'
 import type { OrderRow as Order } from '@/lib/admin/order-actions'
 import { Thumb } from './order-row'
-import { formatMoney, nextStep, otherChanges, type OrderChange } from './order-logic'
+import { cn } from '@mcloud/ui/utils'
+import { SegmentedControl } from '@mcloud/ui/kit/reach/segmented-control'
+import { DELIVERY_CHOICES, PAYMENT_CHOICES, choiceChange, currentDelivery, formatMoney, type OrderChange } from './order-logic'
 
 export type OrderItem = {
     id: string
@@ -17,11 +19,10 @@ export type OrderItem = {
     image_url: string | null
 }
 
-export function OrderDetail({ order, items, now, saving, onChange }: {
+export function OrderDetail({ order, items, saving, onChange }: {
     order: Order
     /** Undefined while loading. */
     items: OrderItem[] | undefined
-    now: number
     saving: boolean
     onChange: (change: OrderChange) => void
 }) {
@@ -31,9 +32,6 @@ export function OrderDetail({ order, items, now, saving, onChange }: {
         { label: 'Shipping', value: order.shipping },
         { label: 'Discount', value: -order.discount },
     ].filter((r) => Number(r.value) !== 0)
-    // The row's own button already offers the next step.
-    const step = nextStep(order, now)
-    const changes = otherChanges(order).filter((c) => !(step && c.field === step.field && c.value === step.value))
 
     return (
         <div className="grid gap-6 border-t border-border bg-muted/30 px-5 py-5 md:grid-cols-[minmax(0,1fr)_17rem]">
@@ -86,17 +84,34 @@ export function OrderDetail({ order, items, now, saving, onChange }: {
                         <dd className="tabular-nums">{formatMoney(order.currency, order.total)}</dd>
                     </div>
                 </dl>
-                {changes.length > 0 && (
-                    <div className="space-y-2">
-                        <p className="text-[0.8125rem] font-semibold text-muted-foreground">Change this order</p>
-                        <div className="flex flex-wrap gap-2">
-                            {changes.map((c) => (
-                                <Button key={`${c.field}:${c.value}`} size="sm" disabled={saving} onClick={() => onChange(c)}>{c.label}</Button>
-                            ))}
-                        </div>
-                    </div>
-                )}
+                {/* Where the order stands, as two switches: each shows the current state and changes it in one tap
+                    (with Undo, like the row's button). */}
+                <div className={cn('space-y-3', saving && 'pointer-events-none opacity-60')} aria-busy={saving}>
+                    <Switch label="Payment" field="status" value={order.status} choices={PAYMENT_CHOICES} onChange={onChange} />
+                    <Switch label="Delivery" field="fulfillment_status" value={currentDelivery(order)} choices={DELIVERY_CHOICES} onChange={onChange} />
+                </div>
             </div>
+        </div>
+    )
+}
+
+function Switch({ label, field, value, choices, onChange }: {
+    label: string
+    field: OrderChange['field']
+    value: string
+    choices: readonly { value: string; label: string }[]
+    onChange: (change: OrderChange) => void
+}) {
+    return (
+        <div className="space-y-1.5">
+            <p className="text-[0.8125rem] font-semibold text-muted-foreground">{label}</p>
+            <SegmentedControl
+                label={label}
+                options={choices}
+                value={value}
+                onChange={(v) => { if (v !== value) onChange(choiceChange(field, v)) }}
+                className="flex w-full [&>button]:flex-1 [&>button]:px-2"
+            />
         </div>
     )
 }

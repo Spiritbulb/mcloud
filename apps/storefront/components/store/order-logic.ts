@@ -131,27 +131,6 @@ export function nextStep(o: StageFacts, now: number): OrderChange | null {
     return null
 }
 
-const FULFILMENT_CHANGES: readonly OrderChange[] = [
-    MARK_DELIVERED,
-    { field: 'fulfillment_status', value: 'partially_fulfilled', label: 'Mark partly delivered' },
-    { field: 'fulfillment_status', value: 'unfulfilled', label: 'Not delivered yet' },
-]
-const PAYMENT_CHANGES: readonly OrderChange[] = [
-    MARK_PAID,
-    { field: 'status', value: 'pending', label: 'Back to waiting for payment' },
-    { field: 'status', value: 'refunded', label: 'Refunded' },
-    { field: 'status', value: 'cancelled', label: 'Cancelled' },
-]
-
-/** The opened order's buttons: every change that would change something (fulfilment first, then payment). */
-export function otherChanges(o: StageFacts): OrderChange[] {
-    const fulfilment = o.fulfillment_status ?? 'unfulfilled'
-    return [
-        ...FULFILMENT_CHANGES.filter((c) => c.value !== fulfilment),
-        ...PAYMENT_CHANGES.filter((c) => c.value !== o.status),
-    ]
-}
-
 export function orderNote(o: StageFacts, now: number): string | null {
     const f = { ...o, payment_status: o.payment_status ?? null, created_at: o.created_at ?? null }
     if (isUnderpaid(f)) {
@@ -258,6 +237,57 @@ export function ordersInView<T extends StageFacts & { id: string }>(
         ? filterOrders(unique, view, now)
         : query ? unique.filter((o) => matches(query, o)) : unique
     return shown.sort((a, b) => (a.id === pinnedId ? -1 : b.id === pinnedId ? 1 : createdAt(b) - createdAt(a)))
+}
+
+// ── Row layout: lead with what was bought, a short number, a coloured stage, two switches in the opened order.
+
+/** "Oraimo Nimbletype", "Sour Worms and 2 more"; sellers know an order by what was bought. */
+export function orderTitle(items: readonly { title: string }[]): string {
+    if (items.length === 0) return 'Order'
+    return items.length === 1 ? items[0].title : `${items[0].title} and ${items.length - 1} more`
+}
+
+/** The random part of a storefront number (ORD-<time>-<random>), which is enough to tell orders apart. */
+export function shortOrderNumber(orderNumber: string): string {
+    return /^ORD-\d+-([A-Z0-9]+)$/.exec(orderNumber)?.[1] ?? orderNumber
+}
+
+export type StageTone = 'waiting' | 'deliver' | 'done' | 'muted' | 'stopped'
+
+/** The status chip's colour. */
+export function stageTone(o: StageFacts, now: number): StageTone {
+    switch (orderStage(o, now)) {
+        case 'awaiting-payment': return 'waiting'
+        case 'to-deliver': return 'deliver'
+        case 'delivered': return 'done'
+        case 'refunded':
+        case 'cancelled': return 'stopped'
+        default: return 'muted'
+    }
+}
+
+type Choice = { value: string; label: string }
+export const PAYMENT_CHOICES: readonly Choice[] = [
+    { value: 'pending', label: 'Waiting' },
+    { value: 'paid', label: 'Paid' },
+    { value: 'refunded', label: 'Refunded' },
+    { value: 'cancelled', label: 'Cancelled' },
+]
+export const DELIVERY_CHOICES: readonly Choice[] = [
+    { value: 'unfulfilled', label: 'Not yet' },
+    { value: 'partially_fulfilled', label: 'Partly' },
+    { value: 'fulfilled', label: 'Delivered' },
+]
+
+/** The delivery switch's current value (no value reads as not delivered). */
+export function currentDelivery(o: Pick<StageFacts, 'fulfillment_status'>): string {
+    return o.fulfillment_status ?? 'unfulfilled'
+}
+
+/** A switch choice as an order change, labelled as the switch says it. */
+export function choiceChange(field: OrderChange['field'], value: string): OrderChange {
+    const label = (field === 'status' ? PAYMENT_CHOICES : DELIVERY_CHOICES).find((c) => c.value === value)?.label ?? statusLabel(value)
+    return { field, value, label }
 }
 
 // ── The page's sentence and its first view.

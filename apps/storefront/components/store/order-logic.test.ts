@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import { joinParts } from '@mcloud/ui/kit/reach/sentence-logic'
 import {
     FULFILLMENT_STATUSES, PAYMENT_STATUSES, UNPAID_AFTER_DAYS, filterOrders, formatMoney, initialView, itemCount, matches,
-    nextStep, orderNote, orderStage, orderViewQuery, ordersSentence, otherChanges, parseOrderFilter, stageLabel, statusLabel,
+    nextStep, orderNote, orderStage, orderViewQuery, ordersSentence, parseOrderFilter, stageLabel, statusLabel,
     ordersInView, tabOf, toPostgrest, todoGroups, type StageFacts,
+    DELIVERY_CHOICES, PAYMENT_CHOICES, choiceChange, currentDelivery, orderTitle, shortOrderNumber, stageTone,
 } from './order-logic.ts'
 
 const ORDERS = [
@@ -111,12 +112,6 @@ test('labels and next step', () => {
     assert.deepEqual(nextStep(o({ status: 'paid' }), DEC8), { field: 'fulfillment_status', value: 'fulfilled', label: 'Mark delivered' })
     for (const p of [{ status: 'paid', fulfillment_status: 'fulfilled' }, { created_at: daysAgo(8) }, { status: 'cancelled' }, { status: 'fulfilled' }])
         assert.equal(nextStep(o(p), DEC8), null, JSON.stringify(p))
-    const paid = otherChanges(o({ status: 'paid' }))
-    assert.ok(!paid.some((c) => c.field === 'status' && c.value === 'paid'), 'never offers the current value')
-    assert.ok(!paid.some((c) => c.field === 'fulfillment_status' && c.value === 'unfulfilled'), 'already not delivered')
-    assert.deepEqual(paid.map((c) => c.label), ['Mark delivered', 'Mark partly delivered', 'Back to waiting for payment', 'Refunded', 'Cancelled'])
-    for (const c of otherChanges(o({})))
-        assert.ok((c.field === 'status' ? PAYMENT_STATUSES : FULFILLMENT_STATUSES).includes(c.value as never), c.value)
 })
 
 test('notes', () => {
@@ -201,4 +196,40 @@ test('ordersInView: one copy of each order, the view\'s rule, newest first, a li
     assert.deepEqual(ordersInView(known, 'cancelled', DEC8).map((x) => x.id), ['c'])
     assert.deepEqual(ordersInView([r('u', 1, { payment_status: 'underpaid' }), waiting], 'underpaid', DEC8).map((x) => x.id), ['u'])
     assert.deepEqual(ordersInView(known, 'done', DEC8, 'w').map((x) => x.id), ['d', 'c', 'old'], 'a pinned order outside the view is not added')
+})
+
+// ── Row layout: lead with what was bought, a short number, a coloured stage, two switches in the opened order.
+
+test('orderTitle: the first item, then how many more', () => {
+    assert.equal(orderTitle([{ title: 'Oraimo Nimbletype' }]), 'Oraimo Nimbletype')
+    assert.equal(orderTitle([{ title: 'Sour Worms' }, { title: 'Lollipops' }]), 'Sour Worms and 1 more')
+    assert.equal(orderTitle([{ title: 'Sour Worms' }, { title: 'A' }, { title: 'B' }]), 'Sour Worms and 2 more')
+    assert.equal(orderTitle([]), 'Order')
+})
+
+test('shortOrderNumber: the random part of a storefront number, anything else as it is', () => {
+    assert.equal(shortOrderNumber('ORD-1794397596633-5A1OE2W6N'), '5A1OE2W6N')
+    assert.equal(shortOrderNumber('1042'), '1042')
+    assert.equal(shortOrderNumber('WC-77'), 'WC-77')
+})
+
+test('stageTone: one colour per kind of stage', () => {
+    assert.equal(stageTone(o({}), DEC8), 'waiting')
+    assert.equal(stageTone(o({ status: 'paid' }), DEC8), 'deliver')
+    assert.equal(stageTone(o({ status: 'paid', fulfillment_status: 'fulfilled' }), DEC8), 'done')
+    assert.equal(stageTone(o({ created_at: daysAgo(9) }), DEC8), 'muted')
+    assert.equal(stageTone(o({ status: 'cancelled' }), DEC8), 'stopped')
+    assert.equal(stageTone(o({ status: 'refunded' }), DEC8), 'stopped')
+    assert.equal(stageTone(o({ status: 'fulfilled' }), DEC8), 'muted')
+})
+
+test('switch choices: every value is one the action accepts, and the current one is the order\'s', () => {
+    for (const c of PAYMENT_CHOICES) assert.ok(PAYMENT_STATUSES.includes(c.value as never), c.value)
+    for (const c of DELIVERY_CHOICES) assert.ok(FULFILLMENT_STATUSES.includes(c.value as never), c.value)
+    assert.deepEqual(PAYMENT_CHOICES.map((c) => c.label), ['Waiting', 'Paid', 'Refunded', 'Cancelled'])
+    assert.deepEqual(DELIVERY_CHOICES.map((c) => c.label), ['Not yet', 'Partly', 'Delivered'])
+    assert.equal(currentDelivery(o({ fulfillment_status: null })), 'unfulfilled')
+    assert.equal(currentDelivery(o({ fulfillment_status: 'fulfilled' })), 'fulfilled')
+    assert.deepEqual(choiceChange('fulfillment_status', 'fulfilled'), { field: 'fulfillment_status', value: 'fulfilled', label: 'Delivered' })
+    assert.deepEqual(choiceChange('status', 'pending'), { field: 'status', value: 'pending', label: 'Waiting' })
 })
