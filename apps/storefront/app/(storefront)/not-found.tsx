@@ -71,7 +71,7 @@ export default function NotFound() {
                     <div className="flex flex-col sm:flex-row gap-3 justify-center pt-4">
                         <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.97 }}>
                             <Button
-                                className="bg-[#425e7b] hover:bg-[#425e7b]/90 text-white px-10 py-2 text-base h-auto rounded-full cursor-pointer"
+                                className="bg-(--sf-primary) hover:opacity-90 text-(--sf-on-primary) px-10 py-2 text-base h-auto rounded-full cursor-pointer"
                                 onClick={() => router.push('/')}
                             >
                                 Go home

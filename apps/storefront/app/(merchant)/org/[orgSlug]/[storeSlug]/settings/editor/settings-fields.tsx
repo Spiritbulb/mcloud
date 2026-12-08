@@ -5,14 +5,9 @@ import { Field, Select, Switch, TextArea, TextInput } from '@mcloud/ui/kit/form'
 import type { SettingField, SettingValues } from '@mcloud/verticals'
 import ImageField, { type PickImage } from './image-field'
 import ProductPicker from './product-picker'
-
-/** Families offered for a font field. Any other name can still be typed. */
-const FONT_SUGGESTIONS = [
-    'Inter', 'DM Sans', 'Poppins', 'Montserrat', 'Lato', 'Open Sans', 'Roboto', 'Nunito', 'Work Sans',
-    'Raleway', 'Quicksand', 'Space Grotesk', 'Playfair Display', 'Lora', 'Merriweather',
-    'Libre Baskerville', 'Cormorant Garamond', 'EB Garamond', 'Source Serif 4', 'Fraunces',
-    'Archivo', 'Archivo Black', 'IBM Plex Sans', 'Source Sans 3',
-]
+import SchemePicker from './scheme-picker'
+import FontPicker from './font-picker'
+import type { ColorSystem } from '@/lib/color-logic'
 
 /**
  * Renders a form from a schema. The ONE place a SettingField becomes a control:
@@ -28,6 +23,8 @@ export default function SettingsFields({
     onChange,
     pickImage,
     storeId,
+    colors,
+    defaultScheme,
 }: {
     schema: readonly SettingField[]
     values: SettingValues
@@ -35,12 +32,15 @@ export default function SettingsFields({
     pickImage: PickImage
     /** Needed by a `products` field, which lists the store's products. */
     storeId?: string
+    /** Needed by a `scheme` field: the store's (unsaved) colour system and what "Default" means here. */
+    colors?: ColorSystem
+    defaultScheme?: string
 }) {
     if (schema.length === 0) return null
     return (
         <div className="space-y-4">
             {schema.map((f) => (
-                <SettingControl key={f.id} field={f} raw={values[f.id]} onChange={(v) => onChange(f.id, v)} pickImage={pickImage} storeId={storeId} />
+                <SettingControl key={f.id} field={f} raw={values[f.id]} onChange={(v) => onChange(f.id, v)} pickImage={pickImage} storeId={storeId} colors={colors} defaultScheme={defaultScheme} />
             ))}
         </div>
     )
@@ -52,12 +52,16 @@ function SettingControl({
     onChange,
     pickImage,
     storeId,
+    colors,
+    defaultScheme,
 }: {
     field: SettingField
     raw: unknown
     onChange: (value: unknown) => void
     pickImage: PickImage
     storeId?: string
+    colors?: ColorSystem
+    defaultScheme?: string
 }) {
     const id = useId()
     const str = typeof raw === 'string' ? raw : raw === undefined || raw === null ? '' : String(raw)
@@ -101,17 +105,8 @@ function SettingControl({
             )
         case 'font':
             return (
-                <Field label={f.label} hint={str || fallback ? undefined : 'Pick from the list or type any Google Font name.'}>
-                    <TextInput
-                        list={`${id}-fonts`}
-                        value={str}
-                        placeholder={fallback}
-                        style={{ fontFamily: `'${str || fallback}', system-ui` }}
-                        onChange={(e) => onChange(e.target.value)}
-                    />
-                    <datalist id={`${id}-fonts`}>
-                        {FONT_SUGGESTIONS.map((name) => <option key={name} value={name} />)}
-                    </datalist>
+                <Field as="div" label={f.label} hint={str ? undefined : 'Pick a font, or search for any Google Font.'}>
+                    <FontPicker label={f.label} value={str} fallback={fallback} onChange={onChange} />
                 </Field>
             )
         case 'number': {
@@ -161,6 +156,17 @@ function SettingControl({
                 <Field label={f.label} as="div">
                     <ProductPicker storeId={storeId} value={raw} max={f.max} onChange={onChange} />
                 </Field>
+            ) : null
+        case 'scheme':
+            // "Default" clears the setting (undefined), so the section follows its default again.
+            return colors ? (
+                <SchemePicker
+                    label={f.label}
+                    system={colors}
+                    value={raw}
+                    defaultId={defaultScheme ?? colors.page}
+                    onChange={(schemeId) => onChange(schemeId ?? undefined)}
+                />
             ) : null
         default:
             return null

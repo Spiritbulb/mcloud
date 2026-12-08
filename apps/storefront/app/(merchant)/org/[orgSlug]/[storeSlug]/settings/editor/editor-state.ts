@@ -2,7 +2,7 @@
 // so every rule here is unit-tested (editor-state.test.ts).
 //
 // One document holds everything the Editor changes:
-//   theme    -> store_themes columns
+//   theme    -> store_themes columns; theme.colors is the colour system (store_themes.colors)
 //   sections -> pages.sections for the home page
 //   settings -> stores.settings (hero slides, gallery photos ...)
 //
@@ -13,6 +13,7 @@ import { authoredSlides } from '@/lib/hero'
 import { applySectionOp, type Section, type SectionOp } from './section-ops'
 import { applyItemOp, type ItemOp } from './item-ops'
 import { seedRecord } from './section-seeds'
+import type { ColorSystem } from '@/lib/color-logic'
 
 export type { Section }
 export type Settings = Record<string, unknown>
@@ -39,6 +40,8 @@ export type EditorAction =
     | { type: 'theme'; id: string; value: unknown }
     /** Many theme values at once (a preset). One undo step. */
     | { type: 'theme-set'; values: Record<string, unknown> }
+    /** The whole colour system after one edit. Edits with the same `key` (one picker being dragged) are one undo step. */
+    | { type: 'colors'; system: ColorSystem; key: string | null }
     | { type: 'section-field'; index: number; field: string; value: unknown }
     /** `section` is the seeded section for an `add`; the reducer stays registry-free. */
     | { type: 'section-op'; op: SectionOp; section?: Section }
@@ -49,7 +52,7 @@ export type EditorAction =
     | { type: 'redo' }
     | { type: 'discard' }
     /** A save finished. Each part is marked saved only if its write succeeded. */
-    | { type: 'saved'; snapshot: EditorDoc; theme: boolean; sections: boolean; settingsPatch: Settings | null }
+    | { type: 'saved'; snapshot: EditorDoc; theme: boolean; colors?: boolean; sections: boolean; settingsPatch: Settings | null }
 
 const HISTORY_LIMIT = 100
 
@@ -108,6 +111,7 @@ function commit(state: EditorState, next: EditorDoc, key: string | null): Editor
 function keyOf(action: EditorAction): string | null {
     switch (action.type) {
         case 'theme': return `theme:${action.id}`
+        case 'colors': return action.key === null ? null : `colors:${action.key}`
         case 'section-field': return `section:${action.index}:${action.field}`
         case 'setting': return `setting:${action.key}`
         case 'item-edit': return `item:${action.list}:${action.index}:${action.key}`
@@ -123,10 +127,15 @@ function applyEdit(doc: EditorDoc, action: EditorAction): EditorDoc {
             return { ...doc, theme: { ...doc.theme, [action.id]: action.value } }
 
         case 'theme-set': {
-            const changed = Object.entries(action.values).filter(([id, v]) => doc.theme[id] !== v)
+            // By value: a preset's colours are an object, equal to the document's after a reload but never the same one.
+            const changed = Object.entries(action.values).filter(([id, v]) => !sameValue(doc.theme[id], v))
             if (changed.length === 0) return doc
             return { ...doc, theme: { ...doc.theme, ...Object.fromEntries(changed) } }
         }
+
+        case 'colors':
+            if (sameValue(doc.theme.colors, action.system)) return doc
+            return { ...doc, theme: { ...doc.theme, colors: action.system } }
 
         case 'section-field': {
             const s = doc.sections[action.index]
@@ -172,10 +181,15 @@ function applyEdit(doc: EditorDoc, action: EditorAction): EditorDoc {
 
 function markSaved(
     state: EditorState,
-    { snapshot, theme, sections, settingsPatch }: Extract<EditorAction, { type: 'saved' }>,
+    { snapshot, theme, colors = theme, sections, settingsPatch }: Extract<EditorAction, { type: 'saved' }>,
 ): EditorState {
+    // The colours are their own write (updateStoreColors), so each part is marked saved alone.
+    const savedTheme = { ...(theme ? snapshot.theme : state.saved.theme) }
+    if (colors) savedTheme.colors = snapshot.theme.colors
+    else if (state.saved.theme.colors === undefined) delete savedTheme.colors
+    else savedTheme.colors = state.saved.theme.colors
     const saved: EditorDoc = {
-        theme: theme ? snapshot.theme : state.saved.theme,
+        theme: savedTheme,
         sections: sections ? snapshot.sections : state.saved.sections,
         settings: settingsPatch ? { ...state.saved.settings, ...settingsPatch } : state.saved.settings,
     }

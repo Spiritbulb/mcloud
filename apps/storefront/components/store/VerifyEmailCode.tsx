@@ -46,8 +46,8 @@ export function VerifyEmailCode({ email, onBack }: { email: string; onBack: () =
             <div className="w-full max-w-sm space-y-8">
                 <div className="space-y-1">
                     <h1 className="text-2xl font-light tracking-tight">Check your email</h1>
-                    <p className="text-sm text-muted-foreground">
-                        Enter the code we sent to <strong className="text-black break-all">{email}</strong>
+                    <p className="text-sm text-(--sf-foreground-subtle)">
+                        Enter the code we sent to <strong className="text-(--sf-foreground) break-all">{email}</strong>
                     </p>
                 </div>
 
@@ -64,31 +64,31 @@ export function VerifyEmailCode({ email, onBack }: { email: string; onBack: () =
                             onChange={e => setCode(cleanCode(e.target.value))}
                             maxLength={MAX_CODE_LENGTH + 4}
                             required
-                            className="w-full border-b border-gray-300 focus:border-black outline-none py-2 text-2xl tracking-[0.4em] font-mono transition-colors bg-transparent"
+                            className="w-full border-b border-(--sf-border-strong) focus:border-(--sf-foreground) outline-none py-2 text-2xl tracking-[0.4em] font-mono transition-colors bg-transparent"
                         />
                     </div>
 
-                    {error && <p className="text-sm text-red-500" role="alert">{error}</p>}
-                    {notice && <p className="text-sm text-muted-foreground" role="status">{notice}</p>}
+                    {error && <p className="text-sm text-(--sf-danger)" role="alert">{error}</p>}
+                    {notice && <p className="text-sm text-(--sf-foreground-subtle)" role="status">{notice}</p>}
 
                     <button
                         type="submit"
                         disabled={checking || !isCodeReady(code)}
-                        className="w-full bg-black text-white py-2.5 text-sm tracking-wide hover:bg-black/80 transition-colors disabled:opacity-40 mt-2"
+                        className="w-full bg-(--sf-primary) text-(--sf-on-primary) py-2.5 text-sm tracking-wide hover:opacity-80 transition-colors disabled:opacity-40 mt-2"
                     >
                         {checking ? 'Checking…' : 'Confirm email'}
                     </button>
                 </form>
 
-                <div className="flex items-center justify-between text-sm text-muted-foreground">
-                    <button type="button" onClick={onBack} className="underline underline-offset-4 hover:text-black">
+                <div className="flex items-center justify-between text-sm text-(--sf-foreground-subtle)">
+                    <button type="button" onClick={onBack} className="underline underline-offset-4 hover:text-(--sf-foreground)">
                         Use a different email
                     </button>
                     <button
                         type="button"
                         onClick={handleResend}
                         disabled={resending}
-                        className="underline underline-offset-4 hover:text-black disabled:opacity-40"
+                        className="underline underline-offset-4 hover:text-(--sf-foreground) disabled:opacity-40"
                     >
                         {resending ? 'Sending…' : 'Send a new code'}
                     </button>

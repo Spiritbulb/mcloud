@@ -2725,6 +2725,7 @@ export type Database = {
           accent_color: string
           background_color: string
           body_font: string
+          colors: Json | null
           border_radius: string
           created_at: string | null
           dark_accent_color: string
@@ -2750,6 +2751,7 @@ export type Database = {
           accent_color?: string
           background_color?: string
           body_font?: string
+          colors?: Json | null
           border_radius?: string
           created_at?: string | null
           dark_accent_color?: string
@@ -2775,6 +2777,7 @@ export type Database = {
           accent_color?: string
           background_color?: string
           body_font?: string
+          colors?: Json | null
           border_radius?: string
           created_at?: string | null
           dark_accent_color?: string

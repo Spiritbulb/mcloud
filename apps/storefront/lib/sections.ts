@@ -5,6 +5,8 @@
 // knowledge of what data each section consumes. Adding a section type = a new
 // entry here + a .liquid file in packages/liquid.
 
+import type { ColorSystem } from './color-logic'
+import { HERO_DEFAULT_SCHEME } from './color-legacy-logic'
 import { VERTICALS } from '@mcloud/verticals'
 import type { SettingField } from '@mcloud/verticals'
 import { heroSlides } from './hero'
@@ -29,6 +31,10 @@ export interface PageRenderContext {
   collections: unknown[]
   featuredProducts: unknown[]
   services?: unknown[]
+  /** The store's colours. Absent: the default look (a store with no saved colours). */
+  colors?: ColorSystem
+  /** The Editor preview: a section with nothing to show renders a note instead of nothing. Never for visitors. */
+  placeholders?: boolean
 }
 
 export interface SectionDef {
@@ -64,8 +70,21 @@ const copy = (heading: string, eyebrow: string): readonly SettingField[] => [
  * section panel; renderPage honours `hidden` before it looks at the type.
  */
 export const COMMON_SECTION_SCHEMA: readonly SettingField[] = [
+  { id: 'color_scheme', type: 'scheme', label: 'Colour scheme' },
   { id: 'hidden', type: 'toggle', label: 'Hide this section', default: false },
 ]
+
+/**
+ * The scheme a section wears when the merchant has not picked one. A full-layout hero keeps
+ * the band it always had (the old primary colour, now the Dark scheme). Split and minimal
+ * heroes always put their copy on the page background, so they sit on the page, like every
+ * other section. The templates treat any other layout value as full.
+ */
+export function defaultSchemeFor(type: string, system: ColorSystem, settings?: Record<string, unknown>): string {
+  if (type !== 'hero') return system.page
+  const layout = settings?.layout
+  return layout === 'split' || layout === 'minimal' ? system.page : HERO_DEFAULT_SCHEME
+}
 
 /** How many cards across. `auto` is the fluid grid the templates always had. */
 const columns: SettingField = {
@@ -119,6 +138,15 @@ export const SECTION_REGISTRY: Record<SectionType, SectionDef> = {
           { value: 'full', label: 'Full-bleed image' },
           { value: 'split', label: 'Image beside text' },
           { value: 'minimal', label: 'Text only' },
+        ],
+      },
+      {
+        id: 'overlay', type: 'select', label: 'Darken photo', default: 'light',
+        options: [
+          { value: 'none', label: 'None' },
+          { value: 'light', label: 'Light' },
+          { value: 'medium', label: 'Medium' },
+          { value: 'strong', label: 'Strong' },
         ],
       },
       {

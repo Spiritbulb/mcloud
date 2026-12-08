@@ -11,11 +11,11 @@ export const metadata: Metadata = { robots: { index: false, follow: false } }
 
 interface Props {
     params: Promise<{ slug: string }>
-    searchParams: Promise<{ preview?: string; token?: string; settings?: string }>
+    searchParams: Promise<{ preview?: string; token?: string; settings?: string; schemes?: string }>
 }
 
 export default async function StorePreviewPage({ params, searchParams }: Props) {
     const { slug } = await params
-    const { preview, token, settings } = await searchParams
-    return <StoreHome slug={slug} preview={preview} token={token} settings={settings} />
+    const { preview, token, settings, schemes } = await searchParams
+    return <StoreHome slug={slug} preview={preview} token={token} settings={settings} schemes={schemes} />
 }

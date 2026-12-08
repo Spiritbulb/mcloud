@@ -47,16 +47,20 @@ interface StoreFooterProps {
     store: Store
     settings: Store['settings']
     themeId?: StoreThemeId
+    /** The scheme the footer wears (data-sf-scheme / data-sf-tone). */
+    scheme?: SchemeAttrs
 }
+
+type SchemeAttrs = { 'data-sf-scheme': string; 'data-sf-tone': 'light' | 'dark' }
 
 
 // ─── Classic Footer ────────────────────────────────────────────────────────────
 // Colours come entirely from storefront.css sf-* custom properties.
-function ClassicFooter({ store, settings }: { store: Store; settings: Store['settings'] }) {
+function ClassicFooter({ store, settings, scheme }: { store: Store; settings: Store['settings']; scheme?: SchemeAttrs }) {
     const links = buildSocialLinks(settings)
 
     return (
-        <footer className="sf-footer">
+        <footer className="sf-footer" {...scheme}>
             <div className="container mx-auto px-4 md:px-6 py-8 flex flex-col md:flex-row items-center justify-between gap-4 text-sm">
                 <p style={{ color: 'var(--sf-foreground-subtle)' }}>
                     © {new Date().getFullYear()} {store.name}
@@ -101,8 +105,8 @@ function ClassicFooter({ store, settings }: { store: Store; settings: Store['set
 
 // ─── Theme dispatcher ─────────────────────────────────────────────────────────
 // Every theme draws the Classic footer until it ships its own (see lib/store-themes.ts).
-export default function StoreFooter({ store, settings, themeId = 'classic' }: StoreFooterProps) {
+export default function StoreFooter({ store, settings, themeId = 'classic', scheme }: StoreFooterProps) {
     switch (themeId) {
-        default: return <ClassicFooter store={store} settings={settings} />
+        default: return <ClassicFooter store={store} settings={settings} scheme={scheme} />
     }
 }

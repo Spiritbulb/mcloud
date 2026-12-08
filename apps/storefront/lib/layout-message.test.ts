@@ -17,4 +17,17 @@ assert.equal(layoutThemeFrom(msg({ type: 'mcloud:layout' }), own, true), null, '
 assert.equal(layoutThemeFrom(msg('mcloud:layout'), own, true), null, 'non-object data')
 assert.equal(layoutThemeFrom(msg(null), own, true), null, 'null data')
 
+// Unsaved colours: same containment, and only a system that parses (it becomes CSS).
+import { COLORS_MESSAGE, colorsFrom } from './layout-message'
+import { colorSystemFromLegacy } from './color-legacy-logic'
+{
+  const system = colorSystemFromLegacy(null, undefined)
+  assert.deepEqual(colorsFrom(msg({ type: COLORS_MESSAGE, system }), own, true), system)
+  assert.equal(colorsFrom(msg({ type: COLORS_MESSAGE, system }, 'https://evil.example'), own, true), null, 'other origin')
+  assert.equal(colorsFrom(msg({ type: COLORS_MESSAGE, system }), own, false), null, 'not framed')
+  assert.equal(colorsFrom(msg({ type: 'mcloud:layout', system }), own, true), null, 'other message type')
+  const hostile = { ...system, palette: { ...system.palette, accent: '#fff;}body{display:none' } }
+  assert.equal(colorsFrom(msg({ type: COLORS_MESSAGE, system: hostile }), own, true), null, 'CSS injection rejected')
+}
+
 console.log('layout-message.test.ts OK')

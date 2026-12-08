@@ -8,6 +8,7 @@ import { getPublishedPage } from '@/lib/pages'
 import { renderPage } from '@/lib/render-page'
 import { castStore, castProducts, castCollections } from '@/lib/db-cast'
 import { dropRetiredImages } from '@mcloud/merchant/retired-images'
+import { storeColors } from '@/lib/store-colors'
 
 // Served from the CDN; merchant edits call revalidateStore(), this is the backstop.
 export const revalidate = 3600
@@ -68,6 +69,7 @@ export default async function ProductDetailPage({ params }: Props) {
             products: pageProducts,
             collections,
             featuredProducts: pageProducts.slice(0, 8),
+            colors: await storeColors(rawStore.id, rawStore.settings),
         })
         return <div data-liquid suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
     }

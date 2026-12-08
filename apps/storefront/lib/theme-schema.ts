@@ -6,21 +6,18 @@
 
 import type { SettingField } from '@mcloud/verticals'
 
+/**
+ * The colour columns stores saved before colour schemes. Frozen: nothing writes them, the
+ * Editor does not show them, and lib/color-legacy-logic.ts is their only reader. Colours
+ * now live in store_themes.colors (lib/color-logic.ts).
+ */
+export const LEGACY_COLOR_COLUMNS: readonly string[] = [
+  'primary_color', 'secondary_color', 'accent_color', 'background_color', 'foreground_color', 'muted_color',
+  'dark_primary_color', 'dark_background_color', 'dark_foreground_color', 'dark_muted_color',
+  'dark_accent_color', 'dark_secondary_color',
+]
+
 export const THEME_SCHEMA: readonly SettingField[] = [
-  { id: 'primary_color',           type: 'color',  label: 'Primary',          default: '#1c2228' },
-  { id: 'secondary_color',         type: 'color',  label: 'Secondary',        default: '#f5f0eb' },
-  { id: 'accent_color',            type: 'color',  label: 'Accent',           default: '#c9a96e' },
-  { id: 'background_color',        type: 'color',  label: 'Background',       default: '#ffffff' },
-  { id: 'foreground_color',        type: 'color',  label: 'Text',             default: '#1c2228' },
-  { id: 'muted_color',             type: 'color',  label: 'Muted',            default: '#f4f4f5' },
-
-  { id: 'dark_primary_color',      type: 'color',  label: 'Primary (dark)',    default: '#e8e0d8' },
-  { id: 'dark_background_color',   type: 'color',  label: 'Background (dark)', default: '#0f0f10' },
-  { id: 'dark_foreground_color',   type: 'color',  label: 'Text (dark)',       default: '#f0ece6' },
-  { id: 'dark_muted_color',        type: 'color',  label: 'Muted (dark)',      default: '#1e1e20' },
-  { id: 'dark_accent_color',       type: 'color',  label: 'Accent (dark)',     default: '#c9a96e' },
-  { id: 'dark_secondary_color',    type: 'color',  label: 'Secondary (dark)',  default: '#27272a' },
-
   { id: 'heading_font',            type: 'font',   label: 'Heading font',      default: 'Playfair Display' },
   { id: 'body_font',               type: 'font',   label: 'Body font',         default: 'Inter' },
   { id: 'border_radius',           type: 'select', label: 'Corners',           default: '0px',

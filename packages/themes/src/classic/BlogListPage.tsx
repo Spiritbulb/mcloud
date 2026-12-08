@@ -107,7 +107,7 @@ function PostCard({ post, storeSlug }: { post: BlogPost; storeSlug: string }) {
                         </div>
                     )}
                     {post.tags[0] && (
-                        <span className="sf-badge-outline absolute top-3 left-3 inline-flex items-center border px-2.5 py-0.5 text-xs font-medium bg-white/90 backdrop-blur-sm">
+                        <span className="sf-badge-outline absolute top-3 left-3 inline-flex items-center border px-2.5 py-0.5 text-xs font-medium bg-(--sf-background)/90 backdrop-blur-sm">
                             {post.tags[0]}
                         </span>
                     )}

@@ -75,3 +75,16 @@ export function fontScalePercent(raw: unknown): number | null {
   if (!Number.isFinite(n) || n === 1) return null
   return Math.round(Math.min(1.4, Math.max(0.8, n)) * 100)
 }
+
+/**
+ * A light stylesheet for showing font names in their own faces (the Editor's font
+ * picker): one weight, and only the glyphs in `text`, so a list of seventy families
+ * costs a few kilobytes. Names pass the same check as googleFontsHref.
+ */
+export function fontPreviewHref(families: readonly unknown[], text: string): string | null {
+  const names = [...new Set(families.map(cleanFamily).filter((n): n is string => n !== null))]
+  if (names.length === 0) return null
+  const glyphs = [...new Set(text.replace(/[^A-Za-z0-9 ]/g, ''))].sort().join('')
+  const params = names.map((n) => `family=${n.replace(/ /g, '+')}`).join('&')
+  return `https://fonts.googleapis.com/css2?${params}&text=${encodeURIComponent(glyphs)}&display=swap`
+}
