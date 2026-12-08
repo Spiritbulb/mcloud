@@ -184,6 +184,17 @@ export function parseColorSystem(raw: unknown): ColorSystem | null {
   return system
 }
 
+/**
+ * Whether two values are the same valid colour system. Both go through parseColorSystem,
+ * which rebuilds every object in a fixed key order, so a jsonb round trip (which reorders
+ * keys) still compares equal. Scheme order counts: it is the order the editor lists them.
+ */
+export function sameColorSystem(a: unknown, b: unknown): boolean {
+  const pa = parseColorSystem(a)
+  const pb = parseColorSystem(b)
+  return !!pa && !!pb && JSON.stringify(pa) === JSON.stringify(pb)
+}
+
 // ── Output ──────────────────────────────────────────────────────────────────────
 
 const CSS_VARS: Record<Job, string> = {

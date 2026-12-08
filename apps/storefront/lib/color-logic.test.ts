@@ -101,3 +101,18 @@ assert.deepEqual(schemeAttrs(sys(), 'ink'), { 'data-sf-scheme': 'ink', 'data-sf-
 assert.deepEqual(schemeAttrs(sys(), 'nope'), { 'data-sf-scheme': 'light', 'data-sf-tone': 'light' })
 
 console.log('color-logic.test.ts OK')
+
+// ── same system, whatever the key order ──
+import { sameColorSystem } from './color-logic'
+{
+  const a = generateSchemes({ light: '#ffffff', soft: '#f4f4f5', accent: '#c9a96e', dark: '#1c2228', ink: '#1c2228' })
+  const sys = { version: 1, palette: { light: '#ffffff', soft: '#f4f4f5', accent: '#c9a96e', dark: '#1c2228', ink: '#1c2228' }, schemes: a, page: 'light' }
+  const shuffled = { page: 'light', schemes: a.map((s) => ({ jobs: Object.fromEntries(Object.entries(s.jobs).reverse()), name: s.name, id: s.id })),
+    palette: Object.fromEntries(Object.entries(sys.palette).reverse()), version: 1 }
+  assert.ok(sameColorSystem(sys, shuffled), 'key order does not matter')
+  assert.ok(sameColorSystem(sys, { ...sys, palette: { ...sys.palette, light: '#FFF' } }), 'hex spelling does not matter')
+  assert.ok(!sameColorSystem(sys, { ...sys, page: 'ink' }), 'a different page scheme differs')
+  assert.ok(!sameColorSystem(sys, { ...sys, schemes: [...a].reverse() }), 'scheme order counts')
+  assert.ok(!sameColorSystem(sys, null) && !sameColorSystem(null, null), 'an invalid value is never the same')
+}
+console.log('color-logic.test.ts: sameColorSystem passed')
