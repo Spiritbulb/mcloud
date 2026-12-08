@@ -6,6 +6,13 @@
 export const COLOR_MODES = ['auto', 'light', 'dark'] as const
 export type ColorMode = (typeof COLOR_MODES)[number]
 
+/** The colour mode switch, on the Look page and in the Editor (one setting, two places). */
+export const COLOR_MODE_OPTIONS: readonly { value: ColorMode; label: string }[] = [
+    { value: 'auto', label: 'Auto' },
+    { value: 'light', label: 'Light' },
+    { value: 'dark', label: 'Dark' },
+]
+
 export const LOGO_SIZES = ['sm', 'md', 'lg'] as const
 export type LogoSize = (typeof LOGO_SIZES)[number]
 

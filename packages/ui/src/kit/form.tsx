@@ -6,7 +6,7 @@ import { cn } from '../utils'
 // their own state and handlers.
 
 const CONTROL =
-    'w-full rounded-md border bg-card px-2.5 text-[14px] text-foreground placeholder:text-muted-foreground ' +
+    'w-full rounded-md border bg-card px-2.5 text-[0.875rem] text-foreground placeholder:text-muted-foreground ' +
     'transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-muted/40 disabled:text-muted-foreground'
 
 function controlClass(invalid?: boolean) {
@@ -40,11 +40,11 @@ export function Field({
     className?: string
     children: ReactNode
 }) {
-    const text = <span className="mb-1.5 block text-[13px] font-medium text-foreground">{label}</span>
+    const text = <span className="mb-1.5 block text-[0.8125rem] font-medium text-foreground">{label}</span>
     const below = error ? (
-        <span role="alert" className="mt-1.5 block text-[13px] text-red-700 dark:text-red-300">{error}</span>
+        <span role="alert" className="mt-1.5 block text-[0.8125rem] text-red-700 dark:text-red-300">{error}</span>
     ) : hint ? (
-        <span className="mt-1.5 block text-[13px] text-muted-foreground">{hint}</span>
+        <span className="mt-1.5 block text-[0.8125rem] text-muted-foreground">{hint}</span>
     ) : null
 
     if (htmlFor || as === 'div') {
@@ -130,7 +130,7 @@ export function Switch({
             <span className="sr-only">{typeof label === 'string' ? label : 'Toggle'}</span>
             <span
                 aria-hidden
-                className={cn('inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform', checked ? 'translate-x-[18px]' : 'translate-x-0.5')}
+                className={cn('inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform', checked ? 'translate-x-[1.125rem]' : 'translate-x-0.5')}
             />
         </button>
     )
@@ -138,8 +138,8 @@ export function Switch({
     return (
         <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-                <p className="text-[14px] font-medium text-foreground">{label}</p>
-                {description && <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>}
+                <p className="text-[0.875rem] font-medium text-foreground">{label}</p>
+                {description && <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">{description}</p>}
             </div>
             {control}
         </div>

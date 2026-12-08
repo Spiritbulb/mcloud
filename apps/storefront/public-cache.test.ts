@@ -14,7 +14,7 @@ const publicTree = path.join(root, 'app/(storefront)/store/[slug]')
 const EXEMPT = [`${path.sep}settings${path.sep}`, `${path.sep}-preview${path.sep}`]
 
 // Modules a public page imports from lib/ that also touch the database.
-const SHARED = ['lib/store-queries.ts', 'lib/pages.ts', 'lib/campaigns.ts']
+const SHARED = ['lib/store-queries.ts', 'lib/pages.ts']
 
 function walk(dir: string, out: string[] = []): string[] {
     for (const e of readdirSync(dir, { withFileTypes: true })) {

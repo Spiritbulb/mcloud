@@ -10,7 +10,13 @@ import { initials } from './ui-logic'
  * to a square leaves its middle letters. The tile's grey shows around a non-square logo.
  * An image that fails to load (a deleted upload, a dead URL) falls back to initials, like no image.
  */
-export function Avatar({ name, src, shape = 'square' }: { name: string | null; src?: string | null; shape?: 'circle' | 'square' }) {
+export function Avatar({ name, src, shape = 'square', className }: {
+    name: string | null
+    src?: string | null
+    shape?: 'circle' | 'square'
+    /** Size overrides, e.g. 'h-16 w-16 rounded-xl text-xl' for a large store tile. */
+    className?: string
+}) {
     // Remember which src failed, so a new src gets a fresh try.
     const [failedSrc, setFailedSrc] = useState<string | null>(null)
     const showImage = !!src && src !== failedSrc
@@ -18,9 +24,10 @@ export function Avatar({ name, src, shape = 'square' }: { name: string | null; s
     return (
         <span
             className={cn(
-                'flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden text-[11px] font-bold',
+                'flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden text-[0.6875rem] font-bold',
                 showImage ? 'bg-muted' : 'store-avatar-fallback',
                 shape === 'circle' ? 'rounded-full' : 'rounded-md',
+                className,
             )}
         >
             {showImage ? (

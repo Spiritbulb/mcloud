@@ -51,7 +51,7 @@ export default function EditorBridge() {
         }
 
         // Capture phase, so a link or button never acts first: the preview is for
-        // looking, and leaving the page (or opening a donate dialog) mid-edit is the
+        // looking, and leaving the page (or opening a dialog) mid-edit is the
         // thing to prevent. The hero's dots are the exception: paging the carousel
         // is how the merchant sees each slide.
         function onClick(e: MouseEvent) {

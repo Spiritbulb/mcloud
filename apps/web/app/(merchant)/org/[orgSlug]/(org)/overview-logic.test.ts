@@ -28,7 +28,6 @@ const stores = [
 const order = (o: Partial<OverviewOrder> & { store_id: string }): OverviewOrder => ({
     status: 'paid',
     fulfillment_status: null,
-    is_donation: null,
     payment_status: null,
     created_at: iso(NOW - 5 * DAY),
     total: 100,
@@ -199,11 +198,6 @@ test('recent underpaid shows, after confirm, and fulfil sorts by count', () => {
     assert.equal(items[2].title, '1 underpaid')
 })
 
-test('paid donation unfulfilled is not to fulfil', () => {
-    const { items } = needsYou(base({ orders: [order({ store_id: 'A', is_donation: 'true', payment_status: 'completed' })] }), NOW)
-    assert.equal(items.length, 0)
-})
-
 test('incomplete when a query failed', () => {
     assert.equal(needsYou(base({ orders: null }), NOW).complete, false)
     assert.equal(needsYou(base({ money: { status: 'error' } }), NOW).complete, false)
@@ -252,24 +246,8 @@ test('salesSummary: currencies are never summed', () => {
     assert.equal(r.sales.find((s) => s.currency === 'USD')?.last30, 20)
 })
 
-test('salesSummary: completed donations are separate from sales, incomplete ones are in neither', () => {
-    const r = salesSummary(
-        [
-            order({ store_id: 'A', total: 500, is_donation: 'true', payment_status: 'completed' }),
-            order({ store_id: 'A', total: 700, is_donation: true, payment_status: 'pending', status: 'pending' }),
-        ],
-        NOW,
-    )
-    assert.deepEqual(r.sales, [])
-    assert.deepEqual(r.donations, [{ currency: 'KES', last30: 500, count30: 1 }])
-})
-
-test('salesSummary: donations older than 30 days are ignored', () => {
-    const r = salesSummary(
-        [order({ store_id: 'A', is_donation: 'true', payment_status: 'completed', created_at: iso(NOW - 40 * DAY) })],
-        NOW,
-    )
-    assert.deepEqual(r.donations, [])
+test('salesSummary: reports sales only', () => {
+    assert.deepEqual(Object.keys(salesSummary([order({ store_id: 'A' })], NOW)), ['sales'])
 })
 
 test('salesSummary: refunded orders are not sales', () => {

@@ -1,27 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { launchProblem, nextSlug, isSiteType } from './onboarding-logic'
+import { launchProblem } from './onboarding-logic'
 
-test('launchProblem accepts a complete shop and ngo', () => {
-    assert.equal(launchProblem({ type: 'shop', name: 'Wanjiru Crafts', slug: 'wanjiru-crafts' }), null)
-    assert.equal(launchProblem({ type: 'ngo', name: 'Hope Trust', slug: 'hope-trust' }), null)
+test('launchProblem accepts a name on its own', () => {
+    assert.equal(launchProblem({ name: 'Wanjiru Crafts' }), null)
 })
 
-test('launchProblem reports the first problem', () => {
-    assert.ok(launchProblem({ type: 'events', name: 'Fest', slug: 'fest-ke' }), 'events is not offered here')
-    assert.ok(launchProblem({ type: 'shop', name: ' a ', slug: 'abc' }))
-    assert.ok(launchProblem({ type: 'shop', name: 'x'.repeat(61), slug: 'abc' }))
-    assert.ok(launchProblem({ type: 'shop', name: 'Fine', slug: '' }))
-    assert.ok(launchProblem({ type: 'shop', name: 'Fine', slug: 'login' }))
+test('launchProblem reports a name that is too short or too long', () => {
+    assert.ok(launchProblem({ name: ' a ' }))
+    assert.ok(launchProblem({ name: 'x'.repeat(61) }))
 })
 
-test('nextSlug follows the name until the address is edited', () => {
-    assert.equal(nextSlug('Wanjiru Crafts', '', false), 'wanjiru-crafts')
-    assert.equal(nextSlug('Wanjiru Crafts Ltd', 'my-own', true), 'my-own')
+test('launchProblem does not ask for an address: it comes from the name', () => {
+    // A name whose address would be reserved is still fine; the server adds "-store".
+    assert.equal(launchProblem({ name: 'Login' }), null)
 })
 
-test('isSiteType', () => {
-    assert.equal(isSiteType('shop'), true)
-    assert.equal(isSiteType('x'), false)
-    assert.equal(isSiteType(undefined), false)
+test('launchProblem never asks what kind of site it is', () => {
+    for (const name of ['', 'Fine', 'x']) assert.notEqual(launchProblem({ name }), 'Choose what you are building')
 })

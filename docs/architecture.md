@@ -139,9 +139,10 @@ Supabase clients exist only for Auth calls, and a test pins the files allowed to
    back to the React theme in `packages/themes`, so a template bug cannot take a store down.
 5. A visit is counted after the response (`after()`), skipping editor previews.
 
-Verticals (`packages/verticals`) define what kind of site a store is (`shop`, `ngo`): its
-default pages and sections, and the settings navigation. NGO sites replace the catalog
-with programs, campaigns and donations (donations are orders tagged `isDonation`).
+`packages/verticals` holds the one kind of store, `shop`: its default pages and sections,
+and the settings navigation. `stores.type` is constrained to `'shop'`
+(`migrations/20261207_one_vertical.sql`); the `ngo` and `events` verticals were removed on
+2026-12-07.
 
 ## The Editor
 
@@ -240,6 +241,21 @@ Users, Stores, Subscriptions, Orders, Webhook logs, Audit log, Handoff recovery,
   `@mcloud/verticals` model in `settings-nav-logic.ts`. Always size glyphs with `Icon`: Google's icon font overrides Tailwind
   size classes. Below `md` a `Table` becomes a stack of cards: give each `Td` a `label`, and leave it off the cell that
   identifies the row.
+- **The store dashboard is Reach** (store settings in `apps/storefront`, design:
+  `docs/superpowers/specs/2026-12-07-reach-dashboard-design.md`). Its look is `app/(merchant)/reach-theme.css`, loaded after
+  the copied `globals.css` and overriding the tokens on `:root`/`.dark` (`reach-theme.test.ts` checks WCAG AA for every
+  pair); the font is Nunito. `AppShell`'s `logo` prop carries the Reach mark (apps/web keeps the MCloud default). Every link
+  out to apps/web (org, billing, sign-in, help) goes through `lib/reach-links.ts`. The nav uses the Reach app's groups
+  (`@mcloud/verticals` `nav.ts`). Home (`settings/page.tsx`) talks in sentences from `home-logic.ts`; its data is
+  `getStoreOverview` plus the store's own Reach payouts (`@mcloud/merchant/reach-sales`, read only, scoped through the
+  store's `reach_vendors` row). Reach-style building blocks are in `@mcloud/ui/kit/reach/*` (Section, Row, Sentence,
+  SegmentedControl; `Row` takes `leading` and `action` slots); move other settings pages onto them when you next work on
+  them. Brand is labelled **Look** (same URL). **Orders** (`components/store/order-settings.tsx`, design:
+  `docs/superpowers/specs/2026-12-08-reach-orders-design.md`) is To do / Done / All: each order's stage, next step and list
+  filter come from `order-logic.ts`, whose filters are both evaluated in tests and sent to PostgREST so the two can't drift.
+  To do loads uncapped (`listTodoOrders`), the rest page 100 at a time; a change saves at once with Undo in a toast
+  (`@mcloud/ui/kit/toast`, mounted in the merchant layout). `?filter=` (Home, Analytics, the org overview) and `?order=<number>`
+  (the Reach app's web orders) still land on the right list.
 - **Lists are paginated on the server** (orders, users, webhook logs). The URL is the state (`?q=&status=&page=`), 50 per page.
   Pure parsing, links and search sanitising are in `@mcloud/ui/kit/list-query`; `FilterBar` and `Pagination` are the UI.
   Stores and subscriptions are still filtered in the browser because their sets are small and the plan filter is computed.

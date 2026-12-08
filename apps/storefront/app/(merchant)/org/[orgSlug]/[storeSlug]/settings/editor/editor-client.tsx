@@ -8,7 +8,6 @@ import { Notice } from '@mcloud/ui/kit/notice'
 import { Spinner } from '@mcloud/ui/kit/skeleton'
 import { cn } from '@mcloud/ui/utils'
 import type { SettingField } from '@mcloud/verticals'
-import type { Plan } from '@mcloud/merchant/plans'
 import { COMMON_SECTION_SCHEMA, SECTION_REGISTRY } from '@/lib/sections'
 import { THEME_SCHEMA } from '@/lib/theme-schema'
 import { THEME_PRESETS, activePreset } from '@/lib/theme-presets'
@@ -16,7 +15,7 @@ import { STORE_THEMES, resolveThemeId, type StoreThemeId } from '@/lib/store-the
 import { LAYOUT_MESSAGE } from '@/lib/layout-message'
 import { patchStoreSettings, updatePageSections, updateStoreTheme } from '../actions'
 import {
-    contentErrors, editorReducer, initEditor, isDocDirty, listFor,
+    editorReducer, initEditor, isDocDirty, listFor,
     remapIndex, sameValue, settingsPatch, themePatch,
     type EditorAction, type EditorDoc, type EditorState, type Section,
 } from './editor-state'
@@ -28,6 +27,8 @@ import { withoutThemeParam } from './start-theme'
 import SettingsFields from './settings-fields'
 import SectionContent, { IconAction, hasSectionContent } from './section-content'
 import ImagePicker from './image-picker'
+import { SegmentedControl } from '@mcloud/ui/kit/reach/segmented-control'
+import { COLOR_MODE_OPTIONS, colorModeFrom } from '@/lib/brand'
 import AddSectionDialog, { SECTION_ICONS } from './add-section-dialog'
 import PreviewFrame, { type Device, type PreviewHandle } from './preview-frame'
 import type { PickImage } from './image-field'
@@ -44,17 +45,14 @@ function sectionDef(type: string | undefined): SectionDef | undefined {
     return (SECTION_REGISTRY as Record<string, SectionDef>)[type]
 }
 
-/** What each vertical may add. A shop is not offered programs; an NGO is not offered products. */
-const ADDABLE: Record<'shop' | 'ngo', string[]> = {
-    shop: ['hero', 'collections', 'featured', 'all-products', 'services', 'gallery'],
-    ngo: ['hero', 'mission', 'programs', 'impact', 'campaigns', 'contact', 'gallery'],
-}
+/** The sections a merchant may add. */
+const ADDABLE = ['hero', 'collections', 'featured', 'all-products', 'services', 'gallery']
 
 const THEME_GROUPS: { title: string; hint?: string; match: (id: string) => boolean }[] = [
     { title: 'Colours', match: (id) => id.endsWith('_color') && !id.startsWith('dark_') },
     {
         title: 'Dark mode colours',
-        hint: 'Used when a visitor\'s device is set to dark mode, so the preview shows them only if yours is.',
+        hint: 'Shown when your colour mode (Look) is Dark, or Auto and the visitor\'s device is set to dark. The preview follows the same rule.',
         match: (id) => id.startsWith('dark_'),
     },
     { title: 'Typography', match: (id) => id.endsWith('_font') || id === 'font_scale' },
@@ -80,7 +78,7 @@ function useEditorState(initial: EditorDoc) {
 
 export default function EditorClient({
     slug, storeId, theme, sections: initialSections, previewToken, storefrontOrigin,
-    commerce, storeSettings, plan, liveUrl, startTheme,
+    storeSettings, liveUrl, startTheme,
 }: {
     slug: string
     storeId: string
@@ -88,12 +86,8 @@ export default function EditorClient({
     sections: Section[]
     previewToken: string
     storefrontOrigin: string
-    /** From getVertical(store.type).commerce: decides which sections can be added. */
-    commerce: boolean
-    /** stores.settings: hero slides, mission, programs, campaigns ... */
+    /** stores.settings: hero slides, gallery photos ... */
     storeSettings: Record<string, unknown>
-    /** NGO content editing is Hobby+. */
-    plan: Plan
     liveUrl: string
     /** From the dashboard's Preview button: open with this layout as an unsaved edit. */
     startTheme?: StoreThemeId
@@ -257,14 +251,6 @@ export default function EditorClient({
         const snapshot = st.present
         const base = st.saved
 
-        // A campaign that would silently vanish or never take money is caught here,
-        // because the live site will not complain.
-        const problems = contentErrors(base.settings, snapshot.settings)
-        if (problems.length) {
-            setErrors(problems)
-            return
-        }
-
         inFlight.current = true
         setSaving(true)
         setErrors([])
@@ -380,7 +366,7 @@ export default function EditorClient({
 
     // ── Render ──────────────────────────────────────────────────────────────────
 
-    const addable = (commerce ? ADDABLE.shop : ADDABLE.ngo).map((type) => ({
+    const addable = ADDABLE.map((type) => ({
         type,
         label: sectionDef(type)?.label ?? type,
         description: sectionDef(type)?.description,
@@ -393,7 +379,7 @@ export default function EditorClient({
             <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
                 <div className="flex min-w-0 items-center gap-2">
                     <Icon name="home" size={16} className="text-muted-foreground" />
-                    <span className="truncate text-[14px] font-medium">Home page</span>
+                    <span className="truncate text-[0.875rem] font-medium">Home page</span>
                 </div>
 
                 <div className="mx-auto hidden items-center rounded-md border border-border bg-muted/40 p-0.5 md:flex" role="group" aria-label="Preview size">
@@ -422,7 +408,7 @@ export default function EditorClient({
                                 type="button"
                                 aria-pressed={mobilePane === p}
                                 onClick={() => setMobilePane(p)}
-                                className={cn('h-7 rounded px-2.5 text-[13px] font-medium', mobilePane === p ? 'bg-card shadow-sm' : 'text-muted-foreground')}
+                                className={cn('h-7 rounded px-2.5 text-[0.8125rem] font-medium', mobilePane === p ? 'bg-card shadow-sm' : 'text-muted-foreground')}
                             >
                                 {p === 'edit' ? 'Edit' : 'Preview'}
                             </button>
@@ -430,7 +416,7 @@ export default function EditorClient({
                     </div>
                     <IconAction icon="undo" label="Undo (Ctrl+Z)" onClick={undo} disabled={state.past.length === 0} className="h-8 w-8" />
                     <IconAction icon="redo" label="Redo (Ctrl+Shift+Z)" onClick={redo} disabled={state.future.length === 0} className="h-8 w-8" />
-                    <span className="mx-2 hidden text-[13px] text-muted-foreground lg:inline" role="status">
+                    <span className="mx-2 hidden text-[0.8125rem] text-muted-foreground lg:inline" role="status">
                         {saving ? 'Saving…' : justSaved ? 'All changes saved' : dirty ? 'Unsaved changes' : ''}
                     </span>
                     <a href={liveUrl} target="_blank" rel="noreferrer" className={cn(buttonClass('ghost'), 'hidden sm:inline-flex')}>
@@ -480,7 +466,7 @@ export default function EditorClient({
                                         aria-selected={tab === t}
                                         onClick={() => setTab(t)}
                                         className={cn(
-                                            '-mb-px border-b-2 px-2 py-2.5 text-[14px] font-medium transition-colors',
+                                            '-mb-px border-b-2 px-2 py-2.5 text-[0.875rem] font-medium transition-colors',
                                             tab === t ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
                                         )}
                                     >
@@ -500,10 +486,20 @@ export default function EditorClient({
                                     <div className="space-y-6">
                                         <LayoutPicker current={themeId} onPick={(id) => dispatch({ type: 'setting', key: 'themeId', value: id })} />
                                         <PresetPicker theme={doc.theme} onPick={(values) => dispatch({ type: 'theme-set', values })} />
+                                        <section>
+                                            <h3 className="mb-3 text-[0.75rem] font-semibold uppercase tracking-wider text-muted-foreground">Colour mode</h3>
+                                            <SegmentedControl
+                                                label="Colour mode"
+                                                options={COLOR_MODE_OPTIONS}
+                                                value={colorModeFrom(doc.settings)}
+                                                onChange={(mode) => dispatch({ type: 'setting', key: 'colorMode', value: mode })}
+                                            />
+                                            <p className="mt-2 text-[0.8125rem] text-muted-foreground">Which colours visitors see: Auto follows their device. Also on the Look page. The preview switches after you save.</p>
+                                        </section>
                                         {THEME_GROUPS.map((g) => (
                                             <section key={g.title}>
-                                                <h3 className="mb-3 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">{g.title}</h3>
-                                                {g.hint && <p className="-mt-1.5 mb-3 text-[13px] text-muted-foreground">{g.hint}</p>}
+                                                <h3 className="mb-3 text-[0.75rem] font-semibold uppercase tracking-wider text-muted-foreground">{g.title}</h3>
+                                                {g.hint && <p className="-mt-1.5 mb-3 text-[0.8125rem] text-muted-foreground">{g.hint}</p>}
                                                 <SettingsFields
                                                     schema={THEME_SCHEMA.filter((f) => g.match(f.id))}
                                                     values={doc.theme}
@@ -512,7 +508,7 @@ export default function EditorClient({
                                                 />
                                             </section>
                                         ))}
-                                        <p className="text-[13px] text-muted-foreground">Clear a field to go back to the theme default.</p>
+                                        <p className="text-[0.8125rem] text-muted-foreground">Clear a field to go back to the theme default.</p>
                                     </div>
                                 )}
                             </div>
@@ -524,7 +520,6 @@ export default function EditorClient({
                             section={doc.sections[open]}
                             count={doc.sections.length}
                             settings={doc.settings}
-                            plan={plan}
                             pickImage={pickImage}
                             storeId={storeId}
                             dispatch={sidebarDispatch}
@@ -552,14 +547,14 @@ export default function EditorClient({
                         />
                     ) : (
                         <div className="grid h-full place-items-center rounded-md border border-dashed border-border">
-                            <p className="max-w-xs text-center text-[14px] text-muted-foreground">
+                            <p className="max-w-xs text-center text-[0.875rem] text-muted-foreground">
                                 The preview is unavailable right now. Your changes still save normally.
                             </p>
                         </div>
                     )}
 
                     {toast && (
-                        <div role="status" className="absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-md bg-foreground py-1.5 pl-3.5 pr-1.5 text-[14px] text-background shadow-lg">
+                        <div role="status" className="absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-md bg-foreground py-1.5 pl-3.5 pr-1.5 text-[0.875rem] text-background shadow-lg">
                             <span>{toast.label}</span>
                             {canUndoToast ? (
                                 <button type="button" onClick={() => { undo(); setToast(null) }} className="h-7 rounded px-2.5 font-semibold hover:bg-background/15">
@@ -670,8 +665,8 @@ function SectionList({
                             >
                                 <Icon name={SECTION_ICONS[s.type] ?? 'view_agenda'} size={16} className="text-muted-foreground" />
                                 <span className="min-w-0">
-                                    <span className="block truncate text-[14px] font-medium">{def?.label ?? s.type}</span>
-                                    {heading && <span className="block truncate text-[12px] text-muted-foreground">{heading}</span>}
+                                    <span className="block truncate text-[0.875rem] font-medium">{def?.label ?? s.type}</span>
+                                    {heading && <span className="block truncate text-[0.75rem] text-muted-foreground">{heading}</span>}
                                 </span>
                                 {isHidden && <Icon name="visibility_off" size={15} className="ml-auto text-muted-foreground" aria-label="Hidden" />}
                             </button>
@@ -687,7 +682,7 @@ function SectionList({
                 <Icon name="add" size={16} />
                 Add section
             </Button>
-            <p className="mt-4 text-[13px] leading-relaxed text-muted-foreground">
+            <p className="mt-4 text-[0.8125rem] leading-relaxed text-muted-foreground">
                 Click a section in the preview to edit it. Drag sections here to reorder them.
             </p>
         </div>
@@ -697,13 +692,12 @@ function SectionList({
 // ── Sidebar: one section's settings ─────────────────────────────────────────────
 
 function SectionPanel({
-    index, section, count, settings, plan, pickImage, storeId, dispatch, onShowRecord, onBack, onOp,
+    index, section, count, settings, pickImage, storeId, dispatch, onShowRecord, onBack, onOp,
 }: {
     index: number
     section: Section
     count: number
     settings: Record<string, unknown>
-    plan: Plan
     pickImage: PickImage
     storeId: string
     dispatch: (a: EditorAction) => void
@@ -720,7 +714,7 @@ function SectionPanel({
             <div className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-1.5">
                 <IconAction icon="arrow_back" label="Back to sections" onClick={onBack} className="h-8 w-8" />
                 <Icon name={SECTION_ICONS[section.type] ?? 'view_agenda'} size={16} className="ml-1 text-muted-foreground" />
-                <h2 className="min-w-0 flex-1 truncate pl-1 text-[14px] font-semibold">{def?.label ?? section.type}</h2>
+                <h2 className="min-w-0 flex-1 truncate pl-1 text-[0.875rem] font-semibold">{def?.label ?? section.type}</h2>
                 <IconAction icon="arrow_upward" label="Move up" disabled={index === 0} onClick={() => onOp({ op: 'move', index, to: index - 1 })} />
                 <IconAction icon="arrow_downward" label="Move down" disabled={index === count - 1} onClick={() => onOp({ op: 'move', index, to: index + 1 })} />
                 <IconAction icon="content_copy" label="Duplicate section" onClick={() => onOp({ op: 'duplicate', index })} />
@@ -746,11 +740,11 @@ function SectionPanel({
                 )}
                 {content && (
                     <div className={cn(schema.length > 0 && 'border-t border-border pt-5')}>
-                        <SectionContent type={section.type} settings={settings} dispatch={dispatch} pickImage={pickImage} plan={plan} onShowRecord={onShowRecord} />
+                        <SectionContent type={section.type} settings={settings} dispatch={dispatch} pickImage={pickImage} onShowRecord={onShowRecord} />
                     </div>
                 )}
                 {def?.description && (
-                    <p className="text-[13px] text-muted-foreground">{def.description}</p>
+                    <p className="text-[0.8125rem] text-muted-foreground">{def.description}</p>
                 )}
             </div>
             <div className="shrink-0 border-t border-border p-3">
@@ -787,7 +781,7 @@ function LayoutPicker({ current, onPick }: { current: StoreThemeId; onPick: (id:
         .filter(Boolean)
     return (
         <section>
-            <h3 className="mb-3 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">Layout</h3>
+            <h3 className="mb-3 text-[0.75rem] font-semibold uppercase tracking-wider text-muted-foreground">Layout</h3>
             <div role="radiogroup" aria-label="Store layout" className="space-y-2">
                 {themes.map((t) => (
                     <button
@@ -805,14 +799,14 @@ function LayoutPicker({ current, onPick }: { current: StoreThemeId; onPick: (id:
                             {THEME_THUMBS[t.id]}
                         </svg>
                         <span className="min-w-0">
-                            <span className="block text-[14px] font-medium">{t.name}</span>
-                            <span className="block text-[12px] leading-snug text-muted-foreground">{t.description}</span>
+                            <span className="block text-[0.875rem] font-medium">{t.name}</span>
+                            <span className="block text-[0.75rem] leading-snug text-muted-foreground">{t.description}</span>
                         </span>
                     </button>
                 ))}
             </div>
             {suggested.length > 0 && (
-                <p className="mt-2 text-[13px] text-muted-foreground">Goes well with: {suggested.join(', ')}.</p>
+                <p className="mt-2 text-[0.8125rem] text-muted-foreground">Goes well with: {suggested.join(', ')}.</p>
             )}
         </section>
     )
@@ -829,7 +823,7 @@ function PresetPicker({ theme, onPick }: { theme: Record<string, unknown>; onPic
     const active = activePreset(theme)?.id ?? null
     return (
         <section>
-            <h3 className="mb-3 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">Presets</h3>
+            <h3 className="mb-3 text-[0.75rem] font-semibold uppercase tracking-wider text-muted-foreground">Presets</h3>
             <div role="radiogroup" aria-label="Theme preset" className="grid grid-cols-2 gap-2">
                 {THEME_PRESETS.map((p) => (
                     <button
@@ -849,11 +843,11 @@ function PresetPicker({ theme, onPick }: { theme: Record<string, unknown>; onPic
                             <span className="flex-1" style={{ backgroundColor: p.swatch.primary }} />
                             <span className="w-4" style={{ backgroundColor: p.swatch.accent }} />
                         </span>
-                        <span className="block truncate text-[13px] font-medium" style={{ fontFamily: `'${p.values.heading_font}', serif` }}>{p.name}</span>
+                        <span className="block truncate text-[0.8125rem] font-medium" style={{ fontFamily: `'${p.values.heading_font}', serif` }}>{p.name}</span>
                     </button>
                 ))}
             </div>
-            <p className="mt-2 text-[13px] text-muted-foreground">
+            <p className="mt-2 text-[0.8125rem] text-muted-foreground">
                 {active ? 'Change any value below to make it your own.' : 'Custom theme. Pick a preset to start over.'}
             </p>
         </section>

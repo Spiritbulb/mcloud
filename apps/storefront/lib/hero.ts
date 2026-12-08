@@ -23,22 +23,12 @@ interface Ctx {
     settings: Record<string, unknown> | null | undefined
     storeName: string
     storeDescription?: string | null
-    /** From the vertical. Decides the default copy, since a shop and an NGO differ. */
-    commerce: boolean
-    /** Is there a campaign to donate to? Decides the CTA. */
-    hasCampaign: boolean
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 
 /** The copy a hero falls back to when the merchant has written none. */
-function defaults(ctx: Ctx): { accent: string; buttonText: string } {
-    if (ctx.commerce) return { accent: 'New Arrivals', buttonText: 'Shop now' }
-    if (ctx.hasCampaign) return { accent: '', buttonText: 'Donate' }
-    // A giving site with no campaign yet: "Donate" would be a promise it cannot
-    // keep, so ask for contact instead.
-    return { accent: '', buttonText: 'Get in touch' }
-}
+const DEFAULTS = { accent: 'New Arrivals', buttonText: 'Shop now' }
 
 /**
  * Every hero, in one shape.
@@ -49,7 +39,7 @@ function defaults(ctx: Ctx): { accent: string; buttonText: string } {
  */
 export function heroSlides(ctx: Ctx): HeroSlide[] {
     const s = ctx.settings ?? {}
-    const d = defaults(ctx)
+    const d = DEFAULTS
 
     // The modern shape. If it exists, it is the whole truth.
     const raw = s.heroSlides
@@ -95,7 +85,7 @@ export function heroSlides(ctx: Ctx): HeroSlide[] {
  * substitutes a DEFAULT. Saving "Shop now" or the store's name as though the
  * merchant had typed it would freeze a fallback into their record — the same trap
  * the text editor guards against. A fallback the merchant WROTE (mission) is their
- * content and must be carried; a fallback the THEME invented (store.name, "Donate")
+ * content and must be carried; a fallback the THEME invented (store.name, "Shop now")
  * is not.
  */
 export function authoredSlides(settings: Record<string, unknown> | null | undefined): HeroSlide[] {

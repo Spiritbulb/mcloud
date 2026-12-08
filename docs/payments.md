@@ -47,7 +47,7 @@ the merchant confirms it by hand.
 
 ### Where a store's M-PESA details come from
 
-`GET /api/store/[slug]/integrations` (used by checkout, the donate box and the Payments screen)
+`GET /api/store/[slug]/integrations` (used by checkout and the Payments screen)
 starts from the **org's** row in `org_integrations` and lets the store's own `store_integrations`
 row override it. So a store that never saved its own M-PESA details shows its organization's
 till or paybill at checkout. This is intentional (Spiritbulb's stores share one paybill), but:
@@ -79,7 +79,7 @@ goes straight to the merchant's till or paybill (PalPluss `channelId`); we never
   it falls through to Daraja, unchanged. The storefront's `integrations` GET (`withPlatformStk`) reports
   `darajaEnabled: true` to **shoppers** for an eligible store, so checkout shows the STK form. **Managers** keep
   their real `darajaEnabled` (the Payments screen shows the Daraja keys' real state) and get `platformStk: true`;
-  checkout and the donate box read `darajaEnabled || platformStk`, so an owner testing their own store sees the
+  checkout reads `darajaEnabled || platformStk`, so an owner testing their own store sees the
   same form as a shopper.
 - **Channel.** `ensureChannel` finds the store's till or paybill among PalPluss channels (list, match on type,
   shortcode and account) and registers it on first use, never as the default. No table stores it; an in-memory

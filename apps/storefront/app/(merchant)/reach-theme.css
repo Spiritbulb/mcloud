@@ -1,0 +1,137 @@
+/* ============================================================
+   REACH
+   The store dashboard is part of Reach. globals.css stays an exact copy of apps/web's;
+   every difference lives here, loaded after it, so these tokens win.
+
+   Tokens are set on :root and .dark, never on a wrapper: Radix dialogs, menus and
+   selects portal to <body> and would miss a wrapper's theme. This stylesheet is only
+   loaded by the (merchant) root layout, so nothing reaches apps/web or public stores.
+
+   Plain and familiar: white cards on a light neutral grey, grey for the sidebar, hover and
+   the selected nav item. Green is for actions (buttons, links). Marigold (--highlight) is
+   kept for small highlights such as the first-order banner; use it as
+   bg-[rgb(var(--highlight))] text-[rgb(var(--highlight-foreground))].
+   Dark is a neutral charcoal with the same roles.
+   Every text/background pair is checked for WCAG AA by reach-theme.test.ts.
+   ============================================================ */
+:root {
+  --background: 246 246 247;
+  --foreground: 24 24 27;
+
+  --card: 255 255 255;
+  --card-foreground: 24 24 27;
+
+  --popover: 255 255 255;
+  --popover-foreground: 24 24 27;
+
+  --primary: 31 90 58;
+  --primary-foreground: 255 255 255;
+
+  --secondary: 240 240 242;
+  --secondary-foreground: 39 39 42;
+
+  --muted: 236 236 239;
+  --muted-foreground: 95 95 104;
+
+  --accent: 236 236 239;
+  --accent-foreground: 24 24 27;
+
+  --highlight: 255 227 163;
+  --highlight-foreground: 59 42 0;
+
+  --border: 228 228 231;
+  --input: 200 200 206;
+  --ring: 31 90 58;
+
+  --radius: 1rem;
+
+  --sidebar: 246 246 247;
+  --sidebar-foreground: 24 24 27;
+  --sidebar-border: 228 228 231;
+  --sidebar-accent: 236 236 239;
+
+  --brand: 31 90 58;
+  --brand-foreground: 255 255 255;
+  --brand-container: 236 236 239;
+  --brand-container-foreground: 24 24 27;
+  --brand-dark: 20 61 39;
+
+  --store-avatar-bg: 31 90 58;
+  --store-avatar-fg: 255 255 255;
+
+  --nav-active-bar: 31 90 58;
+  --nav-active-fg: 24 24 27;
+  --nav-hover-bg: 236 236 239;
+  --nav-hover-fg: 24 24 27;
+  --nav-backdrop: 24 24 27;
+
+  --font-sans: var(--font-nunito), system-ui, sans-serif;
+}
+
+.dark {
+  --background: 17 17 19;
+  --foreground: 236 236 239;
+
+  --card: 24 24 27;
+  --card-foreground: 236 236 239;
+
+  --popover: 30 30 33;
+  --popover-foreground: 236 236 239;
+
+  --primary: 127 207 156;
+  --primary-foreground: 11 36 21;
+
+  --secondary: 39 39 42;
+  --secondary-foreground: 228 228 231;
+
+  --muted: 39 39 42;
+  --muted-foreground: 161 161 170;
+
+  --accent: 39 39 42;
+  --accent-foreground: 236 236 239;
+
+  --highlight: 242 184 75;
+  --highlight-foreground: 42 29 0;
+
+  --border: 39 39 42;
+  --input: 63 63 70;
+  --ring: 127 207 156;
+
+  --sidebar: 17 17 19;
+  --sidebar-foreground: 236 236 239;
+  --sidebar-border: 39 39 42;
+  --sidebar-accent: 39 39 42;
+
+  --brand: 127 207 156;
+  --brand-foreground: 11 36 21;
+  --brand-container: 39 39 42;
+  --brand-container-foreground: 228 228 231;
+  --brand-dark: 207 230 214;
+
+  --store-avatar-bg: 31 90 58;
+  --store-avatar-fg: 236 236 239;
+
+  --nav-active-bar: 127 207 156;
+  --nav-active-fg: 236 236 239;
+  --nav-hover-bg: 39 39 42;
+  --nav-hover-fg: 236 236 239;
+  --nav-backdrop: 0 0 0;
+}
+
+/* Everything one step larger, like browser zoom at 110% but without its side effects: the kit
+   sizes in rem, so text, icons, spacing and the sidebar all follow this root size. Only from the
+   sidebar's breakpoint (Tailwind md) up: on a phone 110% made everything too big. */
+@media (min-width: 768px) {
+  html {
+    font-size: 110%;
+  }
+}
+
+body {
+  font-family: var(--font-nunito), system-ui, sans-serif;
+}
+
+/* globals.css sets h1/h2 in Lora (web's display serif); the dashboard's headings are Nunito too. */
+h1, h2 {
+  font-family: var(--font-nunito), system-ui, sans-serif;
+}

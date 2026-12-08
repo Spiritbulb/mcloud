@@ -1,12 +1,9 @@
-// Shared payment-provider triggers. Extracted from the cart flow so the donate
-// island and the cart drive the SAME downstream provider steps from a single
-// source. Each function takes an already-created `orderNumber` (from /checkout
-// or /donate) plus the provider inputs, and performs ONLY the provider call —
+// Shared payment-provider triggers, extracted from the cart flow. Each function
+// takes an already-created `orderNumber` (from /checkout) plus the provider inputs, and performs ONLY the provider call —
 // order creation, cart state, and navigation stay in the caller.
 //
 // The provider endpoints live in the web app (webApi(), see lib/api-base.ts) and are
-// keyed by orderId/orderNumber, so they are agnostic to the order's source
-// (purchase vs donation). The manual M-PESA code step is a storefront route
+// keyed by orderId/orderNumber. The manual M-PESA code step is a storefront route
 // keyed by orderNumber.
 
 import { webApi } from './api-base'

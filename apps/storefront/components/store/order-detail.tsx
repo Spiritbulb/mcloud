@@ -1,0 +1,117 @@
+'use client'
+// An opened order, under its row: contact, items, the customer's note, totals, and two switches for payment
+// and delivery.
+import { Icon } from '@mcloud/ui/kit/icon'
+import { SkeletonLines } from '@mcloud/ui/kit/skeleton'
+import type { OrderRow as Order } from '@/lib/admin/order-actions'
+import { Thumb } from './order-row'
+import { cn } from '@mcloud/ui/utils'
+import { SegmentedControl } from '@mcloud/ui/kit/reach/segmented-control'
+import { DELIVERY_CHOICES, PAYMENT_CHOICES, choiceChange, currentDelivery, formatMoney, type OrderChange } from './order-logic'
+
+export type OrderItem = {
+    id: string
+    title: string
+    variant_title: string | null
+    quantity: number
+    price: number
+    total: number
+    image_url: string | null
+}
+
+export function OrderDetail({ order, items, saving, onChange }: {
+    order: Order
+    /** Undefined while loading. */
+    items: OrderItem[] | undefined
+    saving: boolean
+    onChange: (change: OrderChange) => void
+}) {
+    const totals = [
+        { label: 'Subtotal', value: order.subtotal },
+        { label: 'Tax', value: order.tax },
+        { label: 'Shipping', value: order.shipping },
+        { label: 'Discount', value: -order.discount },
+    ].filter((r) => Number(r.value) !== 0)
+
+    return (
+        <div className="grid gap-6 border-t border-border bg-muted/30 px-5 py-5 md:grid-cols-[minmax(0,1fr)_17rem]">
+            <div className="min-w-0 space-y-4">
+                {order.customer_email || order.customer_phone ? (
+                    <div className="flex flex-wrap gap-x-5 gap-y-1 text-[0.875rem] text-muted-foreground">
+                        {order.customer_phone && <a href={`tel:${order.customer_phone}`} className="inline-flex items-center gap-1.5 hover:text-foreground"><Icon name="call" size={16} />{order.customer_phone}</a>}
+                        {order.customer_email && <a href={`mailto:${order.customer_email}`} className="inline-flex items-center gap-1.5 hover:text-foreground"><Icon name="mail" size={16} />{order.customer_email}</a>}
+                    </div>
+                ) : (
+                    <p className="text-[0.875rem] text-muted-foreground">Guest checkout: no contact on file.</p>
+                )}
+
+                {items === undefined ? (
+                    <SkeletonLines lines={2} />
+                ) : items.length > 0 && (
+                    <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+                        {items.map((item) => (
+                            <li key={item.id} className="flex items-center gap-3 px-3 py-2.5">
+                                <Thumb src={item.image_url} alt={item.title} />
+                                <span className="min-w-0 flex-1">
+                                    <span className="block truncate text-[0.9375rem] text-foreground">{item.title}</span>
+                                    {item.variant_title && <span className="block text-[0.8125rem] text-muted-foreground">{item.variant_title}</span>}
+                                </span>
+                                <span className="text-[0.875rem] text-muted-foreground">×{item.quantity}</span>
+                                <span className="w-24 text-right text-[0.9375rem] tabular-nums">{formatMoney(order.currency, item.total)}</span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+
+                {order.notes && (
+                    <div className="rounded-xl border border-border bg-card p-3">
+                        <p className="mb-1 text-[0.8125rem] font-semibold text-muted-foreground">Customer note</p>
+                        <p className="text-[0.9375rem] text-foreground">{order.notes}</p>
+                    </div>
+                )}
+            </div>
+
+            <div className="space-y-4">
+                <dl className="space-y-1.5 text-[0.875rem]">
+                    {totals.map((row) => (
+                        <div key={row.label} className="flex justify-between text-muted-foreground">
+                            <dt>{row.label}</dt>
+                            <dd className="tabular-nums">{formatMoney(order.currency, row.value)}</dd>
+                        </div>
+                    ))}
+                    <div className="flex justify-between border-t border-border pt-1.5 text-[0.9375rem] font-semibold text-foreground">
+                        <dt>Total</dt>
+                        <dd className="tabular-nums">{formatMoney(order.currency, order.total)}</dd>
+                    </div>
+                </dl>
+                {/* Where the order stands, as two switches: each shows the current state and changes it in one tap
+                    (with Undo, like the row's button). */}
+                <div className={cn('space-y-3', saving && 'pointer-events-none opacity-60')} aria-busy={saving}>
+                    <Switch label="Payment" field="status" value={order.status} choices={PAYMENT_CHOICES} onChange={onChange} />
+                    <Switch label="Delivery" field="fulfillment_status" value={currentDelivery(order)} choices={DELIVERY_CHOICES} onChange={onChange} />
+                </div>
+            </div>
+        </div>
+    )
+}
+
+function Switch({ label, field, value, choices, onChange }: {
+    label: string
+    field: OrderChange['field']
+    value: string
+    choices: readonly { value: string; label: string }[]
+    onChange: (change: OrderChange) => void
+}) {
+    return (
+        <div className="space-y-1.5">
+            <p className="text-[0.8125rem] font-semibold text-muted-foreground">{label}</p>
+            <SegmentedControl
+                label={label}
+                options={choices}
+                value={value}
+                onChange={(v) => { if (v !== value) onChange(choiceChange(field, v)) }}
+                className="flex w-full [&>button]:flex-1 [&>button]:px-2"
+            />
+        </div>
+    )
+}

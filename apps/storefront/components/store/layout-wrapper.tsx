@@ -1,7 +1,6 @@
 'use client'
 
 
-import { getVertical } from '@mcloud/verticals'
 import { useEffect, useState } from 'react'
 import { notFound, usePathname } from 'next/navigation'
 import StoreNav from './store-nav'
@@ -11,6 +10,8 @@ import WishlistIsland from './WishlistIsland'
 import { resolveThemeId, type StoreThemeId } from '@/lib/store-themes'
 import { layoutThemeFrom } from '@/lib/layout-message'
 import { colorModeFrom } from '@/lib/brand'
+import ComingSoon from './coming-soon'
+import { showsComingSoon } from './store-gate-logic'
 
 function LiquidScriptRunner() {
     const pathname = usePathname()
@@ -59,11 +60,6 @@ export default function LayoutWrapper({
         return <>{children}</>
     }
 
-    // The cart/wishlist islands hydrate commerce controls inside the Liquid
-    // markup. A non-commerce vertical (NGO) never emits those controls, so
-    // mounting the islands there is dead weight.
-    
-    const commerce = getVertical(store?.type).commerce
     const theme = previewTheme ?? resolveThemeId(settings)
 
     return (
@@ -74,16 +70,20 @@ export default function LayoutWrapper({
             data-sf-mode={colorModeFrom(settings)}
             style={cssVars}
         >
-            <StoreNav store={store} pages={pages} theme={theme} />
-            {children}
-            <StoreFooter store={store} settings={settings} themeId={theme} />
-            {commerce && (
+            {showsComingSoon(store?.is_active, pathname) ? (
+                // Switched off: only the coming soon page, no menu, cart or footer. The page itself
+                // has already answered "not found" (so search engines drop it), never its content.
+                <ComingSoon store={store} />
+            ) : (
                 <>
+                    <StoreNav store={store} pages={pages} theme={theme} />
+                    {children}
+                    <StoreFooter store={store} settings={settings} themeId={theme} />
                     <CartIsland />
                     <WishlistIsland />
+                    <LiquidScriptRunner />
                 </>
             )}
-            <LiquidScriptRunner />
         </div>
     )
 }
