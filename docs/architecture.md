@@ -235,10 +235,10 @@ Users, Stores, Subscriptions, Orders, Webhook logs, Audit log, Handoff recovery,
   storefront Content screen is the exceptions, SPI-63). New screens use it rather than ad hoc markup. Screens that fetch on the client let the kit draw loading and failure:
   `SkeletonRows` in a `Table busy`, `Stat loading`, `SkeletonLines`, `LoadError onRetry`. Forms are `Panel` + `Field`/`FormGrid`
   + `SaveBar` (shown when `isDirty(saved, draft)`); destructive actions go through `ConfirmDialog`. Gallery: `/dev-ui/kit` (dev only).
-- **One app frame:** `AppShell` (`@mcloud/ui/kit/app-shell`) is the sidebar, phone drawer and breadcrumb header for the admin,
-  the org hub (`org-shell.tsx`) and store settings (`settings-shell.tsx`). Each passes a nav model (`ShellNavSection[]`);
-  the active item is the longest whole-segment match of the URL (`activeNavId` in `nav-logic.ts`). Store settings maps the
-  `@mcloud/verticals` model in `settings-nav-logic.ts`. Store settings opts into the Reach app's shape instead (`tabs`,
+- **One app frame:** `AppShell` (`@mcloud/ui/kit/app-shell`) is the app frame for the admin, the org hub (`org-shell.tsx`)
+  and store settings (`settings-shell.tsx`). Each passes a nav model (`ShellNavSection[]`). The admin and the org hub get the
+  sidebar, phone drawer and breadcrumb header, with the active item the longest whole-segment match of the URL (`activeNavId`
+  in `nav-logic.ts`). Store settings maps the `@mcloud/verticals` model in `settings-nav-logic.ts` and opts into the Reach app's shape instead (`tabs`,
   `footer`, `back`, no crumbs): five places (Home, Orders with a to-deliver count, Products, Store, Account) in the sidebar
   and a bottom tab bar on phones, a Store page (`settings/store`) listing everything else, and "‹ Store" on its pages
   (`placeOf`/`backLinkFor`; design: `docs/superpowers/specs/2026-12-08-reach-shell-design.md`). Always size glyphs with `Icon`: Google's icon font overrides Tailwind

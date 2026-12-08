@@ -17,6 +17,8 @@ export type ShellNavItem = {
     external?: boolean
     /** Things waiting there, e.g. orders to deliver: a filled count badge. Hidden at 0. */
     count?: number
+    /** What the count counts, for screen readers: "to deliver" reads "Orders, 3 to deliver". */
+    countLabel?: string
 }
 
 export type ShellNavSection = {

@@ -67,7 +67,7 @@ export default function SettingsShell({
         storefront: storefrontUrl(store.slug, store.custom_domain),
         billing: links.billing,
     })
-    const items = places.items.map((i) => (i.id === 'orders' ? { ...i, count: toDeliver } : i))
+    const items = places.items.map((i) => (i.id === 'orders' ? { ...i, count: toDeliver, countLabel: 'to deliver' } : i))
     const tab = tabFromPath(pathname)
     const activeId = placeOf(tab)
     const account = items.find((i) => i.id === 'account')!
