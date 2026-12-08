@@ -192,7 +192,7 @@ export default function OrderSettings({
 
     const load = useCallback(async () => {
         setLoading(true)
-        const res = await listOrders(storeId)
+        const res = await listOrders(storeId, { view: 'all' })
         setLoadError(res.ok ? null : res.error)
         const baseOrders = (res.ok ? (res.orders as Order[]) : [])
 
