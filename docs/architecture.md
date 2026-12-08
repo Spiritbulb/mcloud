@@ -249,7 +249,13 @@ Users, Stores, Subscriptions, Orders, Webhook logs, Audit log, Handoff recovery,
   (`@mcloud/verticals` `nav.ts`). Home (`settings/page.tsx`) talks in sentences from `home-logic.ts`; its data is
   `getStoreOverview` plus the store's own Reach payouts (`@mcloud/merchant/reach-sales`, read only, scoped through the
   store's `reach_vendors` row). Reach-style building blocks are in `@mcloud/ui/kit/reach/*` (Section, Row, Sentence,
-  SegmentedControl); move other settings pages onto them when you next work on them. Brand is labelled **Look** (same URL).
+  SegmentedControl; `Row` takes `leading` and `action` slots); move other settings pages onto them when you next work on
+  them. Brand is labelled **Look** (same URL). **Orders** (`components/store/order-settings.tsx`, design:
+  `docs/superpowers/specs/2026-12-08-reach-orders-design.md`) is To do / Done / All: each order's stage, next step and list
+  filter come from `order-logic.ts`, whose filters are both evaluated in tests and sent to PostgREST so the two can't drift.
+  To do loads uncapped (`listTodoOrders`), the rest page 100 at a time; a change saves at once with Undo in a toast
+  (`@mcloud/ui/kit/toast`, mounted in the merchant layout). `?filter=` (Home, Analytics, the org overview) and `?order=<number>`
+  (the Reach app's web orders) still land on the right list.
 - **Lists are paginated on the server** (orders, users, webhook logs). The URL is the state (`?q=&status=&page=`), 50 per page.
   Pure parsing, links and search sanitising are in `@mcloud/ui/kit/list-query`; `FilterBar` and `Pagination` are the UI.
   Stores and subscriptions are still filtered in the browser because their sets are small and the plan filter is computed.
