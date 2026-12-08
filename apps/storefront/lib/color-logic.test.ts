@@ -66,7 +66,6 @@ assert.equal(resolveScheme(sys(), 'dark').colors.background, '#3b1f4a')
   const dupe = good(); dupe.schemes.push({ ...dupe.schemes[0] }); bad.push(dupe)
   const badId = good(); badId.schemes[1].id = 'Bad Id'; bad.push(badId)
   const teal = good(); teal.schemes[0].jobs.text = { palette: 'teal' }; bad.push(teal)
-  const missingPage = good(); missingPage.page = 'missing'; bad.push(missingPage)
   const extra = good(); extra.evil = 1; bad.push(extra)
   const missingJob = good(); delete missingJob.schemes[0].jobs.accent; bad.push(missingJob)
   const noName = good(); noName.schemes[0].name = ''; bad.push(noName)
@@ -84,6 +83,15 @@ assert.equal(resolveScheme(sys(), 'dark').colors.background, '#3b1f4a')
   assert.deepEqual(parseColorSystem(JSON.parse(JSON.stringify(clean))), clean, 'a valid system round-trips')
   const withHeader = { ...JSON.parse(JSON.stringify(clean)), header: 'ink', footer: 'dark' }
   assert.equal(parseColorSystem(withHeader)?.header, 'ink')
+  // A reference to a scheme that is not there (hand-edited JSON) falls back for that part
+  // alone, instead of throwing away every saved colour.
+  const dangling = { ...JSON.parse(JSON.stringify(clean)), page: 'missing', header: 'gone', footer: { evil: 1 } }
+  const fixed = parseColorSystem(dangling)
+  assert.ok(fixed, 'still parses')
+  assert.equal(fixed.page, 'light', 'the page falls back to Light')
+  assert.equal(fixed.header, undefined, 'the header falls back to its layout default')
+  assert.equal(fixed.footer, undefined)
+  assert.deepEqual(fixed.palette, clean.palette, 'the colours are kept')
 }
 
 // ── css ──
@@ -139,3 +147,16 @@ import { draftSchemesParam, withDraftSchemes } from './color-logic'
   assert.deepEqual(withDraftSchemes(saved, 'junk'), saved)
 }
 console.log('color-logic.test.ts: draft schemes passed')
+
+// ── a deleted scheme reloads the preview, and its sections fall back ──
+{
+  const saved = { ...sys(), schemes: [...sys().schemes, { id: 'scheme-1', name: 'Banner', jobs: sys().schemes[0].jobs }] }
+  const draft = { ...saved, schemes: saved.schemes.filter((s) => s.id !== 'scheme-1') }
+  const p = draftSchemesParam(saved, draft)
+  assert.deepEqual(p, { page: 'light', ids: [], removed: ['scheme-1'] })
+  const previewed = withDraftSchemes(saved, p)
+  assert.ok(!previewed.schemes.some((s) => s.id === 'scheme-1'), 'the deleted scheme is gone from the render')
+  const keep = withDraftSchemes(saved, { removed: ['light', 'dark'] })
+  assert.ok(keep.schemes.some((s) => s.id === 'light') && keep.schemes.some((s) => s.id === 'dark'), 'built-in schemes are never removed')
+}
+console.log('color-logic.test.ts: removed schemes passed')

@@ -232,5 +232,11 @@ import { colorSystemFromLegacy } from './color-legacy-logic'
   assert.match(page, /sf-hero-card[^>]*data-sf-scheme="light"/, 'the hero card keeps the page scheme')
   const noColors = await renderPage([{ type: 'all-products' }], ctx)
   assert.match(noColors, /data-sf-scheme="light"/, 'a caller without colours gets the default look')
+  // Split and minimal heroes have always put their copy on the page background: unset, they stay there.
+  const onPage = { ...colors, page: 'soft' }
+  for (const layout of ['split', 'minimal']) {
+    const html = await renderPage([{ type: 'hero', settings: { layout } }], { ...ctx, colors: onPage })
+    assert.match(html, /data-mcloud-section="0" data-sf-scheme="soft"/, `an unset ${layout} hero sits on the page`)
+  }
 }
 console.log('render-page.test.ts: section scheme assertions passed')

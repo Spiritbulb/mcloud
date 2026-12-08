@@ -113,6 +113,14 @@ assert.equal(COMMON_SECTION_SCHEMA[1].type, 'toggle')
 // Unset scheme: the hero keeps its old band, everything else sits on the page.
 assert.equal(defaultSchemeFor('hero', colorSystemFromLegacy(null, undefined)), 'dark')
 assert.equal(defaultSchemeFor('featured', { ...colorSystemFromLegacy(null, undefined), page: 'soft' }), 'soft')
+// Split and minimal heroes always put their copy on the page, not on the band: unset, they follow the page.
+{
+  const sys = { ...colorSystemFromLegacy(null, undefined), page: 'soft' }
+  assert.equal(defaultSchemeFor('hero', sys, { layout: 'split' }), 'soft')
+  assert.equal(defaultSchemeFor('hero', sys, { layout: 'minimal' }), 'soft')
+  assert.equal(defaultSchemeFor('hero', sys, { layout: 'full' }), 'dark')
+  assert.equal(defaultSchemeFor('hero', sys, { layout: '"><x' }), 'dark', 'an unknown layout renders as full')
+}
 // Darken photo defaults to the overlay each layout always drew.
 assert.equal(field('hero', 'overlay').default, 'light')
 console.log('sections.test.ts: layout variant schema assertions passed')

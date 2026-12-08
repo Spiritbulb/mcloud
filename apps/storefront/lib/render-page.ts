@@ -51,7 +51,7 @@ export async function renderPage(sections: PageSection[], ctx: PageRenderContext
     // this attribute outside the preview.
     const chosen = typeof s.settings?.color_scheme === 'string' ? s.settings.color_scheme : undefined
     const known = chosen !== undefined && colors.schemes.some((x) => x.id === chosen)
-    const wear = schemeAttrs(colors, known ? chosen : defaultSchemeFor(s.type, colors))
+    const wear = schemeAttrs(colors, known ? chosen : defaultSchemeFor(s.type, colors, s.settings))
     body += `<div data-mcloud-section="${index}" data-sf-scheme="${wear['data-sf-scheme']}" data-sf-tone="${wear['data-sf-tone']}">${html}</div>`
   }
   if (fellBack.length) {

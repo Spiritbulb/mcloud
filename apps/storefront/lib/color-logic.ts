@@ -173,13 +173,13 @@ export function parseColorSystem(raw: unknown): ColorSystem | null {
     if (!parsed || schemes.some((x) => x.id === parsed.id)) return null
     schemes.push(parsed)
   }
+  // A reference to a scheme that is not there falls back for that part alone (page to Light,
+  // header and footer to their layout default), so one bad id never discards the colours.
   const known = (id: unknown) => typeof id === 'string' && schemes.some((s) => s.id === id)
-  if (!known(raw.page)) return null
-  const system: ColorSystem = { version: 1, palette, schemes, page: raw.page as string }
+  const page = known(raw.page) ? (raw.page as string) : known('light') ? 'light' : schemes[0].id
+  const system: ColorSystem = { version: 1, palette, schemes, page }
   for (const part of ['header', 'footer'] as const) {
-    if (raw[part] === undefined) continue
-    if (!known(raw[part])) return null
-    system[part] = raw[part] as string
+    if (known(raw[part])) system[part] = raw[part] as string
   }
   return system
 }
@@ -201,27 +201,39 @@ export function sameColorSystem(a: unknown, b: unknown): boolean {
 // in the preview URL instead: the page scheme (unset sections follow it) and scheme ids the
 // saved system lacks (a section that wears a new scheme must keep that id).
 
-export type DraftSchemes = { page: string; ids: string[] }
+export type DraftSchemes = { page: string; ids: string[]; removed?: string[] }
 
 /** What the preview URL must carry for `draft`, or null when it renders the same as `saved`. */
 export function draftSchemesParam(saved: ColorSystem, draft: ColorSystem): DraftSchemes | null {
   const known = new Set(saved.schemes.map((s) => s.id))
+  const kept = new Set(draft.schemes.map((s) => s.id))
   const ids = draft.schemes.map((s) => s.id).filter((id) => !known.has(id))
-  return ids.length === 0 && draft.page === saved.page ? null : { page: draft.page, ids }
+  // A deleted scheme must reload too: sections that wore it fall back to their default.
+  const removed = saved.schemes.map((s) => s.id).filter((id) => !kept.has(id))
+  if (ids.length === 0 && removed.length === 0 && draft.page === saved.page) return null
+  return removed.length ? { page: draft.page, ids, removed } : { page: draft.page, ids }
 }
 
-/** `saved`, with the draft's new ids added (as copies of Light) and its page scheme. Anything invalid is ignored. */
+/**
+ * `saved`, with the draft's deleted custom schemes removed, its new ids added (as copies of
+ * Light) and its page scheme. Built-in schemes are never removed. Anything invalid is ignored.
+ */
 export function withDraftSchemes(saved: ColorSystem, raw: unknown): ColorSystem {
   if (!isObject(raw)) return saved
-  const schemes = [...saved.schemes]
+  const builtIn: readonly string[] = GENERATED_IDS
+  const removed = Array.isArray(raw.removed) ? raw.removed : []
+  const schemes = saved.schemes.filter((s) => builtIn.includes(s.id) || !removed.includes(s.id))
   const ids = Array.isArray(raw.ids) ? raw.ids : []
   for (const id of ids) {
     if (schemes.length >= MAX_SCHEMES) break
     if (typeof id !== 'string' || !ID.test(id) || schemes.some((s) => s.id === id)) continue
     schemes.push({ id, name: id, jobs: { ...schemes[0].jobs } })
   }
-  const page = typeof raw.page === 'string' && schemes.some((s) => s.id === raw.page) ? raw.page : saved.page
-  return { ...saved, schemes, page }
+  const known = (id: unknown) => typeof id === 'string' && schemes.some((s) => s.id === id)
+  const next: ColorSystem = { ...saved, schemes, page: known(raw.page) ? (raw.page as string) : known(saved.page) ? saved.page : 'light' }
+  if (!known(next.header)) delete next.header
+  if (!known(next.footer)) delete next.footer
+  return next
 }
 
 // ── Output ──────────────────────────────────────────────────────────────────────
