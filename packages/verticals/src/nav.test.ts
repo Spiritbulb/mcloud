@@ -21,6 +21,7 @@ const tab = (id: string) => nav.flatMap((s) => s.tabs).find((t) => t.id === id)!
 assert.equal(tab('home').label, 'Home')
 assert.equal(tab('brand').label, 'Look', 'brand keeps its URL, labelled Look')
 assert.equal(tab('reach').label, 'Reach')
+assert.deepEqual([tab('reach').image, tab('reach').imageDark], ['/brand/reach-mark-light.svg', '/brand/reach-mark-dark.svg'], 'the Reach mark, one per theme')
 assert.equal(tab('logistics').label, 'Delivery options')
 assert.deepEqual([tab('visit').label, tab('visit').external], ['Visit storefront', 'storefront'])
 assert.deepEqual([tab('billing').label, tab('billing').external], ['Billing', 'billing'])
