@@ -9,6 +9,8 @@ export type NavTab = {
   readonly icon: string
   /** Square image (a path served by the storefront) shown instead of `icon`, for a partner's own mark. */
   readonly image?: string
+  /** The same mark for the dark theme, when `image` would not show on a dark sidebar. */
+  readonly imageDark?: string
   readonly beta?: boolean
   /**
    * The lowest plan that unlocks this tab; the nav badges it for stores below that plan. Only for
@@ -58,7 +60,7 @@ const NAV: readonly NavSection[] = [
       { id: 'visit', label: 'Visit storefront', icon: 'public', external: 'storefront' },
     ],
   },
-  { id: 'reach', label: 'Selling on Reach', tabs: [{ id: 'reach', label: 'Reach', icon: 'hub', image: '/brand/reach.png' }] },
+  { id: 'reach', label: 'Selling on Reach', tabs: [{ id: 'reach', label: 'Reach', icon: 'hub', image: '/brand/reach-mark-light.svg', imageDark: '/brand/reach-mark-dark.svg' }] },
   {
     id: 'team',
     label: 'Team and numbers',

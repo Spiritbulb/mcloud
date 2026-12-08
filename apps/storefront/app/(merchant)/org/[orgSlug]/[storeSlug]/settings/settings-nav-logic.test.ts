@@ -74,6 +74,11 @@ test('links out: Visit storefront and Billing go where the shell says, never bad
     assert.equal(items.filter((i) => i.external).length, 2)
 })
 
+test('a partner mark reaches the shell with its dark-theme version', () => {
+    const reach = findNavItem(settingsSections(shop, 'a', 's', 'pro', OUT), 'reach')
+    assert.deepEqual([reach?.image, reach?.imageDark], ['/brand/reach-mark-light.svg', '/brand/reach-mark-dark.svg'])
+})
+
 test('unlabelled top and bottom groups stay unlabelled', () => {
     const sections = settingsSections(shop, 'a', 's', 'pro', OUT)
     assert.equal(sections[0].label, undefined)

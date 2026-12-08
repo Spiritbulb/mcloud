@@ -64,8 +64,16 @@ function NavLink({ item, active, rail, large, onNavigate }: { item: ShellNavItem
             >
                 {item.image ? (
                     // A partner's mark, at the glyph's size. Plain <img>: the kit does not depend on next/image.
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={item.image} alt="" width={rail || large ? 20 : 18} height={rail || large ? 20 : 18} className="shrink-0 rounded-[0.25rem]" />
+                    // With `imageDark`, the app's `.dark` class picks one (an SVG's own media query follows
+                    // the device, not the app's theme switch).
+                    <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={item.image} alt="" width={rail || large ? 20 : 18} height={rail || large ? 20 : 18} className={cn('shrink-0 rounded-[0.25rem]', item.imageDark && 'dark:hidden')} />
+                        {item.imageDark && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={item.imageDark} alt="" width={rail || large ? 20 : 18} height={rail || large ? 20 : 18} className="hidden shrink-0 rounded-[0.25rem] dark:block" />
+                        )}
+                    </>
                 ) : (
                     <Icon name={item.icon} size={rail || large ? 20 : 18} className={active ? 'text-foreground' : undefined} />
                 )}

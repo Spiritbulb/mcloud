@@ -32,6 +32,7 @@ export function settingsSections(
                 label: t.label,
                 icon: t.icon,
                 image: t.image,
+                imageDark: t.imageDark,
                 href: settingsPath(orgSlug, storeSlug, t.subTabs?.length ? `${t.id}/${t.subTabs[0].id}` : t.id),
                 badge: t.beta ? 'Beta' : t.plan && !planAllowsRequired(plan, t.plan) ? PLAN_NAME[t.plan] : undefined,
             }),
