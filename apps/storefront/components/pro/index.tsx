@@ -5,7 +5,6 @@ import { useParams } from 'next/navigation'
 import { planAllowsRequired, type Plan } from '@mcloud/merchant/plans'
 import { buttonClass } from '@mcloud/ui/kit/button'
 import { FeatureGate } from '@mcloud/ui/kit/feature-gate'
-import { Icon } from '@mcloud/ui/kit/icon'
 import { webUrl } from '@/lib/host'
 
 // Plans are bought from the org wallet in org Billing on the platform site; there is no app-store
@@ -44,18 +43,5 @@ export function ProGateInline({
             description={description ?? `Available on the ${PLAN_NAME[requires]} plan and higher.`}
             action={<a href={plansHref} className={buttonClass('primary', 'sm')}>See plans</a>}
         />
-    )
-}
-
-// ─── UpgradeChip ──────────────────────────────────────────────────────────────
-
-/** Compact header link to org Billing, for stores on the free plan. */
-export function UpgradeChip() {
-    const plansHref = usePlansHref()
-    return (
-        <a href={plansHref} title="Upgrade plan" className={buttonClass('secondary', 'sm')}>
-            <Icon name="workspace_premium" size={15} className="text-primary" />
-            <span className="hidden md:inline">Upgrade</span>
-        </a>
     )
 }

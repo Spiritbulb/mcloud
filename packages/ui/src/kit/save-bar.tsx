@@ -51,7 +51,7 @@ export function SaveStatus({ saving, saved, className }: { saving: boolean; save
         <div
             role="status"
             className={cn(
-                'pointer-events-none fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-[0.8125rem] shadow-md',
+                'pointer-events-none fixed bottom-[calc(1.5rem+var(--shell-bottom,0px))] right-6 z-50 flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-[0.8125rem] shadow-md',
                 className,
             )}
         >

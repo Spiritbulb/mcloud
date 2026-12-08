@@ -15,6 +15,10 @@ export type ShellNavItem = {
     badge?: string
     /** Opens elsewhere (another origin or a new tab); never the active item. */
     external?: boolean
+    /** Things waiting there, e.g. orders to deliver: a filled count badge. Hidden at 0. */
+    count?: number
+    /** What the count counts, for screen readers: "to deliver" reads "Orders, 3 to deliver". */
+    countLabel?: string
 }
 
 export type ShellNavSection = {

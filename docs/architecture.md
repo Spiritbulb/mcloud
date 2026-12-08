@@ -235,18 +235,21 @@ Users, Stores, Subscriptions, Orders, Webhook logs, Audit log, Handoff recovery,
   storefront Content screen is the exceptions, SPI-63). New screens use it rather than ad hoc markup. Screens that fetch on the client let the kit draw loading and failure:
   `SkeletonRows` in a `Table busy`, `Stat loading`, `SkeletonLines`, `LoadError onRetry`. Forms are `Panel` + `Field`/`FormGrid`
   + `SaveBar` (shown when `isDirty(saved, draft)`); destructive actions go through `ConfirmDialog`. Gallery: `/dev-ui/kit` (dev only).
-- **One app frame:** `AppShell` (`@mcloud/ui/kit/app-shell`) is the sidebar, phone drawer and breadcrumb header for the admin,
-  the org hub (`org-shell.tsx`) and store settings (`settings-shell.tsx`). Each passes a nav model (`ShellNavSection[]`);
-  the active item is the longest whole-segment match of the URL (`activeNavId` in `nav-logic.ts`). Store settings maps the
-  `@mcloud/verticals` model in `settings-nav-logic.ts`. Always size glyphs with `Icon`: Google's icon font overrides Tailwind
+- **One app frame:** `AppShell` (`@mcloud/ui/kit/app-shell`) is the app frame for the admin, the org hub (`org-shell.tsx`)
+  and store settings (`settings-shell.tsx`). Each passes a nav model (`ShellNavSection[]`). The admin and the org hub get the
+  sidebar, phone drawer and breadcrumb header, with the active item the longest whole-segment match of the URL (`activeNavId`
+  in `nav-logic.ts`). Store settings maps the `@mcloud/verticals` model in `settings-nav-logic.ts` and opts into the Reach app's shape instead (`tabs`,
+  `footer`, `back`, no crumbs): five places (Home, Orders with a to-deliver count, Products, Store, Account) in the sidebar
+  and a bottom tab bar on phones, a Store page (`settings/store`) listing everything else, and "‹ Store" on its pages
+  (`placeOf`/`backLinkFor`; design: `docs/superpowers/specs/2026-12-08-reach-shell-design.md`). Always size glyphs with `Icon`: Google's icon font overrides Tailwind
   size classes. Below `md` a `Table` becomes a stack of cards: give each `Td` a `label`, and leave it off the cell that
   identifies the row.
 - **The store dashboard is Reach** (store settings in `apps/storefront`, design:
   `docs/superpowers/specs/2026-12-07-reach-dashboard-design.md`). Its look is `app/(merchant)/reach-theme.css`, loaded after
   the copied `globals.css` and overriding the tokens on `:root`/`.dark` (`reach-theme.test.ts` checks WCAG AA for every
   pair); the font is Nunito. `AppShell`'s `logo` prop carries the Reach mark (apps/web keeps the MCloud default). Every link
-  out to apps/web (org, billing, sign-in, help) goes through `lib/reach-links.ts`. The nav uses the Reach app's groups
-  (`@mcloud/verticals` `nav.ts`). Home (`settings/page.tsx`) talks in sentences from `home-logic.ts`; its data is
+  out to apps/web (org, billing, sign-in, help) goes through `lib/reach-links.ts`. The nav is the Reach app's tabs and its Store
+  tab's groups (`@mcloud/verticals` `nav.ts`). Home (`settings/page.tsx`) talks in sentences from `home-logic.ts`; its data is
   `getStoreOverview` plus the store's own Reach payouts (`@mcloud/merchant/reach-sales`, read only, scoped through the
   store's `reach_vendors` row). Reach-style building blocks are in `@mcloud/ui/kit/reach/*` (Section, Row, Sentence,
   SegmentedControl; `Row` takes `leading` and `action` slots); move other settings pages onto them when you next work on

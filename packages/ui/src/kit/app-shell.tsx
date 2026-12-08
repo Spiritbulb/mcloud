@@ -19,6 +19,10 @@ import type { ShellNavItem, ShellNavSection } from './nav-logic'
 // to a rail on desktop, a swipeable drawer on phones), a 48px header with breadcrumbs, and the
 // page. What differs between the three is data: the nav model, the context block under the logo
 // (org or store), the header actions and the account menu.
+//
+// The store dashboard (Reach) opts into the app's shape instead: `tabs` puts a bottom tab bar on phones in place
+// of the drawer, `footer` replaces the account menu, `back` puts a back link above the page, and without crumbs or
+// actions there is no header bar (docs/superpowers/specs/2026-12-08-reach-shell-design.md).
 
 export type ShellUser = { name: string; email: string; avatarUrl?: string | null }
 export type ShellCrumb = { label: string; href?: string }
@@ -28,22 +32,25 @@ const ICON_BUTTON =
     'flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
 
 /** Absolute URLs (the other app, docs) are plain anchors; app paths use client navigation. */
-function AnyLink({ href, external, className, children, onClick, title }: {
+function AnyLink({ href, external, className, children, onClick, title, current }: {
     href: string
     external?: boolean
     className?: string
     children: ReactNode
     onClick?: () => void
     title?: string
+    /** The page this link points at is the one on screen (`aria-current`, on the link itself so it is announced). */
+    current?: boolean
 }) {
+    const ariaCurrent = current ? ('page' as const) : undefined
     if (external || /^https?:\/\//.test(href)) {
         return (
-            <a href={href} className={className} onClick={onClick} title={title} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+            <a href={href} className={className} onClick={onClick} title={title} aria-current={ariaCurrent} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
                 {children}
             </a>
         )
     }
-    return <Link href={href} className={className} onClick={onClick} title={title}>{children}</Link>
+    return <Link href={href} className={className} onClick={onClick} title={title} aria-current={ariaCurrent}>{children}</Link>
 }
 
 // ─── Sidebar pieces ───────────────────────────────────────────────────────────
@@ -56,8 +63,9 @@ function NavLink({ item, active, rail, large, onNavigate }: { item: ShellNavItem
                 external={item.external}
                 title={rail ? item.label : undefined}
                 onClick={onNavigate}
+                current={active}
                 className={cn(
-                    'flex w-full items-center gap-2.5 rounded-md transition-colors duration-100',
+                    'relative flex w-full items-center gap-2.5 rounded-md transition-colors duration-100',
                     rail ? 'mx-auto h-9 w-9 justify-center' : large ? 'h-10 px-3' : 'h-8 px-2.5',
                     active ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
                 )}
@@ -77,17 +85,98 @@ function NavLink({ item, active, rail, large, onNavigate }: { item: ShellNavItem
                 ) : (
                     <Icon name={item.icon} size={rail || large ? 20 : 18} className={active ? 'text-foreground' : undefined} />
                 )}
+                {rail && !!item.count && <span aria-hidden className="absolute right-1 top-1 h-2 w-2 rounded-full bg-primary" />}
+                {rail && <CountText item={item} />}
                 {!rail && (
                     <>
-                        <span className={cn('flex-1 truncate text-left', large ? 'text-[1rem]' : 'text-[0.875rem]')} aria-current={active ? 'page' : undefined}>{item.label}</span>
+                        <span className={cn('flex-1 truncate text-left', large ? 'text-[1rem]' : 'text-[0.875rem]')}>{item.label}</span>
                         {item.badge && (
                             <span className="rounded bg-muted px-1 py-px text-[0.6875rem] font-medium leading-3 text-muted-foreground">{item.badge}</span>
                         )}
+                        {!!item.count && <CountBadge count={item.count} />}
+                        <CountText item={item} />
                         {item.external && <Icon name="open_in_new" size={13} className="text-muted-foreground/70" />}
                     </>
                 )}
             </AnyLink>
         </li>
+    )
+}
+
+/** What a count badge says, for screen readers ("Orders, 3 to deliver"); the badge itself is hidden from them. */
+function CountText({ item }: { item: ShellNavItem }) {
+    if (!item.count) return null
+    return <span className="sr-only">, {item.count} {item.countLabel ?? ''}</span>
+}
+
+function CountBadge({ count, className }: { count: number; className?: string }) {
+    return (
+        <span aria-hidden className={cn('flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.75rem] font-semibold leading-none text-primary-foreground tabular-nums', className)}>
+            {count > 99 ? '99+' : count}
+        </span>
+    )
+}
+
+/** A sidebar link in the nav's style, for a `footer` (e.g. Upgrade). */
+export function ShellLink({ item, active = false, rail, large }: { item: ShellNavItem; active?: boolean; rail: boolean; large?: boolean }) {
+    return <ul className="list-none p-0"><NavLink item={item} active={active} rail={rail} large={large} /></ul>
+}
+
+/** The person, as a link to their account page: the `footer` counterpart of the account menu. */
+export function ShellAccountLink({ user, href, active = false, rail, large }: { user: ShellUser; href: string; active?: boolean; rail: boolean; large?: boolean }) {
+    return (
+        <AnyLink
+            href={href}
+            title={rail ? user.name : undefined}
+            current={active}
+            className={cn(
+                'flex w-full items-center gap-2.5 rounded-md transition-colors duration-100',
+                rail ? 'mx-auto h-9 w-9 justify-center' : 'px-2 py-1.5',
+                active ? 'bg-muted' : 'hover:bg-muted/60',
+            )}
+        >
+            <Avatar name={user.name} src={user.avatarUrl} shape="circle" />
+            {!rail && (
+                <span className="flex min-w-0 flex-1 flex-col text-left">
+                    <span className={cn('truncate font-medium leading-tight text-foreground', large ? 'text-[0.9375rem]' : 'text-[0.8125rem]')}>{user.name}</span>
+                    <span className={cn('truncate leading-tight text-muted-foreground', large ? 'text-[0.8125rem]' : 'text-[0.75rem]')}>Account</span>
+                </span>
+            )}
+        </AnyLink>
+    )
+}
+
+const TAB_BAR_SPACE = ':root{--shell-bottom:calc(3.5rem + env(safe-area-inset-bottom))}@media (min-width:768px){:root{--shell-bottom:0px}}'
+
+/** Phone tab bar, like the Reach app's: icon over label, the active one in the primary colour. */
+function BottomTabs({ tabs, activeId }: { tabs: ShellNavItem[]; activeId: string | undefined }) {
+    return (
+        <nav aria-label="Main" className="shrink-0 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden">
+            {/* How much of the screen's foot the bar takes, so toasts and SaveStatus sit above it (0 elsewhere). */}
+            <style>{TAB_BAR_SPACE}</style>
+            <ul className="grid list-none p-0" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+                {tabs.map((t) => {
+                    const active = t.id === activeId
+                    return (
+                        <li key={t.id}>
+                            <AnyLink
+                                href={t.href}
+                                external={t.external}
+                                current={active}
+                                className={cn('flex h-14 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium', active ? 'text-primary' : 'text-muted-foreground')}
+                            >
+                                <span className="relative">
+                                    <Icon name={t.icon} size={24} filled={active} />
+                                    {!!t.count && <CountBadge count={t.count} className="absolute -right-3 -top-1 h-4 min-w-4 px-1 text-[0.625rem]" />}
+                                </span>
+                                <span>{t.label}</span>
+                                <CountText item={t} />
+                            </AnyLink>
+                        </li>
+                    )
+                })}
+            </ul>
+        </nav>
     )
 }
 
@@ -179,12 +268,13 @@ type SidebarProps = {
     brandTag?: string
     logo?: ReactNode
     context?: ReactNode
-    user: ShellUser
+    user?: ShellUser
     menuLinks: ShellMenuLink[]
-    signOutHref: string
+    signOutHref?: string
     onToggleTheme?: () => void
     /** The store dashboard's larger type and spacing (AppShell size="large"). */
     large?: boolean
+    footer?: (rail: boolean) => ReactNode
 }
 
 function Sidebar({
@@ -254,7 +344,9 @@ function Sidebar({
                     <ThemeToggle rail={rail} onToggle={p.onToggleTheme} />
                 </div>
             )}
-            <AccountMenu user={p.user} links={p.menuLinks} signOutHref={p.signOutHref} rail={rail} large={p.large} />
+            {p.footer
+                ? <div className={cn('space-y-0.5 border-t border-border py-2', !rail && 'px-2')}>{p.footer(rail)}</div>
+                : p.user && p.signOutHref && <AccountMenu user={p.user} links={p.menuLinks} signOutHref={p.signOutHref} rail={rail} large={p.large} />}
         </aside>
     )
 }
@@ -346,6 +438,9 @@ export function AppShell({
     content = 'page',
     size = 'default',
     onToggleTheme,
+    tabs,
+    back,
+    footer,
     children,
 }: {
     sections: ShellNavSection[]
@@ -358,11 +453,13 @@ export function AppShell({
     logo?: ReactNode
     /** Under the logo: the org or store this nav belongs to (see ContextSwitcher). Hidden in rail mode. */
     context?: ReactNode
-    user: ShellUser
+    /** The account menu at the sidebar's foot (with menuLinks and signOutHref), unless `footer` replaces it. */
+    user?: ShellUser
     /** Account menu entries above "Sign out". */
     menuLinks?: ShellMenuLink[]
-    signOutHref: string
-    crumbs: ShellCrumb[]
+    signOutHref?: string
+    /** Without crumbs or actions, no header bar is drawn. */
+    crumbs?: ShellCrumb[]
     /** Header, right-hand side (wallet balance, help, overflow menu). */
     actions?: ReactNode
     /** Full-width strip above the header (announcements). */
@@ -379,31 +476,43 @@ export function AppShell({
     size?: 'default' | 'large'
     /** Theme switch. Passed in so the kit does not pick a theme library; omit to hide the toggle. */
     onToggleTheme?: () => void
+    /** A bottom tab bar on phones, in place of the drawer (the Reach app's shape). */
+    tabs?: ShellNavItem[]
+    /** A back link above the page (content="page"), in place of breadcrumbs. */
+    back?: { label: string; href: string } | null
+    /** Replaces the account menu at the sidebar's foot; told whether the sidebar is a rail. */
+    footer?: (rail: boolean) => ReactNode
     children: ReactNode
 }) {
     const [rail, setRail] = useState(false)
     const [drawer, setDrawer] = useState(false)
     const large = size === 'large'
-    const sidebar: SidebarProps = { sections, activeId, brandHref, brandTag, logo, context, user, menuLinks, signOutHref, onToggleTheme, large }
+    const sidebar: SidebarProps = { sections, activeId, brandHref, brandTag, logo, context, user, menuLinks, signOutHref, onToggleTheme, large, footer }
+    const header = !!(crumbs?.length || actions) || !tabs
 
     return (
         <div className="flex h-[100dvh] overflow-hidden bg-background">
             <div className="hidden h-full shrink-0 md:flex">
                 <Sidebar {...sidebar} rail={rail} onToggleRail={() => setRail((r) => !r)} />
             </div>
-            <MobileDrawer open={drawer} onOpen={() => setDrawer(true)} onClose={() => setDrawer(false)}>
-                <Sidebar {...sidebar} rail={false} onClose={() => setDrawer(false)} />
-            </MobileDrawer>
+            {!tabs && (
+                <MobileDrawer open={drawer} onOpen={() => setDrawer(true)} onClose={() => setDrawer(false)}>
+                    <Sidebar {...sidebar} rail={false} onClose={() => setDrawer(false)} />
+                </MobileDrawer>
+            )}
 
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            {/* No header: the page starts under the phone's status bar (viewport-fit=cover). */}
+            <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col', !header && 'pt-[env(safe-area-inset-top)]')}>
                 {banner}
-                <header className={cn('z-30 flex shrink-0 items-center gap-3 border-b border-border bg-background px-4 md:px-6', large ? 'h-14' : 'h-12')}>
-                    <button type="button" onClick={() => setDrawer(true)} aria-label="Open navigation" className={cn(ICON_BUTTON, 'h-8 w-8 md:hidden')}>
-                        <Icon name="menu" size={20} />
-                    </button>
+                {header && <header className={cn('z-30 flex shrink-0 items-center gap-3 border-b border-border bg-background px-4 md:px-6', large ? 'h-14' : 'h-12')}>
+                    {!tabs && (
+                        <button type="button" onClick={() => setDrawer(true)} aria-label="Open navigation" className={cn(ICON_BUTTON, 'h-8 w-8 md:hidden')}>
+                            <Icon name="menu" size={20} />
+                        </button>
+                    )}
                     <nav aria-label="Breadcrumb" className={cn('flex min-w-0 flex-1 items-center gap-1.5', large ? 'text-[0.9375rem]' : 'text-[0.875rem]')}>
-                        {crumbs.map((c, i) => {
-                            const last = i === crumbs.length - 1
+                        {(crumbs ?? []).map((c, i, all) => {
+                            const last = i === all.length - 1
                             return (
                                 <span key={`${c.label}-${i}`} className={cn('flex min-w-0 items-center gap-1.5', !last && 'max-sm:hidden')}>
                                     {i > 0 && <Icon name="chevron_right" size={14} className="text-muted-foreground/50" />}
@@ -419,17 +528,26 @@ export function AppShell({
                         })}
                     </nav>
                     {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
-                </header>
+                </header>}
 
                 {/* relative: anything absolutely positioned inside (sr-only labels) is clipped by this
                     scroller; without it, it anchored to the page and stretched the page past the shell. */}
                 {content === 'page' ? (
                     <main className="relative min-h-0 flex-1 overflow-y-auto">
-                        <div className={cn('w-full max-w-page px-4 py-6', large ? 'md:px-10 md:py-10' : 'mx-auto md:px-8 md:py-8')}>{children}</div>
+                        <div className={cn('w-full max-w-page px-4 py-6', large ? 'md:px-10 md:py-10' : 'mx-auto md:px-8 md:py-8')}>
+                            {back && (
+                                <AnyLink href={back.href} className="-ml-1 mb-3 inline-flex items-center gap-0.5 rounded-md text-[0.9375rem] font-semibold text-primary hover:underline">
+                                    <Icon name="chevron_left" size={20} />
+                                    {back.label}
+                                </AnyLink>
+                            )}
+                            {children}
+                        </div>
                     </main>
                 ) : (
                     <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">{children}</main>
                 )}
+                {tabs && <BottomTabs tabs={tabs} activeId={activeId} />}
             </div>
         </div>
     )
