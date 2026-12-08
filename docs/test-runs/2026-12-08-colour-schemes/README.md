@@ -21,4 +21,21 @@ No active store uses the soft layout, so soft has no before and after pair.
 
 ## Results
 
-(filled in after the change)
+Compared side by side on the home, mobile home, login and product shots (2026-12-08, local dev).
+
+| Store | Result |
+|---|---|
+| munch-hub | Same. Orange hero band, orange monogram logo and orange buttons unchanged. |
+| spiritb (Weird Candy) | Fixed, as intended. Before: near-white headline on a white hero (unreadable) and no logo in the dark header. After: dark headline and button on the same white band, logo shown, header, sections and footer dark. |
+| venceapparel | Fixed, same as Weird Candy: the hero headline reads and the header shows the logo. |
+| yours-truly | Same. Photo hero, frosted card and teal buttons unchanged. (Product shot in `after/` only: the before run found no product link on its home.) |
+| locd26 | Same colours. The hero card shows in the after shot only because the before shot caught its fade-in at the start. |
+| reeeaach | Same. Dark hero band with the white card, as before. |
+| southernbypass-4440 | Same. |
+| margical-brands | Same. |
+
+Login pages now wear the store's colours. On the forced-dark stores the login page is dark too, where before it was a
+white page under a dark header. That change is intended: account pages were not theme aware.
+
+Small shifts, accepted as "close enough": none visible at this size. Tinted surfaces (muted panels, borders) are now
+mixed from each scheme's own colours, so they can differ slightly on close inspection.
