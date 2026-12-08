@@ -6,6 +6,8 @@
  * internal store slug must never appear in a URL, so in-store links are bare
  * ("/cart") rather than slug-prefixed ("/store/{slug}/cart").
  */
+import { isStaging } from '@mcloud/merchant/deploy-env'
+
 /**
  * Platform apex domains. Migrating menengai.cloud → mcloud.co.ke; both point at
  * prod during the transition, so either (and any subdomain) counts as a platform
@@ -43,9 +45,15 @@ export function isLocalHost(host: string): boolean {
  * `rest` is the path after the slug. The Editor preview (`/-preview`) is the exception: the
  * Editor frames it from the platform host, and both `frame-ancestors 'self'` and the
  * same-origin postMessage checks need it to stay there. It is noindex and token-gated.
+ * Staging never redirects: it shares the database, so the custom domain is the live site.
  */
-export function redirectsToCustomDomain(host: string, customDomain: string | null, rest: string): boolean {
-    if (!customDomain || isLocalHost(host)) return false
+export function redirectsToCustomDomain(
+    host: string,
+    customDomain: string | null,
+    rest: string,
+    deployEnv: string | undefined = process.env.NEXT_PUBLIC_DEPLOY_ENV,
+): boolean {
+    if (!customDomain || isLocalHost(host) || isStaging(deployEnv)) return false
     return !(rest === '/-preview' || rest.startsWith('/-preview/'))
 }
 

@@ -17,3 +17,8 @@ test('no custom domain, or local dev, never redirects', () => {
     assert.equal(redirectsToCustomDomain('app.mcloud.co.ke', null, '/'), false)
     assert.equal(redirectsToCustomDomain('localhost:3001', 'shop.example.com', '/'), false)
 })
+
+test('staging never sends a store to its custom domain, which is the live site', () => {
+    assert.equal(redirectsToCustomDomain('staging-app.mcloud.co.ke', 'shop.example.com', '/', 'staging'), false)
+    assert.equal(redirectsToCustomDomain('app.mcloud.co.ke', 'shop.example.com', '/', undefined), true)
+})

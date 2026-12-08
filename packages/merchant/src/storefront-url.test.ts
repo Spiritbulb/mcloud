@@ -17,3 +17,9 @@ test('display URLs drop the scheme', () => {
     assert.equal(storefrontDisplayUrl('x', 'locdessence.com'), 'www.locdessence.com')
     assert.equal(storefrontDisplayUrl('x', 'shop.example.com'), 'shop.example.com')
 })
+
+test('staging links a store on its own host, never on the live custom domain', () => {
+    assert.match(storefrontUrl('x', 'shop.example.com', 'staging'), /\/x$/)
+    assert.match(storefrontDisplayUrl('x', 'shop.example.com', 'staging'), /\/x$/)
+    assert.equal(storefrontUrl('x', 'shop.example.com', undefined), 'https://shop.example.com')
+})
