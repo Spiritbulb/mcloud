@@ -1,5 +1,6 @@
-// The Reach logo animation. `reachFrame(t)` says where every shape of the loader is at `t` seconds, `paint` puts a
-// frame on the loader's <svg>, and `runReachLoader` loops it. The story, in 2.8 s:
+// The Reach logo animation. `reachFrame(t)` says where every shape of the loader is at `t` seconds and `paint` puts a
+// frame on the loader's <svg> (loader-svg.ts). scripts/render-reach-loader.ts records it, frame by frame, into the
+// videos the loader plays (loader.tsx says why a video). The story, in 2.8 s:
 //
 //   0.00  the R mark pops in between its two gold bars
 //   0.35  the bars squeeze in (wind-up)
@@ -13,10 +14,9 @@
 // wordmark exactly; the start frame is reach-mark-*.svg scaled 1.2 about the bars' meeting point (x 1243).
 //
 // Everything lives inside `reachLoaderEngine`, which uses nothing from outside its own body (no imports, no
-// module-level names, no destructuring or spread a compiler might turn into helper calls). That is what lets
-// loader.tsx print it into an inline <script>: a route's loading.tsx is the Suspense fallback of a page still
-// streaming, and React does not hydrate a fallback, so an effect would never start the loop on a cold load.
-// loader-logic.test.ts rebuilds the engine from its source text to keep it that way.
+// module-level names, no destructuring or spread a compiler might turn into helper calls). That is what lets the
+// render script send it into the browser page that draws the frames, as source text. loader-logic.test.ts rebuilds
+// the engine from its source text to keep it that way.
 
 export type Box = { x: number; y: number; w: number; h: number }
 export type Shape = { transform: string; opacity: number }
@@ -247,39 +247,14 @@ export function reachLoaderEngine() {
         shape('shine', f.shine)
     }
 
-    /**
-     * Loops the animation on `svg` from `startAt` seconds until it leaves the page or the returned stop is called.
-     * Once per <svg>: the inline script and the component's effect may both try. With reduced motion it paints the
-     * finished wordmark and stops.
-     */
-    const run = (svg: SVGSVGElement, aspect: number, startAt: number) => {
-        if (svg.getAttribute('data-running')) return () => {}
-        svg.setAttribute('data-running', '1')
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            paint(svg, reachFrame(DURATION, aspect))
-            return () => {}
-        }
-        let raf = 0
-        const start = performance.now() - startAt * 1000
-        const tick = (now: number) => {
-            if (!svg.isConnected) return
-            paint(svg, reachFrame(((now - start) / 1000) % (DURATION + HOLD), aspect))
-            raf = requestAnimationFrame(tick)
-        }
-        raf = requestAnimationFrame(tick)
-        return () => {
-            cancelAnimationFrame(raf)
-            svg.removeAttribute('data-running')
-        }
-    }
-
-    return { DURATION: DURATION, LETTERS: LETTERS, WORDMARK_GOLD: WORDMARK_GOLD, mixColor: mixColor, reachFrame: reachFrame, paint: paint, run: run }
+    return { DURATION: DURATION, HOLD: HOLD, LETTERS: LETTERS, WORDMARK_GOLD: WORDMARK_GOLD, mixColor: mixColor, reachFrame: reachFrame, paint: paint }
 }
 
 const engine = reachLoaderEngine()
 export const REACH_LOADER_DURATION = engine.DURATION
+/** The pause on the finished wordmark before the loop starts again: the video is DURATION + HOLD long. */
+export const REACH_LOADER_HOLD = engine.HOLD
 export const LETTERS = engine.LETTERS
 export const WORDMARK_GOLD = engine.WORDMARK_GOLD
 export const mixColor = engine.mixColor
-export const runReachLoader = engine.run
 export const reachFrame = (time: number, aspect = 2.4) => engine.reachFrame(time, aspect)
