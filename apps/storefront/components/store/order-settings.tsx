@@ -1,328 +1,272 @@
 'use client'
+// The store's Orders page (docs/superpowers/specs/2026-12-08-reach-orders-design.md): To do (waiting for payment,
+// then to deliver), Done and All, each order with its next step on the row and Undo on every change.
 
-import { Fragment, useState, useEffect, useCallback, useMemo } from 'react'
-import { listOrderItems, listOrders, setOrderStatus } from '@/lib/admin/order-actions'
-import { Status, fulfillmentTone, orderStatusTone } from '@mcloud/ui/kit/badge'
-import { EmptyState } from '@mcloud/ui/kit/empty-state'
-import { Field, Select } from '@mcloud/ui/kit/form'
-import { Icon } from '@mcloud/ui/kit/icon'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { usePathname, useRouter } from 'next/navigation'
+import { getOrder, listOrderItems, listOrders, listTodoOrders, type ItemRow, type OrderRow as Order } from '@/lib/admin/order-actions'
+import { Button } from '@mcloud/ui/kit/button'
 import { LoadError } from '@mcloud/ui/kit/load-error'
+import { Notice } from '@mcloud/ui/kit/notice'
 import { PageHeader } from '@mcloud/ui/kit/page-header'
+import { Section } from '@mcloud/ui/kit/reach/section'
+import { SegmentedControl } from '@mcloud/ui/kit/reach/segmented-control'
+import { Sentence } from '@mcloud/ui/kit/reach/sentence'
+import { Skeleton, Spinner } from '@mcloud/ui/kit/skeleton'
 import { helpFor } from '@/lib/help-links'
-import { Panel } from '@mcloud/ui/kit/panel'
-import { SkeletonRows, Spinner } from '@mcloud/ui/kit/skeleton'
-import { Stat, StatStrip } from '@mcloud/ui/kit/stat-strip'
-import { ROW_CLASS, Table, Th } from '@mcloud/ui/kit/table'
-import { Tabs } from '@mcloud/ui/kit/tabs'
-import { cn } from '@mcloud/ui/utils'
+import { OrderDetail, type OrderItem } from './order-detail'
+import { OrderRow } from './order-row'
+import { useOrderChanges, type UpdateOrders } from './use-order-changes'
 import {
-    FULFILLMENT_STATUSES,
-    ORDER_FILTERS,
+    UNPAID_AFTER_DAYS,
+    type InitialView,
     type OrderFilter,
-    PAYMENT_STATUSES,
-    filterCounts,
-    filterOrders,
-    formatMoney,
-    itemCount,
-    orderStats,
+    type OrderTab,
+    type OrderView,
+    ordersInView,
+    ordersSentence,
     statusLabel,
+    tabOf,
+    todoGroups,
 } from './order-logic'
 
-interface OrderItem {
-    id: string
-    title: string
-    variant_title: string | null
-    quantity: number
-    price: number
-    total: number
-    image_url: string | null
+type Load = 'loading' | 'ready' | 'error'
+type PagedView = Exclude<OrderView, 'todo'>
+type Paged = { view: PagedView | null; load: Load; orders: Order[]; hasMore: boolean; more: boolean }
+
+const TABS = [
+    { value: 'todo', label: 'To do' },
+    { value: 'done', label: 'Done' },
+    { value: 'all', label: 'All' },
+] as const
+
+const ANCHOR = { awaiting: 'waiting-for-payment', 'to-deliver': 'to-deliver' } as const
+
+/** The paged view a tab or a single-status filter reads from (To do has its own uncapped load). */
+function pagedViewFor(tab: OrderTab, filter: OrderFilter | null): PagedView | null {
+    if (filter === 'paid' || filter === 'fulfilled' || filter === 'cancelled') return filter
+    return tab === 'todo' ? null : tab
 }
 
-interface OrderPreviewItem {
-    image_url: string | null
-    title: string
-}
+/** On screen it is "Delivered", never "Fulfilled". */
+const viewTitle = (view: 'paid' | 'fulfilled' | 'cancelled') => (view === 'fulfilled' ? 'Delivered' : statusLabel(view))
 
-interface Order {
-    id: string
-    order_number: string
-    status: string
-    fulfillment_status: string
-    total: number
-    currency: string
-    customer_email: string | null
-    customer_phone: string | null
-    subtotal: number
-    tax: number
-    shipping: number
-    discount: number
-    notes: string | null
-    created_at: string
-    payment_status?: string | null
-    item_count?: number
-    preview_items?: OrderPreviewItem[]
-    items?: OrderItem[]
-}
+export default function OrderSettings({ storeId, initial }: { storeId: string; initial: InitialView }) {
+    const router = useRouter()
+    const pathname = usePathname()
+    // One clock per visit, so lists don't reshuffle between renders.
+    const [now] = useState(() => Date.now())
 
-const MAX_STACK = 3
-const COLUMNS = 5
+    const [tab, setTab] = useState<OrderTab>(initial.tab)
+    const [filter, setFilter] = useState<OrderFilter | null>(initial.filter)
+    const [todo, setTodo] = useState<{ load: Load; orders: Order[] }>({ load: 'loading', orders: [] })
+    const [paged, setPaged] = useState<Paged>({ view: null, load: 'loading', orders: [], hasMore: false, more: false })
+    const [previews, setPreviews] = useState<Record<string, ItemRow[]>>({})
+    const [details, setDetails] = useState<Record<string, OrderItem[]>>({})
+    const [openId, setOpenId] = useState<string | null>(null)
+    const [pinned, setPinned] = useState<Order | null>(null)
+    const [notFound, setNotFound] = useState<string | null>(null)
+    const scrollTarget = useRef<string | null>(initial.order || !initial.scrollTo ? null : ANCHOR[initial.scrollTo])
 
-function Thumb({ src, alt }: { src: string | null; alt: string }) {
-    return (
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md border-2 border-card bg-muted ring-1 ring-border">
-            {src
-                // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={src} alt={alt} className="h-full w-full object-cover" />
-                : <Icon name="shopping_bag" size={14} className="text-muted-foreground" />}
-        </span>
-    )
-}
+    const addPreviews = useCallback((rows: ItemRow[], ids: string[]) => {
+        setPreviews((prev) => {
+            const next = { ...prev }
+            for (const id of ids) next[id] = rows.filter((r) => r.order_id === id)
+            return next
+        })
+    }, [])
 
-// Overlapping product thumbnails lead the row, so merchants recognise an order by what was
-// bought, not just its number. Collapses to a +N chip past MAX_STACK.
-function ProductStack({ order }: { order: Order }) {
-    const items = order.preview_items ?? []
-    const shown = items.slice(0, MAX_STACK)
-    const extra = Math.max((order.item_count ?? items.length) - shown.length, 0)
-    if (shown.length === 0) return <Thumb src={null} alt="" />
-    return (
-        <span className="flex shrink-0 items-center -space-x-2.5">
-            {shown.map((item, i) => <Thumb key={i} src={item.image_url} alt={item.title} />)}
-            {extra > 0 && (
-                <span className="flex h-8 w-8 items-center justify-center rounded-md border-2 border-card bg-muted text-[11px] font-medium text-muted-foreground">+{extra}</span>
-            )}
-        </span>
-    )
-}
+    const loadItems = useCallback(async (orderId: string) => {
+        const res = await listOrderItems(storeId, orderId)
+        setDetails((d) => ({ ...d, [orderId]: res.ok ? (res.items as OrderItem[]) : [] }))
+    }, [storeId])
 
-function OrderDetail({ order, updating, onStatus }: {
-    order: Order
-    updating: boolean
-    onStatus: (field: 'status' | 'fulfillment_status', value: string) => void
-}) {
-    const totals = [
-        { label: 'Subtotal', value: order.subtotal },
-        { label: 'Tax', value: order.tax },
-        { label: 'Shipping', value: order.shipping },
-        { label: 'Discount', value: -order.discount },
-    ].filter((r) => Number(r.value) !== 0)
+    // Loads only set state once the server answers (the page starts in 'loading'; retries set it themselves).
+    const loadTodo = useCallback(() => listTodoOrders(storeId).then((res) => {
+        if (!res.ok) { setTodo({ load: 'error', orders: [] }); return }
+        addPreviews(res.itemRows, res.orders.map((o) => o.id))
+        setTodo({ load: 'ready', orders: res.orders })
+    }), [storeId, addPreviews])
 
-    return (
-        <div className="grid gap-6 bg-muted/30 px-4 py-5 md:grid-cols-[minmax(0,1fr)_16rem]">
-            <div className="min-w-0 space-y-4">
-                {order.customer_email || order.customer_phone ? (
-                    <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted-foreground">
-                        {order.customer_email && <span className="inline-flex items-center gap-1.5"><Icon name="mail" size={14} />{order.customer_email}</span>}
-                        {order.customer_phone && <span className="inline-flex items-center gap-1.5"><Icon name="call" size={14} />{order.customer_phone}</span>}
-                    </div>
-                ) : (
-                    <p className="text-[13px] text-muted-foreground">Guest checkout: no contact on file.</p>
+    const loadPaged = useCallback((view: PagedView, before?: string) => listOrders(storeId, { view, before }).then((res) => {
+        if (!res.ok) { setPaged((p) => (before ? { ...p, more: false } : { ...p, view, load: 'error' })); return }
+        addPreviews(res.itemRows, res.orders.map((o) => o.id))
+        setPaged((p) => ({ view, load: 'ready', orders: before ? [...p.orders, ...res.orders] : res.orders, hasMore: res.hasMore, more: false }))
+    }), [storeId, addPreviews])
+
+    useEffect(() => { void loadTodo() }, [loadTodo])
+
+    const pagedView = pagedViewFor(tab, filter)
+    const pagedLoaded = paged.view
+    useEffect(() => {
+        if (pagedView && pagedLoaded !== pagedView) void loadPaged(pagedView)
+    }, [pagedView, pagedLoaded, loadPaged])
+
+    // ?order=: find it wherever it is, show its list and open it.
+    useEffect(() => {
+        const number = initial.order
+        if (!number) return
+        let live = true
+        void getOrder(storeId, number).then((res) => {
+            if (!live) return
+            if (!res.ok || !res.order) { setNotFound(number); return }
+            const order = res.order
+            addPreviews(res.itemRows, [order.id])
+            setPinned(order)
+            setTab(tabOf(order, now))
+            setOpenId(order.id)
+            scrollTarget.current = `order-${order.order_number}`
+            void loadItems(order.id)
+        })
+        return () => { live = false }
+    }, [storeId, initial.order, now, addPreviews, loadItems])
+
+    // Scroll once the target has rendered (a section from ?filter=, or the linked order).
+    useEffect(() => {
+        const id = scrollTarget.current
+        const el = id ? document.getElementById(id) : null
+        if (el) { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); scrollTarget.current = null }
+    })
+
+    const update: UpdateOrders = useCallback((fn) => {
+        setTodo((t) => ({ ...t, orders: fn(t.orders) }))
+        setPaged((p) => ({ ...p, orders: fn(p.orders) }))
+        setPinned((o) => (o ? fn([o])[0] : o))
+    }, [])
+    const { pending, change } = useOrderChanges(storeId, update)
+
+    const toggle = (order: Order) => {
+        if (openId === order.id) { setOpenId(null); return }
+        setOpenId(order.id)
+        if (!details[order.id]) void loadItems(order.id)
+    }
+
+    /** Back to the plain lists: drop ?filter= and ?order= from the address. */
+    const clearLink = () => {
+        setFilter(null)
+        setNotFound(null)
+        if (initial.filter || initial.order || initial.scrollTo) router.replace(pathname, { scroll: false })
+    }
+
+    // Every loaded order (pinned, To do, the paged view), so a changed order shows in its new list at once and
+    // Undo brings it back. update() keeps the copies in step.
+    const known = useMemo(() => [...(pinned ? [pinned] : []), ...todo.orders, ...paged.orders], [pinned, todo.orders, paged.orders])
+    const groups = useMemo(() => todoGroups(ordersInView(known, 'all', now), now), [known, now])
+
+    const row = (order: Order) => {
+        const onChange = (c: Parameters<typeof change>[1]) => void change(order, c)
+        const saving = !!pending[order.id]
+        return (
+            <OrderRow key={order.id} order={order} items={previews[order.id] ?? []} now={now} open={openId === order.id} saving={saving} onToggle={() => toggle(order)} onChange={onChange}>
+                <OrderDetail order={order} items={details[order.id]} now={now} saving={saving} onChange={onChange} />
+            </OrderRow>
+        )
+    }
+
+    const showAll = <TextButton onClick={() => { clearLink(); setTab('todo') }}>Show all orders</TextButton>
+
+    const todoBody = () => {
+        if (todo.load === 'loading') return <RowsSkeleton />
+        if (todo.load === 'error') return <Card><LoadError title="Couldn't load your orders" onRetry={() => { setTodo((t) => ({ ...t, load: 'loading' })); void loadTodo() }} /></Card>
+        if (filter === 'to-confirm' || filter === 'underpaid') {
+            const list = ordersInView(known, filter, now)
+            return list.length > 0
+                ? <Section caption={statusLabel(filter)} action={showAll}>{list.map(row)}</Section>
+                : <EmptyList text={`No orders ${statusLabel(filter).toLowerCase()} right now.`} action={showAll} />
+        }
+        if (groups.awaiting.length === 0 && groups.toDeliver.length === 0) {
+            return <EmptyList text="Nothing to do. New orders show up here." action={<TextButton onClick={() => setTab('all')}>See all orders</TextButton>} />
+        }
+        return (
+            <>
+                {groups.awaiting.length > 0 && (
+                    <div id={ANCHOR.awaiting} className="scroll-mt-24"><Section caption="Waiting for payment">{groups.awaiting.map(row)}</Section></div>
                 )}
-
-                {order.items && order.items.length > 0 && (
-                    <ul className="divide-y divide-border rounded-md border border-border bg-card">
-                        {order.items.map((item) => (
-                            <li key={item.id} className="flex items-center gap-3 px-3 py-2">
-                                <Thumb src={item.image_url} alt={item.title} />
-                                <span className="min-w-0 flex-1">
-                                    <span className="block truncate text-[14px] text-foreground">{item.title}</span>
-                                    {item.variant_title && <span className="block text-[13px] text-muted-foreground">{item.variant_title}</span>}
-                                </span>
-                                <span className="text-[13px] text-muted-foreground">×{item.quantity}</span>
-                                <span className="w-24 text-right text-[14px] tabular-nums">{formatMoney(order.currency, item.total)}</span>
-                            </li>
-                        ))}
-                    </ul>
+                {groups.toDeliver.length > 0 && (
+                    <div id={ANCHOR['to-deliver']} className="scroll-mt-24"><Section caption="To deliver">{groups.toDeliver.map(row)}</Section></div>
                 )}
+            </>
+        )
+    }
 
-                {order.notes && (
-                    <div className="rounded-md border border-border bg-card p-3">
-                        <p className="mb-1 text-[13px] font-medium text-muted-foreground">Customer note</p>
-                        <p className="text-[14px] text-foreground">{order.notes}</p>
-                    </div>
-                )}
-            </div>
-
+    const pagedBody = (view: PagedView) => {
+        if (paged.view !== view || paged.load === 'loading') return <RowsSkeleton /> // a view not loaded yet, or a retry
+        if (paged.load === 'error') return <Card><LoadError title="Couldn't load your orders" onRetry={() => { setPaged((p) => ({ ...p, load: 'loading' })); void loadPaged(view) }} /></Card>
+        const list = ordersInView(known, view, now, pinned?.id)
+        const single = view === 'paid' || view === 'fulfilled' || view === 'cancelled' ? view : null
+        if (list.length === 0) {
+            const text = single ? `No ${viewTitle(single).toLowerCase()} orders.` : view === 'all' ? 'No orders yet. Orders from your storefront show up here.' : 'Nothing done yet.'
+            return <EmptyList text={text} action={single ? showAll : undefined} />
+        }
+        return (
             <div className="space-y-4">
-                <dl className="space-y-1.5 text-[13px]">
-                    {totals.map((row) => (
-                        <div key={row.label} className="flex justify-between text-muted-foreground">
-                            <dt>{row.label}</dt>
-                            <dd className="tabular-nums">{formatMoney(order.currency, row.value)}</dd>
-                        </div>
-                    ))}
-                    <div className="flex justify-between border-t border-border pt-1.5 text-[14px] font-semibold text-foreground">
-                        <dt>Total</dt>
-                        <dd className="tabular-nums">{formatMoney(order.currency, order.total)}</dd>
+                <Section caption={single ? viewTitle(single) : undefined} action={single ? showAll : undefined}>{list.map(row)}</Section>
+                {paged.hasMore && (
+                    <div className="flex justify-center">
+                        <Button disabled={paged.more} onClick={() => { setPaged((p) => ({ ...p, more: true })); void loadPaged(view, paged.orders.at(-1)?.created_at) }}>
+                            {paged.more && <Spinner size={13} />}
+                            Show more
+                        </Button>
                     </div>
-                </dl>
-                <Field label="Payment status">
-                    <Select value={order.status} disabled={updating} onChange={(e) => onStatus('status', e.target.value)} className="h-8">
-                        {/* Keep a status the merchant cannot set (e.g. a legacy "fulfilled") selectable as the current value. */}
-                        {!PAYMENT_STATUSES.includes(order.status as never) && <option value={order.status}>{statusLabel(order.status)}</option>}
-                        {PAYMENT_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
-                    </Select>
-                </Field>
-                <Field label="Fulfilment status">
-                    <Select value={order.fulfillment_status} disabled={updating} onChange={(e) => onStatus('fulfillment_status', e.target.value)} className="h-8">
-                        {FULFILLMENT_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
-                    </Select>
-                </Field>
-                {updating && <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground"><Spinner size={12} />Saving…</p>}
+                )}
             </div>
+        )
+    }
+
+    return (
+        <div className="space-y-6">
+            <PageHeader help={helpFor('orders')} title="Orders" />
+            {todo.load === 'ready' && (
+                <Sentence
+                    parts={ordersSentence(
+                        { awaiting: groups.awaiting.length, toDeliver: groups.toDeliver.length },
+                        { awaiting: `#${ANCHOR.awaiting}`, toDeliver: `#${ANCHOR['to-deliver']}` },
+                    )}
+                />
+            )}
+            {notFound && <Notice tone="warning">Order #{notFound} wasn&apos;t found in this store.</Notice>}
+
+            <div className="space-y-2">
+                <SegmentedControl label="Which orders" options={TABS} value={tab} onChange={(t) => { clearLink(); setTab(t) }} />
+                {tab !== 'all' && !filter && (
+                    <p className="px-1 text-[0.875rem] text-muted-foreground">Orders not paid within {UNPAID_AFTER_DAYS} days move to Done as Not paid.</p>
+                )}
+            </div>
+
+            <div className="space-y-6">{pagedView ? pagedBody(pagedView) : todoBody()}</div>
         </div>
     )
 }
 
-export default function OrderSettings({
-    storeId,
-    currency,
-    initialFilter = 'all',
-}: {
-    storeId: string
-    currency: string
-    initialFilter?: OrderFilter
-}) {
-    const [orders, setOrders] = useState<Order[]>([])
-    const [loading, setLoading] = useState(true)
-    const [expandedId, setExpandedId] = useState<string | null>(null)
-    const [updating, setUpdating] = useState<string | null>(null)
-    const [filter, setFilter] = useState<string>(initialFilter)
-    const [loadError, setLoadError] = useState<string | null>(null)
+function Card({ children }: { children: ReactNode }) {
+    return <div className="rounded-2xl border border-border bg-card">{children}</div>
+}
 
-    const load = useCallback(async () => {
-        setLoading(true)
-        const res = await listOrders(storeId, { view: 'all' })
-        setLoadError(res.ok ? null : res.error)
-        const baseOrders = (res.ok ? (res.orders as Order[]) : [])
+function TextButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+    return <button type="button" onClick={onClick} className="font-semibold text-primary hover:underline">{children}</button>
+}
 
-        if (res.ok && baseOrders.length > 0) {
-            const grouped = new Map<string, OrderPreviewItem[]>()
-            res.itemRows.forEach((row) => {
-                const list = grouped.get(row.order_id) ?? []
-                list.push({ image_url: row.image_url, title: row.title })
-                grouped.set(row.order_id, list)
-            })
-            baseOrders.forEach((o) => {
-                const items = grouped.get(o.id) ?? []
-                o.item_count = items.length
-                o.preview_items = items.slice(0, MAX_STACK)
-            })
-        }
-
-        setOrders(baseOrders)
-        setLoading(false)
-    }, [storeId])
-
-    useEffect(() => { load() }, [load])
-
-    const toggle = async (orderId: string) => {
-        if (expandedId === orderId) { setExpandedId(null); return }
-        const res = await listOrderItems(storeId, orderId)
-        setOrders((prev) => prev.map((o) => o.id === orderId ? { ...o, items: res.ok ? (res.items as OrderItem[]) : [] } : o))
-        setExpandedId(orderId)
-    }
-
-    const updateStatus = async (orderId: string, field: 'status' | 'fulfillment_status', value: string) => {
-        setUpdating(orderId)
-        const res = await setOrderStatus(storeId, orderId, field, value)
-        if (res.ok) setOrders((prev) => prev.map((o) => o.id === orderId ? { ...o, [field]: value } : o))
-        setUpdating(null)
-    }
-
-    const filtered = filterOrders(orders, filter)
-    const stats = useMemo(() => orderStats(orders), [orders])
-    const counts = useMemo(() => filterCounts(orders), [orders])
-
+function EmptyList({ text, action }: { text: string; action?: ReactNode }) {
     return (
-        <div className="space-y-6">
-            <PageHeader help={helpFor('orders')} title="Orders" description="Manage and fulfil incoming orders." />
+        <Card>
+            <div className="px-5 py-10 text-center">
+                <p className="text-[1rem] text-foreground">{text}</p>
+                {action && <p className="mt-2 text-[0.9375rem]">{action}</p>}
+            </div>
+        </Card>
+    )
+}
 
-            <StatStrip className="grid-cols-2 md:grid-cols-4">
-                <Stat label="Total orders" value={String(stats.total)} loading={loading} />
-                <Stat label="Pending" value={String(stats.pending)} loading={loading} />
-                <Stat label="Paid" value={String(stats.paid)} loading={loading} />
-                <Stat label={`Revenue (${currency})`} value={stats.revenue.toLocaleString()} loading={loading} />
-            </StatStrip>
-
-            <Tabs
-                label="Filter orders"
-                value={filter}
-                onChange={setFilter}
-                items={ORDER_FILTERS.map((f) => ({ id: f, label: statusLabel(f), count: loading || counts[f] === 0 ? undefined : counts[f] }))}
-            />
-
-            <Panel flush>
-                {loadError && !loading ? (
-                    <LoadError message={loadError} onRetry={load} />
-                ) : !loading && filtered.length === 0 ? (
-                    <EmptyState
-                        icon="receipt_long"
-                        title={filter === 'all' ? 'No orders yet' : `No ${statusLabel(filter).toLowerCase()} orders`}
-                        description={filter === 'all' ? 'Orders from your storefront appear here as customers check out.' : undefined}
-                    />
-                ) : (
-                    <Table busy={loading}>
-                        <thead>
-                            <tr>
-                                <Th>Order</Th>
-                                <Th>Payment</Th>
-                                <Th>Fulfilment</Th>
-                                <Th align="right">Total</Th>
-                                <Th><span className="sr-only">Details</span></Th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {loading ? (
-                                <SkeletonRows columns={COLUMNS} rows={4} />
-                            ) : (
-                                filtered.map((order) => {
-                                    const open = expandedId === order.id
-                                    return (
-                                        <Fragment key={order.id}>
-                                            <tr
-                                                className={cn(ROW_CLASS, 'cursor-pointer', open && 'bg-muted/40')}
-                                                onClick={() => toggle(order.id)}
-                                                aria-expanded={open}
-                                            >
-                                                <td className="px-4 py-2.5 max-md:block max-md:px-0 max-md:py-1">
-                                                    <div className="flex items-center gap-3">
-                                                        <ProductStack order={order} />
-                                                        <div className="min-w-0">
-                                                            <p className="font-mono text-[12px] text-muted-foreground">#{order.order_number}</p>
-                                                            <p className="truncate text-[14px] text-foreground">
-                                                                {itemCount(order.item_count)}
-                                                                <span className="text-muted-foreground"> · {new Date(order.created_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' })}</span>
-                                                            </p>
-                                                        </div>
-                                                    </div>
-                                                </td>
-                                                <td className="px-4 py-2.5 max-md:inline-block max-md:px-0 max-md:py-1 max-md:pr-1.5"><Status tone={orderStatusTone(order.status)}>{statusLabel(order.status)}</Status></td>
-                                                <td className="px-4 py-2.5 max-md:inline-block max-md:px-0 max-md:py-1"><Status tone={fulfillmentTone(order.fulfillment_status)}>{statusLabel(order.fulfillment_status)}</Status></td>
-                                                <td className="px-4 py-2.5 text-right text-[14px] font-medium tabular-nums max-md:block max-md:px-0 max-md:py-1 max-md:text-left">{formatMoney(order.currency, order.total)}</td>
-                                                <td className="w-10 px-4 py-2.5 text-right max-md:hidden">
-                                                    <Icon name={open ? 'expand_less' : 'expand_more'} size={18} className="text-muted-foreground" />
-                                                </td>
-                                            </tr>
-                                            {open && (
-                                                <tr className="border-t border-border max-md:block">
-                                                    <td colSpan={COLUMNS} className="p-0 max-md:block">
-                                                        <OrderDetail
-                                                            order={order}
-                                                            updating={updating === order.id}
-                                                            onStatus={(field, value) => updateStatus(order.id, field, value)}
-                                                        />
-                                                    </td>
-                                                </tr>
-                                            )}
-                                        </Fragment>
-                                    )
-                                })
-                            )}
-                        </tbody>
-                    </Table>
-                )}
-            </Panel>
+function RowsSkeleton() {
+    return (
+        <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+            {[0, 1, 2].map((i) => (
+                <div key={i} className="flex items-center gap-4 px-5 py-4">
+                    <Skeleton className="h-10 w-10 rounded-lg" />
+                    <div className="flex-1 space-y-2"><Skeleton className="h-4 w-40" /><Skeleton className="h-3 w-64" /></div>
+                    <Skeleton className="h-9 w-28 rounded-md" />
+                </div>
+            ))}
         </div>
     )
 }
