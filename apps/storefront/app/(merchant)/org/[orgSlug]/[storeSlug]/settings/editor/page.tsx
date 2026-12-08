@@ -9,6 +9,7 @@ import { loginUrlWithReturn } from '@mcloud/auth/routes'
 import { defaultHomeSections } from '@/lib/sections'
 import { storefrontUrl } from '@mcloud/merchant/storefront-url'
 import { isStoreThemeId } from '@/lib/store-themes'
+import { effectiveColorSystem } from '@/lib/color-legacy-logic'
 
 /**
  * The Editor: one surface for the home page's sections, their content and the
@@ -65,8 +66,11 @@ export default async function EditorPage({
     // null for a site that has never been themed.
     const rawTheme = (store as { theme?: unknown }).theme
     const themeRow = Array.isArray(rawTheme) ? rawTheme[0] : rawTheme
-    const theme =
+    const row =
         themeRow && typeof themeRow === 'object' ? (themeRow as Record<string, unknown>) : {}
+    // The colour system the Editor edits: what the store saved, or its old colours converted
+    // exactly as the storefront renders them. Saving writes it only once it changes.
+    const theme = { ...row, colors: effectiveColorSystem(row, typeof settings.colorMode === 'string' ? settings.colorMode : null) }
 
     const stored = Array.isArray(page?.sections)
         ? (page.sections as unknown as { type: string; settings?: Record<string, unknown> }[])

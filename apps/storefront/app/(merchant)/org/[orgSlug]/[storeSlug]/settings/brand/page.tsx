@@ -22,7 +22,7 @@ export default async function BrandPage({
     const supabase = await createClient()
     const { data: theme } = await supabase
         .from('store_themes')
-        .select('primary_color, secondary_color, accent_color, background_color, foreground_color, dark_primary_color, dark_background_color, dark_foreground_color, dark_accent_color, heading_font, body_font')
+        .select('colors, primary_color, accent_color, background_color, foreground_color, muted_color, dark_primary_color, dark_background_color, dark_foreground_color, dark_muted_color, dark_accent_color, heading_font, body_font')
         .eq('store_id', store.id)
         .maybeSingle()
 
@@ -36,6 +36,7 @@ export default async function BrandPage({
             name={store.name}
             initial={draftFromStore(store, settings)}
             theme={theme}
+            colorMode={typeof settings.colorMode === 'string' ? settings.colorMode : null}
         />
     )
 }

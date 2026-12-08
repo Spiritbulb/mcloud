@@ -182,3 +182,39 @@ test('picking a layout is one undo step and is saved as a settings key', () => {
     assert.equal(s.present.settings.themeId, 'classic')
     assert.equal(isDocDirty(s), false)
 })
+
+// ── Colours: the whole system is one value in theme.colors ──
+import { colorSystemFromLegacy } from '@/lib/color-legacy-logic'
+import { setPalette } from './colors-ops'
+import { THEME_SCHEMA } from '@/lib/theme-schema'
+
+test('a colours edit is dirty, undoable, and a run of edits to one control is one step', () => {
+    const colors = colorSystemFromLegacy(null, undefined)
+    let s = initEditor(doc({ theme: { heading_font: 'Inter', colors } }))
+    const a = setPalette(colors, 'accent', '#ff0000')
+    s = editorReducer(s, { type: 'colors', system: a, key: 'palette:accent' })
+    assert.equal(isDocDirty(s), true)
+    s = editorReducer(s, { type: 'colors', system: setPalette(a, 'accent', '#ee0000'), key: 'palette:accent' })
+    assert.equal(s.past.length, 1, 'dragging one picker is one undo step')
+    s = editorReducer(s, { type: 'colors', system: s.present.theme.colors as typeof colors, key: 'palette:accent' })
+    assert.equal(s.past.length, 1, 'the same system changes nothing')
+    s = editorReducer(s, { type: 'undo' })
+    assert.deepEqual(s.present.theme.colors, colors, 'undo restores the previous system')
+    assert.equal(isDocDirty(s), false)
+})
+
+test('themePatch never sends colours; a save marks colours saved only if their write worked', () => {
+    const colors = colorSystemFromLegacy(null, undefined)
+    let s = initEditor(doc({ theme: { heading_font: 'Inter', colors } }))
+    const next = setPalette(colors, 'accent', '#ff0000')
+    s = editorReducer(s, { type: 'colors', system: next, key: null })
+    s = editorReducer(s, { type: 'theme', id: 'heading_font', value: 'Lora' })
+    assert.ok(!('colors' in themePatch(s.saved.theme, s.present.theme, THEME_SCHEMA)), 'colours are not a column patch')
+    const snapshot = s.present
+    const failed = editorReducer(s, { type: 'saved', snapshot, theme: true, colors: false, sections: true, settingsPatch: null })
+    assert.equal(failed.saved.theme.heading_font, 'Lora', 'the fonts saved')
+    assert.deepEqual(failed.saved.theme.colors, colors, 'the colours did not')
+    assert.equal(isDocDirty(failed), true)
+    const ok = editorReducer(s, { type: 'saved', snapshot, theme: true, colors: true, sections: true, settingsPatch: null })
+    assert.equal(isDocDirty(ok), false)
+})

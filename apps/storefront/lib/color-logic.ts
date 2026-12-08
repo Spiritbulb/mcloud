@@ -195,6 +195,35 @@ export function sameColorSystem(a: unknown, b: unknown): boolean {
   return !!pa && !!pb && JSON.stringify(pa) === JSON.stringify(pb)
 }
 
+// ── Editor preview ─────────────────────────────────────────────────────────────
+// The preview page is rendered from the SAVED colours; the Editor posts unsaved colours to
+// it live (preview-listener). Two things change what the server must render, so they travel
+// in the preview URL instead: the page scheme (unset sections follow it) and scheme ids the
+// saved system lacks (a section that wears a new scheme must keep that id).
+
+export type DraftSchemes = { page: string; ids: string[] }
+
+/** What the preview URL must carry for `draft`, or null when it renders the same as `saved`. */
+export function draftSchemesParam(saved: ColorSystem, draft: ColorSystem): DraftSchemes | null {
+  const known = new Set(saved.schemes.map((s) => s.id))
+  const ids = draft.schemes.map((s) => s.id).filter((id) => !known.has(id))
+  return ids.length === 0 && draft.page === saved.page ? null : { page: draft.page, ids }
+}
+
+/** `saved`, with the draft's new ids added (as copies of Light) and its page scheme. Anything invalid is ignored. */
+export function withDraftSchemes(saved: ColorSystem, raw: unknown): ColorSystem {
+  if (!isObject(raw)) return saved
+  const schemes = [...saved.schemes]
+  const ids = Array.isArray(raw.ids) ? raw.ids : []
+  for (const id of ids) {
+    if (schemes.length >= MAX_SCHEMES) break
+    if (typeof id !== 'string' || !ID.test(id) || schemes.some((s) => s.id === id)) continue
+    schemes.push({ id, name: id, jobs: { ...schemes[0].jobs } })
+  }
+  const page = typeof raw.page === 'string' && schemes.some((s) => s.id === raw.page) ? raw.page : saved.page
+  return { ...saved, schemes, page }
+}
+
 // ── Output ──────────────────────────────────────────────────────────────────────
 
 const CSS_VARS: Record<Job, string> = {

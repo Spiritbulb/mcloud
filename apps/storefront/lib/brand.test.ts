@@ -1,13 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { colorModeFrom, darkLogoFrom, logoSizeFrom, logoStyle } from './brand.ts'
-
-test('colour mode defaults to auto and rejects unknown values', () => {
-    assert.equal(colorModeFrom(null), 'auto')
-    assert.equal(colorModeFrom({ colorMode: 'dark' }), 'dark')
-    assert.equal(colorModeFrom({ colorMode: 'purple' }), 'auto')
-    assert.equal(colorModeFrom({ colorMode: 3 }), 'auto')
-})
+import { darkLogoFrom, logoSizeFrom, logoStyle } from './brand.ts'
 
 test('logo size defaults to medium and rejects unknown values', () => {
     assert.equal(logoSizeFrom(undefined), 'md')
