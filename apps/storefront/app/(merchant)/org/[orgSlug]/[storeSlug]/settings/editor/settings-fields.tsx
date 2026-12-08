@@ -6,15 +6,8 @@ import type { SettingField, SettingValues } from '@mcloud/verticals'
 import ImageField, { type PickImage } from './image-field'
 import ProductPicker from './product-picker'
 import SchemePicker from './scheme-picker'
+import FontPicker from './font-picker'
 import type { ColorSystem } from '@/lib/color-logic'
-
-/** Families offered for a font field. Any other name can still be typed. */
-const FONT_SUGGESTIONS = [
-    'Inter', 'DM Sans', 'Poppins', 'Montserrat', 'Lato', 'Open Sans', 'Roboto', 'Nunito', 'Work Sans',
-    'Raleway', 'Quicksand', 'Space Grotesk', 'Playfair Display', 'Lora', 'Merriweather',
-    'Libre Baskerville', 'Cormorant Garamond', 'EB Garamond', 'Source Serif 4', 'Fraunces',
-    'Archivo', 'Archivo Black', 'IBM Plex Sans', 'Source Sans 3',
-]
 
 /**
  * Renders a form from a schema. The ONE place a SettingField becomes a control:
@@ -112,17 +105,8 @@ function SettingControl({
             )
         case 'font':
             return (
-                <Field label={f.label} hint={str || fallback ? undefined : 'Pick from the list or type any Google Font name.'}>
-                    <TextInput
-                        list={`${id}-fonts`}
-                        value={str}
-                        placeholder={fallback}
-                        style={{ fontFamily: `'${str || fallback}', system-ui` }}
-                        onChange={(e) => onChange(e.target.value)}
-                    />
-                    <datalist id={`${id}-fonts`}>
-                        {FONT_SUGGESTIONS.map((name) => <option key={name} value={name} />)}
-                    </datalist>
+                <Field as="div" label={f.label} hint={str ? undefined : 'Pick a font, or search for any Google Font.'}>
+                    <FontPicker label={f.label} value={str} fallback={fallback} onChange={onChange} />
                 </Field>
             )
         case 'number': {
