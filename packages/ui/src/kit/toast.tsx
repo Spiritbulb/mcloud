@@ -16,8 +16,13 @@ export function Toaster() {
                 '--normal-text': 'rgb(var(--popover-foreground))',
                 '--normal-border': 'rgb(var(--border))',
                 '--border-radius': 'var(--radius)',
+                // sonner sets its own font stack on the toaster; use the app's.
+                fontFamily: 'var(--font-sans, inherit)',
             } as CSSProperties}
-            toastOptions={{ style: { fontFamily: 'inherit', fontSize: '0.9375rem' } }}
+            toastOptions={{
+                style: { fontFamily: 'var(--font-sans, inherit)', fontSize: '0.9375rem' },
+                classNames: { actionButton: '!rounded-full !bg-primary !px-3 !py-1.5 !text-[0.875rem] !font-semibold !text-primary-foreground' },
+            }}
         />
     )
 }
