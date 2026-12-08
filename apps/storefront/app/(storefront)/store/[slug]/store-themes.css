@@ -198,6 +198,17 @@
 .storefront-root[data-sf-theme="studio"] .sf-nav {
     border-bottom: 2px solid var(--sf-foreground);
 }
+/* Studio nav rule in dark mode: the text colour is near-white there, so the rule would be a
+   bright bar across the page. Use the stronger border tone instead. Written twice, like the
+   dark tokens in storefront.css: forced dark, and "auto" on a dark device. */
+.storefront-root[data-sf-theme="studio"][data-sf-mode="dark"] .sf-nav {
+    border-bottom-color: var(--sf-border-strong);
+}
+@media (prefers-color-scheme: dark) {
+    .storefront-root[data-sf-theme="studio"]:not([data-sf-mode="light"]):not([data-sf-mode="dark"]) .sf-nav {
+        border-bottom-color: var(--sf-border-strong);
+    }
+}
 .storefront-root[data-sf-theme="studio"] .sf-nav__bar {
     position: relative;
     height: 4.25rem;
