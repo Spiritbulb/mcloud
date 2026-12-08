@@ -121,11 +121,11 @@ test('labels and next step', () => {
     assert.deepEqual(nextStep(o({ status: 'paid' }), DEC8), { field: 'fulfillment_status', value: 'fulfilled', label: 'Mark delivered' })
     for (const p of [{ status: 'paid', fulfillment_status: 'fulfilled' }, { created_at: daysAgo(8) }, { status: 'cancelled' }, { status: 'fulfilled' }])
         assert.equal(nextStep(o(p), DEC8), null, JSON.stringify(p))
-    const paid = otherChanges(o({ status: 'paid' }), DEC8)
+    const paid = otherChanges(o({ status: 'paid' }))
     assert.ok(!paid.some((c) => c.field === 'status' && c.value === 'paid'), 'never offers the current value')
     assert.ok(!paid.some((c) => c.field === 'fulfillment_status' && c.value === 'unfulfilled'), 'already not delivered')
     assert.deepEqual(paid.map((c) => c.label), ['Mark delivered', 'Mark partly delivered', 'Back to waiting for payment', 'Refunded', 'Cancelled'])
-    for (const c of otherChanges(o({}), DEC8))
+    for (const c of otherChanges(o({})))
         assert.ok((c.field === 'status' ? PAYMENT_STATUSES : FULFILLMENT_STATUSES).includes(c.value as never), c.value)
 })
 
