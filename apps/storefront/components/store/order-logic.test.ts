@@ -2,9 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { joinParts } from '@mcloud/ui/kit/reach/sentence-logic'
 import {
-    FULFILLMENT_STATUSES, PAYMENT_STATUSES, UNPAID_AFTER_DAYS, filterCounts, filterOrders, formatMoney, initialView, itemCount, matches,
-    nextStep, orderNote, orderStage, orderStats, orderViewQuery, ordersSentence, otherChanges, parseOrderFilter, stageLabel, statusLabel,
-    tabOf, toPostgrest, todoGroups, type StageFacts,
+    FULFILLMENT_STATUSES, PAYMENT_STATUSES, UNPAID_AFTER_DAYS, filterOrders, formatMoney, initialView, itemCount, matches,
+    nextStep, orderNote, orderStage, orderViewQuery, ordersSentence, otherChanges, parseOrderFilter, stageLabel, statusLabel,
+    ordersInView, tabOf, toPostgrest, todoGroups, type StageFacts,
 } from './order-logic.ts'
 
 const ORDERS = [
@@ -20,15 +20,6 @@ test('filters match payment or fulfilment status; "all" keeps everything', () =>
     assert.deepEqual(filterOrders(ORDERS, 'pending').map((o) => o.id), ['a', 'c'])
     assert.deepEqual(filterOrders(ORDERS, 'fulfilled').map((o) => o.id), ['b', 'd'])
     assert.deepEqual(filterOrders(ORDERS, 'cancelled').map((o) => o.id), ['e'])
-})
-
-test('revenue counts paid orders only, and copes with totals stored as text', () => {
-    assert.deepEqual(orderStats(ORDERS), { total: 5, pending: 2, paid: 2, revenue: 521 })
-    assert.deepEqual(orderStats([]), { total: 0, pending: 0, paid: 0, revenue: 0 })
-})
-
-test('tab counts line up with the filters', () => {
-    assert.deepEqual(filterCounts(ORDERS), { all: 5, 'to-fulfil': 0, 'to-confirm': 0, underpaid: 0, pending: 2, paid: 2, fulfilled: 2, cancelled: 1 })
 })
 
 test('labels and money', () => {
@@ -79,10 +70,9 @@ test('labels and counts cover the new filters', () => {
     assert.equal(statusLabel('to-fulfil'), 'To fulfil')
     assert.equal(statusLabel('to-confirm'), 'To confirm')
     assert.equal(statusLabel('underpaid'), 'Underpaid')
-    const counts = filterCounts(FACTS, NOW)
-    assert.equal(counts['to-fulfil'], 1)
-    assert.equal(counts['to-confirm'], 1)
-    assert.equal(counts.underpaid, 1)
+    assert.equal(filterOrders(FACTS, 'to-fulfil', NOW).length, 1)
+    assert.equal(filterOrders(FACTS, 'to-confirm', NOW).length, 1)
+    assert.equal(filterOrders(FACTS, 'underpaid', NOW).length, 1)
 })
 
 // ── Stages, notes and list filters for the Reach Orders page (docs/superpowers/specs/2026-12-08-reach-orders-design.md)
@@ -196,4 +186,19 @@ test('initialView from the URL', () => {
     assert.equal(initialView({ order: ['1042', 'x'] }).order, '1042')
     assert.equal(initialView({ order: '' }).order, null)
     assert.equal(initialView({ order: '  ' }).order, null)
+})
+
+test('ordersInView: one copy of each order, the view\'s rule, newest first, a linked order on top', () => {
+    const r = (id: string, days: number, p: Partial<StageFacts> = {}) => ({ id, ...o({ created_at: daysAgo(days), ...p }) })
+    const waiting = r('w', 1)
+    const delivered = r('d', 2, { status: 'paid', fulfillment_status: 'fulfilled' })
+    const old = r('old', 40, { status: 'paid', fulfillment_status: 'fulfilled' })
+    const cancelled = r('c', 3, { status: 'cancelled' })
+    const known = [waiting, delivered, cancelled, { ...delivered }, old]
+    assert.deepEqual(ordersInView(known, 'done', DEC8).map((x) => x.id), ['d', 'c', 'old'])
+    assert.deepEqual(ordersInView(known, 'done', DEC8, 'old').map((x) => x.id), ['old', 'd', 'c'])
+    assert.deepEqual(ordersInView(known, 'all', DEC8).map((x) => x.id), ['w', 'd', 'c', 'old'])
+    assert.deepEqual(ordersInView(known, 'cancelled', DEC8).map((x) => x.id), ['c'])
+    assert.deepEqual(ordersInView([r('u', 1, { payment_status: 'underpaid' }), waiting], 'underpaid', DEC8).map((x) => x.id), ['u'])
+    assert.deepEqual(ordersInView(known, 'done', DEC8, 'w').map((x) => x.id), ['d', 'c', 'old'], 'a pinned order outside the view is not added')
 })

@@ -1,4 +1,4 @@
-// Pure helpers for the store Orders screen (order-settings.tsx): filtering, headline numbers and
+// Pure helpers for the store Orders screen (order-settings.tsx): filtering, stages and
 // labels. No React or I/O, tested in order-logic.test.ts.
 
 import { isToConfirm, isToFulfil, isUnderpaid } from '@mcloud/merchant/order-rules'
@@ -45,23 +45,6 @@ export function filterOrders<T extends OrderLike>(orders: readonly T[], filter: 
     if (filter === 'to-confirm') return orders.filter((o) => isToConfirm(facts(o), now))
     if (filter === 'underpaid') return orders.filter((o) => isUnderpaid(facts(o)))
     return orders.filter((o) => o.status === filter || o.fulfillment_status === filter)
-}
-
-/** Headline numbers. Revenue counts paid orders only. */
-export function orderStats(orders: readonly OrderLike[]) {
-    const paid = orders.filter((o) => o.status === 'paid')
-    return {
-        total: orders.length,
-        pending: orders.filter((o) => o.status === 'pending').length,
-        paid: paid.length,
-        revenue: paid.reduce((sum, o) => sum + Number(o.total), 0),
-    }
-}
-
-export function filterCounts(orders: readonly OrderLike[], now: number = Date.now()): Record<OrderFilter, number> {
-    const counts = { all: orders.length } as Record<OrderFilter, number>
-    for (const f of ORDER_FILTERS.slice(1)) counts[f] = filterOrders(orders, f, now).length
-    return counts
 }
 
 /** "partially_paid" -> "Partially paid"; "to-fulfil" -> "To fulfil". */
@@ -255,6 +238,26 @@ function condString(c: Cond): string {
 /** The filter as a PostgREST `.or()` argument. */
 export function toPostgrest(q: OrderQuery): string {
     return q.map((g) => (g.length === 1 ? condString(g[0]) : `and(${g.map(condString).join(',')})`)).join(',')
+}
+
+/**
+ * The orders a list shows, from everything the page has loaded (To do and the paged view hold overlapping orders):
+ * one copy of each, those the view's rule admits, newest first, and `pinnedId` (a linked order) on top.
+ * `to-confirm` and `underpaid` are today's filters over To do's orders.
+ */
+export function ordersInView<T extends StageFacts & { id: string }>(
+    known: readonly T[],
+    view: Exclude<OrderView, 'todo'> | 'to-confirm' | 'underpaid',
+    now: number,
+    pinnedId?: string | null,
+): T[] {
+    const seen = new Set<string>()
+    const unique = known.filter((o) => !seen.has(o.id) && seen.add(o.id))
+    const query = view === 'to-confirm' || view === 'underpaid' ? null : orderViewQuery(view, now)
+    const shown = view === 'to-confirm' || view === 'underpaid'
+        ? filterOrders(unique, view, now)
+        : query ? unique.filter((o) => matches(query, o)) : unique
+    return shown.sort((a, b) => (a.id === pinnedId ? -1 : b.id === pinnedId ? 1 : createdAt(b) - createdAt(a)))
 }
 
 // ── The page's sentence and its first view.
