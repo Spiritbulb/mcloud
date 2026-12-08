@@ -1,23 +1,28 @@
 'use client'
 
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, useSyncExternalStore } from 'react'
 import { cn } from '../../utils'
-import { LETTERS, REACH_LOADER_DURATION, reachFrame, type Box, type ReachFrame, type Shape } from './loader-logic'
+import { LETTERS, reachFrame, reachLoaderEngine, runReachLoader, type Box, type Shape } from './loader-logic'
 
 // Reach's loading state for route `loading.tsx` files: the R mark stretches into the wordmark and a shine sweeps
 // it, on a loop (loader-logic.ts has the story and the timing). Same contract as the kit's BrandLoader: it fades in
 // after a short delay so a fast navigation never flashes it; `fullscreen` covers the viewport (above a layout that
 // renders no chrome yet), otherwise it fills the content area of a shell already on screen. With reduced motion it
 // shows the finished wordmark, still.
+//
+// A cold load shows this as the Suspense fallback of a page still streaming, and React never hydrates a fallback,
+// so an effect alone would leave the first frame frozen. The server HTML therefore carries the engine as an inline
+// script that starts the loop as soon as the browser parses it; when React renders the loader itself (a client-side
+// navigation), the effect starts it instead.
 
 const ASPECT = 2.4
-/** Pause on the finished wordmark before the loop starts again. */
-const HOLD = 0.5
 /** The server renders the mark at rest, and the first loop carries on from there once hydrated. */
 const START = 0.35
 const FIRST = reachFrame(START, ASPECT)
 const at = (s: Shape) => ({ transform: s.transform, opacity: s.opacity })
 const bar = (b: Box) => ({ x: b.x, y: b.y, width: b.w, height: b.h, fill: FIRST.gold })
+const SCRIPT = `(${reachLoaderEngine.toString()})().run(document.currentScript.previousElementSibling,${ASPECT},${START})`
+const noSubscribe = () => () => {}
 
 const css = `
 @keyframes rl-in { from { opacity: 0 } to { opacity: 1 } }
@@ -40,35 +45,6 @@ const A = (
     </>
 )
 
-function paint(svg: SVGSVGElement, f: ReachFrame) {
-    const el = (k: string) => svg.querySelector<SVGElement>(`[data-k="${k}"]`)!
-    const shape = (k: string, s: Shape) => {
-        const e = el(k)
-        e.setAttribute('transform', s.transform)
-        e.setAttribute('opacity', String(s.opacity))
-    }
-    const box = (k: string, b: Box) => {
-        const e = el(k)
-        e.setAttribute('x', String(b.x))
-        e.setAttribute('y', String(b.y))
-        e.setAttribute('width', String(Math.max(0, b.w)))
-        e.setAttribute('height', String(b.h))
-        e.setAttribute('fill', f.gold)
-    }
-    svg.setAttribute('viewBox', f.viewBox)
-    shape('world', f.world)
-    box('bottom', f.bottomBar)
-    box('top', f.topBar)
-    el('clip-up').setAttribute('height', String(3000 + f.clipUpY))
-    el('clip-down').setAttribute('y', String(f.clipDownY))
-    shape('mark-r', f.markR)
-    shape('word-r', f.wordR)
-    f.letters.forEach((s, i) => shape(LETTERS[i].id, s))
-    shape('C', f.ch[0])
-    shape('H', f.ch[1])
-    shape('shine', f.shine)
-}
-
 export function ReachLoader({
     label = 'Loading…',
     fullscreen = false,
@@ -82,22 +58,11 @@ export function ReachLoader({
     const id = useId().replace(/[^a-zA-Z0-9_-]/g, '')
     const ref = (name: string) => `rl-${id}-${name}`
 
+    // True in the server HTML and while hydrating it; false when React renders the loader on the client.
+    const fromServer = useSyncExternalStore(noSubscribe, () => false, () => true)
+
     useEffect(() => {
-        const svg = svgRef.current
-        if (!svg) return
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            paint(svg, reachFrame(REACH_LOADER_DURATION, ASPECT))
-            return
-        }
-        let raf = 0
-        const start = performance.now() - START * 1000
-        const tick = (now: number) => {
-            const t = ((now - start) / 1000) % (REACH_LOADER_DURATION + HOLD)
-            paint(svg, reachFrame(t, ASPECT))
-            raf = requestAnimationFrame(tick)
-        }
-        raf = requestAnimationFrame(tick)
-        return () => cancelAnimationFrame(raf)
+        if (svgRef.current) return runReachLoader(svgRef.current, ASPECT, START)
     }, [])
 
     return (
@@ -178,6 +143,7 @@ export function ReachLoader({
                     </g>
                 </g>
             </svg>
+            {fromServer && <script dangerouslySetInnerHTML={{ __html: SCRIPT }} />}
             <span className="sr-only">{label}</span>
         </div>
     )
