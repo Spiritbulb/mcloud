@@ -109,7 +109,7 @@ function MediaGallery({
                                     onClick={() => onMediaChange(i)}
                                     className={cn(
                                         'h-1.5 rounded-full transition-all duration-200',
-                                        i === currentIndex ? 'w-5 sf-bg-accent' : 'w-1.5 bg-white/50'
+                                        i === currentIndex ? 'w-5 sf-bg-accent' : 'w-1.5 bg-white/50' // sf-allow-fixed: dots on the photo
                                     )}
                                 />
                             ))}

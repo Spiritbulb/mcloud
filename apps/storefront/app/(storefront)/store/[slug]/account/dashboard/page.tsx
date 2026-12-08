@@ -25,12 +25,12 @@ const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
 
 function StatusBadge({ status }: { status: string }) {
     const styles: Record<string, string> = {
-        completed: 'bg-green-50 text-green-700',
-        pending: 'bg-amber-50 text-amber-700',
-        cancelled: 'bg-red-50 text-red-600',
+        completed: 'bg-(--sf-success)/10 text-(--sf-success)',
+        pending: 'bg-(--sf-accent)/15 text-(--sf-foreground)',
+        cancelled: 'bg-(--sf-danger)/10 text-(--sf-danger)',
     }
     return (
-        <span className={`text-xs px-2 py-0.5 font-medium ${styles[status] ?? 'bg-gray-100 text-gray-600'}`}>
+        <span className={`text-xs px-2 py-0.5 font-medium ${styles[status] ?? 'bg-(--sf-muted) text-(--sf-foreground-subtle)'}`}>
             {status}
         </span>
     )
@@ -135,33 +135,33 @@ export default function DashboardPage() {
 
     if (loading) return (
         <div className="min-h-screen flex items-center justify-center">
-            <div className="h-7 w-7 rounded-full border-2 border-black border-t-transparent animate-spin" />
+            <div className="h-7 w-7 rounded-full border-2 border-(--sf-foreground) border-t-transparent animate-spin" />
         </div>
     )
 
     return (
-        <div className="min-h-screen bg-white">
+        <div className="min-h-screen bg-(--sf-background)">
             {/* Top bar */}
             <div className="border-b">
                 <div className="container mx-auto px-4 h-14 flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-black text-white flex items-center justify-center text-xs font-medium">
+                        <div className="w-8 h-8 rounded-full bg-(--sf-primary) text-(--sf-on-primary) flex items-center justify-center text-xs font-medium">
                             {(firstName || user?.email || '?')[0].toUpperCase()}
                         </div>
                         <div>
                             <p className="text-sm font-medium leading-none">
                                 {firstName ? `${firstName} ${lastName}`.trim() : 'My Account'}
                             </p>
-                            <p className="text-xs text-muted-foreground">{user?.email}</p>
+                            <p className="text-xs text-(--sf-foreground-subtle)">{user?.email}</p>
                         </div>
                     </div>
                     <div className="flex items-center gap-4">
-                        <Link href={href('/')} className="text-sm text-muted-foreground hover:text-black transition-colors">
+                        <Link href={href('/')} className="text-sm text-(--sf-foreground-subtle) hover:text-(--sf-foreground) transition-colors">
                             ← Back to store
                         </Link>
                         <button
                             onClick={handleSignOut}
-                            className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-black transition-colors"
+                            className="flex items-center gap-1.5 text-sm text-(--sf-foreground-subtle) hover:text-(--sf-foreground) transition-colors"
                         >
                             <LogOut className="w-4 h-4" />
                             Sign out
@@ -178,14 +178,14 @@ export default function DashboardPage() {
                             key={t.id}
                             onClick={() => setTab(t.id)}
                             className={`flex items-center gap-2 px-4 py-2.5 text-sm border-b-2 -mb-px transition-colors ${tab === t.id
-                                ? 'border-black text-black'
-                                : 'border-transparent text-muted-foreground hover:text-black'
+                                ? 'border-(--sf-foreground) text-(--sf-foreground)'
+                                : 'border-transparent text-(--sf-foreground-subtle) hover:text-(--sf-foreground)'
                                 }`}
                         >
                             {t.icon}
                             {t.label}
                             {t.id === 'wishlist' && wishlistIds.size > 0 && (
-                                <span className="ml-0.5 text-xs bg-black text-white rounded-full w-4 h-4 flex items-center justify-center">
+                                <span className="ml-0.5 text-xs bg-(--sf-primary) text-(--sf-on-primary) rounded-full w-4 h-4 flex items-center justify-center">
                                     {wishlistIds.size}
                                 </span>
                             )}
@@ -198,18 +198,18 @@ export default function DashboardPage() {
                     <div className="space-y-3">
                         {orders.length === 0 ? (
                             <div className="text-center py-20 space-y-3">
-                                <Package className="w-10 h-10 mx-auto text-gray-200" />
-                                <p className="text-sm text-muted-foreground">No orders yet</p>
+                                <Package className="w-10 h-10 mx-auto text-(--sf-border-strong)" />
+                                <p className="text-sm text-(--sf-foreground-subtle)">No orders yet</p>
                                 <Link href={href('/')} className="text-sm underline underline-offset-4">
                                     Start shopping
                                 </Link>
                             </div>
                         ) : orders.map(order => (
-                            <div key={order.id} className="border p-4 space-y-3 hover:border-black/30 transition-colors">
+                            <div key={order.id} className="border p-4 space-y-3 hover:border-(--sf-border-strong) transition-colors">
                                 <div className="flex items-start justify-between gap-4">
                                     <div className="space-y-0.5">
                                         <p className="text-sm font-medium">{order.order_number}</p>
-                                        <p className="text-xs text-muted-foreground">
+                                        <p className="text-xs text-(--sf-foreground-subtle)">
                                             {new Date(order.created_at!).toLocaleDateString('en-KE', {
                                                 day: 'numeric', month: 'short', year: 'numeric',
                                             })}
@@ -223,7 +223,7 @@ export default function DashboardPage() {
                                 {order.order_items?.length > 0 && (
                                     <div className="border-t pt-3 space-y-1">
                                         {order.order_items.map(item => (
-                                            <div key={item.id} className="flex justify-between text-xs text-muted-foreground">
+                                            <div key={item.id} className="flex justify-between text-xs text-(--sf-foreground-subtle)">
                                                 <span>{item.title} × {item.quantity}</span>
                                                 <span>{fmt(item.total, order.currency)}</span>
                                             </div>
@@ -232,7 +232,7 @@ export default function DashboardPage() {
                                 )}
                                 <Link
                                     href={href(`/orders/${encodeURIComponent(order.order_number)}`)}
-                                    className="text-xs underline underline-offset-4 text-muted-foreground hover:text-black"
+                                    className="text-xs underline underline-offset-4 text-(--sf-foreground-subtle) hover:text-(--sf-foreground)"
                                 >
                                     View details →
                                 </Link>
@@ -250,7 +250,7 @@ export default function DashboardPage() {
                                 <input
                                     value={firstName}
                                     onChange={e => setFirstName(e.target.value)}
-                                    className="w-full border-b border-gray-300 focus:border-black outline-none py-2 text-sm bg-transparent transition-colors"
+                                    className="w-full border-b border-(--sf-border-strong) focus:border-(--sf-foreground) outline-none py-2 text-sm bg-transparent transition-colors"
                                 />
                             </div>
                             <div className="space-y-1.5">
@@ -258,7 +258,7 @@ export default function DashboardPage() {
                                 <input
                                     value={lastName}
                                     onChange={e => setLastName(e.target.value)}
-                                    className="w-full border-b border-gray-300 focus:border-black outline-none py-2 text-sm bg-transparent transition-colors"
+                                    className="w-full border-b border-(--sf-border-strong) focus:border-(--sf-foreground) outline-none py-2 text-sm bg-transparent transition-colors"
                                 />
                             </div>
                         </div>
@@ -267,9 +267,9 @@ export default function DashboardPage() {
                             <input
                                 value={user?.email ?? ''}
                                 disabled
-                                className="w-full border-b border-gray-200 py-2 text-sm text-muted-foreground bg-transparent cursor-not-allowed"
+                                className="w-full border-b border-(--sf-border) py-2 text-sm text-(--sf-foreground-subtle) bg-transparent cursor-not-allowed"
                             />
-                            <p className="text-xs text-muted-foreground">Email cannot be changed here</p>
+                            <p className="text-xs text-(--sf-foreground-subtle)">Email cannot be changed here</p>
                         </div>
                         <div className="space-y-1.5">
                             <label className="text-sm font-medium">Phone / M-Pesa</label>
@@ -277,18 +277,18 @@ export default function DashboardPage() {
                                 value={phone}
                                 onChange={e => setPhone(e.target.value)}
                                 placeholder="e.g. 0712345678"
-                                className="w-full border-b border-gray-300 focus:border-black outline-none py-2 text-sm bg-transparent transition-colors"
+                                className="w-full border-b border-(--sf-border-strong) focus:border-(--sf-foreground) outline-none py-2 text-sm bg-transparent transition-colors"
                             />
                         </div>
                         <div className="flex items-center gap-4 pt-2">
                             <button
                                 onClick={saveProfile}
                                 disabled={saving}
-                                className="bg-black text-white px-6 py-2 text-sm hover:bg-black/80 transition-colors disabled:opacity-40"
+                                className="bg-(--sf-primary) text-(--sf-on-primary) px-6 py-2 text-sm hover:opacity-80 transition-colors disabled:opacity-40"
                             >
                                 {saving ? 'Saving…' : 'Save changes'}
                             </button>
-                            {saveMsg && <span className="text-sm text-muted-foreground">{saveMsg}</span>}
+                            {saveMsg && <span className="text-sm text-(--sf-foreground-subtle)">{saveMsg}</span>}
                         </div>
                     </div>
                 )}
@@ -296,7 +296,7 @@ export default function DashboardPage() {
                 {/* ── ADDRESSES ── */}
                 {tab === 'addresses' && (
                     <div className="max-w-md space-y-5">
-                        <p className="text-sm text-muted-foreground">Default delivery address</p>
+                        <p className="text-sm text-(--sf-foreground-subtle)">Default delivery address</p>
                         <div className="space-y-4">
                             <div className="space-y-1.5">
                                 <label className="text-sm font-medium">Street address</label>
@@ -304,7 +304,7 @@ export default function DashboardPage() {
                                     value={addrLine1}
                                     onChange={e => setAddrLine1(e.target.value)}
                                     placeholder="e.g. 123 Moi Avenue"
-                                    className="w-full border-b border-gray-300 focus:border-black outline-none py-2 text-sm bg-transparent transition-colors"
+                                    className="w-full border-b border-(--sf-border-strong) focus:border-(--sf-foreground) outline-none py-2 text-sm bg-transparent transition-colors"
                                 />
                             </div>
                             <div className="grid grid-cols-2 gap-4">
@@ -314,7 +314,7 @@ export default function DashboardPage() {
                                         value={addrCity}
                                         onChange={e => setAddrCity(e.target.value)}
                                         placeholder="Nairobi"
-                                        className="w-full border-b border-gray-300 focus:border-black outline-none py-2 text-sm bg-transparent transition-colors"
+                                        className="w-full border-b border-(--sf-border-strong) focus:border-(--sf-foreground) outline-none py-2 text-sm bg-transparent transition-colors"
                                     />
                                 </div>
                                 <div className="space-y-1.5">
@@ -322,7 +322,7 @@ export default function DashboardPage() {
                                     <input
                                         value={addrCountry}
                                         onChange={e => setAddrCountry(e.target.value)}
-                                        className="w-full border-b border-gray-300 focus:border-black outline-none py-2 text-sm bg-transparent transition-colors"
+                                        className="w-full border-b border-(--sf-border-strong) focus:border-(--sf-foreground) outline-none py-2 text-sm bg-transparent transition-colors"
                                     />
                                 </div>
                             </div>
@@ -330,7 +330,7 @@ export default function DashboardPage() {
                         <button
                             onClick={saveAddress}
                             disabled={savingAddr}
-                            className="bg-black text-white px-6 py-2 text-sm hover:bg-black/80 transition-colors disabled:opacity-40"
+                            className="bg-(--sf-primary) text-(--sf-on-primary) px-6 py-2 text-sm hover:opacity-80 transition-colors disabled:opacity-40"
                         >
                             {savingAddr ? 'Saving…' : 'Save address'}
                         </button>
@@ -342,8 +342,8 @@ export default function DashboardPage() {
                     <div>
                         {wishlistIds.size === 0 ? (
                             <div className="text-center py-20 space-y-3">
-                                <Heart className="w-10 h-10 mx-auto text-gray-200" />
-                                <p className="text-sm text-muted-foreground">Your wishlist is empty</p>
+                                <Heart className="w-10 h-10 mx-auto text-(--sf-border-strong)" />
+                                <p className="text-sm text-(--sf-foreground-subtle)">Your wishlist is empty</p>
                                 <Link href={href('/')} className="text-sm underline underline-offset-4">
                                     Browse products
                                 </Link>
@@ -353,28 +353,28 @@ export default function DashboardPage() {
                                 {visibleWishlist.map(product => {
                                     const image = (product.images as string[])?.[0]
                                     return (
-                                        <div key={product.id} className="group relative border hover:border-black/30 transition-colors">
+                                        <div key={product.id} className="group relative border hover:border-(--sf-border-strong) transition-colors">
                                             <Link href={href(`/${product.slug}`)}>
-                                                <div className="aspect-square bg-gray-50 overflow-hidden">
+                                                <div className="aspect-square bg-(--sf-muted) overflow-hidden">
                                                     {image ? (
                                                         <img src={image} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                                                     ) : (
                                                         <div className="w-full h-full flex items-center justify-center">
-                                                            <Package className="w-8 h-8 text-gray-200" />
+                                                            <Package className="w-8 h-8 text-(--sf-border-strong)" />
                                                         </div>
                                                     )}
                                                 </div>
                                                 <div className="p-3 space-y-0.5">
                                                     <p className="text-sm font-medium line-clamp-1">{product.name}</p>
-                                                    <p className="text-sm text-muted-foreground">{fmt(product.price, 'KES')}</p>
+                                                    <p className="text-sm text-(--sf-foreground-subtle)">{fmt(product.price, 'KES')}</p>
                                                 </div>
                                             </Link>
                                             <button
                                                 onClick={() => toggle(product.id)}
-                                                className="absolute top-2 right-2 w-7 h-7 bg-white border flex items-center justify-center hover:bg-red-50 transition-colors"
+                                                className="absolute top-2 right-2 w-7 h-7 bg-(--sf-background) border flex items-center justify-center hover:bg-(--sf-danger)/10 transition-colors"
                                                 title="Remove from wishlist"
                                             >
-                                                <Heart className="w-3.5 h-3.5 fill-black text-black" />
+                                                <Heart className="w-3.5 h-3.5 fill-(--sf-foreground) text-(--sf-foreground)" />
                                             </button>
                                         </div>
                                     )

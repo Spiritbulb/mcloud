@@ -37,11 +37,11 @@ export function WishlistButton({ productId, storeId, size }: { productId: string
 
         <button
             onClick={handleClick}
-            className={`flex ${sizeClass} items-center justify-center transition-colors cursor-pointer ${wishlisted ? 'bg-black' : 'bg-white'
+            className={`flex ${sizeClass} items-center justify-center transition-colors cursor-pointer ${wishlisted ? 'bg-(--sf-primary)' : 'bg-(--sf-background)'
                 }`}
             aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
         >
-            <Heart className={`transition-colors ${wishlisted ? 'fill-red-500 text-red-500' : 'text-white fill-white cursor-pointer'} ${size === 'lg' ? 'w-4 h-4' : 'w-4 h-4'}`} />
+            <Heart className={`transition-colors ${wishlisted ? 'fill-(--sf-danger) text-(--sf-danger)' : 'text-(--sf-foreground) cursor-pointer'} ${size === 'lg' ? 'w-4 h-4' : 'w-4 h-4'}`} />
             {size === 'lg' && !isMobile && (
                 <span className="ml-2">{wishlisted ? 'Saved' : 'Save'}</span>
             )}

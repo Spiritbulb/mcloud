@@ -58,7 +58,7 @@ export default function OrderPage() {
     if (state === 'loading') {
         return (
             <div className="min-h-[60vh] flex items-center justify-center">
-                <div className="h-7 w-7 rounded-full border-2 border-black border-t-transparent animate-spin" />
+                <div className="h-7 w-7 rounded-full border-2 border-(--sf-foreground) border-t-transparent animate-spin" />
             </div>
         )
     }
@@ -67,7 +67,7 @@ export default function OrderPage() {
         return (
             <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 px-4 text-center">
                 <h1 className="text-xl font-light">{state === 'missing' ? "We couldn't find that order" : 'Something went wrong'}</h1>
-                <p className="text-sm text-muted-foreground max-w-sm">
+                <p className="text-sm text-(--sf-foreground-subtle) max-w-sm">
                     {state === 'missing'
                         ? 'Check the order number in your confirmation, or sign in to see your orders.'
                         : 'We could not load your order just now. Please refresh in a moment.'}
@@ -85,14 +85,14 @@ export default function OrderPage() {
     return (
         <div className="max-w-2xl mx-auto px-4 sm:px-6 py-10 space-y-8">
             {justPaid && summary.paid && (
-                <p role="status" className="text-sm bg-green-50 text-green-700 px-3 py-2">Payment received. Thank you!</p>
+                <p role="status" className="text-sm bg-(--sf-success)/10 text-(--sf-success) px-3 py-2">Payment received. Thank you!</p>
             )}
 
             <div className="space-y-1">
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">Order</p>
+                <p className="text-xs uppercase tracking-wider text-(--sf-foreground-subtle)">Order</p>
                 <h1 className="text-2xl font-light tracking-tight break-all">{order.orderNumber}</h1>
                 {order.createdAt && (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-xs text-(--sf-foreground-subtle)">
                         {new Date(order.createdAt).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' })}
                     </p>
                 )}
@@ -100,16 +100,16 @@ export default function OrderPage() {
 
             <div className="border p-4 space-y-1">
                 <p className="text-sm font-medium">{summary.headline}</p>
-                <p className="text-sm text-muted-foreground">{summary.detail}</p>
+                <p className="text-sm text-(--sf-foreground-subtle)">{summary.detail}</p>
             </div>
 
             <div className="border p-4 space-y-3">
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">Items</p>
+                <p className="text-xs uppercase tracking-wider text-(--sf-foreground-subtle)">Items</p>
                 {order.items.map((item, i) => (
                     <div key={i} className="flex justify-between gap-4 text-sm">
                         <span>
                             {item.title}
-                            {item.variantTitle ? <span className="text-muted-foreground"> · {item.variantTitle}</span> : null} × {item.quantity}
+                            {item.variantTitle ? <span className="text-(--sf-foreground-subtle)"> · {item.variantTitle}</span> : null} × {item.quantity}
                         </span>
                         {'total' in item ? <span>{money(item.total, order.currency)}</span> : null}
                     </div>
@@ -118,9 +118,9 @@ export default function OrderPage() {
                     {full && (
                         <>
                             {full.subtotal !== null && (
-                                <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>{money(full.subtotal, order.currency)}</span></div>
+                                <div className="flex justify-between text-(--sf-foreground-subtle)"><span>Subtotal</span><span>{money(full.subtotal, order.currency)}</span></div>
                             )}
-                            <div className="flex justify-between text-muted-foreground"><span>Delivery</span><span>{full.shipping > 0 ? money(full.shipping, order.currency) : 'Free'}</span></div>
+                            <div className="flex justify-between text-(--sf-foreground-subtle)"><span>Delivery</span><span>{full.shipping > 0 ? money(full.shipping, order.currency) : 'Free'}</span></div>
                         </>
                     )}
                     <div className="flex justify-between font-medium"><span>Total</span><span>{money(order.total, order.currency)}</span></div>
@@ -129,23 +129,23 @@ export default function OrderPage() {
 
             {full && (
                 <div className="border p-4 space-y-3 text-sm">
-                    <p className="text-xs uppercase tracking-wider text-muted-foreground">Delivery &amp; contact</p>
+                    <p className="text-xs uppercase tracking-wider text-(--sf-foreground-subtle)">Delivery &amp; contact</p>
                     {full.trackingNumber && <p>Tracking number: <span className="font-medium">{full.trackingNumber}</span></p>}
                     {full.contact.phone && <p>Phone: {full.contact.phone}</p>}
                     {full.contact.email && <p>Email: {full.contact.email}</p>}
-                    {address && <p className="text-muted-foreground">{address}</p>}
+                    {address && <p className="text-(--sf-foreground-subtle)">{address}</p>}
                     {!full.trackingNumber && !full.contact.phone && !full.contact.email && !address && (
-                        <p className="text-muted-foreground">No delivery details on this order.</p>
+                        <p className="text-(--sf-foreground-subtle)">No delivery details on this order.</p>
                     )}
                 </div>
             )}
 
             {!owner && (
-                <div className="border border-black/20 p-5 space-y-3">
+                <div className="border border-(--sf-border-strong) p-5 space-y-3">
                     {signedIn ? (
                         <>
                             <p className="text-sm font-medium">This order isn&apos;t linked to your account</p>
-                            <p className="text-sm text-muted-foreground">
+                            <p className="text-sm text-(--sf-foreground-subtle)">
                                 Sign in with the email you used at checkout to see delivery details and your receipt.
                             </p>
                             <Link href={href('/account/dashboard')} className="text-sm underline underline-offset-4">Go to your account</Link>
@@ -153,7 +153,7 @@ export default function OrderPage() {
                     ) : (
                         <>
                             <p className="text-sm font-medium">Want the full details?</p>
-                            <p className="text-sm text-muted-foreground">
+                            <p className="text-sm text-(--sf-foreground-subtle)">
                                 Sign in to see delivery details, tracking and your receipt, and to find all your orders in one place.
                             </p>
                             <div className="flex flex-wrap gap-4 items-center">
@@ -169,7 +169,7 @@ export default function OrderPage() {
                 </div>
             )}
 
-            <Link href={href('/')} className="inline-block text-sm text-muted-foreground underline underline-offset-4">← Back to the store</Link>
+            <Link href={href('/')} className="inline-block text-sm text-(--sf-foreground-subtle) underline underline-offset-4">← Back to the store</Link>
         </div>
     )
 }
