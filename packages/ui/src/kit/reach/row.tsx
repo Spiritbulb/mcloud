@@ -47,7 +47,10 @@ export function Row({ id, icon, leading, tone = 'default', title, subtitle, valu
                 {subtitle && <span className="mt-0.5 block text-[0.9375rem] text-muted-foreground">{subtitle}</span>}
             </span>
             {value && <span className="shrink-0 text-[1rem] font-semibold tabular-nums text-foreground">{value}</span>}
-            {interactive && !action && <Icon name={external ? 'open_in_new' : 'chevron_right'} size={18} className="shrink-0 text-muted-foreground" />}
+            {expanded !== undefined
+                // Opens under itself: a down chevron, not "goes somewhere".
+                ? <Icon name={expanded ? 'expand_less' : 'expand_more'} size={20} className="shrink-0 text-muted-foreground" />
+                : interactive && !action && <Icon name={external ? 'open_in_new' : 'chevron_right'} size={18} className="shrink-0 text-muted-foreground" />}
         </>
     )
     const hover = 'transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none'
