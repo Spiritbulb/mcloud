@@ -7,6 +7,7 @@ import './globals.css'
 import './reach-theme.css'
 import { Geist_Mono, Lora, Nunito } from 'next/font/google'
 import { Toaster } from '@mcloud/ui/kit/toast'
+import { StagingBar } from '@/components/staging-bar'
 
 const nunito = Nunito({ variable: '--font-nunito', subsets: ['latin'] })
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] })
@@ -64,6 +65,7 @@ export default function MerchantRootLayout({ children }: { children: React.React
                 />
             </head>
             <body className="antialiased">
+                <StagingBar />
                 {children}
                 <Toaster />
             </body>

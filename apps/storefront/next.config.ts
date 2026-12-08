@@ -14,7 +14,13 @@ const nextConfig: NextConfig = {
         ],
     },
     async headers() {
+        // Staging (NEXT_PUBLIC_DEPLOY_ENV=staging) tells every crawler to stay away. Read here at build,
+        // like web's next.config.ts; production gets no extra header.
+        const staging = process.env.NEXT_PUBLIC_DEPLOY_ENV === 'staging'
+            ? [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] }]
+            : []
         return [
+            ...staging,
             {
                 // Everything but /api/media, which needs a stricter policy of its own (below).
                 source: '/((?!api/media/).*)',

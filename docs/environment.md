@@ -19,6 +19,7 @@ add it here.
 | `WORKOS_API_KEY`, `WORKOS_CLIENT_ID` | WorkOS AuthKit |
 | `WORKOS_COOKIE_PASSWORD` | Seals the session cookie. **Must be identical in web and storefront.** |
 | `WORKOS_COOKIE_DOMAIN` | `.mcloud.co.ke`, so the session is shared across subdomains |
+| `WORKOS_COOKIE_NAME` | Optional, default `wos-session`. Staging web and the staging storefront set the same other name (e.g. `wos-session-staging`): both share `.mcloud.co.ke` with production, so the default would make a staging sign-in replace the live one |
 | `NEXT_PUBLIC_WORKOS_REDIRECT_URI` | WorkOS AuthKit redirect target, `<origin>/callback` for each app's own origin |
 | `NEXT_PUBLIC_SITE_ORIGIN` | Display/canonical origin for stores, e.g. `https://app.mcloud.co.ke` |
 | `PREVIEW_SECRET` | Signs Editor preview tokens. **Must match in both apps.** |
@@ -28,7 +29,7 @@ add it here.
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_MODE` | PayPal (`live` or sandbox) |
 | `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_STORE_NAME` | Used to build payment return URLs and client calls to the provider endpoints |
 | `NEXT_PUBLIC_STOREFRONT_ORIGIN` | Where web redirects store traffic |
-| `NEXT_PUBLIC_DEPLOY_ENV` | `staging` on the staging deployment (`staging.mcloud.co.ke`): robots and sitemap shut crawlers out, every response says `noindex`, a "Staging" bar shows on every page, and the Daraja callback goes to the app's own origin. Unset in production. Inlined at build. A staging build also needs `NEXT_PUBLIC_ADMIN_ORIGIN=https://staging.mcloud.co.ke` and a sandbox `DARAJA_ENV`. Web only for now; the storefront reads it when it moves to staging. |
+| `NEXT_PUBLIC_DEPLOY_ENV` | `staging` on the staging deployment (`staging.mcloud.co.ke`): robots and sitemap shut crawlers out, every response says `noindex`, a "Staging" bar shows on every page, and the Daraja callback goes to the app's own origin. Unset in production. Inlined at build. A staging build also needs `NEXT_PUBLIC_ADMIN_ORIGIN=https://staging.mcloud.co.ke` and a sandbox `DARAJA_ENV`. The storefront reads it too (staging host `staging-app.mcloud.co.ke`): `robots.txt` disallows everything (in production it stays a 404), every response says `noindex`, the bar shows, and stores are never sent to or linked on their custom domain, which is the live site. |
 | `B2_ENDPOINT`, `B2_REGION`, `B2_BUCKET`, `B2_KEY_ID`, `B2_APPLICATION_KEY` | The Backblaze B2 bucket for merchant uploads (`@mcloud/merchant/b2`). Set on **both** web and storefront (web stores mobile uploads); same names as Nuru's, different bucket and key |
 | `B2_PUBLIC_URL` (optional) | Set only once the bucket is **public**: the base URL new uploads link to (e.g. `<B2_ENDPOINT>/<B2_BUCKET>` or a CDN). Unset: uploads are served through the storefront's `/api/media` proxy |
 
