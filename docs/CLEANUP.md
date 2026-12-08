@@ -104,6 +104,11 @@ funnel and the top product, which the old Overview showed. Reach Home (2026-12-0
 Orders have their own queries. Drop those queries and fields (and `overview-series` if nothing else uses it) once the
 `/api/store/[slug]/overview` route has no other caller.
 
+### 2.13 Unused `packages/ui/src/sonner.tsx`
+The shadcn Sonner wrapper is imported nowhere, and it passes colour tokens bare (`var(--popover)`), which are RGB
+triplets in these apps, so its toasts would have no background. Toasts go through `@mcloud/ui/kit/toast` (2026-12-08).
+Delete `sonner.tsx` (and its `next-themes` and `lucide-react` use, if nothing else in `packages/ui` needs them).
+
 ### 2.9 `packages/themes` imports from `apps/storefront`
 `packages/themes/src/classic/{ProductDetailPage,CheckoutPage,ServiceDetailsPage,ProductsPage,ReviewsSection,CartPage}.tsx`
 import `MdxContent`, `WishlistButton`, `CopyButton`, `CartContext`, `CustomerAuthContext` and `lib/currency` from
