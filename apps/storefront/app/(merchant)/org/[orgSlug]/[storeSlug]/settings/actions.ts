@@ -7,10 +7,11 @@
 // canManage from @mcloud/merchant/stores.
 import { getSession } from '@mcloud/auth/server'
 import { createClient } from '@mcloud/db/server'
-import type { TablesUpdate } from '@mcloud/db/types'
+import type { Json, TablesUpdate } from '@mcloud/db/types'
 import { canManage, requireStoreAccess } from '@mcloud/merchant/stores'
 import { seedPageRows } from '@mcloud/merchant/seed-pages'
 import { THEME_SCHEMA, isValidThemeValue } from '@/lib/theme-schema'
+import { parseColorSystem } from '@/lib/color-logic'
 import { SECTION_REGISTRY } from '@/lib/sections'
 import { validateSectionTypes } from './section-validate'
 import { revalidateStore } from '@/lib/revalidate-store'
@@ -63,6 +64,33 @@ export async function updateStoreTheme(
         .from('store_themes')
         .upsert(
             { store_id: access.storeId, ...update, updated_at: new Date().toISOString() },
+            { onConflict: 'store_id' },
+        )
+    if (!error) revalidateStore(slug)
+    return { error: error ? error.message : null }
+}
+
+/**
+ * Write a store's palette, colour schemes and page/header/footer schemes. Owner/admin
+ * only. The value is written into a <style> on every visitor's page, so it is stored
+ * only as parseColorSystem returns it: 6-digit hex colours and slug ids, nothing else.
+ */
+export async function updateStoreColors(slug: string, colors: unknown): Promise<ActionResult> {
+    const session = await getSession()
+    if (!session?.user) return { error: 'Not signed in' }
+
+    const access = await requireStoreAccess(slug, session.user.id)
+    if (access.error) return { error: 'Site not found' }
+    if (!canManage(access.role)) return { error: 'Not authorized' }
+
+    const parsed = parseColorSystem(colors)
+    if (!parsed) return { error: 'Those colours could not be saved.' }
+
+    const supabase = await createClient()
+    const { error } = await supabase
+        .from('store_themes')
+        .upsert(
+            { store_id: access.storeId, colors: parsed as unknown as Json, updated_at: new Date().toISOString() },
             { onConflict: 'store_id' },
         )
     if (!error) revalidateStore(slug)
