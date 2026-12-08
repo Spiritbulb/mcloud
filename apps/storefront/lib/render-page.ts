@@ -46,16 +46,37 @@ export async function renderPage(sections: PageSection[], ctx: PageRenderContext
       page_scheme: page['data-sf-scheme'],
       page_tone: page['data-sf-tone'],
     })
+    // A section with nothing to show (no collections, no services yet) renders nothing for a
+    // visitor. In the Editor it would be listed yet invisible, so the preview says why.
+    const shown = html.trim() === '' && ctx.placeholders ? emptyPlaceholder(s.type, def.label) : html
     // Anchor every section in the DOM so the Editor can scroll to it, outline it,
     // and report clicks on it. Inert for a real visitor: nothing styles or scripts
     // this attribute outside the preview.
     const chosen = typeof s.settings?.color_scheme === 'string' ? s.settings.color_scheme : undefined
     const known = chosen !== undefined && colors.schemes.some((x) => x.id === chosen)
     const wear = schemeAttrs(colors, known ? chosen : defaultSchemeFor(s.type, colors, s.settings))
-    body += `<div data-mcloud-section="${index}" data-sf-scheme="${wear['data-sf-scheme']}" data-sf-tone="${wear['data-sf-tone']}">${html}</div>`
+    body += `<div data-mcloud-section="${index}" data-sf-scheme="${wear['data-sf-scheme']}" data-sf-tone="${wear['data-sf-tone']}">${shown}</div>`
   }
   if (fellBack.length) {
     console.warn(`[storefront] theme ${theme} has no ${[...new Set(fellBack)].join(', ')}; used classic`)
   }
   return `<div class="min-h-screen">${body}</div>`
+}
+
+const EMPTY_HINTS: Record<string, string> = {
+  collections: 'No collections to show yet. It appears here once your store has collections.',
+  services: 'No services yet. Add one under Services and it appears here.',
+  featured: 'No products to show yet. Add products and they appear here.',
+  'all-products': 'No products to show yet. Add products and they appear here.',
+}
+
+/** The Editor-only note for a section with nothing to show. Our own strings only: nothing from the request or the store. */
+function emptyPlaceholder(type: string, label: string): string {
+  const hint = EMPTY_HINTS[type] ?? 'Nothing to show here yet.'
+  return `<div data-sf-placeholder class="sf-placeholder"><p class="sf-placeholder__title">${escapeHtml(label)}</p>`
+    + `<p>${escapeHtml(hint)}</p><p class="sf-placeholder__note">Only you see this, in the Editor.</p></div>`
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }

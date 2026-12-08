@@ -770,3 +770,16 @@ html:has(.storefront-root[data-sf-tone="dark"]) { color-scheme: dark; }
 .sf-service-desc__label-open { display: none; }
 .sf-service-desc__details[open] .sf-service-desc__label-closed { display: none; }
 .sf-service-desc__details[open] .sf-service-desc__label-open { display: inline; }
+/* ── Editor-only note for a section with nothing to show (render-page.ts emptyPlaceholder) ── */
+.sf-placeholder {
+    margin: 1.5rem auto;
+    max-width: 72rem;
+    padding: 1.5rem;
+    border: 1px dashed var(--sf-border-strong);
+    border-radius: var(--sf-border-radius);
+    color: var(--sf-foreground-subtle);
+    font-size: 0.875rem;
+    text-align: center;
+}
+.sf-placeholder__title { color: var(--sf-heading); font-weight: 600; margin-bottom: 0.25rem; }
+.sf-placeholder__note { margin-top: 0.5rem; font-size: 0.75rem; opacity: 0.8; }

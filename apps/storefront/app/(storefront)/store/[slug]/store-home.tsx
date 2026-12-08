@@ -161,7 +161,8 @@ export async function StoreHome({ slug, preview, token, settings, schemes }: Hom
                 // A malformed payload renders the saved colours.
             }
         }
-        const html = await renderPage(sections, { ...context, colors })
+        // The Editor preview notes sections with nothing to show; a visitor never gets the notes.
+        const html = await renderPage(sections, { ...context, colors, placeholders: previewing })
         return <div data-liquid suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
     } catch (err) {
         // No second renderer to fall back to (owner's decision, 2026-12-04): log it and say so plainly.
