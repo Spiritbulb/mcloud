@@ -16,6 +16,7 @@ import { Skeleton, Spinner } from '@mcloud/ui/kit/skeleton'
 import { helpFor } from '@/lib/help-links'
 import { OrderDetail, type OrderItem } from './order-detail'
 import { OrderRow } from './order-row'
+import { promoteToTodo } from './order-changes-logic'
 import { useOrderChanges, type UpdateOrders } from './use-order-changes'
 import {
     UNPAID_AFTER_DAYS,
@@ -133,7 +134,9 @@ export default function OrderSettings({ storeId, initial }: { storeId: string; i
         setPaged((p) => ({ ...p, orders: fn(p.orders) }))
         setPinned((o) => (o ? fn([o])[0] : o))
     }, [])
-    const { pending, change } = useOrderChanges(storeId, update)
+    // An order sent back to To do from Done or All joins To do's own list, so it stays there after a tab change.
+    const keepInTodo = useCallback((order: Order) => setTodo((t) => ({ ...t, orders: promoteToTodo(t.orders, order, now) })), [now])
+    const { pending, change } = useOrderChanges(storeId, update, keepInTodo)
 
     const toggle = (order: Order) => {
         if (openId === order.id) { setOpenId(null); return }
