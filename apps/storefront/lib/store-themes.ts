@@ -10,6 +10,7 @@
 // that resolve templates pass `has` in.
 
 import { THEME_PRESETS, activePreset } from './theme-presets'
+import { resolveScheme, type ColorSystem } from './color-logic'
 
 export type StoreThemeId = 'classic' | 'classic-2' | 'studio' | 'soft'
 
@@ -24,6 +25,8 @@ export interface StoreThemeDef {
   suggestedPresets: string[]
   /** Offered to merchants. A theme is released once all its templates exist. */
   released: boolean
+  /** The schemes the header and footer wear until the merchant picks their own. */
+  colorDefaults: { header: string; footer: string }
 }
 
 export const STORE_THEMES: readonly StoreThemeDef[] = [
@@ -34,6 +37,7 @@ export const STORE_THEMES: readonly StoreThemeDef[] = [
     defaultPreset: 'classic',
     suggestedPresets: ['classic', 'craft', 'minimal'],
     released: true,
+    colorDefaults: { header: 'light', footer: 'light' },
   },
   {
     id: 'studio',
@@ -42,6 +46,7 @@ export const STORE_THEMES: readonly StoreThemeDef[] = [
     defaultPreset: 'bold',
     suggestedPresets: ['bold', 'noir', 'tech', 'minimal'],
     released: true,
+    colorDefaults: { header: 'light', footer: 'ink' },
   },
   {
     id: 'soft',
@@ -50,6 +55,7 @@ export const STORE_THEMES: readonly StoreThemeDef[] = [
     defaultPreset: 'market',
     suggestedPresets: ['market', 'craft', 'giving'],
     released: true,
+    colorDefaults: { header: 'light', footer: 'light' },
   },
   {
     id: 'classic',
@@ -58,6 +64,7 @@ export const STORE_THEMES: readonly StoreThemeDef[] = [
     defaultPreset: 'classic',
     suggestedPresets: ['classic', 'craft', 'minimal'],
     released: true,
+    colorDefaults: { header: 'light', footer: 'light' },
   },
 ]
 
@@ -77,6 +84,15 @@ export function resolveThemeId(settings: unknown): StoreThemeId {
 
 export function themeDef(id: StoreThemeId): StoreThemeDef {
   return STORE_THEMES.find((t) => t.id === id)!
+}
+
+/** The header's and footer's schemes: the store's choice, else the layout's default. Unknown ids are Light. */
+export function headerFooterSchemes(system: ColorSystem, themeId: StoreThemeId): { header: string; footer: string } {
+  const d = themeDef(themeId).colorDefaults
+  return {
+    header: resolveScheme(system, system.header ?? d.header).id,
+    footer: resolveScheme(system, system.footer ?? d.footer).id,
+  }
 }
 
 /** `<theme>/sections/<file>` if that template exists, else Classic's. */

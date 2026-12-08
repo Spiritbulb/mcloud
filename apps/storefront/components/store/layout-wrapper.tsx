@@ -7,9 +7,9 @@ import StoreNav from './store-nav'
 import StoreFooter from './store-footer'
 import CartIsland from './CartIsland'
 import WishlistIsland from './WishlistIsland'
-import { resolveThemeId, type StoreThemeId } from '@/lib/store-themes'
+import { headerFooterSchemes, resolveThemeId, type StoreThemeId } from '@/lib/store-themes'
 import { layoutThemeFrom } from '@/lib/layout-message'
-import { colorModeFrom } from '@/lib/brand'
+import { schemeAttrs, type ColorSystem } from '@/lib/color-logic'
 import ComingSoon from './coming-soon'
 import { showsComingSoon } from './store-gate-logic'
 
@@ -33,12 +33,14 @@ export default function LayoutWrapper({
     children,
     store,
     cssVars,
+    colors,
     settings,
     pages = [],
 }: {
     children: React.ReactNode
     store: any
     cssVars: React.CSSProperties
+    colors: ColorSystem
     settings: any
     pages?: { slug: string; title: string }[]
 }) {
@@ -61,13 +63,14 @@ export default function LayoutWrapper({
     }
 
     const theme = previewTheme ?? resolveThemeId(settings)
+    const { header, footer } = headerFooterSchemes(colors, theme)
 
     return (
         <div
             className="storefront-root"
             data-sf-css
             data-sf-theme={theme}
-            data-sf-mode={colorModeFrom(settings)}
+            {...schemeAttrs(colors, colors.page)}
             style={cssVars}
         >
             {showsComingSoon(store?.is_active, pathname) ? (
@@ -76,9 +79,9 @@ export default function LayoutWrapper({
                 <ComingSoon store={store} />
             ) : (
                 <>
-                    <StoreNav store={store} pages={pages} theme={theme} />
+                    <StoreNav store={store} pages={pages} theme={theme} scheme={schemeAttrs(colors, header)} />
                     {children}
-                    <StoreFooter store={store} settings={settings} themeId={theme} />
+                    <StoreFooter store={store} settings={settings} themeId={theme} scheme={schemeAttrs(colors, footer)} />
                     <CartIsland />
                     <WishlistIsland />
                     <LiquidScriptRunner />

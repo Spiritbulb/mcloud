@@ -37,7 +37,11 @@ function WishlistBadge({ count }: { count: number }) {
     )
 }
 
-export default function StoreNav({ store, pages = [], theme = 'classic' }: { store: Store; pages?: NavPage[]; theme?: StoreThemeId }) {
+export default function StoreNav({ store, pages = [], theme = 'classic', scheme }: {
+    store: Store; pages?: NavPage[]; theme?: StoreThemeId
+    /** The scheme the header wears (data-sf-scheme / data-sf-tone). */
+    scheme?: { 'data-sf-scheme': string; 'data-sf-tone': 'light' | 'dark' }
+}) {
     const { cartItems } = useCart()
     const { user } = useCustomerAuth()
     const { wishlistIds } = useWishlist()
@@ -46,7 +50,7 @@ export default function StoreNav({ store, pages = [], theme = 'classic' }: { sto
     const darkLogo = darkLogoFrom(store.logo_url, store.settings)
 
     return (
-        <nav className="sf-nav sticky top-0 z-40" data-sf-nav={theme}>
+        <nav className="sf-nav sticky top-0 z-40" data-sf-nav={theme} {...scheme}>
             <div className="sf-nav__bar container mx-auto px-4 md:px-6 h-14 flex items-center justify-between gap-4">
 
                 <Link href={href('/')} className="sf-nav__logo flex items-center gap-3">
