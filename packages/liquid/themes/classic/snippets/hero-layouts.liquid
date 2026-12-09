@@ -1,0 +1,136 @@
+{%- comment -%}
+  The hero layouts every theme shares, included from each theme's hero.liquid when
+  `extra_layout` is set. lib/sections.ts (hero pickContext) decides `extra_layout`, and only
+  sets it when the layout has what it needs (a product for spotlight, a clip for video), so this
+  file never draws a half-empty layout:
+    spotlight  one picked product (`spotlight`) with price, Add to cart and WhatsApp (`whatsapp`)
+    editorial  very large headline, optional small photo (the first slide's)
+    collage    headline tile plus up to four photo tiles from the slides' images
+    strip      text-only hero with a moving band of short messages (`strip`)
+    video      a muted looping clip (`hero_video`) behind the copy, poster (`hero_poster`) first
+  The copy (label, headline, text, button) is the first slide's.
+{%- endcomment -%}
+{%- assign slide = slides[0] -%}
+{%- assign hx_height = section.height | default: 'standard' -%}
+{%- unless hx_height == 'short' or hx_height == 'tall' -%}{%- assign hx_height = 'standard' -%}{%- endunless -%}
+{%- capture hx_button -%}
+  {%- if slide.buttonText and slide.buttonText != '' -%}
+  <a href="#products" class="sf-btn-primary sf-hero__btn inline-flex items-center gap-2 border px-6 py-3 text-sm font-medium" onclick="document.getElementById('products')?.scrollIntoView({behavior:'smooth'}); return false;">
+    <span>{{ slide.buttonText }}</span>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+  </a>
+  {%- endif -%}
+{%- endcapture -%}
+
+<section class="sf-hero sf-hx sf-hero--{{ extra_layout }} sf-hx--h-{{ hx_height }} relative w-full overflow-hidden">
+{%- case extra_layout -%}
+
+{%- when 'spotlight' -%}
+  {%- assign p = spotlight -%}
+  {%- assign p_image = p.images[0] -%}
+  <div class="container mx-auto max-w-6xl px-6 py-12 md:py-16">
+    <div class="grid items-center gap-8 md:grid-cols-2 md:gap-14">
+      <a href="/store/{{ store.slug }}/{{ p.slug }}" class="sf-hx-spot__media sf-bg-muted block overflow-hidden">
+        {%- if p_image -%}<img src="{{ p_image }}" alt="{{ p.name }}" class="h-full w-full object-cover">{%- endif -%}
+      </a>
+      <div class="space-y-5">
+        {%- if slide.accent and slide.accent != '' -%}<span class="sf-badge-outline inline-flex items-center border px-2.5 py-0.5 text-xs font-medium">{{ slide.accent }}</span>{%- endif -%}
+        <h1 class="sf-heading font-bold tracking-tight" style="font-size: clamp(2rem, 5vw, 3.25rem); line-height: 1.08">{{ p.name }}</h1>
+        <p class="sf-hx-spot__price">
+          <span class="sf-heading">{{ p.price | money: store.currency }}</span>
+          {%- if p.compare_at_price and p.compare_at_price > p.price -%}<s>{{ p.compare_at_price | money: store.currency }}</s>{%- endif -%}
+        </p>
+        {%- if slide.subtitle and slide.subtitle != '' -%}<p class="sf-pre" style="color: var(--sf-foreground-subtle)">{{ slide.subtitle }}</p>{%- endif -%}
+        <div class="flex flex-wrap gap-3">
+          <button type="button" class="sf-btn-primary sf-sec-btn inline-flex items-center gap-2 border px-6 py-3 text-sm font-medium"
+            data-sf-add-to-cart data-product-id="{{ p.id }}" data-name="{{ p.name }}" data-price="{{ p.price }}" data-image="{{ p_image }}">Add to cart</button>
+          {%- if whatsapp_order and whatsapp_order != '' -%}
+            <a href="{{ whatsapp_order }}" target="_blank" rel="noopener noreferrer" class="sf-btn-outline sf-sec-btn inline-flex items-center gap-2 border px-6 py-3 text-sm font-medium">Order on WhatsApp</a>
+          {%- endif -%}
+        </div>
+        <a href="/store/{{ store.slug }}/{{ p.slug }}" class="sf-hx-spot__more text-sm underline underline-offset-4">View details</a>
+      </div>
+    </div>
+  </div>
+
+{%- when 'editorial' -%}
+  <div class="container mx-auto max-w-6xl px-6 py-16 md:py-24">
+    <div class="sf-hx-ed{% if slide.image and slide.image != '' %} sf-hx-ed--photo{% endif %}">
+      <div class="sf-hx-ed__copy space-y-6">
+        {%- if slide.accent and slide.accent != '' -%}<span class="sf-badge-outline inline-flex items-center border px-2.5 py-0.5 text-xs font-medium">{{ slide.accent }}</span>{%- endif -%}
+        <h1 class="sf-heading sf-hx-ed__title">{{ slide.title }}</h1>
+        <div class="sf-hx-ed__foot">
+          {%- if slide.subtitle and slide.subtitle != '' -%}<p class="sf-pre" style="color: var(--sf-foreground-subtle)">{{ slide.subtitle }}</p>{%- endif -%}
+          {{ hx_button | raw }}
+        </div>
+      </div>
+      {%- if slide.image and slide.image != '' -%}<img src="{{ slide.image }}" alt="{{ slide.title }}" class="sf-hx-ed__photo">{%- endif -%}
+    </div>
+  </div>
+
+{%- when 'collage' -%}
+  <div class="container mx-auto max-w-6xl px-6 py-10 md:py-14">
+    <div class="sf-hx-collage">
+      <div class="sf-hx-collage__head space-y-4">
+        {%- if slide.accent and slide.accent != '' -%}<span class="sf-badge-outline inline-flex items-center border px-2.5 py-0.5 text-xs font-medium">{{ slide.accent }}</span>{%- endif -%}
+        <h1 class="sf-heading font-bold tracking-tight" style="font-size: clamp(1.875rem, 4.5vw, 3rem); line-height: 1.08">{{ slide.title }}</h1>
+        {%- if slide.subtitle and slide.subtitle != '' -%}<p class="sf-pre" style="color: var(--sf-foreground-subtle)">{{ slide.subtitle }}</p>{%- endif -%}
+        {{ hx_button | raw }}
+      </div>
+      {%- assign tiles = 0 -%}
+      {%- for s in slides -%}
+        {%- if s.image and s.image != '' and tiles < 4 -%}
+          {%- assign tiles = tiles | plus: 1 -%}
+          <div class="sf-hx-collage__tile sf-hx-collage__tile--{{ tiles }} sf-bg-muted"><img src="{{ s.image }}" alt="{{ s.title }}" class="h-full w-full object-cover"{% if tiles > 1 %} loading="lazy"{% endif %}></div>
+        {%- endif -%}
+      {%- endfor -%}
+    </div>
+  </div>
+
+{%- when 'strip' -%}
+  <div class="sf-hx-strip__main flex items-center justify-center px-6 py-16 text-center md:py-24">
+    <div class="max-w-2xl space-y-5">
+      {%- if slide.accent and slide.accent != '' -%}<span class="sf-badge-outline inline-flex items-center border px-2.5 py-0.5 text-xs font-medium">{{ slide.accent }}</span>{%- endif -%}
+      <h1 class="sf-heading font-bold tracking-tight" style="font-size: clamp(2rem, 5.5vw, 3.5rem); line-height: 1.06">{{ slide.title }}</h1>
+      {%- if slide.subtitle and slide.subtitle != '' -%}<p class="sf-pre" style="color: var(--sf-foreground-subtle)">{{ slide.subtitle }}</p>{%- endif -%}
+      {{ hx_button | raw }}
+    </div>
+  </div>
+  <div class="sf-hx-strip" role="marquee" aria-label="{% for m in strip %}{{ m.title }}{% unless forloop.last %}, {% endunless %}{% endfor %}">
+    {%- for copy in (1..2) -%}
+      <ul class="sf-hx-strip__run"{% if copy == 2 %} aria-hidden="true"{% endif %}>
+        {%- for m in strip -%}<li>{{ m.title }}</li>{%- endfor -%}
+        {%- for m in strip -%}<li>{{ m.title }}</li>{%- endfor -%}
+      </ul>
+    {%- endfor -%}
+  </div>
+
+{%- when 'video' -%}
+  {%- assign v_overlay = section.overlay | default: 'light' -%}
+  <div class="sf-hx-video absolute inset-0">
+    <img src="{{ hero_poster }}" alt="" class="sf-hx-video__poster absolute inset-0 h-full w-full object-cover">
+    <video class="sf-hx-video__clip absolute inset-0 h-full w-full object-cover" muted loop playsinline preload="none" poster="{{ hero_poster }}" data-src="{{ hero_video }}" aria-hidden="true"></video>
+    {%- unless v_overlay == 'none' -%}<div class="absolute inset-0" data-sf-overlay="{{ v_overlay }}" style="background: rgba(0,0,0,{% if v_overlay == 'strong' %}0.6{% elsif v_overlay == 'medium' %}0.45{% else %}0.28{% endif %})"></div>{%- endunless -%}
+  </div>
+  <div class="relative flex h-full items-end px-4 pb-16 md:items-center md:pb-0" style="padding-left: clamp(1rem, 5vw, 3rem)">
+    <div class="sf-hero-card max-w-xl space-y-4 p-5" data-sf-scheme="{{ page_scheme | default: 'light' }}" data-sf-tone="{{ page_tone | default: 'light' }}">
+      {%- if slide.accent and slide.accent != '' -%}<span class="sf-badge-outline inline-flex items-center border px-2.5 py-0.5 text-xs font-medium">{{ slide.accent }}</span>{%- endif -%}
+      <h1 class="sf-heading font-bold tracking-tight" style="font-size: clamp(1.875rem, 5vw, 3rem); line-height: 1.1">{{ slide.title }}</h1>
+      {%- if slide.subtitle and slide.subtitle != '' -%}<p class="font-light">{{ slide.subtitle }}</p>{%- endif -%}
+      {{ hx_button | raw }}
+    </div>
+  </div>
+  <script>
+    (function (s) {
+      var v = s && s.querySelector('.sf-hx-video__clip');
+      if (!v || !v.dataset.src) return;
+      // The poster stands in on narrow screens and for visitors who prefer less motion (and saves their data).
+      var still = window.matchMedia && (matchMedia('(prefers-reduced-motion: reduce)').matches || matchMedia('(max-width: 639px)').matches);
+      if (still) return;
+      v.src = v.dataset.src;
+      v.addEventListener('playing', function () { s.classList.add('sf-hx-video--on'); });
+      var p = v.play(); if (p && p.catch) p.catch(function () {});
+    })(document.currentScript && document.currentScript.closest('section'));
+  </script>
+{%- endcase -%}
+</section>

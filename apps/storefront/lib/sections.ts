@@ -12,7 +12,7 @@ import type { PaidPlan, SettingField } from '@mcloud/verticals'
 import type { Plan } from '@mcloud/merchant/plans'
 import { heroSlides } from './hero'
 import { MAX_PICKED_PRODUCTS, selectProducts } from './product-selection'
-import { cleanItems, contactHref, mapUrls } from './section-context'
+import { cleanItems, contactHref, heroExtras, mapUrls } from './section-context'
 
 export type SectionType =
   | 'hero'
@@ -99,9 +99,15 @@ export const COMMON_SECTION_SCHEMA: readonly SettingField[] = [
  */
 export function defaultSchemeFor(type: string, system: ColorSystem, settings?: Record<string, unknown>): string {
   if (type !== 'hero') return system.page
+  // Photo-behind-text layouts keep the hero band; the rest put their copy on the page.
   const layout = settings?.layout
-  return layout === 'split' || layout === 'minimal' ? system.page : HERO_DEFAULT_SCHEME
+  return layout === undefined || layout === 'full' || layout === 'slideshow' || layout === 'video'
+    || typeof layout !== 'string' || !KNOWN_HERO_LAYOUTS.has(layout)
+    ? HERO_DEFAULT_SCHEME
+    : system.page
 }
+
+const KNOWN_HERO_LAYOUTS = new Set(['full', 'split', 'minimal', 'spotlight', 'slideshow', 'editorial', 'collage', 'strip', 'video'])
 
 /** How many cards across. `auto` is the fluid grid the templates always had. */
 const columns: SettingField = {
@@ -149,18 +155,24 @@ export const SECTION_REGISTRY: Record<SectionType, SectionDef> = {
     // The hero is ONE shape: a list of slides (a single-image hero is a list of
     // one). heroSlides() normalises whatever a store actually has — including the
     // legacy flat keys — so the template has no branch to get wrong.
-    pickContext: (ctx) => {
+    pickContext: (ctx, settings) => {
       const store = ctx.store as {
         settings?: Record<string, unknown> | null
         name?: string
         description?: string | null
       }
+      const slides = heroSlides({
+        settings: store?.settings,
+        storeName: store?.name ?? '',
+        storeDescription: store?.description,
+      })
       return {
         store: ctx.store,
-        slides: heroSlides({
-          settings: store?.settings,
-          storeName: store?.name ?? '',
-          storeDescription: store?.description,
+        slides,
+        // The layouts every theme shares (spotlight, editorial, collage, strip, video).
+        ...heroExtras({
+          settings, products: ctx.products, store: store as never, slides,
+          plan: ctx.plan ?? 'free', preview: !!ctx.placeholders,
         }),
       }
     },
@@ -169,12 +181,27 @@ export const SECTION_REGISTRY: Record<SectionType, SectionDef> = {
     schema: [
       {
         id: 'layout', type: 'select', label: 'Layout', default: 'full',
+        // Paid layouts fall back for visitors below their plan (lib/section-plans.ts).
         options: [
           { value: 'full', label: 'Full-bleed image' },
           { value: 'split', label: 'Image beside text' },
           { value: 'minimal', label: 'Text only' },
+          { value: 'spotlight', label: 'Product spotlight' },
+          { value: 'slideshow', label: 'Slideshow' },
+          { value: 'editorial', label: 'Editorial big type', plan: 'hobby', fallback: 'minimal' },
+          { value: 'collage', label: 'Collage', plan: 'hobby', fallback: 'full' },
+          { value: 'strip', label: 'Text with scrolling strip', plan: 'hobby', fallback: 'minimal' },
+          { value: 'video', label: 'Video background', plan: 'pro', fallback: 'full' },
         ],
       },
+      { id: 'spotlight', type: 'products', label: 'Product', max: 1, showIf: { field: 'layout', in: ['spotlight'] } },
+      {
+        id: 'strip', type: 'items', label: 'Strip messages', noun: 'message', max: 8,
+        showIf: { field: 'layout', in: ['strip'] },
+        fields: [{ key: 'title', label: 'Message', kind: 'text', placeholder: 'Free delivery in Nairobi' }],
+      },
+      { id: 'video', type: 'video', label: 'Video clip', showIf: { field: 'layout', in: ['video'] } },
+      { id: 'poster', type: 'image', label: 'Poster image (shown before the clip plays and on phones)', showIf: { field: 'layout', in: ['video'] } },
       {
         id: 'overlay', type: 'select', label: 'Darken photo', default: 'light',
         options: [

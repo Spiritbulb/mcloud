@@ -17,6 +17,14 @@
   template without it gets an empty <section> rather than a broken one — the loop
   simply runs zero times. That is a contract, and lib/sections.test.ts pins it.
 {%- endcomment -%}
+{%- comment -%}
+  The newer layouts (spotlight, editorial, collage, strip, video) are written once and shared by
+  every theme: classic/snippets/hero-layouts. `extra_layout` is set by lib/sections.ts only when the
+  layout has what it needs; otherwise this template draws one of its own layouts.
+{%- endcomment -%}
+{%- if extra_layout and extra_layout != '' -%}
+{%- include 'classic/snippets/hero-layouts' -%}
+{%- else -%}
 {%- assign multi = false -%}
 {%- if slides.size > 1 -%}{%- assign multi = true -%}{%- endif -%}
 
@@ -28,6 +36,8 @@
     minimal  no image, copy centred
 {%- endcomment -%}
 {%- assign layout = section.layout | default: 'full' -%}
+{%- comment -%} A shared layout missing what it needs (no product, no messages) draws as text only. {%- endcomment -%}
+{%- if layout == 'editorial' or layout == 'strip' or layout == 'spotlight' -%}{%- assign layout = 'minimal' -%}{%- endif -%}
 {%- unless layout == 'split' or layout == 'minimal' -%}{%- assign layout = 'full' -%}{%- endunless -%}
 {%- assign height = section.height | default: 'standard' -%}
 {%- unless height == 'short' or height == 'tall' -%}{%- assign height = 'standard' -%}{%- endunless -%}
@@ -205,4 +215,5 @@
       }
     })();
   </script>
+{%- endif -%}
 {%- endif -%}
