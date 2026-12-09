@@ -1,7 +1,7 @@
 {%- assign heading = section.heading | default: 'Recent Trails' -%}
 {%- assign eyebrow = section.eyebrow | default: 'Gallery' -%}
 {%- assign ctaText = section.ctaText | default: 'View full gallery' -%}
-{%- assign ctaUrl = section.ctaUrl | default: '' -%}
+{%- assign ctaUrl = section.ctaUrl | default: '' | safe_url -%}
 {%- assign limit = section.limit | default: 8 -%}
 {%- assign settings = store.settings -%}
 {%- assign photos = null -%}

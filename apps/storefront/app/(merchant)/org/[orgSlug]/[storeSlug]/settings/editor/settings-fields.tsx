@@ -7,7 +7,11 @@ import ImageField, { type PickImage } from './image-field'
 import ProductPicker from './product-picker'
 import SchemePicker from './scheme-picker'
 import FontPicker from './font-picker'
+import ItemsField from './items-field'
 import type { ColorSystem } from '@/lib/color-logic'
+import { planAllowsRequired, type Plan } from '@mcloud/merchant/plans'
+
+const PLAN_NAMES = { hobby: 'Hobby', pro: 'Pro' } as const
 
 /**
  * Renders a form from a schema. The ONE place a SettingField becomes a control:
@@ -25,43 +29,58 @@ export default function SettingsFields({
     storeId,
     colors,
     defaultScheme,
+    plan,
 }: {
     schema: readonly SettingField[]
     values: SettingValues
-    onChange: (id: string, value: unknown) => void
+    /** `key` groups edits into undo steps (item lists); absent for ordinary fields. */
+    onChange: (id: string, value: unknown, key?: string | null) => void
     pickImage: PickImage
     /** Needed by a `products` field, which lists the store's products. */
     storeId?: string
     /** Needed by a `scheme` field: the store's (unsaved) colour system and what "Default" means here. */
     colors?: ColorSystem
     defaultScheme?: string
+    /** The store's plan: options above it are marked with the plan they need. */
+    plan?: Plan
 }) {
-    if (schema.length === 0) return null
+    const shown = schema.filter((f) => visible(f, values))
+    if (shown.length === 0) return null
     return (
         <div className="space-y-4">
-            {schema.map((f) => (
-                <SettingControl key={f.id} field={f} raw={values[f.id]} onChange={(v) => onChange(f.id, v)} pickImage={pickImage} storeId={storeId} colors={colors} defaultScheme={defaultScheme} />
+            {shown.map((f) => (
+                <SettingControl key={f.id} field={f} raw={values[f.id]} values={values} onChange={(v, key) => onChange(f.id, v, key)} pickImage={pickImage} storeId={storeId} colors={colors} defaultScheme={defaultScheme} plan={plan} />
             ))}
         </div>
     )
 }
 
+/** A field with `showIf` shows only while that other field holds one of the listed values (its default counts). */
+function visible(f: SettingField, values: SettingValues): boolean {
+    if (!f.showIf) return true
+    return f.showIf.in.includes(String(values[f.showIf.field] ?? ''))
+}
+
 function SettingControl({
     field: f,
     raw,
+    values,
     onChange,
     pickImage,
     storeId,
     colors,
     defaultScheme,
+    plan,
 }: {
     field: SettingField
     raw: unknown
-    onChange: (value: unknown) => void
+    values: SettingValues
+    onChange: (value: unknown, key?: string | null) => void
     pickImage: PickImage
     storeId?: string
     colors?: ColorSystem
     defaultScheme?: string
+    plan?: Plan
 }) {
     const id = useId()
     const str = typeof raw === 'string' ? raw : raw === undefined || raw === null ? '' : String(raw)
@@ -133,7 +152,11 @@ function SettingControl({
                     <Select value={str || fallback} onChange={(e) => onChange(e.target.value)}>
                         {/* A stored value the options no longer list (an old "Pill" radius) stays selectable. */}
                         {str && !f.options.some((o) => o.value === str) && <option value={str}>{str}</option>}
-                        {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                        {f.options.map((o) => (
+                            <option key={o.value} value={o.value}>
+                                {o.label}{o.plan && !planAllowsRequired(plan ?? 'free', o.plan) ? ` · ${PLAN_NAMES[o.plan]}` : ''}
+                            </option>
+                        ))}
                     </Select>
                 </Field>
             )
@@ -168,6 +191,20 @@ function SettingControl({
                     onChange={(schemeId) => onChange(schemeId ?? undefined)}
                 />
             ) : null
+        case 'items':
+            return (
+                <ItemsField
+                    label={f.label}
+                    noun={f.noun}
+                    max={f.max}
+                    fields={f.fields}
+                    value={raw}
+                    onChange={(items, key) => onChange(items, key)}
+                    pickImage={pickImage}
+                    storeId={storeId}
+                    sectionImage={typeof values.image === 'string' ? values.image : undefined}
+                />
+            )
         default:
             return null
     }

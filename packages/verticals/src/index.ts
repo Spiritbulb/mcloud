@@ -52,4 +52,4 @@ export { placesFor, storeSectionsFor, STORE_TAB_IDS, ALL_TAB_IDS } from './nav'
 export type { NavSection, NavTab, NavSubTab, TabId } from './nav'
 
 export { defaultsFor } from './schema'
-export type { SettingField, SettingValues } from './schema'
+export type { SettingField, SettingValues, SectionItem, ItemField, SelectOption, ShowIf, PaidPlan } from './schema'

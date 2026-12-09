@@ -227,3 +227,15 @@ test('picking the preset that is already on adds no undo step', () => {
     assert.equal(s.past.length, 0)
     assert.equal(isDocDirty(s), false)
 })
+
+test('a section list edit coalesces by its own key, and a structural one never does', () => {
+    let s = initEditor(doc({ sections: [{ type: 'faq', settings: { items: [{ title: 'Q' }] } }] }))
+    s = editorReducer(s, { type: 'section-field', index: 0, field: 'items', value: [{ title: 'Qa' }], key: 'items:0:title' })
+    s = editorReducer(s, { type: 'section-field', index: 0, field: 'items', value: [{ title: 'Qab' }], key: 'items:0:title' })
+    assert.equal(s.past.length, 1, 'typing in one item field is one step')
+    s = editorReducer(s, { type: 'section-field', index: 0, field: 'items', value: [{ title: 'Qab' }, {}], key: null })
+    s = editorReducer(s, { type: 'section-field', index: 0, field: 'items', value: [{ title: 'Qab' }, {}, {}], key: null })
+    assert.equal(s.past.length, 3, 'each add is its own step')
+    s = editorReducer(s, { type: 'undo' })
+    assert.equal((s.present.sections[0].settings!.items as unknown[]).length, 2)
+})

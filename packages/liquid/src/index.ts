@@ -4,6 +4,7 @@ import { themeFiles } from './themes-manifest'
 
 export { engine }
 export { themeFiles } from './themes-manifest'
+export { safeUrl } from './safe-url'
 
 /**
  * Render a bundled Liquid template to an HTML string.
