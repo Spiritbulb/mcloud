@@ -22,16 +22,22 @@ export default function SignupsClient({ storeId, storeSlug }: { storeId: string;
     const [target, setTarget] = useState<SignupRow | null>(null)
     const [busy, setBusy] = useState(false)
 
-    const load = useCallback(async () => {
-        setLoading(true)
-        setLoadError(null)
-        const r = await listSignups(storeId).catch(() => ({ ok: false as const, error: 'Could not load your sign-ups.' }))
-        if (r.ok) setRows(r.rows)
-        else setLoadError(r.error)
-        setLoading(false)
-    }, [storeId])
+    /** Bumped by Retry: the effect below loads again. */
+    const [attempt, setAttempt] = useState(0)
+    const load = useCallback(() => { setLoading(true); setLoadError(null); setAttempt((n) => n + 1) }, [])
 
-    useEffect(() => { void load() }, [load])
+    useEffect(() => {
+        let live = true
+        listSignups(storeId)
+            .catch(() => ({ ok: false as const, error: 'Could not load your sign-ups.' }))
+            .then((r) => {
+                if (!live) return
+                if (r.ok) setRows(r.rows)
+                else setLoadError(r.error)
+                setLoading(false)
+            })
+        return () => { live = false }
+    }, [storeId, attempt])
 
     async function download() {
         setActionError(null)
