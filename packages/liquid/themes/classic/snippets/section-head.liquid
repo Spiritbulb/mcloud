@@ -1,0 +1,17 @@
+{%- comment -%}
+  The eyebrow, heading and optional line under it that the content sections share.
+  Params: eyebrow, heading, sub, align ('left' or centred).
+{%- endcomment -%}
+{%- if eyebrow != '' or heading != '' or sub != '' -%}
+<div class="sf-sec-head{% if align == 'left' %} sf-sec-head--left{% endif %}">
+  {%- if eyebrow and eyebrow != '' -%}
+    <span class="sf-badge-outline inline-flex items-center border px-2.5 py-0.5 text-xs font-medium">{{ eyebrow }}</span>
+  {%- endif -%}
+  {%- if heading and heading != '' -%}
+    <h2 class="sf-heading text-3xl md:text-4xl font-light tracking-tight">{{ heading }}</h2>
+  {%- endif -%}
+  {%- if sub and sub != '' -%}
+    <p class="sf-sec-head__sub sf-pre">{{ sub }}</p>
+  {%- endif -%}
+</div>
+{%- endif -%}

@@ -70,4 +70,10 @@ export const SECTION_ICONS: Record<string, string> = {
     'all-products': 'grid_view',
     gallery: 'photo_library',
     services: 'design_services',
+    story: 'auto_stories',
+    columns: 'view_column',
+    faq: 'quiz',
+    testimonials: 'format_quote',
+    contact: 'chat',
+    location: 'location_on',
 }
