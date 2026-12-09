@@ -50,7 +50,10 @@ function sectionDef(type: string | undefined): SectionDef | undefined {
 }
 
 /** The sections a merchant may add. */
-const ADDABLE = ['hero', 'collections', 'featured', 'all-products', 'services', 'gallery']
+const ADDABLE = [
+    'hero', 'collections', 'featured', 'all-products', 'services', 'gallery',
+    'story', 'columns', 'faq', 'testimonials', 'contact', 'location',
+]
 
 const THEME_GROUPS: { title: string; hint?: string; match: (id: string) => boolean }[] = [
     { title: 'Typography', match: (id) => id.endsWith('_font') || id === 'font_scale' },

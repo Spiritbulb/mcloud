@@ -1,0 +1,33 @@
+{%- comment -%}
+  FAQ: questions (item title) and answers (item text).
+  layout: accordion (the default) | beside (heading on the left, questions on the right) | open (all answers shown, two columns).
+  Accordion uses <details>, so it works with no script. Renders nothing with no questions.
+{%- endcomment -%}
+{%- assign layout = section.layout | default: 'accordion' -%}
+{%- unless layout == 'beside' or layout == 'open' -%}{%- assign layout = 'accordion' -%}{%- endunless -%}
+{%- if items and items.size > 0 -%}
+<section class="sf-faq sf-faq--{{ layout }} py-16 md:py-24">
+  <div class="container mx-auto {% if layout == 'accordion' %}max-w-3xl{% else %}max-w-6xl{% endif %} px-6">
+    {%- if layout == 'beside' -%}<div class="grid gap-10 md:grid-cols-[1fr_2fr] md:gap-16"><div>{%- render 'classic/snippets/section-head', eyebrow: section.eyebrow, heading: section.heading, sub: section.subheading, align: 'left' -%}</div><div>
+    {%- else -%}{%- render 'classic/snippets/section-head', eyebrow: section.eyebrow, heading: section.heading, sub: section.subheading -%}
+    {%- endif -%}
+    {%- if layout == 'open' -%}
+      <dl class="sf-faq__open grid gap-x-12 gap-y-8 md:grid-cols-2">
+        {%- for item in items -%}
+          <div><dt class="sf-heading text-lg font-medium">{{ item.title }}</dt><dd class="sf-pre sf-faq__answer mt-2">{{ item.text }}</dd></div>
+        {%- endfor -%}
+      </dl>
+    {%- else -%}
+      <div class="sf-faq__list">
+        {%- for item in items -%}
+          <details class="sf-faq__item">
+            <summary class="sf-faq__q"><span>{{ item.title }}</span><span class="sf-faq__mark" aria-hidden="true"></span></summary>
+            <div class="sf-pre sf-faq__answer">{{ item.text }}</div>
+          </details>
+        {%- endfor -%}
+      </div>
+    {%- endif -%}
+    {%- if layout == 'beside' -%}</div></div>{%- endif -%}
+  </div>
+</section>
+{%- endif -%}

@@ -1,0 +1,26 @@
+{%- comment -%}
+  Location: the address, hours and a button beside a map. `map` is built in lib/section-context.ts
+  from the address text (a keyless Google Maps embed), with a link that opens Google Maps and keeps
+  working if the embed ever stops. Renders nothing without an address.
+{%- endcomment -%}
+{%- if map -%}
+<section class="sf-location py-16 md:py-24">
+  <div class="container mx-auto max-w-6xl px-6">
+    <div class="grid items-stretch gap-10 md:grid-cols-[2fr_3fr] md:gap-12">
+      <div class="space-y-4 self-center">
+        {%- if section.eyebrow and section.eyebrow != '' -%}<span class="sf-badge-outline inline-flex items-center border px-2.5 py-0.5 text-xs font-medium">{{ section.eyebrow }}</span>{%- endif -%}
+        {%- if section.heading and section.heading != '' -%}<h2 class="sf-heading text-3xl md:text-4xl font-light tracking-tight">{{ section.heading }}</h2>{%- endif -%}
+        <ul class="sf-contact__facts">
+          <li>{%- render 'classic/snippets/icon', name: 'location', size: 20 -%}<span class="sf-pre">{{ section.address }}</span></li>
+          {%- if section.hours and section.hours != '' -%}<li>{%- render 'classic/snippets/icon', name: 'time', size: 20 -%}<span class="sf-pre">{{ section.hours }}</span></li>{%- endif -%}
+        </ul>
+        {%- render 'classic/snippets/button', text: section.buttonText, url: section.buttonUrl, variant: 'outline' -%}
+      </div>
+      <div class="sf-location__map">
+        <iframe src="{{ map.embed }}" title="Map of {{ section.address }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" class="h-full w-full border-0"></iframe>
+        <a href="{{ map.link }}" target="_blank" rel="noopener noreferrer" class="sf-location__open">Open in Google Maps</a>
+      </div>
+    </div>
+  </div>
+</section>
+{%- endif -%}

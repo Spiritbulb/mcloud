@@ -12,6 +12,7 @@ import type { PaidPlan, SettingField } from '@mcloud/verticals'
 import type { Plan } from '@mcloud/merchant/plans'
 import { heroSlides } from './hero'
 import { MAX_PICKED_PRODUCTS, selectProducts } from './product-selection'
+import { cleanItems, contactHref, mapUrls } from './section-context'
 
 export type SectionType =
   | 'hero'
@@ -20,6 +21,12 @@ export type SectionType =
   | 'all-products'
   | 'gallery'
   | 'services'
+  | 'story'
+  | 'columns'
+  | 'faq'
+  | 'testimonials'
+  | 'contact'
+  | 'location'
 
 export interface PageSection {
   type: string
@@ -65,6 +72,8 @@ export interface SectionDef {
   schema?: readonly SettingField[]
   /** The plan this section needs, if above Free (lib/section-plans.ts). */
   plan?: PaidPlan
+  /** Written once in classic for every theme (it uses only shared tokens), so falling back is expected. */
+  shared?: boolean
 }
 
 /** Heading + eyebrow, the two things every section shows. */
@@ -113,6 +122,24 @@ const cardStyle: SettingField = {
     { value: 'shadow', label: 'Shadow' },
   ],
 }
+
+/** Most lists hold up to 12 things (spec 2026-12-08). */
+export const MAX_ITEMS = 12
+
+const layoutField = (options: { value: string; label: string }[]): SettingField => ({
+  id: 'layout', type: 'select', label: 'Layout', default: options[0].value, options,
+})
+
+/** A section whose template reads only its own settings and its cleaned `items`. */
+const withItems = (max = MAX_ITEMS) => (ctx: PageRenderContext, settings?: Record<string, unknown>) => ({
+  store: ctx.store,
+  items: cleanItems(settings?.items, max),
+})
+
+const button: readonly SettingField[] = [
+  { id: 'buttonText', type: 'text', label: 'Button text', default: '' },
+  { id: 'buttonUrl', type: 'text', label: 'Button link', default: '', placeholder: 'https:// or wa.me/2547…' },
+]
 
 export const SECTION_REGISTRY: Record<SectionType, SectionDef> = {
   hero: {
@@ -228,6 +255,170 @@ export const SECTION_REGISTRY: Record<SectionType, SectionDef> = {
      ...copy('What We Offer', 'Services'),
       { id: 'limit', type: 'number', label: 'Services to show', default: 3, min: 1, max: 12 },
    ],
+  },
+  story: {
+    file: 'story',
+    shared: true,
+    label: 'Our story',
+    description: 'A photo beside a few words about you, with an optional button.',
+    pickContext: (ctx) => ({ store: ctx.store }),
+    schema: [
+      layoutField([
+        { value: 'beside', label: 'Image beside text' },
+        { value: 'card', label: 'Text card over image' },
+        { value: 'text', label: 'Text only' },
+      ]),
+      {
+        id: 'image_side', type: 'select', label: 'Photo side', default: 'left', showIf: { field: 'layout', in: ['beside'] },
+        options: [{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }],
+      },
+      { id: 'eyebrow', type: 'text', label: 'Label above heading', default: 'About us' },
+      { id: 'heading', type: 'text', label: 'Heading', default: 'Our story' },
+      {
+        id: 'text', type: 'textarea', label: 'Text',
+        default: 'Tell customers who you are, how you started and what you care about. A few honest lines build trust.',
+      },
+      { id: 'image', type: 'image', label: 'Photo' },
+      ...button,
+    ],
+  },
+  columns: {
+    file: 'columns',
+    shared: true,
+    label: 'Columns',
+    description: 'Two to four short points side by side: why buy from you, or how ordering works.',
+    pickContext: withItems(),
+    schema: [
+      layoutField([
+        { value: 'icons', label: 'Icons' },
+        { value: 'cards', label: 'Image cards' },
+        { value: 'steps', label: 'Numbered steps' },
+      ]),
+      {
+        id: 'per_row', type: 'select', label: 'Per row', default: '3',
+        options: [{ value: '2', label: '2' }, { value: '3', label: '3' }, { value: '4', label: '4' }],
+      },
+      { id: 'eyebrow', type: 'text', label: 'Label above heading', default: '' },
+      { id: 'heading', type: 'text', label: 'Heading', default: 'Why shop with us' },
+      {
+        id: 'items', type: 'items', label: 'Columns', noun: 'column', max: MAX_ITEMS,
+        fields: [
+          { key: 'icon', label: 'Icon', kind: 'icon' },
+          { key: 'image', label: 'Photo (image cards)', kind: 'image' },
+          { key: 'title', label: 'Title', kind: 'text' },
+          { key: 'text', label: 'Text', kind: 'textarea' },
+          { key: 'buttonText', label: 'Button text', kind: 'text' },
+          { key: 'buttonUrl', label: 'Button link', kind: 'url' },
+        ],
+        default: [
+          { icon: 'delivery', title: 'Delivery countrywide', text: 'Same day in town, two to three days everywhere else.' },
+          { icon: 'payment', title: 'Pay on delivery', text: 'M-Pesa or cash when your order arrives.' },
+          { icon: 'support', title: 'Talk to a person', text: 'Questions? Message us on WhatsApp and we reply fast.' },
+        ],
+      },
+    ],
+  },
+  faq: {
+    file: 'faq',
+    shared: true,
+    label: 'FAQ',
+    description: 'Answers to the questions customers keep asking.',
+    pickContext: withItems(),
+    schema: [
+      layoutField([
+        { value: 'accordion', label: 'Accordion' },
+        { value: 'beside', label: 'Heading beside' },
+        { value: 'open', label: 'All open, two columns' },
+      ]),
+      { id: 'eyebrow', type: 'text', label: 'Label above heading', default: '' },
+      { id: 'heading', type: 'text', label: 'Heading', default: 'Questions and answers' },
+      {
+        id: 'items', type: 'items', label: 'Questions', noun: 'question', max: MAX_ITEMS,
+        fields: [
+          { key: 'title', label: 'Question', kind: 'text' },
+          { key: 'text', label: 'Answer', kind: 'textarea' },
+        ],
+        default: [
+          { title: 'How long does delivery take?', text: 'Orders in town arrive the same day. Elsewhere in Kenya, allow two to three days.' },
+          { title: 'Can I pay on delivery?', text: 'Yes. Pay by M-Pesa or cash when your order arrives.' },
+          { title: 'Can I return an item?', text: 'Tell us within 7 days and we will swap it or refund you.' },
+        ],
+      },
+    ],
+  },
+  testimonials: {
+    file: 'testimonials',
+    shared: true,
+    label: 'Testimonials',
+    description: 'What customers say: quotes, or screenshots of their messages.',
+    pickContext: withItems(),
+    schema: [
+      layoutField([
+        { value: 'cards', label: 'Cards' },
+        { value: 'quote', label: 'One big quote' },
+        { value: 'chats', label: 'Chat screenshots' },
+      ]),
+      { id: 'eyebrow', type: 'text', label: 'Label above heading', default: '' },
+      { id: 'heading', type: 'text', label: 'Heading', default: 'What customers say' },
+      {
+        id: 'items', type: 'items', label: 'Testimonials', noun: 'testimonial', max: MAX_ITEMS,
+        fields: [
+          { key: 'text', label: 'What they said', kind: 'textarea' },
+          { key: 'title', label: 'Name', kind: 'text' },
+          { key: 'place', label: 'Town', kind: 'text' },
+          { key: 'stars', label: 'Stars', kind: 'stars' },
+          { key: 'image', label: 'Photo or chat screenshot', kind: 'image' },
+        ],
+        default: [
+          { text: 'Ordered on Monday, delivered on Tuesday. Exactly like the photos.', title: 'Wanjiku', place: 'Nairobi', stars: 5 },
+          { text: 'Friendly and quick on WhatsApp. I will order again.', title: 'Otieno', place: 'Kisumu', stars: 5 },
+          { text: 'Good quality and fairly priced.', title: 'Amina', place: 'Mombasa', stars: 4 },
+        ],
+      },
+    ],
+  },
+  contact: {
+    file: 'contact',
+    shared: true,
+    label: 'Order on WhatsApp',
+    description: 'A clear way to reach you: WhatsApp, a call, or a link, with your hours.',
+    pickContext: (ctx, settings) => ({ store: ctx.store, contact_href: contactHref(settings ?? {}, ctx.store as never) }),
+    schema: [
+      layoutField([
+        { value: 'centred', label: 'Centred' },
+        { value: 'beside', label: 'Side by side' },
+        { value: 'photo', label: 'With photo and hours' },
+      ]),
+      { id: 'heading', type: 'text', label: 'Heading', default: 'Order on WhatsApp' },
+      { id: 'text', type: 'textarea', label: 'Text', default: 'Send us a message with what you want and we will confirm price and delivery.' },
+      {
+        id: 'action', type: 'select', label: 'Button', default: 'whatsapp',
+        options: [{ value: 'whatsapp', label: 'WhatsApp' }, { value: 'call', label: 'Call' }, { value: 'link', label: 'Link' }],
+      },
+      {
+        id: 'phone', type: 'text', label: 'Number', default: '', placeholder: 'Your WhatsApp in Socials',
+        showIf: { field: 'action', in: ['whatsapp', 'call', ''] },
+      },
+      { id: 'buttonUrl', type: 'text', label: 'Button link', default: '', showIf: { field: 'action', in: ['link'] } },
+      { id: 'buttonText', type: 'text', label: 'Button text', default: 'Chat on WhatsApp' },
+      { id: 'hours', type: 'textarea', label: 'Hours', default: '' , placeholder: 'Mon to Sat, 8am to 7pm' },
+      { id: 'location', type: 'text', label: 'Where you are', default: '', placeholder: 'Moi Avenue, Nairobi' },
+      { id: 'image', type: 'image', label: 'Photo', showIf: { field: 'layout', in: ['photo'] } },
+    ],
+  },
+  location: {
+    file: 'location',
+    shared: true,
+    label: 'Location',
+    description: 'Your address and hours beside a map.',
+    pickContext: (ctx, settings) => ({ store: ctx.store, map: mapUrls(settings?.address) }),
+    schema: [
+      { id: 'eyebrow', type: 'text', label: 'Label above heading', default: 'Visit us' },
+      { id: 'heading', type: 'text', label: 'Heading', default: 'Find us' },
+      { id: 'address', type: 'textarea', label: 'Address', default: '', placeholder: 'Shop 12, Moi Avenue, Nairobi' },
+      { id: 'hours', type: 'textarea', label: 'Hours', default: '', placeholder: 'Mon to Sat, 8am to 7pm' },
+      ...button,
+    ],
   },
 }
 

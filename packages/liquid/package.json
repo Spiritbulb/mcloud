@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./themes-manifest": "./src/themes-manifest.ts"
+    "./themes-manifest": "./src/themes-manifest.ts",
+    "./safe-url": "./src/safe-url.ts"
   },
   "scripts": {
     "gen:manifest": "node scripts/build-manifest.mjs",

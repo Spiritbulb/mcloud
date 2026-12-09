@@ -41,7 +41,7 @@ export async function renderPage(sections: PageSection[], ctx: PageRenderContext
     const s = ctx.placeholders ? raw : forVisitors(raw, plan, SECTION_REGISTRY)
     if (!s) continue
     const key = templateKeyFor(theme, def.file, hasTemplate)
-    if (theme !== 'classic' && key.startsWith('classic/')) fellBack.push(def.file)
+    if (theme !== 'classic' && key.startsWith('classic/') && !def.shared) fellBack.push(def.file)
     const html = await renderTemplate(key, {
       ...def.pickContext(ctx, s.settings),
       // `settings` is kept as-is: five templates reassign it to store.settings and
@@ -76,6 +76,12 @@ const EMPTY_HINTS: Record<string, string> = {
   services: 'No services yet. Add one under Services and it appears here.',
   featured: 'No products to show yet. Add products and they appear here.',
   'all-products': 'No products to show yet. Add products and they appear here.',
+  story: 'Add a heading, some text or a photo and it appears here.',
+  columns: 'Add a column and it appears here.',
+  faq: 'Add a question and it appears here.',
+  testimonials: 'Add what a customer said (or, for chat screenshots, a screenshot) and it appears here.',
+  contact: 'Add a heading, or your WhatsApp number under Socials, and it appears here.',
+  location: 'Add your address and the map appears here.',
 }
 
 /** The Editor-only note for a section with nothing to show. Our own strings only: nothing from the request or the store. */

@@ -28,6 +28,15 @@ const FILES = [
   'packages/liquid/themes/soft/sections/collections-grid.liquid',
   'packages/liquid/themes/studio/sections/collections-grid.liquid',
   'packages/liquid/themes/classic/templates/products.liquid',
+  'packages/liquid/themes/classic/sections/story.liquid',
+  'packages/liquid/themes/classic/sections/columns.liquid',
+  'packages/liquid/themes/classic/sections/faq.liquid',
+  'packages/liquid/themes/classic/sections/testimonials.liquid',
+  'packages/liquid/themes/classic/sections/contact.liquid',
+  'packages/liquid/themes/classic/sections/location.liquid',
+  'packages/liquid/themes/classic/snippets/section-head.liquid',
+  'packages/liquid/themes/classic/snippets/button.liquid',
+  'packages/liquid/themes/classic/snippets/icon.liquid',
 ]
 const FIXED = [
   /\b(bg|text|border|fill)-(black|white|gray-\d+|red-\d+|green-\d+|amber-\d+)\b/,

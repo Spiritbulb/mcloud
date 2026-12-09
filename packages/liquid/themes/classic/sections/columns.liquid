@@ -1,0 +1,34 @@
+{%- comment -%}
+  Columns: short items side by side (why buy from us, how it works).
+  layout: icons (the default) | cards (photo cards) | steps (numbered). per_row: 2 to 4.
+  `items` come cleaned and capped from lib/section-context.ts. Renders nothing with no items.
+{%- endcomment -%}
+{%- assign layout = section.layout | default: 'icons' -%}
+{%- unless layout == 'cards' or layout == 'steps' -%}{%- assign layout = 'icons' -%}{%- endunless -%}
+{%- assign per_row = section.per_row | default: '3' -%}
+{%- unless per_row == '2' or per_row == '4' -%}{%- assign per_row = '3' -%}{%- endunless -%}
+{%- if items and items.size > 0 -%}
+<section class="sf-columns sf-columns--{{ layout }} py-16 md:py-24">
+  <div class="container mx-auto max-w-6xl px-6">
+    {%- render 'classic/snippets/section-head', eyebrow: section.eyebrow, heading: section.heading, sub: section.subheading -%}
+    <ol class="sf-columns__grid sf-cols-{{ per_row }}">
+      {%- for item in items -%}
+        <li class="sf-columns__item{% if layout == 'cards' %} sf-card overflow-hidden{% endif %}">
+          {%- if layout == 'cards' and item.image and item.image != '' -%}
+            <div class="sf-bg-muted overflow-hidden" style="aspect-ratio: 4/3"><img src="{{ item.image }}" alt="{{ item.title }}" loading="lazy" class="h-full w-full object-cover"></div>
+          {%- elsif layout == 'steps' -%}
+            <span class="sf-columns__num" aria-hidden="true">{{ forloop.index }}</span>
+          {%- elsif item.icon and item.icon != '' -%}
+            <span class="sf-columns__icon">{%- render 'classic/snippets/icon', name: item.icon -%}</span>
+          {%- endif -%}
+          <div class="sf-columns__body space-y-2">
+            {%- if item.title and item.title != '' -%}<h3 class="sf-heading text-lg font-medium">{{ item.title }}</h3>{%- endif -%}
+            {%- if item.text and item.text != '' -%}<p class="sf-pre sf-columns__text">{{ item.text }}</p>{%- endif -%}
+            {%- render 'classic/snippets/button', text: item.buttonText, url: item.buttonUrl, variant: 'outline', extra: 'mt-2' -%}
+          </div>
+        </li>
+      {%- endfor -%}
+    </ol>
+  </div>
+</section>
+{%- endif -%}

@@ -1,0 +1,45 @@
+{%- comment -%}
+  Our story: a heading, some text, a photo and an optional button.
+  layout: beside (photo beside text, the default) | card (text card over the photo) | text (no photo).
+  image_side: left | right (beside only). Renders nothing with no heading, text or photo.
+{%- endcomment -%}
+{%- assign layout = section.layout | default: 'beside' -%}
+{%- unless layout == 'card' or layout == 'text' -%}{%- assign layout = 'beside' -%}{%- endunless -%}
+{%- assign image = section.image | default: '' -%}
+{%- if layout != 'text' and image == '' -%}{%- assign layout = 'text' -%}{%- endif -%}
+{%- assign heading = section.heading | default: '' -%}
+{%- assign eyebrow = section.eyebrow | default: '' -%}
+{%- assign text = section.text | default: '' -%}
+{%- if heading != '' or text != '' or image != '' -%}
+<section class="sf-story sf-story--{{ layout }} py-16 md:py-24">
+  {%- capture copy -%}
+    <div class="sf-story__copy space-y-4">
+      {%- if eyebrow != '' -%}<span class="sf-badge-outline inline-flex items-center border px-2.5 py-0.5 text-xs font-medium">{{ eyebrow }}</span>{%- endif -%}
+      {%- if heading != '' -%}<h2 class="sf-heading text-3xl md:text-4xl font-light tracking-tight">{{ heading }}</h2>{%- endif -%}
+      {%- if text != '' -%}<p class="sf-pre sf-story__text">{{ text }}</p>{%- endif -%}
+      {%- render 'classic/snippets/button', text: section.buttonText, url: section.buttonUrl, variant: 'outline' -%}
+    </div>
+  {%- endcapture -%}
+  {%- if layout == 'card' -%}
+    <div class="container mx-auto max-w-6xl px-6">
+      <div class="sf-story__frame relative overflow-hidden">
+        <img src="{{ image }}" alt="{{ heading }}" loading="lazy" class="sf-story__bg absolute inset-0 h-full w-full object-cover">
+        <div class="relative flex min-h-[26rem] items-end p-4 md:items-center md:p-12">
+          <div class="sf-story__card max-w-lg p-6 md:p-8">{{ copy | raw }}</div>
+        </div>
+      </div>
+    </div>
+  {%- elsif layout == 'beside' -%}
+    <div class="container mx-auto max-w-6xl px-6">
+      <div class="grid items-center gap-10 md:grid-cols-2 md:gap-16">
+        <div class="sf-story__media overflow-hidden{% if section.image_side == 'right' %} md:order-last{% endif %}">
+          <img src="{{ image }}" alt="{{ heading }}" loading="lazy" class="h-full w-full object-cover">
+        </div>
+        {{ copy | raw }}
+      </div>
+    </div>
+  {%- else -%}
+    <div class="container mx-auto max-w-2xl px-6 text-center">{{ copy | raw }}</div>
+  {%- endif -%}
+</section>
+{%- endif -%}
