@@ -8,7 +8,7 @@ import { Spinner } from '@mcloud/ui/kit/skeleton'
 import { MAX_VIDEO_BYTES, VIDEO_TYPES } from '@mcloud/merchant/upload-key'
 
 /**
- * The video hero's clip. Pro stores upload an mp4 or webm (up to 15 MB) through /api/upload, which
+ * The video hero's clip. Pro stores upload an mp4 or webm (up to 4 MB) through /api/upload, which
  * checks the plan again; below Pro the preview plays a sample clip and this says so.
  */
 export default function VideoField({
@@ -38,7 +38,7 @@ export default function VideoField({
     async function upload(file: File) {
         setError(null)
         if (!(VIDEO_TYPES as readonly string[]).includes(file.type)) return setError('Choose an mp4 or webm video.')
-        if (file.size > MAX_VIDEO_BYTES) return setError('That video is over 15 MB. Trim it or export it smaller.')
+        if (file.size > MAX_VIDEO_BYTES) return setError('That video is over 4 MB. Trim it or export it smaller (a few seconds at 720p is plenty).')
         if (!storeId) return setError('Could not upload right now.')
         setBusy(true)
         try {
@@ -57,7 +57,7 @@ export default function VideoField({
     }
 
     return (
-        <Field as="div" label={label} hint={error ?? 'mp4 or webm, up to 15 MB. Short, silent loops work best.'}>
+        <Field as="div" label={label} hint={error ?? 'mp4 or webm, up to 4 MB. Short, silent loops work best.'}>
             <div className="space-y-2">
                 {url && (
                     <video src={url} muted loop playsInline autoPlay className="aspect-video w-full rounded-md border border-border bg-muted object-cover" />

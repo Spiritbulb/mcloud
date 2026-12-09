@@ -15,6 +15,12 @@ for (const bad of ['javascript:alert(1)', '  JaVaScRiPt:x', 'java\tscript:x', 'j
 }
 for (const notString of [null, undefined, 3, {}, ['https://a.co']]) assert.equal(safeUrl(notString), '')
 assert.equal(safeUrl('https://a.co/"onmouseover="x'), 'https://a.co/%22onmouseover=%22x', 'quotes are encoded')
+// A saved link without its scheme (an old gallery button) keeps working
+assert.equal(safeUrl('instagram.com/duka'), 'https://instagram.com/duka')
+assert.equal(safeUrl('www.duka.co.ke'), 'https://www.duka.co.ke')
+assert.equal(safeUrl('shop.example.com?ref=x'), 'https://shop.example.com?ref=x')
+for (const bad of ['duka', 'evil.com:javascript', 'a.b/../x javascript:']) assert.notEqual(safeUrl(bad).startsWith('javascript'), true)
+assert.equal(safeUrl('duka'), '', 'a bare word is not a link')
 console.log('safe-url.test.ts: all assertions passed')
 
 // The gallery's link button goes through the filter in every theme.

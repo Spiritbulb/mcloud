@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict'
-import { allowSignup, normaliseSignup, signupsCsv } from './signup-logic'
+import { allowSignup, isJsonRequest, normaliseSignup, signupsCsv } from './signup-logic'
+
+// Only a JSON body: a plain cross-site <form> (text/plain, urlencoded) cannot post sign-ups
+assert.equal(isJsonRequest('application/json'), true)
+assert.equal(isJsonRequest('application/json; charset=utf-8'), true)
+for (const t of ['text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data; boundary=x', null]) assert.equal(isJsonRequest(t), false)
 
 assert.equal(normaliseSignup('email', '  Wanjiku@Example.CO.KE '), 'wanjiku@example.co.ke')
 assert.equal(normaliseSignup('email', 'not an email'), null)

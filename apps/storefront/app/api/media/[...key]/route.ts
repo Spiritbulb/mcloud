@@ -11,7 +11,7 @@
 // response is locked down: nosniff and a sandboxing CSP stop a file that is not really an image from running as a page.
 import { NextRequest } from 'next/server'
 import { b2Configured, getObject, headObject } from '@mcloud/merchant/b2'
-import { isServableMediaType, parseMediaKey, parseRange } from '@mcloud/merchant/upload-key'
+import { isServableMediaType, mediaCacheHeaders, parseMediaKey, parseRange } from '@mcloud/merchant/upload-key'
 
 // next.config.ts sets the same CSP for /api/media (config headers win over a route's own).
 const LOCKDOWN = {
@@ -71,8 +71,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
     ...LOCKDOWN,
     'Content-Type': obj.contentType!,
     'Content-Disposition': 'inline',
-    'Cache-Control': 'public, max-age=31536000, immutable',
-    'CDN-Cache-Control': 'public, max-age=31536000, immutable',
+    ...mediaCacheHeaders(range !== null),
   }
   headers['Accept-Ranges'] = 'bytes'
   if (obj.bytes != null) headers['Content-Length'] = String(obj.bytes)

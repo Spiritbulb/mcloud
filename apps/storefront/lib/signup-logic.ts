@@ -5,6 +5,14 @@ import { whatsappDigits } from './section-context'
 
 export type SignupKind = 'email' | 'whatsapp'
 
+/**
+ * The sign-up route takes JSON only. A plain cross-site <form> can only send text/plain,
+ * urlencoded or multipart bodies, so this stops other sites from filling a store's list.
+ */
+export function isJsonRequest(contentType: string | null): boolean {
+    return (contentType ?? '').split(';')[0].trim().toLowerCase() === 'application/json'
+}
+
 export function isSignupKind(v: unknown): v is SignupKind {
     return v === 'email' || v === 'whatsapp'
 }

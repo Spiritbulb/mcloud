@@ -58,9 +58,13 @@ export function parseMediaKey(raw: string | null): { key: string } | null {
     return { key: raw }
 }
 
-/** Video a Pro store may upload for its hero (spec 2026-12-08): mp4 or webm, up to 15 MB. */
+/**
+ * Video a Pro store may upload for its hero: mp4 or webm. The spec asks for 15 MB, but uploads pass
+ * through a Vercel function, which refuses request bodies over 4.5 MB; 4 MB fits. Raising it needs
+ * direct-to-bucket uploads (a presigned PUT and bucket CORS).
+ */
 export const VIDEO_TYPES = ['video/mp4', 'video/webm'] as const
-export const MAX_VIDEO_BYTES = 15 * 1024 * 1024
+export const MAX_VIDEO_BYTES = 4 * 1024 * 1024
 
 const mimeOf = (contentType: string | null | undefined) => (contentType ?? '').split(';')[0].trim().toLowerCase()
 const isVideo = (mime: string) => (VIDEO_TYPES as readonly string[]).includes(mime)
@@ -92,7 +96,7 @@ export function checkUploadHeaders(
     if (!contentLength || !Number.isFinite(len) || len <= 0) {
         return { ok: false, status: 411, error: 'Content-Length required' }
     }
-    if (len > uploadLimit(mime)) return { ok: false, status: 413, error: video ? 'Video too large (15 MB max)' : 'File too large (5 MB max)' }
+    if (len > uploadLimit(mime)) return { ok: false, status: 413, error: video ? 'Video too large (4 MB max)' : 'File too large (5 MB max)' }
     return { ok: true }
 }
 
@@ -149,4 +153,13 @@ export function parseRange(header: string | null, size: number): { start: number
     const end = b === '' ? size - 1 : Math.min(Number(b), size - 1)
     if (start >= size || end < start) return 'invalid'
     return { start, end }
+}
+
+/**
+ * Cache headers for /api/media. Objects never change, so a whole file is cached for good; a
+ * partial (206) answer is never stored, so no cache can hand a fragment to a request without a Range.
+ */
+export function mediaCacheHeaders(partial: boolean): Record<string, string> {
+    if (partial) return { 'Cache-Control': 'no-store' }
+    return { 'Cache-Control': 'public, max-age=31536000, immutable', 'CDN-Cache-Control': 'public, max-age=31536000, immutable' }
 }

@@ -37,6 +37,7 @@ assert.deepEqual(cleanItems([null, 'x', { title: 'A', buttonUrl: 'javascript:x' 
 ])
 assert.deepEqual(cleanItems(undefined, 12), [])
 assert.deepEqual(cleanItems([{ x: 140, y: -3, stars: 9 }], 12), [{ x: 100, y: 0, stars: 5 }], 'positions and stars are clamped')
+assert.deepEqual(cleanItems([{ stars: 2.5 }, { stars: '4' }], 12), [{ stars: 3 }, { stars: undefined }], 'stars are whole numbers (a Liquid range over 2.5 would fail the page)')
 console.log('section-context.test.ts: all assertions passed')
 
 // ── Hero extras: which shared layout draws, and only when it has what it needs ──
@@ -72,6 +73,7 @@ assert.equal(hx({ layout: 'video', video: 'https://x/c.mp4' }, pro).hero_poster,
 const sample = hx({ layout: 'video' }, { preview: true })
 assert.deepEqual([sample.extra_layout, sample.hero_video, sample.hero_poster], ['video', SAMPLE_VIDEO, SAMPLE_POSTER])
 assert.equal(hx({ layout: 'video', video: 'https://x/clip.mp4' }, { preview: true, plan: 'hobby' }).hero_video, SAMPLE_VIDEO, 'below Pro the Editor shows the sample')
+assert.equal(hx({ layout: 'video', video: 'https://x/c.mp4' }, { ...pro, slides: [{ image: '' }] }).extra_layout, '', 'no poster and no photo on the live store: full layout, never the sample poster')
 console.log('section-context hero: all assertions passed')
 
 // ── Promo end time (Nairobi local, as the merchant types it) and Shop the look ──
