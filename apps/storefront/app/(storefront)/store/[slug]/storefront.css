@@ -939,3 +939,10 @@ html:has(.storefront-root[data-sf-tone="dark"]) { color-scheme: dark; }
 .sf-look__thumb img { width: 100%; height: 100%; object-fit: cover; }
 .sf-look__name { display: block; font-weight: 500; color: var(--sf-heading); }
 .sf-look__price { display: block; font-size: 0.875rem; color: var(--sf-foreground-subtle); }
+
+/* ── Sign-up (classic/sections/signup.liquid) ── */
+.sf-signup__form { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
+.sf-signup__input { flex: 1 1 14rem; min-width: 0; padding: 0.75rem 1rem; border: 1px solid var(--sf-border-strong); border-radius: var(--sf-border-radius); background: var(--sf-background); color: var(--sf-foreground); font-size: 0.9375rem; }
+.sf-signup__input:focus { outline: 2px solid var(--sf-primary); outline-offset: 1px; }
+.sf-signup__status:not(:empty) { margin-top: 1rem; font-weight: 500; color: var(--sf-heading); }
+.sf-signup__consent { margin-top: 1rem; font-size: 0.75rem; color: var(--sf-foreground-subtle); }

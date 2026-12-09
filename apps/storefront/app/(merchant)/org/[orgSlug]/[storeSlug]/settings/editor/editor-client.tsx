@@ -53,7 +53,7 @@ function sectionDef(type: string | undefined): SectionDef | undefined {
 const ADDABLE = [
     'hero', 'collections', 'featured', 'all-products', 'services', 'gallery',
     'story', 'columns', 'faq', 'testimonials', 'contact', 'location',
-    'logos', 'video', 'promo', 'shop-look',
+    'logos', 'video', 'promo', 'shop-look', 'signup',
 ]
 
 const THEME_GROUPS: { title: string; hint?: string; match: (id: string) => boolean }[] = [

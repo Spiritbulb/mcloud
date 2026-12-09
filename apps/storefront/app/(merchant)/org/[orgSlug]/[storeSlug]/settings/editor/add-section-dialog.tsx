@@ -80,4 +80,5 @@ export const SECTION_ICONS: Record<string, string> = {
     video: 'smart_display',
     promo: 'sell',
     'shop-look': 'center_focus_strong',
+    signup: 'contact_mail',
 }
