@@ -14,6 +14,8 @@ import { THEME_SCHEMA, isValidThemeValue } from '@/lib/theme-schema'
 import { parseColorSystem } from '@/lib/color-logic'
 import { SECTION_REGISTRY } from '@/lib/sections'
 import { validateSectionTypes } from './section-validate'
+import { newOverPlan, refusalMessage } from '@/lib/section-plans'
+import { getStorePlan } from '@mcloud/merchant/plans-server'
 import { revalidateStore } from '@/lib/revalidate-store'
 import { adoptionWrites, isStoreThemeId, themeDef, themeRowForAdoption } from '@/lib/store-themes'
 
@@ -233,6 +235,39 @@ export async function adoptTheme(slug: string, themeId: string): Promise<ActionR
     return { error: null }
 }
 
+/** The page's stored sections, or [] when it has no row yet. */
+async function storedSections(supabase: Awaited<ReturnType<typeof createClient>>, storeId: string, pageSlug: string) {
+    const { data: page } = await supabase
+        .from('pages')
+        .select('id, sections')
+        .eq('store_id', storeId)
+        .eq('slug', pageSlug)
+        .maybeSingle()
+    return { page, stored: (Array.isArray(page?.sections) ? page.sections : []) as { type: string; settings?: Record<string, unknown> }[] }
+}
+
+/**
+ * Would saving these sections add something above the store's plan? The Editor asks before any
+ * of Save's writes, so a refused Save writes nothing; updatePageSections enforces the same rule.
+ */
+export async function checkSectionsPlan(
+    slug: string,
+    pageSlug: string,
+    sections: { type: string; settings?: Record<string, unknown> }[],
+): Promise<ActionResult & { needsPlan?: boolean }> {
+    const session = await getSession()
+    if (!session?.user) return { error: 'Not signed in' }
+    const access = await requireStoreAccess(slug, session.user.id)
+    if (access.error) return { error: 'Site not found' }
+    if (!canManage(access.role)) return { error: 'Not authorized' }
+    if (!Array.isArray(sections)) return { error: 'Nothing to save' }
+
+    const supabase = await createClient()
+    const { stored } = await storedSections(supabase, access.storeId, pageSlug)
+    const refused = newOverPlan(sections, stored, await getStorePlan(access.storeId), SECTION_REGISTRY)
+    return refused ? { error: refusalMessage(refused), needsPlan: true } : { error: null }
+}
+
 /**
  * Replace a page's section list: the Editor's add, remove, reorder and section
  * copy. Section TYPES are checked against the registry (or the stored page, for a
@@ -256,12 +291,10 @@ export async function updatePageSections(
 
     const supabase = await createClient()
 
-    const { data: page } = await supabase
-        .from('pages')
-        .select('id, sections')
-        .eq('store_id', access.storeId)
-        .eq('slug', pageSlug)
-        .maybeSingle()
+    const { page, stored } = await storedSections(supabase, access.storeId, pageSlug)
+    // Paid sections and layouts: only what is NEW above the plan is refused (lib/section-plans.ts).
+    const refused = newOverPlan(sections, stored, await getStorePlan(access.storeId), SECTION_REGISTRY)
+    if (refused) return { error: refusalMessage(refused) }
 
     if (!page) {
         if (!validateSectionTypes(sections, [], Object.keys(SECTION_REGISTRY))) {
@@ -276,7 +309,6 @@ export async function updatePageSections(
         return { error: error ? error.message : null }
     }
 
-    const stored = (Array.isArray(page.sections) ? page.sections : []) as { type: string }[]
     if (!validateSectionTypes(sections, stored, Object.keys(SECTION_REGISTRY))) {
       return { error: 'That section type is not allowed. Reload and try again.' }
     }

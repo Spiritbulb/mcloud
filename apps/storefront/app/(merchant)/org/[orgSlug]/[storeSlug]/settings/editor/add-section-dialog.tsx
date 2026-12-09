@@ -4,7 +4,8 @@ import { useEffect, useRef } from 'react'
 import { Button } from '@mcloud/ui/kit/button'
 import { Icon } from '@mcloud/ui/kit/icon'
 
-export type SectionChoice = { type: string; label: string; description?: string }
+/** `plan`: the plan this section needs, shown as a badge when it is above the store's. */
+export type SectionChoice = { type: string; label: string; description?: string; plan?: string }
 
 /** Picks the kind of section to insert. Opened from the sidebar or from ＋ in the preview. */
 export default function AddSectionDialog({
@@ -47,7 +48,10 @@ export default function AddSectionDialog({
                         >
                             <Icon name={SECTION_ICONS[c.type] ?? 'view_agenda'} size={18} className="mt-0.5 text-muted-foreground" />
                             <span className="min-w-0">
-                                <span className="block text-[0.875rem] font-medium">{c.label}</span>
+                                <span className="flex items-center gap-2 text-[0.875rem] font-medium">
+                                    {c.label}
+                                    {c.plan && <span className="rounded-full border border-border px-1.5 py-px text-[0.6875rem] font-medium text-muted-foreground">{c.plan}</span>}
+                                </span>
                                 {c.description && <span className="block text-[0.8125rem] text-muted-foreground">{c.description}</span>}
                             </span>
                         </button>

@@ -15,7 +15,10 @@ import { THEME_PRESETS, activePreset, type ThemePreset } from '@/lib/theme-prese
 import { STORE_THEMES, resolveThemeId, type StoreThemeId } from '@/lib/store-themes'
 import { COLORS_MESSAGE, LAYOUT_MESSAGE } from '@/lib/layout-message'
 import { draftSchemesParam, type ColorSystem } from '@/lib/color-logic'
-import { patchStoreSettings, updatePageSections, updateStoreColors, updateStoreTheme } from '../actions'
+import { checkSectionsPlan, patchStoreSettings, updatePageSections, updateStoreColors, updateStoreTheme } from '../actions'
+import { reachLinks } from '@/lib/reach-links'
+import { PLAN_NAMES } from '@/lib/section-plans'
+import { planAllowsRequired } from '@mcloud/merchant/plans'
 import {
     editorReducer, initEditor, isDocDirty, listFor,
     remapIndex, sameValue, settingsPatch, themePatch,
@@ -34,7 +37,7 @@ import AddSectionDialog, { SECTION_ICONS } from './add-section-dialog'
 import PreviewFrame, { type Device, type PreviewHandle } from './preview-frame'
 import type { PickImage } from './image-field'
 
-type SectionDef = { label: string; description?: string; schema?: readonly SettingField[] }
+type SectionDef = { label: string; description?: string; schema?: readonly SettingField[]; plan?: 'hobby' | 'pro' }
 
 /**
  * A page's section `type` is whatever is stored in the DB, so it is a plain string.
@@ -106,6 +109,8 @@ export default function EditorClient({
     const [saving, setSaving] = useState(false)
     const [justSaved, setJustSaved] = useState(false)
     const [errors, setErrors] = useState<string[]>([])
+    /** Save was refused because the page adds something above the plan: the notice links to Billing. */
+    const [needsPlan, setNeedsPlan] = useState(false)
     /** `undoAt`: the state version right after the removal; Undo is offered only until anything else changes. */
     const [toast, setToast] = useState<{ label: string; undoAt: number | null } | null>(null)
     const [addAt, setAddAt] = useState<number | null>(null)
@@ -273,6 +278,21 @@ export default function EditorClient({
         const settings = settingsPatch(base.settings, snapshot.settings)
         const sectionsChanged = !sameValue(base.sections, snapshot.sections)
         const colorsChanged = !sameValue(base.theme.colors, snapshot.theme.colors)
+        setNeedsPlan(false)
+
+        // A page that adds something above the plan is refused BEFORE any write, so a refused
+        // Save changes nothing (theme, colours, sections and settings alike).
+        if (sectionsChanged) {
+            const check = await checkSectionsPlan(slug, '', snapshot.sections)
+                .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'Could not reach the server.', needsPlan: false }))
+            if (check.error) {
+                inFlight.current = false
+                setSaving(false)
+                setErrors([check.error])
+                setNeedsPlan(!!check.needsPlan)
+                return
+            }
+        }
 
         const [a, b, c, d] = await Promise.all([
             Object.keys(theme).length ? updateStoreTheme(slug, theme) : ok,
@@ -387,6 +407,11 @@ export default function EditorClient({
         type,
         label: sectionDef(type)?.label ?? type,
         description: sectionDef(type)?.description,
+        // Paid sections are offered to everyone (try before you buy), marked with the plan they need.
+        plan: (() => {
+            const need = sectionDef(type)?.plan
+            return need && !planAllowsRequired(plan, need) ? PLAN_NAMES[need] : undefined
+        })(),
     }))
     const canUndoToast = toast?.undoAt != null && toast.undoAt === state.version
 
@@ -454,6 +479,9 @@ export default function EditorClient({
                 <div className="shrink-0 border-b border-border px-3 py-2">
                     <Notice tone="error">
                         <span className="font-medium">Not saved. </span>
+                        {needsPlan && (
+                            <a href={reachLinks(orgSlug).billing} target="_blank" rel="noreferrer" className="float-right font-medium underline underline-offset-2">Go to Billing</a>
+                        )}
                         {errors.length === 1 ? errors[0] : (
                             <span className="mt-1 block">
                                 {errors.map((e) => <span key={e} className="block">{e}</span>)}
