@@ -915,6 +915,8 @@ html:has(.storefront-root[data-sf-tone="dark"]) { color-scheme: dark; }
 .sf-video__frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .sf-video--full .sf-video__frame:not(.sf-video__frame--vertical) { max-width: 60rem; }
 .sf-video__reels { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; list-style: none; padding: 0; margin: 0; justify-items: center; }
+.sf-video__reel { width: 100%; max-width: 22rem; display: grid; gap: 0.625rem; align-content: start; }
+.sf-video__caption { margin: 0; font-size: 0.9375rem; line-height: 1.45; color: var(--sf-heading); text-align: center; }
 
 .sf-promo { background: color-mix(in srgb, var(--sf-accent) 12%, var(--sf-background)); }
 .sf-promo--banner { background: var(--sf-primary); color: var(--sf-on-primary); }

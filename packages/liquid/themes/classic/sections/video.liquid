@@ -2,7 +2,7 @@
   Video: YouTube or TikTok links, embedded from the parsed id only (lib/video-embed.ts builds
   `videos[].src`; the merchant's link never reaches the iframe).
   layout: full (the default, one video full width) | beside (video beside heading and text) |
-  reels (up to four vertical clips in a row). Renders nothing without a usable link.
+  reels (up to four vertical clips in a row, each with its caption under it). Renders nothing without a usable link.
 {%- endcomment -%}
 {%- assign layout = section.layout | default: 'full' -%}
 {%- unless layout == 'beside' or layout == 'reels' -%}{%- assign layout = 'full' -%}{%- endunless -%}
@@ -24,7 +24,12 @@
       {%- render 'classic/snippets/section-head', eyebrow: section.eyebrow, heading: section.heading, sub: section.text -%}
       {%- if layout == 'reels' -%}
         <ul class="sf-video__reels">
-          {%- for v in videos -%}<li class="sf-video__frame sf-video__frame--vertical"><iframe src="{{ v.src }}" title="{{ v.title | default: 'Video' }}" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></li>{%- endfor -%}
+          {%- for v in videos -%}
+            <li class="sf-video__reel">
+              <div class="sf-video__frame sf-video__frame--vertical"><iframe src="{{ v.src }}" title="{{ v.title | default: 'Video' }}" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+              {%- if v.title != '' -%}<p class="sf-video__caption">{{ v.title }}</p>{%- endif -%}
+            </li>
+          {%- endfor -%}
         </ul>
       {%- else -%}
         {%- assign v = videos[0] -%}

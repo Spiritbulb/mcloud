@@ -16,6 +16,11 @@ for (const themeId of ['classic', 'classic-2', 'soft', 'studio']) {
   const logos = await one('logos', { items: [{ image: 'l1.png', title: 'Acme', buttonUrl: 'javascript:x' }, { image: 'l2.png', buttonUrl: 'https://b.co' }] })
   assert.ok(logos.includes('l1.png') && logos.includes('href="https://b.co"') && !logos.includes('javascript:'), `${themeId}: logos`)
   assert.ok((await one('logos', { layout: 'scroll', items: [{ image: 'l.png' }] })).includes('sf-logos__band'))
+  // A run narrower than the screen leaves a gap and jumps back: few logos repeat until a run is long enough to loop.
+  const band = await one('logos', { layout: 'scroll', items: [{ image: 'l1.png' }, { image: 'l2.png' }] })
+  const run = band.split('<ul class="sf-logos__run"')[1]
+  assert.ok((run.match(/<li/g) ?? []).length >= 12, `${themeId}: two logos fill a run of twelve`)
+  assert.equal((run.match(/<li class="sf-logos__item">/g) ?? []).length, 2, `${themeId}: screen readers hear each logo once`)
   assert.ok(empty(await one('logos', { items: [{ title: 'no image' }] })), `${themeId}: logos with no images render nothing`)
 
   // Video: embeds come from the parsed id, never the link
@@ -28,6 +33,11 @@ for (const themeId of ['classic', 'classic-2', 'soft', 'studio']) {
   ] })
   assert.equal((reels.match(/<iframe/g) ?? []).length, 3, `${themeId}: reels take the first four items, skipping a bad link`)
   assert.ok(reels.includes('https://www.tiktok.com/embed/v2/7234567890123456789'))
+  const captioned = await one('video', { layout: 'reels', items: [
+    { text: 'https://youtu.be/aaaaaaaaaaa', title: 'Unboxing the <b>sour</b> mix' }, { text: 'https://youtu.be/bbbbbbbbbbb' },
+  ] })
+  assert.ok(captioned.includes('<p class="sf-video__caption">Unboxing the &lt;b&gt;sour&lt;/b&gt; mix</p>'), `${themeId}: a reel shows its caption, escaped`)
+  assert.equal((captioned.match(/sf-video__caption/g) ?? []).length, 1, `${themeId}: a reel without a caption shows none`)
 
   // Promo: seed renders, ended promo renders nothing, a future end carries the countdown
   assert.ok((await one('promo', seedSection('promo').settings)).includes('sf-promo--countdown'), `${themeId}: promo seed`)
