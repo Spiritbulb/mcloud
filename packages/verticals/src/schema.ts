@@ -59,6 +59,8 @@ export type SettingField = (
   | { id: string; type: 'scheme';   label: string }
   /** The section's own list of items (stored in the section's settings). `fields`: what the Editor shows per item. */
   | { id: string; type: 'items';    label: string; noun: string; max: number; fields: readonly ItemField[]; default?: SectionItem[] }
+  /** A Nairobi date and time, stored as `YYYY-MM-DDTHH:MM` (a datetime-local input's value). */
+  | { id: string; type: 'datetime'; label: string; hint?: string }
   /** An uploaded video clip (mp4 or webm). */
   | { id: string; type: 'video';    label: string }
 ) & Base

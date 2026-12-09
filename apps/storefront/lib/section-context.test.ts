@@ -73,3 +73,21 @@ const sample = hx({ layout: 'video' }, { preview: true })
 assert.deepEqual([sample.extra_layout, sample.hero_video, sample.hero_poster], ['video', SAMPLE_VIDEO, SAMPLE_POSTER])
 assert.equal(hx({ layout: 'video', video: 'https://x/clip.mp4' }, { preview: true, plan: 'hobby' }).hero_video, SAMPLE_VIDEO, 'below Pro the Editor shows the sample')
 console.log('section-context hero: all assertions passed')
+
+// ── Promo end time (Nairobi local, as the merchant types it) and Shop the look ──
+import { promoEnds, shopLooks } from './section-context'
+const now = new Date('2026-12-09T09:00:00Z') // 12:00 in Nairobi
+assert.deepEqual(promoEnds('2026-12-24T18:00', now), { promo_live: true, ends_at: '2026-12-24T15:00:00.000Z' })
+assert.deepEqual(promoEnds('2026-12-24 18:00', now), { promo_live: true, ends_at: '2026-12-24T15:00:00.000Z' })
+assert.deepEqual(promoEnds('2026-12-09T11:59', now), { promo_live: false, ends_at: '2026-12-09T08:59:00.000Z' }, 'ended an hour ago')
+assert.deepEqual(promoEnds('', now), { promo_live: true, ends_at: '' }, 'no end time: always on')
+assert.deepEqual(promoEnds('next friday', now), { promo_live: true, ends_at: '' }, 'unreadable: no countdown')
+assert.deepEqual(promoEnds('2026-02-31T10:00', now), { promo_live: true, ends_at: '' }, 'impossible date: no countdown')
+
+const catalog = [{ id: 'p1', name: 'A' }, { id: 'p2', name: 'B' }]
+assert.deepEqual(shopLooks([{ product: 'p2', x: 30, y: 140 }, { product: 'gone', x: 1, y: 1 }, { product: 'p1' }], catalog), [
+  { product: { id: 'p2', name: 'B' }, x: 30, y: 100 },
+  { product: { id: 'p1', name: 'A' }, x: 50, y: 50 },
+])
+assert.deepEqual(shopLooks(undefined, catalog), [])
+console.log('section-context promo/look: all assertions passed')

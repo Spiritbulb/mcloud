@@ -1,0 +1,36 @@
+{%- comment -%}
+  Video: YouTube or TikTok links, embedded from the parsed id only (lib/video-embed.ts builds
+  `videos[].src`; the merchant's link never reaches the iframe).
+  layout: full (the default, one video full width) | beside (video beside heading and text) |
+  reels (up to four vertical clips in a row). Renders nothing without a usable link.
+{%- endcomment -%}
+{%- assign layout = section.layout | default: 'full' -%}
+{%- unless layout == 'beside' or layout == 'reels' -%}{%- assign layout = 'full' -%}{%- endunless -%}
+{%- if videos and videos.size > 0 -%}
+<section class="sf-video sf-video--{{ layout }} py-16 md:py-24">
+  <div class="container mx-auto max-w-6xl px-6">
+    {%- if layout == 'beside' -%}
+      {%- assign v = videos[0] -%}
+      <div class="grid items-center gap-10 md:grid-cols-2 md:gap-16">
+        <div class="sf-video__frame{% if v.vertical %} sf-video__frame--vertical{% endif %}"><iframe src="{{ v.src }}" title="{{ section.heading | default: 'Video' }}" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+        <div class="space-y-4">
+          {%- if section.eyebrow and section.eyebrow != '' -%}<span class="sf-badge-outline inline-flex items-center border px-2.5 py-0.5 text-xs font-medium">{{ section.eyebrow }}</span>{%- endif -%}
+          {%- if section.heading and section.heading != '' -%}<h2 class="sf-heading text-3xl md:text-4xl font-light tracking-tight">{{ section.heading }}</h2>{%- endif -%}
+          {%- if section.text and section.text != '' -%}<p class="sf-pre sf-story__text">{{ section.text }}</p>{%- endif -%}
+          {%- render 'classic/snippets/button', text: section.buttonText, url: section.buttonUrl, variant: 'outline' -%}
+        </div>
+      </div>
+    {%- else -%}
+      {%- render 'classic/snippets/section-head', eyebrow: section.eyebrow, heading: section.heading, sub: section.text -%}
+      {%- if layout == 'reels' -%}
+        <ul class="sf-video__reels">
+          {%- for v in videos -%}<li class="sf-video__frame sf-video__frame--vertical"><iframe src="{{ v.src }}" title="{{ v.title | default: 'Video' }}" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></li>{%- endfor -%}
+        </ul>
+      {%- else -%}
+        {%- assign v = videos[0] -%}
+        <div class="sf-video__frame{% if v.vertical %} sf-video__frame--vertical{% endif %} mx-auto"><iframe src="{{ v.src }}" title="{{ section.heading | default: 'Video' }}" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+      {%- endif -%}
+    {%- endif -%}
+  </div>
+</section>
+{%- endif -%}

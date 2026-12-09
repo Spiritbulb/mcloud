@@ -1,0 +1,30 @@
+{%- comment -%}
+  Logos: brands you stock, press, partners. Items: image (the logo), buttonUrl (optional link,
+  already checked by lib/section-context.ts cleanItems).
+  layout: row (the default) | scroll (a moving band) | grid. Renders nothing with no logos.
+{%- endcomment -%}
+{%- assign layout = section.layout | default: 'row' -%}
+{%- unless layout == 'scroll' or layout == 'grid' -%}{%- assign layout = 'row' -%}{%- endunless -%}
+{%- assign count = 0 -%}
+{%- for item in items -%}{%- if item.image and item.image != '' -%}{%- assign count = count | plus: 1 -%}{%- endif -%}{%- endfor -%}
+{%- if count > 0 -%}
+<section class="sf-logos sf-logos--{{ layout }} py-12 md:py-16">
+  <div class="container mx-auto max-w-6xl px-6">
+    {%- render 'classic/snippets/section-head', eyebrow: section.eyebrow, heading: section.heading, sub: '' -%}
+  </div>
+  {%- capture run -%}
+    {%- for item in items -%}{%- if item.image and item.image != '' -%}
+      <li class="sf-logos__item">
+        {%- if item.buttonUrl and item.buttonUrl != '' -%}<a href="{{ item.buttonUrl }}"{% if item.buttonUrl contains '://' %} target="_blank" rel="noopener noreferrer"{% endif %}>{%- endif -%}
+        <img src="{{ item.image }}" alt="{{ item.title | default: 'Logo' }}" loading="lazy">
+        {%- if item.buttonUrl and item.buttonUrl != '' -%}</a>{%- endif -%}
+      </li>
+    {%- endif -%}{%- endfor -%}
+  {%- endcapture -%}
+  {%- if layout == 'scroll' -%}
+    <div class="sf-logos__band"><ul class="sf-logos__run">{{ run | raw }}</ul><ul class="sf-logos__run" aria-hidden="true">{{ run | raw }}</ul></div>
+  {%- else -%}
+    <div class="container mx-auto max-w-6xl px-6"><ul class="sf-logos__list">{{ run | raw }}</ul></div>
+  {%- endif -%}
+</section>
+{%- endif -%}

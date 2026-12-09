@@ -82,6 +82,10 @@ const EMPTY_HINTS: Record<string, string> = {
   testimonials: 'Add what a customer said (or, for chat screenshots, a screenshot) and it appears here.',
   contact: 'Add a heading, or your WhatsApp number under Socials, and it appears here.',
   location: 'Add your address and the map appears here.',
+  logos: 'Add a logo and it appears here.',
+  video: 'Paste a YouTube or TikTok link and the video appears here. Short vm.tiktok.com links do not work; open the video and copy its full link.',
+  promo: 'Add a heading and it appears here. A promo whose end time has passed is hidden.',
+  'shop-look': 'Add the photo and at least one product and it appears here.',
 }
 
 /** The Editor-only note for a section with nothing to show. Our own strings only: nothing from the request or the store. */

@@ -192,6 +192,12 @@ function SettingControl({
                     onChange={(schemeId) => onChange(schemeId ?? undefined)}
                 />
             ) : null
+        case 'datetime':
+            return (
+                <Field label={f.label} hint={f.hint}>
+                    <TextInput type="datetime-local" value={str} onChange={(e) => onChange(e.target.value)} />
+                </Field>
+            )
         case 'video':
             return <VideoField label={f.label} value={raw} onChange={onChange} storeId={storeId} canUpload={plan === 'pro'} />
         case 'items':
