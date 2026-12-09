@@ -97,10 +97,12 @@
     </div>
   </div>
   <div class="sf-hx-strip" role="marquee" aria-label="{% for m in strip %}{{ m.title }}{% unless forloop.last %}, {% endunless %}{% endfor %}">
+    {%- comment -%} A run must be wider than the screen to loop: repeat the messages to at least eight. {%- endcomment -%}
+    {%- assign reps = 8 | plus: strip.size | minus: 1 | divided_by: strip.size -%}
+    {%- if reps < 2 -%}{%- assign reps = 2 -%}{%- endif -%}
     {%- for copy in (1..2) -%}
       <ul class="sf-hx-strip__run"{% if copy == 2 %} aria-hidden="true"{% endif %}>
-        {%- for m in strip -%}<li>{{ m.title }}</li>{%- endfor -%}
-        {%- for m in strip -%}<li>{{ m.title }}</li>{%- endfor -%}
+        {%- for rep in (1..reps) -%}{%- for m in strip -%}<li>{{ m.title }}</li>{%- endfor -%}{%- endfor -%}
       </ul>
     {%- endfor -%}
   </div>

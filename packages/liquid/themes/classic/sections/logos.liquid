@@ -12,14 +12,22 @@
   <div class="container mx-auto max-w-6xl px-6">
     {%- render 'classic/snippets/section-head', eyebrow: section.eyebrow, heading: section.heading, sub: '' -%}
   </div>
+  {%- comment -%}
+    The band slides two copies of a run by one run's width, which loops only if a run is wider
+    than the screen. Few logos repeat until a run holds twelve; screen readers hear the first pass.
+  {%- endcomment -%}
+  {%- assign reps = 1 -%}
+  {%- if layout == 'scroll' -%}{%- assign reps = 12 | plus: count | minus: 1 | divided_by: count -%}{%- endif -%}
   {%- capture run -%}
+    {%- for rep in (1..reps) -%}
     {%- for item in items -%}{%- if item.image and item.image != '' -%}
-      <li class="sf-logos__item">
+      <li class="sf-logos__item"{% if rep > 1 %} aria-hidden="true"{% endif %}>
         {%- if item.buttonUrl and item.buttonUrl != '' -%}<a href="{{ item.buttonUrl }}"{% if item.buttonUrl contains '://' %} target="_blank" rel="noopener noreferrer"{% endif %}>{%- endif -%}
         <img src="{{ item.image }}" alt="{{ item.title | default: 'Logo' }}" loading="lazy">
         {%- if item.buttonUrl and item.buttonUrl != '' -%}</a>{%- endif -%}
       </li>
     {%- endif -%}{%- endfor -%}
+    {%- endfor -%}
   {%- endcapture -%}
   {%- if layout == 'scroll' -%}
     <div class="sf-logos__band"><ul class="sf-logos__run">{{ run | raw }}</ul><ul class="sf-logos__run" aria-hidden="true">{{ run | raw }}</ul></div>

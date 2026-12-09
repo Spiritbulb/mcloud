@@ -31,6 +31,10 @@ for (const themeId of ['classic', 'classic-2', 'soft', 'studio']) {
   assert.ok(collage.includes('sf-hx-collage__tile--2') && collage.includes('b.jpg'), `${themeId}: collage tiles from slides`)
   const strip = await hero({ layout: 'strip', strip: [{ title: 'Free delivery' }, { title: 'Pay on delivery' }] }, pro)
   assert.ok(strip.includes('sf-hx-strip') && strip.includes('Pay on delivery'), `${themeId}: strip`)
+  // A band narrower than the screen leaves a gap and jumps: one message still fills each run.
+  const lone = await hero({ layout: 'strip', strip: [{ title: 'Free delivery' }] }, pro)
+  const firstRun = lone.split('<ul class="sf-hx-strip__run"')[1]
+  assert.ok((firstRun.match(/<li/g) ?? []).length >= 8, `${themeId}: a lone strip message repeats enough to loop`)
   const video = await hero({ layout: 'video', video: 'https://app.mcloud.co.ke/api/media/store-assets/x/c.mp4', poster: 'p.jpg' }, pro)
   assert.ok(video.includes('sf-hero--video') && video.includes('muted loop playsinline') && video.includes('data-src="https://app.mcloud.co.ke/api/media/store-assets/x/c.mp4"'), `${themeId}: video`)
   assert.ok(!/<video[^>]* src=/.test(video), `${themeId}: the clip loads only when the script says so`)
