@@ -79,3 +79,42 @@ test('parseMediaKey serves store uploads and avatars, nothing else', () => {
 test('parseUploadKey never accepts an avatar key (only the avatar route writes those)', () => {
   assert.equal(parseUploadKey(avatarKey('user_1', 'jpg', 'abcd1234')), null)
 })
+
+test('video uploads: mp4 and webm up to 15 MB, only when allowed (Pro)', async () => {
+  const { MAX_VIDEO_BYTES, uploadLimit } = await import('./upload-key.ts')
+  assert.equal(MAX_VIDEO_BYTES, 15 * 1024 * 1024)
+  assert.deepEqual(checkUploadHeaders('video/mp4', '1000', { allowVideo: true }), { ok: true })
+  assert.deepEqual(checkUploadHeaders('video/webm; codecs=vp9', '1000', { allowVideo: true }), { ok: true })
+  assert.equal((checkUploadHeaders('video/mp4', '1000') as any).status, 403, 'not allowed below Pro')
+  assert.match((checkUploadHeaders('video/mp4', '1000') as any).error, /Pro plan/)
+  assert.equal((checkUploadHeaders('video/quicktime', '1000', { allowVideo: true }) as any).status, 415)
+  assert.equal((checkUploadHeaders('video/mp4', String(MAX_VIDEO_BYTES + 1), { allowVideo: true }) as any).status, 413)
+  assert.deepEqual(checkUploadHeaders('video/mp4', String(MAX_VIDEO_BYTES), { allowVideo: true }), { ok: true })
+  assert.equal((checkUploadHeaders('image/png', String(MAX_UPLOAD_BYTES + 1), { allowVideo: true }) as any).status, 413, 'images keep 5 MB')
+  assert.equal(uploadLimit('video/mp4'), MAX_VIDEO_BYTES)
+  assert.equal(uploadLimit('image/png'), MAX_UPLOAD_BYTES)
+})
+
+test('media serves raster images and the two video types', async () => {
+  const { isServableMediaType } = await import('./upload-key.ts')
+  assert.equal(isServableMediaType('video/mp4'), true)
+  assert.equal(isServableMediaType('video/webm'), true)
+  assert.equal(isServableMediaType('image/jpeg'), true)
+  assert.equal(isServableMediaType('image/svg+xml'), false)
+  assert.equal(isServableMediaType('text/html'), false)
+  assert.equal(isServableMediaType('video/quicktime'), false)
+})
+
+test('Range headers', async () => {
+  const { parseRange } = await import('./upload-key.ts')
+  assert.deepEqual(parseRange('bytes=0-99', 1000), { start: 0, end: 99 })
+  assert.deepEqual(parseRange('bytes=500-', 1000), { start: 500, end: 999 })
+  assert.deepEqual(parseRange('bytes=-100', 1000), { start: 900, end: 999 })
+  assert.deepEqual(parseRange('bytes=900-5000', 1000), { start: 900, end: 999 }, 'end is clamped')
+  assert.equal(parseRange(null, 1000), null, 'no header: the whole file')
+  assert.equal(parseRange('bytes=0-1,5-9', 1000), null, 'multiple ranges: the whole file')
+  assert.equal(parseRange('bytes=1000-', 1000), 'invalid')
+  assert.equal(parseRange('bytes=50-10', 1000), 'invalid')
+  assert.equal(parseRange('items=0-1', 1000), null)
+  assert.equal(parseRange('bytes=-0', 1000), 'invalid')
+})

@@ -8,6 +8,7 @@ import ProductPicker from './product-picker'
 import SchemePicker from './scheme-picker'
 import FontPicker from './font-picker'
 import ItemsField from './items-field'
+import VideoField from './video-field'
 import type { ColorSystem } from '@/lib/color-logic'
 import { planAllowsRequired, type Plan } from '@mcloud/merchant/plans'
 
@@ -191,6 +192,8 @@ function SettingControl({
                     onChange={(schemeId) => onChange(schemeId ?? undefined)}
                 />
             ) : null
+        case 'video':
+            return <VideoField label={f.label} value={raw} onChange={onChange} storeId={storeId} canUpload={plan === 'pro'} />
         case 'items':
             return (
                 <ItemsField
