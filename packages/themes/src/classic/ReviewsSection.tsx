@@ -17,7 +17,14 @@ interface Review {
     helpful_count: number
     created_at: string
     customer: { first_name: string; last_name: string } | null
+    /** Reviews the merchant added from a customer's message: who said it, and a screenshot. */
+    author_name?: string | null
+    author_place?: string | null
+    image_url?: string | null
 }
+
+/** Only links an <img> can safely load (the API returns what the merchant saved). */
+const safeImage = (u: string | null | undefined) => (u && /^(https?:\/\/|\/api\/media\/)\S+$/i.test(u) ? u : null)
 
 function StarRow({ rating, interactive = false, onChange }: {
     rating: number
@@ -48,9 +55,13 @@ function StarRow({ rating, interactive = false, onChange }: {
 }
 
 function ReviewCard({ review }: { review: Review }) {
-    const name = review.customer
-        ? `${review.customer.first_name} ${review.customer.last_name?.charAt(0) ?? ''}.`.trim()
-        : 'Anonymous'
+    const typed = review.author_name?.trim()
+    const name = typed
+        ? (review.author_place?.trim() ? `${typed}, ${review.author_place.trim()}` : typed)
+        : review.customer
+            ? `${review.customer.first_name} ${review.customer.last_name?.charAt(0) ?? ''}.`.trim()
+            : 'Anonymous'
+    const shot = safeImage(review.image_url)
 
     const date = new Date(review.created_at).toLocaleDateString('en-KE', {
         year: 'numeric', month: 'short', day: 'numeric',
@@ -72,9 +83,18 @@ function ReviewCard({ review }: { review: Review }) {
                 </span>
             </div>
 
-            <p className="text-sm font-light leading-relaxed" style={{ color: 'var(--sf-foreground-subtle)' }}>
-                {review.body}
-            </p>
+            {review.body && (
+                <p className="text-sm font-light leading-relaxed" style={{ color: 'var(--sf-foreground-subtle)' }}>
+                    {review.body}
+                </p>
+            )}
+
+            {shot && (
+                <a href={shot} target="_blank" rel="noopener noreferrer" className="block w-fit overflow-hidden" style={{ border: '1px solid var(--sf-border)', borderRadius: 'var(--sf-border-radius)' }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={shot} alt={`A message from ${name}`} loading="lazy" className="max-h-80 w-auto" />
+                </a>
+            )}
 
             <div className="flex items-center gap-3">
                 <span className="text-xs" style={{ color: 'var(--sf-foreground-subtle)' }}>

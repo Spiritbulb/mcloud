@@ -9,6 +9,7 @@ import { getStoreRow } from '@/lib/store-queries'
 import { storeColors } from '@/lib/store-colors'
 import { withDraftSchemes } from '@/lib/color-logic'
 import { renderPage } from '@/lib/render-page'
+import { testimonialsFor } from '@/lib/testimonial-reviews'
 import { getStorePlan } from '@mcloud/merchant/plans-server'
 import { defaultHomeSections } from '@/lib/sections'
 import { verifyPreview } from '@/lib/preview'
@@ -163,7 +164,10 @@ export async function StoreHome({ slug, preview, token, settings, schemes }: Hom
             }
         }
         // The Editor preview notes sections with nothing to show; a visitor never gets the notes.
-        const html = await renderPage(sections, { ...context, colors, placeholders: previewing, plan: await getStorePlan(rawStore.id) })
+        const html = await renderPage(sections, {
+            ...context, colors, placeholders: previewing, plan: await getStorePlan(rawStore.id),
+            reviews: await testimonialsFor(supabase, rawStore.id, sections),
+        })
         return <div data-liquid suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
     } catch (err) {
         // No second renderer to fall back to (owner's decision, 2026-12-04): log it and say so plainly.

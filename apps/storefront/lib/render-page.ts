@@ -79,7 +79,7 @@ const EMPTY_HINTS: Record<string, string> = {
   story: 'Add a heading, some text or a photo and it appears here.',
   columns: 'Add a column and it appears here.',
   faq: 'Add a question and it appears here.',
-  testimonials: 'Add what a customer said (or, for chat screenshots, a screenshot) and it appears here.',
+  testimonials: 'Chat screenshots show reviews that have one. Add a review with a screenshot in Store → Reviews.',
   contact: 'Add a heading, or your WhatsApp number under Socials, and it appears here.',
   location: 'Add your address and the map appears here.',
   logos: 'Add a logo and it appears here.',

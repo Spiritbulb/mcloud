@@ -1440,45 +1440,54 @@ export type Database = {
       }
       product_reviews: {
         Row: {
+          author_name: string | null
+          author_place: string | null
           body: string | null
           created_at: string
           customer_id: string | null
           helpful_count: number
           id: string
+          image_url: string | null
           is_published: boolean
           is_verified_purchase: boolean
           order_id: string | null
-          product_id: string
+          product_id: string | null
           rating: number
           store_id: string
           title: string | null
           updated_at: string
         }
         Insert: {
+          author_name?: string | null
+          author_place?: string | null
           body?: string | null
           created_at?: string
           customer_id?: string | null
           helpful_count?: number
           id?: string
+          image_url?: string | null
           is_published?: boolean
           is_verified_purchase?: boolean
           order_id?: string | null
-          product_id: string
+          product_id?: string | null
           rating: number
           store_id: string
           title?: string | null
           updated_at?: string
         }
         Update: {
+          author_name?: string | null
+          author_place?: string | null
           body?: string | null
           created_at?: string
           customer_id?: string | null
           helpful_count?: number
           id?: string
+          image_url?: string | null
           is_published?: boolean
           is_verified_purchase?: boolean
           order_id?: string | null
-          product_id?: string
+          product_id?: string | null
           rating?: number
           store_id?: string
           title?: string | null

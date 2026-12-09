@@ -14,11 +14,12 @@ import { PageHeader } from '@mcloud/ui/kit/page-header'
 import { Panel } from '@mcloud/ui/kit/panel'
 import { Spinner } from '@mcloud/ui/kit/skeleton'
 import { Tabs } from '@mcloud/ui/kit/tabs'
+import AddReviewForm from './add-review-form'
 
 const EMPTY: Record<ReviewFilter, { title: string; description: string }> = {
     pending: { title: 'Nothing waiting for approval', description: 'New reviews from your customers show up here first. They only appear on your site once you approve them.' },
     published: { title: 'No published reviews yet', description: 'Approved reviews appear on the product page.' },
-    all: { title: 'No reviews yet', description: 'Customers who are signed in can review a product from its page.' },
+    all: { title: 'No reviews yet', description: 'Customers who are signed in can review a product from its page, and you can add the ones they send you.' },
 }
 
 export default function ReviewsClient({ storeId, storeSlug }: { storeId: string; storeSlug: string }) {
@@ -32,6 +33,7 @@ export default function ReviewsClient({ storeId, storeSlug }: { storeId: string;
     const [actionError, setActionError] = useState<string | null>(null)
     const [busyId, setBusyId] = useState<string | null>(null)
     const [deleteTarget, setDeleteTarget] = useState<ReviewRow | null>(null)
+    const [adding, setAdding] = useState(false)
 
     // `loading` is switched on by the handlers that change what is shown (tab, page), not here:
     // setting state synchronously inside an effect-driven load re-renders for nothing.
@@ -76,7 +78,26 @@ export default function ReviewsClient({ storeId, storeSlug }: { storeId: string;
             <PageHeader
                 title="Reviews"
                 description={waiting > 0 ? `${waiting} waiting for your approval` : 'Approve what customers say before it appears on your site.'}
+                actions={!adding && (
+                    <Button variant="primary" onClick={() => setAdding(true)}>
+                        <Icon name="add" size={15} />
+                        Add a review
+                    </Button>
+                )}
             />
+
+            {adding && (
+                <AddReviewForm
+                    storeId={storeId}
+                    onCancel={() => setAdding(false)}
+                    onDone={() => {
+                        setAdding(false)
+                        // Show it where it now is: Published. The tab change reloads; on that tab already, reload here.
+                        if (filter === 'published' && page === 1) load()
+                        else { setLoading(true); setFilter('published'); setPage(1) }
+                    }}
+                />
+            )}
 
             <Tabs
                 label="Review status"
@@ -107,14 +128,21 @@ export default function ReviewsClient({ storeId, storeSlug }: { storeId: string;
                                     {r.title && <span className="text-[0.875rem] font-medium">{r.title}</span>}
                                     <Status tone={r.is_published ? 'success' : 'warning'}>{r.is_published ? 'Published' : 'Waiting'}</Status>
                                     {r.is_verified_purchase && <Badge tone="info">Verified purchase</Badge>}
+                                    {r.author_name && <Badge>Added by you</Badge>}
                                 </div>
                                 {r.body && <p className="whitespace-pre-line text-[0.875rem] leading-relaxed">{r.body}</p>}
+                                {r.image_url && (
+                                    <a href={r.image_url} target="_blank" rel="noreferrer" className="block w-fit overflow-hidden rounded-md border border-border">
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img src={r.image_url} alt={`Screenshot from ${r.author_name ?? 'the customer'}`} className="max-h-48 w-auto" />
+                                    </a>
+                                )}
                                 <div className="flex flex-wrap items-center justify-between gap-3">
                                     <p className="text-[0.8125rem] text-muted-foreground">
-                                        {reviewerName(r.customer)} on{' '}
+                                        {r.author_name ? `${r.author_name}${r.author_place ? `, ${r.author_place}` : ''}` : reviewerName(r.customer)}
                                         {r.product
-                                            ? <a href={`/store/${storeSlug}/${r.product.slug}`} target="_blank" rel="noreferrer" className="underline underline-offset-2">{r.product.name}</a>
-                                            : 'a deleted product'}
+                                            ? <> on <a href={`/store/${storeSlug}/${r.product.slug}`} target="_blank" rel="noreferrer" className="underline underline-offset-2">{r.product.name}</a></>
+                                            : r.author_name ? ' about your shop' : ' on a deleted product'}
                                         {' · '}{new Date(r.created_at).toLocaleDateString()}
                                     </p>
                                     <div className="flex items-center gap-2">

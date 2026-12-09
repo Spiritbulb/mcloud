@@ -30,7 +30,7 @@ export async function GET(
         .from('product_reviews')
         .select(`
             id, rating, title, body, is_verified_purchase,
-            helpful_count, created_at,
+            helpful_count, created_at, author_name, author_place, image_url,
             customer:customers(first_name, last_name)
         `)
         .eq('product_id', productId)

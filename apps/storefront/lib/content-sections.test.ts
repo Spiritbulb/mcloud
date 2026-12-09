@@ -10,26 +10,41 @@ for (const themeId of ['classic', 'classic-2', 'soft', 'studio']) {
     store: { id: 's', name: 'Duka', slug: 'duka', currency: 'KES', settings: { themeId, socialLinks: { whatsapp: '0712345678' } } },
     products: [], collections: [], featuredProducts: [],
   }
-  const one = (type: string, settings?: Record<string, unknown>) => renderPage([{ type, settings }], ctx)
+  const one = (type: string, settings?: Record<string, unknown>, extra: Record<string, unknown> = {}) => renderPage([{ type, settings }], { ...ctx, ...extra })
+  const review = (over: Record<string, unknown> = {}) => ({ text: 'Lovely sweets', title: 'Jane M.', place: 'Nakuru', stars: 5, image: '', ...over })
+  const reviews = [review(), review({ text: 'Fast delivery', image: '/api/media/store-assets/s/reviews/chat.png' })]
   const inner = (html: string) => html.replace(/^<div class="min-h-screen"><div [^>]*>/, '').replace(/<\/div><\/div>$/, '')
 
   // A freshly added section looks finished: its seed content renders.
   for (const type of NEW) {
     const seeded = seedSection(type)
     if (type === 'location') seeded.settings.address = 'Moi Avenue, Nairobi'
-    const html = await one(type, seeded.settings)
+    const html = await one(type, seeded.settings, type === 'testimonials' ? { reviews } : {})
     assert.ok(html.includes(`sf-${type}`), `${themeId}: ${type} renders its seed`)
   }
 
   // Empty: nothing for a visitor, a note in the Editor
   for (const [type, settings] of [
-    ['story', { heading: '', text: '' }], ['columns', { items: [] }], ['faq', {}], ['testimonials', { items: [{ title: 'No quote' }] }],
+    ['story', { heading: '', text: '' }], ['columns', { items: [] }], ['faq', {}],
     ['contact', { heading: '', action: 'link', buttonUrl: '' }], ['location', { address: '  ' }],
   ] as const) {
     assert.equal(inner(await one(type, settings)).trim(), '', `${themeId}: an empty ${type} renders nothing`)
     const editor = await renderPage([{ type, settings }], { ...ctx, placeholders: true })
     assert.ok(editor.includes('data-sf-placeholder'), `${themeId}: an empty ${type} shows the Editor note`)
   }
+
+  // Testimonials are the store's published reviews. With none: nothing for a visitor, marked samples in the Editor.
+  assert.equal(inner(await one('testimonials', {})).trim(), '', `${themeId}: no reviews, no testimonials`)
+  const samples = await one('testimonials', {}, { placeholders: true })
+  assert.ok(samples.includes('Wanjiku M.') && samples.includes('Sample reviews'), `${themeId}: the Editor shows marked samples`)
+  assert.ok(!(await one('testimonials', {}, { reviews })).includes('Sample reviews'), `${themeId}: real reviews carry no sample note`)
+  const cards = await one('testimonials', {}, { reviews })
+  assert.ok(cards.includes('Lovely sweets') && cards.includes('Nakuru'), `${themeId}: cards quote the review`)
+  assert.ok(cards.includes('class="sf-testimonials__shot"') && !cards.includes('sf-testimonials__face'), `${themeId}: a screenshot is shown whole, not as a face`)
+  assert.equal((await one('testimonials', { count: '3' }, { reviews: Array.from({ length: 8 }, () => review()) })).match(/sf-testimonials__item/g)?.length, 3)
+  const escaped = await one('testimonials', {}, { reviews: [review({ text: '<script>x</script>', title: '<b>J</b>' })] })
+  assert.ok(!escaped.includes('<script>x') && !escaped.includes('<b>J'), `${themeId}: review text is escaped`)
+  assert.equal(inner(await one('testimonials', { layout: 'chats' }, { reviews: [review()] })).trim(), '', `${themeId}: chats need a screenshot`)
 
   // Links are checked everywhere a merchant writes one
   const evil = 'javascript:alert(1)'
@@ -57,8 +72,9 @@ for (const themeId of ['classic', 'classic-2', 'soft', 'studio']) {
   // Layouts each draw their own markup
   assert.ok((await one('faq', { layout: 'open', items: [{ title: 'Q', text: 'A' }] })).includes('<dl'))
   assert.ok((await one('faq', { items: [{ title: 'Q', text: 'A' }] })).includes('<details'))
-  assert.ok((await one('testimonials', { layout: 'quote', items: [{ text: 'a' }, { text: 'b' }] })).includes('data-sf-rotate'))
-  assert.ok((await one('testimonials', { layout: 'chats', items: [{ image: 'c.png', title: 'Joy' }] })).includes('c.png'))
+  assert.ok((await one('testimonials', { layout: 'quote' }, { reviews })).includes('data-sf-rotate'))
+  const chats = await one('testimonials', { layout: 'chats' }, { reviews })
+  assert.ok(chats.includes('chat.png') && !chats.includes('Lovely sweets'), `${themeId}: chats show only reviews with a screenshot`)
   assert.ok((await one('columns', { layout: 'steps', items: [{ title: 'A' }, { title: 'B' }] })).includes('sf-columns__num'))
   assert.ok((await one('columns', { items: [{ icon: 'delivery', title: 'A' }] })).includes('<svg class="sf-icon"'))
   assert.ok((await one('story', { layout: 'card', heading: 'H', image: 'p.jpg' })).includes('sf-story--card'))

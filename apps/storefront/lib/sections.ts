@@ -14,6 +14,7 @@ import { heroSlides } from './hero'
 import { MAX_PICKED_PRODUCTS, selectProducts } from './product-selection'
 import { cleanItems, contactHref, heroExtras, mapUrls, promoEnds, shopLooks } from './section-context'
 import { videoEmbed } from './video-embed'
+import { MAX_TESTIMONIALS, type Testimonial } from './testimonial-reviews'
 
 export type SectionType =
   | 'hero'
@@ -54,7 +55,16 @@ export interface PageRenderContext {
    * form for visitors, and in full with a note in the Editor. Missing: Free.
    */
   plan?: Plan
+  /** The store's newest published reviews, for a Testimonials section (testimonialsFor). */
+  reviews?: Testimonial[]
 }
+
+/** The Editor's stand-ins for a store with no published reviews yet (never shown to visitors). */
+const SAMPLE_TESTIMONIALS: Testimonial[] = [
+  { text: 'Ordered on Monday, delivered on Tuesday. Exactly like the photos.', title: 'Wanjiku M.', place: 'Nairobi', stars: 5, image: '' },
+  { text: 'Friendly and quick on WhatsApp. I will order again.', title: 'Otieno K.', place: 'Kisumu', stars: 5, image: '' },
+  { text: 'Good quality and fairly priced.', title: 'Amina H.', place: 'Mombasa', stars: 4, image: '' },
+]
 
 export interface SectionDef {
   /**
@@ -383,8 +393,15 @@ export const SECTION_REGISTRY: Record<SectionType, SectionDef> = {
     file: 'testimonials',
     shared: true,
     label: 'Testimonials',
-    description: 'What customers say: quotes, or screenshots of their messages.',
-    pickContext: withItems(),
+    description: 'Your published reviews: quotes, or screenshots of customers\' messages.',
+    // Reviews come from Store → Reviews (lib/testimonial-reviews.ts), not from the section. With none
+    // yet, the Editor shows marked samples so the layouts can be tried; a visitor sees nothing.
+    pickContext: (ctx, settings) => {
+      const max = Math.min(MAX_TESTIMONIALS, Math.max(1, Number(settings?.count) || 6))
+      const real = (ctx.reviews ?? []).slice(0, max)
+      if (real.length > 0 || !ctx.placeholders) return { store: ctx.store, items: real, sample: false }
+      return { store: ctx.store, items: SAMPLE_TESTIMONIALS, sample: true }
+    },
     schema: [
       layoutField([
         { value: 'cards', label: 'Cards' },
@@ -394,19 +411,8 @@ export const SECTION_REGISTRY: Record<SectionType, SectionDef> = {
       { id: 'eyebrow', type: 'text', label: 'Label above heading', default: '' },
       { id: 'heading', type: 'text', label: 'Heading', default: 'What customers say' },
       {
-        id: 'items', type: 'items', label: 'Testimonials', noun: 'testimonial', max: MAX_ITEMS,
-        fields: [
-          { key: 'text', label: 'What they said', kind: 'textarea' },
-          { key: 'title', label: 'Name', kind: 'text' },
-          { key: 'place', label: 'Town', kind: 'text' },
-          { key: 'stars', label: 'Stars', kind: 'stars' },
-          { key: 'image', label: 'Photo or chat screenshot', kind: 'image' },
-        ],
-        default: [
-          { text: 'Ordered on Monday, delivered on Tuesday. Exactly like the photos.', title: 'Wanjiku', place: 'Nairobi', stars: 5 },
-          { text: 'Friendly and quick on WhatsApp. I will order again.', title: 'Otieno', place: 'Kisumu', stars: 5 },
-          { text: 'Good quality and fairly priced.', title: 'Amina', place: 'Mombasa', stars: 4 },
-        ],
+        id: 'count', type: 'select', label: 'How many', default: '6',
+        options: [{ value: '3', label: '3' }, { value: '6', label: '6' }, { value: '9', label: '9' }, { value: '12', label: '12' }],
       },
     ],
   },
