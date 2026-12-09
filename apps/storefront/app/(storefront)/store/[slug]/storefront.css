@@ -837,7 +837,9 @@ html:has(.storefront-root[data-sf-tone="dark"]) { color-scheme: dark; }
 .sf-testimonials__who { display: flex; align-items: center; gap: 0.75rem; font-size: 0.875rem; margin-top: 1rem; }
 .sf-testimonials__who strong { display: block; color: var(--sf-heading); font-weight: 600; }
 .sf-testimonials__place { display: block; color: var(--sf-foreground-subtle); }
-.sf-testimonials__face { width: 2.5rem; height: 2.5rem; border-radius: 999px; object-fit: cover; }
+.sf-testimonials__shot { display: block; overflow: hidden; border-radius: var(--sf-border-radius); border: 1px solid var(--sf-border); background: var(--sf-muted); }
+.sf-testimonials__shot img { display: block; width: 100%; max-height: 26rem; object-fit: cover; object-position: top; }
+.sf-testimonials--chats .sf-testimonials__who { margin-top: 0.5rem; gap: 0.5rem; flex-wrap: wrap; }
 .sf-stars { color: var(--sf-accent); letter-spacing: 0.15em; margin: 0; }
 .sf-testimonials__chats { columns: 2 14rem; column-gap: 1.25rem; list-style: none; padding: 0; margin: 0; }
 .sf-testimonials__chat { break-inside: avoid; margin-bottom: 1.25rem; }

@@ -6,6 +6,7 @@ import type { ProductDetailData, ProductVariant } from '@mcloud/themes/types'
 import ProductDetailClient from './product-detail-client'
 import { getPublishedPage } from '@/lib/pages'
 import { renderPage } from '@/lib/render-page'
+import { testimonialsFor } from '@/lib/testimonial-reviews'
 import { getStorePlan } from '@mcloud/merchant/plans-server'
 import { castStore, castProducts, castCollections } from '@/lib/db-cast'
 import { dropRetiredImages } from '@mcloud/merchant/retired-images'
@@ -72,6 +73,7 @@ export default async function ProductDetailPage({ params }: Props) {
             featuredProducts: pageProducts.slice(0, 8),
             colors: await storeColors(rawStore.id, rawStore.settings),
             plan: await getStorePlan(rawStore.id),
+            reviews: await testimonialsFor(supabase, rawStore.id, page.sections),
         })
         return <div data-liquid suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
     }

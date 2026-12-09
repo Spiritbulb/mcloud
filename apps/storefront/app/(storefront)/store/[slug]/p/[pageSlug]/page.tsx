@@ -4,6 +4,7 @@ import { castStore } from '@/lib/db-cast'
 import { buildHomeContext } from '@/lib/liquid-context'
 import { getPublishedPage } from '@/lib/pages'
 import { renderPage } from '@/lib/render-page'
+import { testimonialsFor } from '@/lib/testimonial-reviews'
 import { getStorePlan } from '@mcloud/merchant/plans-server'
 import { createPublicClient } from '@mcloud/db/server'
 import type { Metadata } from 'next'
@@ -75,6 +76,7 @@ export default async function StorePage({ params }: { params: Params }) {
         ...context,
         colors: await storeColors(rawStore.id, rawStore.settings),
         plan: await getStorePlan(rawStore.id),
+        reviews: await testimonialsFor(createPublicClient(), rawStore.id, page.sections),
     })
 
     return <div data-liquid suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />

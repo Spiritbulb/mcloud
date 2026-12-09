@@ -1,42 +1,53 @@
 {%- comment -%}
-  Testimonials. Items: text (the quote), title (name), place, stars (1 to 5), image (a photo of
-  the customer, or for the chats layout a screenshot of the chat).
-  layout: cards (the default) | quote (one big quote at a time, rotating) | chats (screenshots).
+  Testimonials: the store's published reviews (Store → Reviews; lib/testimonial-reviews.ts), not
+  copy typed into the section. Each item: text (the review), title (the reviewer's public name),
+  place, stars (1 to 5) and image (a screenshot of the customer's message, or '').
+  layout: cards (the default; a screenshot sits under its quote at full width) | quote (one
+  big quote at a time, rotating) | chats (the screenshots alone).
+  sample: the Editor's stand-ins for a store with no reviews yet, marked as such.
   Renders nothing with nothing to show.
 {%- endcomment -%}
 {%- assign layout = section.layout | default: 'cards' -%}
 {%- unless layout == 'quote' or layout == 'chats' -%}{%- assign layout = 'cards' -%}{%- endunless -%}
 {%- assign shown = 0 -%}
 {%- for item in items -%}
-  {%- if layout == 'chats' -%}{%- if item.image and item.image != '' -%}{%- assign shown = shown | plus: 1 -%}{%- endif -%}
-  {%- elsif item.text and item.text != '' -%}{%- assign shown = shown | plus: 1 -%}{%- endif -%}
+  {%- if layout == 'chats' -%}{%- if item.image != '' -%}{%- assign shown = shown | plus: 1 -%}{%- endif -%}
+  {%- elsif layout == 'quote' -%}{%- if item.text != '' -%}{%- assign shown = shown | plus: 1 -%}{%- endif -%}
+  {%- elsif item.text != '' or item.image != '' -%}{%- assign shown = shown | plus: 1 -%}{%- endif -%}
 {%- endfor -%}
 {%- if shown > 0 -%}
 <section class="sf-testimonials sf-testimonials--{{ layout }} py-16 md:py-24">
   <div class="container mx-auto max-w-6xl px-6">
+    {%- if sample -%}<p data-sf-plan-note class="sf-plan-note">Sample reviews. Your published reviews show here instead: add them, with screenshots of customers' messages, in Store → Reviews. Visitors do not see these samples.</p>{%- endif -%}
     {%- render 'classic/snippets/section-head', eyebrow: section.eyebrow, heading: section.heading, sub: section.subheading -%}
     {%- if layout == 'chats' -%}
       <ul class="sf-testimonials__chats">
-        {%- for item in items -%}{%- if item.image and item.image != '' -%}
-          <li class="sf-testimonials__chat"><img src="{{ item.image }}" alt="{% if item.title %}A message from {{ item.title }}{% else %}A customer message{% endif %}" loading="lazy">
-            {%- if item.title and item.title != '' -%}<p class="sf-testimonials__who">{{ item.title }}{% if item.place and item.place != '' %}, {{ item.place }}{% endif %}</p>{%- endif -%}
+        {%- for item in items -%}{%- if item.image != '' -%}
+          <li class="sf-testimonials__chat">
+            <a href="{{ item.image }}" target="_blank" rel="noopener"><img src="{{ item.image }}" alt="A message from {{ item.title }}" loading="lazy"></a>
+            <p class="sf-testimonials__who">
+              <span class="sf-stars" aria-label="{{ item.stars }} out of 5 stars">{% for i in (1..item.stars) %}★{% endfor %}</span>
+              <span>{{ item.title }}{% if item.place != '' %}, {{ item.place }}{% endif %}</span>
+            </p>
           </li>
         {%- endif -%}{%- endfor -%}
       </ul>
     {%- else -%}
       <ul class="sf-testimonials__list"{% if layout == 'quote' %} data-sf-rotate{% endif %}>
         {%- assign n = 0 -%}
-        {%- for item in items -%}{%- if item.text and item.text != '' -%}
+        {%- for item in items -%}
+          {%- if layout == 'quote' -%}{%- if item.text == '' -%}{%- continue -%}{%- endif -%}
+          {%- elsif item.text == '' and item.image == '' -%}{%- continue -%}{%- endif -%}
           <li class="sf-testimonials__item{% if layout == 'cards' %} sf-card{% endif %}"{% if layout == 'quote' and n > 0 %} hidden{% endif %}>
-            {%- if item.stars -%}<p class="sf-stars" aria-label="{{ item.stars }} out of 5 stars">{% for i in (1..item.stars) %}★{% endfor %}</p>{%- endif -%}
-            <blockquote class="sf-testimonials__quote sf-pre">{{ item.text }}</blockquote>
-            <p class="sf-testimonials__who">
-              {%- if layout == 'cards' and item.image and item.image != '' -%}<img src="{{ item.image }}" alt="" loading="lazy" class="sf-testimonials__face">{%- endif -%}
-              <span><strong>{{ item.title }}</strong>{% if item.place and item.place != '' %}<span class="sf-testimonials__place">{{ item.place }}</span>{% endif %}</span>
-            </p>
+            <p class="sf-stars" aria-label="{{ item.stars }} out of 5 stars">{% for i in (1..item.stars) %}★{% endfor %}</p>
+            {%- if item.text != '' -%}<blockquote class="sf-testimonials__quote sf-pre">{{ item.text }}</blockquote>{%- endif -%}
+            {%- if layout == 'cards' and item.image != '' -%}
+              <a class="sf-testimonials__shot" href="{{ item.image }}" target="_blank" rel="noopener"><img src="{{ item.image }}" alt="A message from {{ item.title }}" loading="lazy"></a>
+            {%- endif -%}
+            <p class="sf-testimonials__who"><span><strong>{{ item.title }}</strong>{% if item.place != '' %}<span class="sf-testimonials__place">{{ item.place }}</span>{% endif %}</span></p>
           </li>
           {%- assign n = n | plus: 1 -%}
-        {%- endif -%}{%- endfor -%}
+        {%- endfor -%}
       </ul>
       {%- if layout == 'quote' and n > 1 -%}
         <script>
