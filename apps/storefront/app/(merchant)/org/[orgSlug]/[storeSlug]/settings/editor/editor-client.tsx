@@ -8,6 +8,7 @@ import { Notice } from '@mcloud/ui/kit/notice'
 import { Spinner } from '@mcloud/ui/kit/skeleton'
 import { cn } from '@mcloud/ui/utils'
 import type { SettingField } from '@mcloud/verticals'
+import type { Plan } from '@mcloud/merchant/plans'
 import { COMMON_SECTION_SCHEMA, SECTION_REGISTRY, defaultSchemeFor } from '@/lib/sections'
 import { THEME_SCHEMA } from '@/lib/theme-schema'
 import { THEME_PRESETS, activePreset, type ThemePreset } from '@/lib/theme-presets'
@@ -77,8 +78,11 @@ function useEditorState(initial: EditorDoc) {
 
 export default function EditorClient({
     slug, storeId, theme, sections: initialSections, previewToken, storefrontOrigin,
-    storeSettings, liveUrl, startTheme,
+    storeSettings, liveUrl, startTheme, plan, orgSlug,
 }: {
+    /** The store's plan: paid sections and layouts above it are marked, and Save refuses new ones. */
+    plan: Plan
+    orgSlug: string
     slug: string
     storeId: string
     theme: Record<string, unknown>
@@ -534,6 +538,7 @@ export default function EditorClient({
                             colors={colors}
                             pickImage={pickImage}
                             storeId={storeId}
+                            plan={plan}
                             dispatch={sidebarDispatch}
                             onShowRecord={(list, i) => { if (list === 'heroSlides') showSlide(i) }}
                             onBack={closeSectionPanel}
@@ -704,8 +709,9 @@ function SectionList({
 // ── Sidebar: one section's settings ─────────────────────────────────────────────
 
 function SectionPanel({
-    index, section, count, settings, colors, pickImage, storeId, dispatch, onShowRecord, onBack, onOp,
+    index, section, count, settings, colors, pickImage, storeId, plan, dispatch, onShowRecord, onBack, onOp,
 }: {
+    plan: Plan
     index: number
     section: Section
     count: number
@@ -750,7 +756,8 @@ function SectionPanel({
                         values={section.settings ?? {}}
                         pickImage={pickImage}
                         storeId={storeId}
-                        onChange={(field, value) => dispatch({ type: 'section-field', index, field, value })}
+                        plan={plan}
+                        onChange={(field, value, key) => dispatch({ type: 'section-field', index, field, value, key })}
                     />
                 )}
                 {content && (

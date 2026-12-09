@@ -10,6 +10,7 @@ import { defaultHomeSections } from '@/lib/sections'
 import { storefrontUrl } from '@mcloud/merchant/storefront-url'
 import { isStoreThemeId } from '@/lib/store-themes'
 import { effectiveColorSystem } from '@/lib/color-legacy-logic'
+import { getStorePlan } from '@mcloud/merchant/plans-server'
 
 /**
  * The Editor: one surface for the home page's sections, their content and the
@@ -42,6 +43,7 @@ export default async function EditorPage({
     // starts from those same defaults: what the merchant sees in the list is what
     // the preview shows, and the first save writes the row.
     const supabase = await createClient()
+    const plan = await getStorePlan(store.id)
     const { data: page } = await supabase
         .from('pages')
         .select('sections')
@@ -88,6 +90,8 @@ export default async function EditorPage({
             storeSettings={settings}
             liveUrl={storefrontUrl(store.slug, store.custom_domain)}
             startTheme={startTheme}
+            plan={plan}
+            orgSlug={orgSlug}
         />
     )
 }

@@ -42,7 +42,11 @@ export type EditorAction =
     | { type: 'theme-set'; values: Record<string, unknown> }
     /** The whole colour system after one edit. Edits with the same `key` (one picker being dragged) are one undo step. */
     | { type: 'colors'; system: ColorSystem; key: string | null }
-    | { type: 'section-field'; index: number; field: string; value: unknown }
+    /**
+     * `key` overrides how edits group into undo steps: an item list sends `items:<i>:<field>` while
+     * typing and null for add/move/delete, which are always their own step. Absent: one step per field.
+     */
+    | { type: 'section-field'; index: number; field: string; value: unknown; key?: string | null }
     /** `section` is the seeded section for an `add`; the reducer stays registry-free. */
     | { type: 'section-op'; op: SectionOp; section?: Section }
     | { type: 'setting'; key: string; value: unknown }
@@ -112,7 +116,9 @@ function keyOf(action: EditorAction): string | null {
     switch (action.type) {
         case 'theme': return `theme:${action.id}`
         case 'colors': return action.key === null ? null : `colors:${action.key}`
-        case 'section-field': return `section:${action.index}:${action.field}`
+        case 'section-field':
+            if (action.key === null) return null
+            return action.key === undefined ? `section:${action.index}:${action.field}` : `section:${action.index}:${action.field}:${action.key}`
         case 'setting': return `setting:${action.key}`
         case 'item-edit': return `item:${action.list}:${action.index}:${action.key}`
         // Structural changes are always their own step.
