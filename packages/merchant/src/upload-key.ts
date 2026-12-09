@@ -58,20 +58,41 @@ export function parseMediaKey(raw: string | null): { key: string } | null {
     return { key: raw }
 }
 
-/** Only images, and only up to MAX_UPLOAD_BYTES (the client already enforces both; the server must too). */
-export function checkUploadHeaders(contentType: string | null, contentLength: string | null):
+/** Video a Pro store may upload for its hero (spec 2026-12-08): mp4 or webm, up to 15 MB. */
+export const VIDEO_TYPES = ['video/mp4', 'video/webm'] as const
+export const MAX_VIDEO_BYTES = 15 * 1024 * 1024
+
+const mimeOf = (contentType: string | null | undefined) => (contentType ?? '').split(';')[0].trim().toLowerCase()
+const isVideo = (mime: string) => (VIDEO_TYPES as readonly string[]).includes(mime)
+
+/** The most bytes an upload of this type may have. */
+export function uploadLimit(contentType: string | null): number {
+    return isVideo(mimeOf(contentType)) ? MAX_VIDEO_BYTES : MAX_UPLOAD_BYTES
+}
+
+/**
+ * Raster images up to MAX_UPLOAD_BYTES, and, with `allowVideo` (the store is on Pro), mp4 or webm
+ * up to MAX_VIDEO_BYTES. The client already enforces these; the server must too.
+ */
+export function checkUploadHeaders(
+    contentType: string | null,
+    contentLength: string | null,
+    opts: { allowVideo?: boolean } = {},
+):
     | { ok: true }
     | { ok: false; status: number; error: string } {
-    const mime = (contentType ?? '').split(';')[0].trim().toLowerCase()
+    const mime = mimeOf(contentType)
+    const video = isVideo(mime)
+    if (video && !opts.allowVideo) return { ok: false, status: 403, error: 'Video uploads need the Pro plan' }
     // SVG can carry script, and these files are served from a public origin: raster only.
-    if (!/^image\/[a-z0-9.+-]+$/.test(mime) || mime === 'image/svg+xml') {
-        return { ok: false, status: 415, error: 'Only raster image uploads are allowed' }
+    if (!video && (!/^image\/[a-z0-9.+-]+$/.test(mime) || mime === 'image/svg+xml')) {
+        return { ok: false, status: 415, error: opts.allowVideo ? 'Only raster images, mp4 or webm' : 'Only raster image uploads are allowed' }
     }
     const len = Number(contentLength)
     if (!contentLength || !Number.isFinite(len) || len <= 0) {
         return { ok: false, status: 411, error: 'Content-Length required' }
     }
-    if (len > MAX_UPLOAD_BYTES) return { ok: false, status: 413, error: 'File too large (5 MB max)' }
+    if (len > uploadLimit(mime)) return { ok: false, status: 413, error: video ? 'Video too large (15 MB max)' : 'File too large (5 MB max)' }
     return { ok: true }
 }
 
@@ -102,4 +123,30 @@ export function uniqueUploadKey(key: string, tag: string): string {
 export function isServableImageType(contentType: string | null | undefined): boolean {
     const mime = (contentType ?? '').split(';')[0].trim().toLowerCase()
     return /^image\/[a-z0-9.+-]+$/.test(mime) && mime !== 'image/svg+xml'
+}
+
+/** What /api/media serves: raster images, and the video types a Pro store may upload. */
+export function isServableMediaType(contentType: string | null | undefined): boolean {
+    return isServableImageType(contentType) || isVideo(mimeOf(contentType))
+}
+
+/**
+ * One `Range: bytes=…` of a file `size` bytes long (video players ask for these). null: serve the
+ * whole file (no header, another unit, or several ranges); 'invalid': answer 416.
+ */
+export function parseRange(header: string | null, size: number): { start: number; end: number } | null | 'invalid' {
+    if (!header) return null
+    const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim())
+    if (!m) return null
+    const [, a, b] = m
+    if (a === '' && b === '') return 'invalid'
+    if (a === '') {
+        const n = Number(b)
+        if (n === 0) return 'invalid'
+        return { start: Math.max(0, size - n), end: size - 1 }
+    }
+    const start = Number(a)
+    const end = b === '' ? size - 1 : Math.min(Number(b), size - 1)
+    if (start >= size || end < start) return 'invalid'
+    return { start, end }
 }

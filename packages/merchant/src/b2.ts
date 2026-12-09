@@ -8,7 +8,7 @@
 // the bucket is public, set B2_PUBLIC_URL and new uploads link to B2 directly; /api/media stays for
 // URLs already saved.
 // Env (both apps): B2_ENDPOINT, B2_REGION, B2_BUCKET, B2_KEY_ID, B2_APPLICATION_KEY, optional B2_PUBLIC_URL.
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { storefrontOrigin } from './storefront-url'
 import { publicObjectUrl } from './upload-key'
 
@@ -54,14 +54,41 @@ export function objectUrl(key: string, origin: string = storefrontOrigin()): str
     return publicObjectUrl(process.env.B2_PUBLIC_URL || `${origin}/api/media`, key)
 }
 
-export type StoredObject = { body: ReadableStream; contentType: string | undefined; bytes: number | undefined; etag: string | undefined }
+export type StoredObject = {
+    body: ReadableStream
+    contentType: string | undefined
+    /** Bytes in this response (the range's length when a range was asked for). */
+    bytes: number | undefined
+    etag: string | undefined
+    /** The whole object's size, from Content-Range, when a range was asked for. */
+    totalBytes?: number
+}
 
-/** The object, or null when it does not exist. */
-export async function getObject(key: string): Promise<StoredObject | null> {
+/** The object (or the bytes `range` names, inclusive), or null when it does not exist. */
+export async function getObject(key: string, range?: { start: number; end: number }): Promise<StoredObject | null> {
     try {
-        const r = await client().send(new GetObjectCommand({ Bucket: bucket(), Key: key }))
+        const r = await client().send(new GetObjectCommand({
+            Bucket: bucket(), Key: key,
+            ...(range ? { Range: `bytes=${range.start}-${range.end}` } : {}),
+        }))
         if (!r.Body) return null
-        return { body: r.Body.transformToWebStream(), contentType: r.ContentType, bytes: r.ContentLength, etag: r.ETag }
+        const total = r.ContentRange ? Number(r.ContentRange.split('/')[1]) : undefined
+        return {
+            body: r.Body.transformToWebStream(), contentType: r.ContentType, bytes: r.ContentLength, etag: r.ETag,
+            ...(total !== undefined && Number.isFinite(total) ? { totalBytes: total } : {}),
+        }
+    } catch (err) {
+        const e = err as { name?: string; $metadata?: { httpStatusCode?: number } }
+        if (e.name === 'NoSuchKey' || e.name === 'NotFound' || e.$metadata?.httpStatusCode === 404) return null
+        throw err
+    }
+}
+
+/** The object's size and type without its body (to answer a Range request), or null when it does not exist. */
+export async function headObject(key: string): Promise<{ bytes: number; contentType: string | undefined } | null> {
+    try {
+        const r = await client().send(new HeadObjectCommand({ Bucket: bucket(), Key: key }))
+        return typeof r.ContentLength === 'number' ? { bytes: r.ContentLength, contentType: r.ContentType } : null
     } catch (err) {
         const e = err as { name?: string; $metadata?: { httpStatusCode?: number } }
         if (e.name === 'NoSuchKey' || e.name === 'NotFound' || e.$metadata?.httpStatusCode === 404) return null
