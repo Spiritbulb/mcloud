@@ -6,7 +6,7 @@ const ALLOWED = /^(https?:\/\/|tel:|mailto:)/i
 
 /**
  * The link if it is one we allow, else ''. Allowed: http(s), tel:, mailto:, wa.me links
- * (with or without https://) and paths on the store (`/…`, `#…`). Anything else, including
+ * and other links saved without a scheme (given https://) and paths on the store (`/…`, `#…`). Anything else, including
  * javascript:, data:, protocol-relative `//host` and links hiding control characters, is dropped.
  */
 export function safeUrl(raw: unknown): string {
@@ -20,6 +20,9 @@ export function safeUrl(raw: unknown): string {
     else if (url.startsWith('/') && !url.startsWith('//')) out = url
     else if (/^wa\.me\//i.test(url)) out = `https://${url}`
     else if (ALLOWED.test(url)) out = url
+    // A link saved without its scheme (`instagram.com/duka`, `www.duka.co.ke`): a host with a dot,
+    // then nothing or a path, query or fragment. Never matches `something:`, so no scheme slips by.
+    else if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(?=$|[/?#])/i.test(url)) out = `https://${url}`
     if (out === null) return ''
     // Quotes and angle brackets never belong in a link; encoding them keeps the attribute closed
     // even where a template forgets to escape.

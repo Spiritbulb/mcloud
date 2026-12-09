@@ -7,10 +7,11 @@
 // already on the list.
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@mcloud/db/server'
-import { allowSignup, isSignupKind, normaliseSignup } from '@/lib/signup-logic'
+import { allowSignup, isJsonRequest, isSignupKind, normaliseSignup } from '@/lib/signup-logic'
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
     const { slug } = await params
+    if (!isJsonRequest(request.headers.get('content-type'))) return NextResponse.json({ error: 'Send JSON' }, { status: 415 })
     let body: unknown
     try {
         body = await request.json()

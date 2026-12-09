@@ -80,9 +80,9 @@ test('parseUploadKey never accepts an avatar key (only the avatar route writes t
   assert.equal(parseUploadKey(avatarKey('user_1', 'jpg', 'abcd1234')), null)
 })
 
-test('video uploads: mp4 and webm up to 15 MB, only when allowed (Pro)', async () => {
+test('video uploads: mp4 and webm up to 4 MB, only when allowed (Pro)', async () => {
   const { MAX_VIDEO_BYTES, uploadLimit } = await import('./upload-key.ts')
-  assert.equal(MAX_VIDEO_BYTES, 15 * 1024 * 1024)
+  assert.equal(MAX_VIDEO_BYTES, 4 * 1024 * 1024, 'under the 4.5 MB request body Vercel functions accept')
   assert.deepEqual(checkUploadHeaders('video/mp4', '1000', { allowVideo: true }), { ok: true })
   assert.deepEqual(checkUploadHeaders('video/webm; codecs=vp9', '1000', { allowVideo: true }), { ok: true })
   assert.equal((checkUploadHeaders('video/mp4', '1000') as any).status, 403, 'not allowed below Pro')
@@ -117,4 +117,10 @@ test('Range headers', async () => {
   assert.equal(parseRange('bytes=50-10', 1000), 'invalid')
   assert.equal(parseRange('items=0-1', 1000), null)
   assert.equal(parseRange('bytes=-0', 1000), 'invalid')
+})
+
+test('a partial (206) response is never stored by a cache; a whole file is, for good', async () => {
+  const { mediaCacheHeaders } = await import('./upload-key.ts')
+  assert.deepEqual(mediaCacheHeaders(true), { 'Cache-Control': 'no-store' })
+  assert.deepEqual(mediaCacheHeaders(false), { 'Cache-Control': 'public, max-age=31536000, immutable', 'CDN-Cache-Control': 'public, max-age=31536000, immutable' })
 })

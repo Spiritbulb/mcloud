@@ -63,6 +63,8 @@ export function cleanItems(raw: unknown, max: number): Record<string, unknown>[]
         for (const [k, lo, hi] of [['x', 0, 100], ['y', 0, 100], ['stars', 1, 5]] as const) {
             if (k in item) item[k] = clamp(item[k], lo, hi)
         }
+        // Templates loop `(1..stars)`: a fraction there would fail the whole page.
+        if (typeof item.stars === 'number') item.stars = Math.round(item.stars)
         out.push(item)
     }
     return out
@@ -118,7 +120,10 @@ export function heroExtras(input: {
             if (!video) return out
             // An image URL, escaped into an attribute like every photo (no link check needed for <img>).
             const own_poster = typeof s.poster === 'string' && s.poster.trim() ? s.poster.trim() : ''
-            const poster = own_poster || (video === SAMPLE_VIDEO ? SAMPLE_POSTER : firstImage) || SAMPLE_POSTER
+            const poster = own_poster || (video === SAMPLE_VIDEO ? SAMPLE_POSTER : firstImage)
+            // The spec requires a poster: a live store with none (and no slide photo) draws the
+            // full layout rather than showing visitors the platform's sample picture.
+            if (!poster) return out
             return { extra_layout: 'video', hero_video: video, hero_poster: poster }
         }
         case 'editorial':

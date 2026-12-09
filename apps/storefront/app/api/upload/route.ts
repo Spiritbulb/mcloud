@@ -38,7 +38,7 @@ export async function PUT(req: NextRequest) {
     return Response.json({ error: 'Uploads are unavailable right now' }, { status: 503 })
   }
 
-  // At most 5 MB (15 MB for a video; checked above), so buffer it: B2 needs the exact length up
+  // At most 5 MB (4 MB for a video; checked above), so buffer it: B2 needs the exact length up
   // front, and this also enforces the limit on what actually arrived, not just on the header.
   const body = new Uint8Array(await req.arrayBuffer())
   if (body.byteLength === 0) return Response.json({ error: 'Empty file' }, { status: 400 })
