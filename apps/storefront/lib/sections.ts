@@ -12,7 +12,8 @@ import type { PaidPlan, SettingField } from '@mcloud/verticals'
 import type { Plan } from '@mcloud/merchant/plans'
 import { heroSlides } from './hero'
 import { MAX_PICKED_PRODUCTS, selectProducts } from './product-selection'
-import { cleanItems, contactHref, heroExtras, mapUrls } from './section-context'
+import { cleanItems, contactHref, heroExtras, mapUrls, promoEnds, shopLooks } from './section-context'
+import { videoEmbed } from './video-embed'
 
 export type SectionType =
   | 'hero'
@@ -27,6 +28,10 @@ export type SectionType =
   | 'testimonials'
   | 'contact'
   | 'location'
+  | 'logos'
+  | 'video'
+  | 'promo'
+  | 'shop-look'
 
 export interface PageSection {
   type: string
@@ -445,6 +450,115 @@ export const SECTION_REGISTRY: Record<SectionType, SectionDef> = {
       { id: 'address', type: 'textarea', label: 'Address', default: '', placeholder: 'Shop 12, Moi Avenue, Nairobi' },
       { id: 'hours', type: 'textarea', label: 'Hours', default: '', placeholder: 'Mon to Sat, 8am to 7pm' },
       ...button,
+    ],
+  },
+  logos: {
+    file: 'logos',
+    shared: true,
+    plan: 'hobby',
+    label: 'Logos',
+    description: 'Brands you stock, press that covered you, or partners.',
+    pickContext: withItems(24),
+    schema: [
+      layoutField([
+        { value: 'row', label: 'Row' },
+        { value: 'scroll', label: 'Scrolling' },
+        { value: 'grid', label: 'Grid' },
+      ]),
+      { id: 'eyebrow', type: 'text', label: 'Label above heading', default: '' },
+      { id: 'heading', type: 'text', label: 'Heading', default: 'Brands we stock' },
+      {
+        id: 'items', type: 'items', label: 'Logos', noun: 'logo', max: 24,
+        fields: [
+          { key: 'image', label: 'Logo', kind: 'image' },
+          { key: 'title', label: 'Name (read aloud to blind visitors)', kind: 'text' },
+          { key: 'buttonUrl', label: 'Link', kind: 'url' },
+        ],
+      },
+    ],
+  },
+  video: {
+    file: 'video',
+    shared: true,
+    plan: 'hobby',
+    label: 'Video',
+    description: 'YouTube or TikTok videos: one big, one beside text, or a row of reels.',
+    pickContext: (ctx, settings) => {
+      const links = settings?.layout === 'reels'
+        ? cleanItems(settings?.items, 4).map((i) => ({ url: i.buttonUrl ?? i.text, title: i.title }))
+        : [{ url: settings?.url, title: settings?.heading }]
+      const videos = links.flatMap((l) => {
+        const e = videoEmbed(l.url)
+        return e ? [{ ...e, title: typeof l.title === 'string' ? l.title : '' }] : []
+      })
+      return { store: ctx.store, videos }
+    },
+    schema: [
+      layoutField([
+        { value: 'full', label: 'Full width' },
+        { value: 'beside', label: 'Beside text' },
+        { value: 'reels', label: 'Reels row' },
+      ]),
+      { id: 'url', type: 'text', label: 'YouTube or TikTok link', default: '', placeholder: 'https://youtu.be/…', showIf: { field: 'layout', in: ['full', 'beside'] } },
+      {
+        id: 'items', type: 'items', label: 'Reels', noun: 'reel', max: 4, showIf: { field: 'layout', in: ['reels'] },
+        fields: [
+          { key: 'text', label: 'YouTube Shorts or TikTok link', kind: 'text', placeholder: 'https://www.tiktok.com/@you/video/…' },
+          { key: 'title', label: 'Caption', kind: 'text' },
+        ],
+      },
+      { id: 'eyebrow', type: 'text', label: 'Label above heading', default: '' },
+      { id: 'heading', type: 'text', label: 'Heading', default: 'See it in action' },
+      { id: 'text', type: 'textarea', label: 'Text', default: '' },
+      { ...button[0], showIf: { field: 'layout', in: ['beside'] } },
+      { ...button[1], showIf: { field: 'layout', in: ['beside'] } },
+    ],
+  },
+  promo: {
+    file: 'promo',
+    shared: true,
+    plan: 'hobby',
+    label: 'Promo',
+    description: 'A sale or offer, with a countdown and a code. Hides itself when it ends.',
+    pickContext: (ctx, settings) => ({ store: ctx.store, ...promoEnds(settings?.ends_at) }),
+    schema: [
+      layoutField([
+        { value: 'countdown', label: 'Countdown' },
+        { value: 'offer', label: 'Offer with photo' },
+        { value: 'banner', label: 'Code banner' },
+      ]),
+      { id: 'eyebrow', type: 'text', label: 'Label above heading', default: 'Limited time' },
+      { id: 'heading', type: 'text', label: 'Heading', default: '20% off everything this weekend' },
+      { id: 'text', type: 'textarea', label: 'Text', default: 'Use the code at checkout.' },
+      { id: 'code', type: 'text', label: 'Discount code', default: '' },
+      { id: 'ends_at', type: 'datetime', label: 'Ends (Nairobi time)', hint: 'Optional. The promo hides itself once this passes.' },
+      { id: 'image', type: 'image', label: 'Photo', showIf: { field: 'layout', in: ['offer'] } },
+      { id: 'buttonText', type: 'text', label: 'Button text', default: 'Shop the sale' },
+      { id: 'buttonUrl', type: 'text', label: 'Button link', default: '#products' },
+    ],
+  },
+  'shop-look': {
+    file: 'shop-look',
+    shared: true,
+    plan: 'pro',
+    label: 'Shop the look',
+    description: 'One photo with the products in it marked, each a link to buy.',
+    pickContext: (ctx, settings) => ({ store: ctx.store, looks: shopLooks(settings?.items, ctx.products) }),
+    schema: [
+      layoutField([
+        { value: 'dots', label: 'Dots on photo' },
+        { value: 'list', label: 'Photo with product list' },
+      ]),
+      { id: 'eyebrow', type: 'text', label: 'Label above heading', default: '' },
+      { id: 'heading', type: 'text', label: 'Heading', default: 'Shop the look' },
+      { id: 'image', type: 'image', label: 'Photo' },
+      {
+        id: 'items', type: 'items', label: 'Products in the photo', noun: 'product', max: MAX_ITEMS,
+        fields: [
+          { key: 'product', label: 'Product', kind: 'product' },
+          { key: 'x', label: 'Where it is', kind: 'point' },
+        ],
+      },
     ],
   },
 }

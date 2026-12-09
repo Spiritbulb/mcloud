@@ -1,0 +1,37 @@
+{%- comment -%}
+  Shop the look: one photo, with the products in it. `looks` comes from lib/sections.ts: each
+  picked product that still exists, with its dot's position (x, y in percent, clamped).
+  layout: dots (the default, numbered dots on the photo and a list) | list (photo beside the list).
+  Renders nothing without a photo or products.
+{%- endcomment -%}
+{%- assign layout = section.layout | default: 'dots' -%}
+{%- unless layout == 'list' -%}{%- assign layout = 'dots' -%}{%- endunless -%}
+{%- if section.image and section.image != '' and looks and looks.size > 0 -%}
+<section class="sf-look sf-look--{{ layout }} py-16 md:py-24">
+  <div class="container mx-auto max-w-6xl px-6">
+    {%- render 'classic/snippets/section-head', eyebrow: section.eyebrow, heading: section.heading, sub: '' -%}
+    <div class="grid items-start gap-8 md:grid-cols-[3fr_2fr] md:gap-12">
+      <div class="sf-look__photo relative overflow-hidden">
+        <img src="{{ section.image }}" alt="{{ section.heading | default: 'The look' }}" loading="lazy" class="block w-full">
+        {%- if layout == 'dots' -%}
+          {%- for l in looks -%}
+            <a href="/store/{{ store.slug }}/{{ l.product.slug }}" class="sf-look__dot" style="left: {{ l.x }}%; top: {{ l.y }}%" aria-label="{{ l.product.name }}">{{ forloop.index }}</a>
+          {%- endfor -%}
+        {%- endif -%}
+      </div>
+      <ol class="sf-look__list">
+        {%- for l in looks -%}
+          {%- assign p = l.product -%}
+          <li>
+            <a href="/store/{{ store.slug }}/{{ p.slug }}" class="sf-look__item">
+              {%- if layout == 'dots' -%}<span class="sf-look__num">{{ forloop.index }}</span>{%- endif -%}
+              <span class="sf-look__thumb sf-bg-muted">{%- if p.images[0] -%}<img src="{{ p.images[0] }}" alt="" loading="lazy">{%- endif -%}</span>
+              <span class="min-w-0"><span class="sf-look__name">{{ p.name }}</span><span class="sf-look__price">{{ p.price | money: store.currency }}</span></span>
+            </a>
+          </li>
+        {%- endfor -%}
+      </ol>
+    </div>
+  </div>
+</section>
+{%- endif -%}

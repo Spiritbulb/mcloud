@@ -76,4 +76,8 @@ export const SECTION_ICONS: Record<string, string> = {
     testimonials: 'format_quote',
     contact: 'chat',
     location: 'location_on',
+    logos: 'verified',
+    video: 'smart_display',
+    promo: 'sell',
+    'shop-look': 'center_focus_strong',
 }

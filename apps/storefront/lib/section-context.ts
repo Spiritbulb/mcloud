@@ -127,3 +127,32 @@ export function heroExtras(input: {
             return out
     }
 }
+
+const NAIROBI_OFFSET_MS = 3 * 60 * 60 * 1000
+
+/**
+ * A promo's end, typed by the merchant as a Nairobi date and time (`2026-12-24T18:00`, as a
+ * datetime-local input gives it). `promo_live` is false once it has passed, so the section is not
+ * rendered; `ends_at` (UTC ISO) drives the browser countdown. Unreadable or empty: no countdown.
+ */
+export function promoEnds(raw: unknown, now: Date = new Date()): { promo_live: boolean; ends_at: string } {
+    const m = typeof raw === 'string' ? /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})$/.exec(raw.trim()) : null
+    if (!m) return { promo_live: true, ends_at: '' }
+    const [y, mo, d, h, mi] = m.slice(1).map(Number)
+    const utc = Date.UTC(y, mo - 1, d, h, mi) - NAIROBI_OFFSET_MS
+    const check = new Date(utc + NAIROBI_OFFSET_MS)
+    if (check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d || h > 23 || mi > 59) return { promo_live: true, ends_at: '' }
+    return { promo_live: utc > now.getTime(), ends_at: new Date(utc).toISOString() }
+}
+
+/** Shop the look: each item's product (dropped when gone) with its dot, clamped to the photo. */
+export function shopLooks(items: unknown, products: unknown[]): { product: unknown; x: number; y: number }[] {
+    const byId = new Map(products.map((p) => [(p as { id?: unknown })?.id, p]))
+    return cleanItems(items, MAX_LOOK_ITEMS).flatMap((i) => {
+        const product = byId.get(i.product)
+        if (!product) return []
+        return [{ product, x: typeof i.x === 'number' ? i.x : 50, y: typeof i.y === 'number' ? i.y : 50 }]
+    })
+}
+
+const MAX_LOOK_ITEMS = 12

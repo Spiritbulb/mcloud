@@ -1,0 +1,69 @@
+{%- comment -%}
+  Promo / countdown. `ends_at` is an ISO time worked out in lib/section-context.ts (promoEnds);
+  a promo that has already ended is not rendered at all. Pages are cached for an hour, so the
+  browser also hides the section once the time passes and ticks the countdown.
+  layout: countdown (the default) | offer (with a photo) | banner (a slim bar with the code).
+{%- endcomment -%}
+{%- assign layout = section.layout | default: 'countdown' -%}
+{%- unless layout == 'offer' or layout == 'banner' -%}{%- assign layout = 'countdown' -%}{%- endunless -%}
+{%- if layout == 'offer' and section.image == blank -%}{%- assign layout = 'countdown' -%}{%- endif -%}
+{%- if promo_live and section.heading and section.heading != '' -%}
+<section class="sf-promo sf-promo--{{ layout }}"{% if ends_at != '' %} data-sf-ends="{{ ends_at }}"{% endif %}>
+  {%- capture timer -%}
+    {%- if ends_at != '' -%}
+      <div class="sf-promo__timer" aria-label="Time left">
+        <span><b data-u="d">0</b><small>days</small></span><span><b data-u="h">00</b><small>hrs</small></span><span><b data-u="m">00</b><small>min</small></span><span><b data-u="s">00</b><small>sec</small></span>
+      </div>
+    {%- endif -%}
+  {%- endcapture -%}
+  {%- capture code -%}
+    {%- if section.code and section.code != '' -%}
+      <button type="button" class="sf-promo__code" data-sf-copy="{{ section.code }}" title="Copy the code"><span>{{ section.code }}</span><small>Copy</small></button>
+    {%- endif -%}
+  {%- endcapture -%}
+  {%- if layout == 'banner' -%}
+    <div class="container mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-6 gap-y-2 px-6 py-3 text-center">
+      <p class="sf-promo__line"><strong>{{ section.heading }}</strong>{% if section.text and section.text != '' %} <span>{{ section.text }}</span>{% endif %}</p>
+      {{ code | raw }}
+      {%- render 'classic/snippets/button', text: section.buttonText, url: section.buttonUrl, variant: 'outline', extra: 'py-1.5' -%}
+    </div>
+  {%- else -%}
+    <div class="container mx-auto max-w-6xl px-6 py-14 md:py-20">
+      <div class="{% if layout == 'offer' %}grid items-center gap-10 md:grid-cols-2 md:gap-16{% else %}mx-auto max-w-2xl text-center{% endif %}">
+        {%- if layout == 'offer' -%}<div class="sf-story__media overflow-hidden"><img src="{{ section.image }}" alt="{{ section.heading }}" loading="lazy" class="h-full w-full object-cover"></div>{%- endif -%}
+        <div class="space-y-5">
+          {%- if section.eyebrow and section.eyebrow != '' -%}<span class="sf-badge-outline inline-flex items-center border px-2.5 py-0.5 text-xs font-medium">{{ section.eyebrow }}</span>{%- endif -%}
+          <h2 class="sf-heading text-3xl md:text-5xl font-semibold tracking-tight">{{ section.heading }}</h2>
+          {%- if section.text and section.text != '' -%}<p class="sf-pre sf-story__text">{{ section.text }}</p>{%- endif -%}
+          {{ timer | raw }}
+          <div class="flex flex-wrap items-center gap-3{% if layout != 'offer' %} justify-center{% endif %}">
+            {{ code | raw }}
+            {%- render 'classic/snippets/button', text: section.buttonText, url: section.buttonUrl -%}
+          </div>
+        </div>
+      </div>
+    </div>
+  {%- endif -%}
+  <script>
+    (function (s) {
+      if (!s) return;
+      var c = s.querySelector('[data-sf-copy]');
+      if (c) c.addEventListener('click', function () {
+        var label = c.querySelector('small');
+        if (navigator.clipboard) navigator.clipboard.writeText(c.getAttribute('data-sf-copy')).then(function () { label.textContent = 'Copied'; setTimeout(function () { label.textContent = 'Copy'; }, 1500); });
+      });
+      var ends = Date.parse(s.getAttribute('data-sf-ends') || '');
+      if (!ends) return;
+      var u = {}; ['d', 'h', 'm', 's'].forEach(function (k) { u[k] = s.querySelector('[data-u="' + k + '"]'); });
+      var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+      function tick() {
+        var left = Math.floor((ends - Date.now()) / 1000);
+        // Ended while the cached page was out: the promo goes (the Editor keeps showing it).
+        if (left <= 0) { if (window.self === window.top) s.hidden = true; clearInterval(t); left = 0; }
+        if (u.d) { u.d.textContent = Math.floor(left / 86400); u.h.textContent = pad(Math.floor(left % 86400 / 3600)); u.m.textContent = pad(Math.floor(left % 3600 / 60)); u.s.textContent = pad(left % 60); }
+      }
+      var t = setInterval(tick, 1000); tick();
+    })(document.currentScript && document.currentScript.closest('section'));
+  </script>
+</section>
+{%- endif -%}
