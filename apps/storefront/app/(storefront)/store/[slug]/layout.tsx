@@ -3,6 +3,7 @@
 // (they imported nothing and rendered in the admin's colours).
 import './storefront.css'
 import { CartProvider } from '@/contexts/CartContext'
+import LiquidCartBridge from '@/components/store/liquid-cart-bridge'
 import { CustomerAuthProvider } from '@/contexts/CustomerAuthContext'
 import { StoreProvider } from '@/contexts/StoreContext'
 import { WishlistProvider } from '@/contexts/WishlistContext'
@@ -118,6 +119,7 @@ export default async function StoreLayout({
                 {/* WishlistProvider resolves the store + customer server-side via the slug. */}
                 <WishlistProvider storeSlug={slug}>
                     <CartProvider storeSlug={slug}>
+                        <LiquidCartBridge />
                         <LayoutWrapper store={store} settings={store?.settings} cssVars={cssVars} colors={colors} pages={navPages}>
                             {children}
                         </LayoutWrapper>

@@ -25,7 +25,8 @@ const heroCtx = SECTION_REGISTRY.hero.pickContext({
   ...ctx,
   store: { slug: 's', name: 'Test Store', settings: {} },
 } as any) as any
-assert.deepEqual(Object.keys(heroCtx).sort(), ['slides', 'store'])
+assert.deepEqual(Object.keys(heroCtx).sort(), ['extra_layout', 'slides', 'store'])
+assert.equal(heroCtx.extra_layout, '', 'an ordinary hero uses no shared layout')
 assert.equal(heroCtx.slides.length, 1, 'a store with no heroSlides still gets one slide')
 assert.equal(heroCtx.slides[0].title, 'Test Store', 'which DISPLAYS the store name')
 assert.deepEqual(Object.keys(SECTION_REGISTRY.collections.pickContext(ctx)).sort(), ['collections', 'store'])
@@ -96,7 +97,7 @@ const field = (type: keyof typeof SECTION_REGISTRY, id: string) => {
   return f
 }
 assert.equal(field('hero', 'layout').default, 'full', 'hero layout defaults to full-bleed')
-assert.deepEqual(field('hero', 'layout').options.map((o) => o.value), ['full', 'split', 'minimal'])
+assert.deepEqual(field('hero', 'layout').options.map((o) => o.value), ['full', 'split', 'minimal', 'spotlight', 'slideshow', 'editorial', 'collage', 'strip', 'video'])
 assert.equal(field('hero', 'height').default, 'standard')
 for (const t of ['featured', 'all-products'] as const) {
   assert.equal(field(t, 'columns').default, 'auto', `${t} columns default to auto`)

@@ -67,3 +67,63 @@ export function cleanItems(raw: unknown, max: number): Record<string, unknown>[]
     }
     return out
 }
+
+/** The clip and poster the Editor previews the video hero with until a Pro store uploads its own. */
+export const SAMPLE_VIDEO = '/sample/hero-sample.mp4'
+export const SAMPLE_POSTER = '/sample/hero-sample.jpg'
+
+/** The hero layouts written once for every theme (classic/snippets/hero-layouts.liquid). */
+const SHARED_HERO = new Set(['spotlight', 'editorial', 'collage', 'strip', 'video'])
+
+type Slide = { image?: unknown }
+
+/**
+ * What the hero needs for the shared layouts. `extra_layout` names one only when it has what it
+ * needs; otherwise it is '' and the theme draws its own layout (each hero.liquid maps the new
+ * names onto full or minimal).
+ */
+export function heroExtras(input: {
+    settings: Record<string, unknown> | undefined
+    products: unknown[]
+    store: Store
+    slides: Slide[]
+    plan: 'free' | 'hobby' | 'pro'
+    /** The Editor preview. */
+    preview: boolean
+}): Record<string, unknown> {
+    const s = input.settings ?? {}
+    const layout = typeof s.layout === 'string' && SHARED_HERO.has(s.layout) ? s.layout : ''
+    const out: Record<string, unknown> = { extra_layout: '' }
+    const firstImage = input.slides.map((x) => x.image).find((i): i is string => typeof i === 'string' && i !== '')
+    switch (layout) {
+        case 'spotlight': {
+            const id = Array.isArray(s.spotlight) ? s.spotlight[0] : undefined
+            const product = input.products.find((p) => (p as { id?: unknown })?.id === id)
+            if (!product) return out
+            const wa = storeWhatsapp(input.store)
+            const name = String((product as { name?: unknown }).name ?? '')
+            const whatsapp_order = wa ? `https://wa.me/${wa}?text=${encodeURIComponent(`Hi, I would like to order ${name}`)}` : ''
+            return { extra_layout: 'spotlight', spotlight: product, whatsapp_order }
+        }
+        case 'collage':
+            return firstImage ? { extra_layout: 'collage' } : out
+        case 'strip': {
+            const strip = cleanItems(s.strip, 50).filter((m) => typeof m.title === 'string' && m.title.trim() !== '').slice(0, 8)
+            return strip.length ? { extra_layout: 'strip', strip } : out
+        }
+        case 'video': {
+            // Below Pro a store cannot upload a clip, so the Editor shows the sample to try the layout.
+            const own = input.plan === 'pro' ? safeUrl(s.video) : ''
+            const video = own || (input.preview ? SAMPLE_VIDEO : '')
+            if (!video) return out
+            // An image URL, escaped into an attribute like every photo (no link check needed for <img>).
+            const own_poster = typeof s.poster === 'string' && s.poster.trim() ? s.poster.trim() : ''
+            const poster = own_poster || (video === SAMPLE_VIDEO ? SAMPLE_POSTER : firstImage) || SAMPLE_POSTER
+            return { extra_layout: 'video', hero_video: video, hero_poster: poster }
+        }
+        case 'editorial':
+            return { extra_layout: 'editorial' }
+        default:
+            return out
+    }
+}
