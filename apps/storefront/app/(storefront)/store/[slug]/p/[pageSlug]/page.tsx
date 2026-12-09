@@ -4,6 +4,7 @@ import { castStore } from '@/lib/db-cast'
 import { buildHomeContext } from '@/lib/liquid-context'
 import { getPublishedPage } from '@/lib/pages'
 import { renderPage } from '@/lib/render-page'
+import { getStorePlan } from '@mcloud/merchant/plans-server'
 import { createPublicClient } from '@mcloud/db/server'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
@@ -70,7 +71,11 @@ export default async function StorePage({ params }: { params: Params }) {
         featuredProducts: [],
     })
 
-    const html = await renderPage(page.sections, { ...context, colors: await storeColors(rawStore.id, rawStore.settings) })
+    const html = await renderPage(page.sections, {
+        ...context,
+        colors: await storeColors(rawStore.id, rawStore.settings),
+        plan: await getStorePlan(rawStore.id),
+    })
 
     return <div data-liquid suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
 }

@@ -783,3 +783,13 @@ html:has(.storefront-root[data-sf-tone="dark"]) { color-scheme: dark; }
 }
 .sf-placeholder__title { color: var(--sf-heading); font-weight: 600; margin-bottom: 0.25rem; }
 .sf-placeholder__note { margin-top: 0.5rem; font-size: 0.75rem; opacity: 0.8; }
+/* ── Editor-only note on a paid section or layout above the store's plan (render-page.ts) ── */
+.sf-plan-note {
+    margin: 0;
+    padding: 0.5rem 1rem;
+    border-bottom: 1px dashed var(--sf-border-strong);
+    background: var(--sf-muted);
+    color: var(--sf-foreground);
+    font-size: 0.8125rem;
+    text-align: center;
+}

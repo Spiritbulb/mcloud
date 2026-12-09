@@ -8,7 +8,8 @@
 import type { ColorSystem } from './color-logic'
 import { HERO_DEFAULT_SCHEME } from './color-legacy-logic'
 import { VERTICALS } from '@mcloud/verticals'
-import type { SettingField } from '@mcloud/verticals'
+import type { PaidPlan, SettingField } from '@mcloud/verticals'
+import type { Plan } from '@mcloud/merchant/plans'
 import { heroSlides } from './hero'
 import { MAX_PICKED_PRODUCTS, selectProducts } from './product-selection'
 
@@ -35,6 +36,11 @@ export interface PageRenderContext {
   colors?: ColorSystem
   /** The Editor preview: a section with nothing to show renders a note instead of nothing. Never for visitors. */
   placeholders?: boolean
+  /**
+   * The store's plan (getStorePlan). Paid sections and layouts above it are drawn in their free
+   * form for visitors, and in full with a note in the Editor. Missing: Free.
+   */
+  plan?: Plan
 }
 
 export interface SectionDef {
@@ -57,6 +63,8 @@ export interface SectionDef {
    * existing store's copy changes the moment this ships.
    */
   schema?: readonly SettingField[]
+  /** The plan this section needs, if above Free (lib/section-plans.ts). */
+  plan?: PaidPlan
 }
 
 /** Heading + eyebrow, the two things every section shows. */
