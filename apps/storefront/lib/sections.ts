@@ -32,6 +32,7 @@ export type SectionType =
   | 'video'
   | 'promo'
   | 'shop-look'
+  | 'signup'
 
 export interface PageSection {
   type: string
@@ -559,6 +560,22 @@ export const SECTION_REGISTRY: Record<SectionType, SectionDef> = {
           { key: 'x', label: 'Where it is', kind: 'point' },
         ],
       },
+    ],
+  },
+  signup: {
+    file: 'signup',
+    shared: true,
+    label: 'Sign-up',
+    description: 'Collect emails or WhatsApp numbers for your list. You see them under Sign-ups.',
+    pickContext: (ctx) => ({ store: ctx.store }),
+    schema: [
+      layoutField([
+        { value: 'email', label: 'Email' },
+        { value: 'whatsapp', label: 'WhatsApp list' },
+      ]),
+      { id: 'heading', type: 'text', label: 'Heading', default: 'Hear about new arrivals first' },
+      { id: 'text', type: 'textarea', label: 'Text', default: 'New stock, offers and restocks, a few times a month.' },
+      { id: 'buttonText', type: 'text', label: 'Button text', default: 'Sign up' },
     ],
   },
 }

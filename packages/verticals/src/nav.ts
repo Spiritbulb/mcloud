@@ -63,6 +63,7 @@ const STORE_PAGE: readonly NavSection[] = [
       { id: 'services', label: 'Services', icon: 'home_repair_service' },
       { id: 'customers', label: 'Customers', icon: 'person', plan: 'hobby' },
       { id: 'reviews', label: 'Reviews', icon: 'reviews' },
+      { id: 'signups', label: 'Sign-ups', icon: 'contact_mail' },
       { id: 'logistics', label: 'Delivery options', icon: 'box', beta: true },
       { id: 'tracking', label: 'Track orders', icon: 'map', beta: true },
     ],
@@ -117,7 +118,7 @@ export const STORE_TAB_IDS: ReadonlySet<string> = new Set(STORE_PAGE.flatMap((s)
 export const ALL_TAB_IDS = [
   'home', 'general', 'brand', 'editor',
   'products', 'services',
-  'orders', 'reviews', 'analytics', 'customers', 'blog',
+  'orders', 'reviews', 'signups', 'analytics', 'customers', 'blog',
   'members', 'domain', 'integrations',
   'billing',
   'logistics', 'tracking',

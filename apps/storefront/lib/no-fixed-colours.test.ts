@@ -38,6 +38,7 @@ const FILES = [
   'packages/liquid/themes/classic/sections/video.liquid',
   'packages/liquid/themes/classic/sections/promo.liquid',
   'packages/liquid/themes/classic/sections/shop-look.liquid',
+  'packages/liquid/themes/classic/sections/signup.liquid',
   'packages/liquid/themes/classic/snippets/section-head.liquid',
   'packages/liquid/themes/classic/snippets/button.liquid',
   'packages/liquid/themes/classic/snippets/icon.liquid',

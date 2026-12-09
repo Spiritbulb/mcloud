@@ -14,7 +14,7 @@ assert.deepEqual(store.map((s) => s.label), ['Selling on Reach', 'Your storefron
 const ids = (id: string) => store.find((s) => s.id === id)!.tabs.map((t) => t.id)
 assert.deepEqual(ids('reach'), ['reach'])
 assert.deepEqual(ids('storefront'), ['brand', 'editor', 'blog', 'domain', 'visit'])
-assert.deepEqual(ids('selling'), ['services', 'customers', 'reviews', 'logistics', 'tracking'])
+assert.deepEqual(ids('selling'), ['services', 'customers', 'reviews', 'signups', 'logistics', 'tracking'])
 assert.deepEqual(ids('team'), ['analytics', 'members'])
 assert.deepEqual(ids('settings'), ['general', 'integrations'])
 assert.deepEqual(ids('plan'), ['billing'])
@@ -23,6 +23,8 @@ const tab = (id: string) => [...places, ...store.flatMap((s) => s.tabs)].find((t
 assert.equal(tab('brand').label, 'Look', 'brand keeps its URL, labelled Look')
 assert.deepEqual([tab('reach').image, tab('reach').imageDark], ['/brand/reach-mark-light.svg', '/brand/reach-mark-dark.svg'], 'the Reach mark, one per theme')
 assert.equal(tab('logistics').label, 'Delivery options')
+assert.equal(tab('signups').label, 'Sign-ups')
+assert.equal(tab('signups').plan, undefined, 'the sign-up list is on every plan')
 assert.deepEqual([tab('visit').label, tab('visit').external], ['Visit storefront', 'storefront'])
 assert.deepEqual([tab('billing').label, tab('billing').external], ['Billing', 'billing'])
 for (const id of ['customers', 'blog', 'domain', 'members']) assert.equal(tab(id).plan, 'hobby', id)
@@ -37,7 +39,7 @@ for (const id of ['home', 'orders', 'products', 'services', 'customers', 'review
 
 // The Store page's own pages (not links out): they get "‹ Store" and mark Store active.
 assert.deepEqual([...STORE_TAB_IDS].sort(), ['analytics', 'blog', 'brand', 'customers', 'domain', 'editor', 'general', 'integrations',
-    'logistics', 'members', 'reach', 'reviews', 'services', 'tracking'])
+    'logistics', 'members', 'reach', 'reviews', 'services', 'signups', 'tracking'])
 
 // Every tab shown must be a known tab id, or routing to it 404s.
 const KNOWN = new Set<string>(ALL_TAB_IDS)

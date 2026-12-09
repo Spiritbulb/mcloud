@@ -15,6 +15,7 @@ const SUBTITLES: Record<string, string> = {
     services: 'What customers can book',
     customers: 'People who bought from you',
     reviews: 'What customers say',
+    signups: 'Emails and WhatsApp numbers for your list',
     logistics: 'How orders reach customers',
     tracking: 'Where deliveries are',
     analytics: 'Sales and visitors',
