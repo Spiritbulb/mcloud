@@ -5,20 +5,19 @@
 
 import { helpPath } from '@/lib/help-links'
 
-export type ChecklistState = { hidden?: boolean; link_shared?: boolean }
+/** Flags in stores.settings.setup_checklist. `first_order_seen`: Home's first-order banner was opened. */
+export type ChecklistState = { hidden?: boolean; link_shared?: boolean; first_order_seen?: boolean }
 
 export type ChecklistInput = {
     productCount: number
-    campaignCount: number
     paymentsEnabled: boolean
     deliveryZoneCount: number
     hasLogo: boolean
     orderCount: number
-    customDomainSet: boolean
     linkShared: boolean
 }
 
-export type ChecklistStepId = 'product' | 'campaign' | 'payments' | 'delivery' | 'logo' | 'share' | 'domain'
+export type ChecklistStepId = 'product' | 'payments' | 'delivery' | 'logo' | 'share'
 
 export type ChecklistStep = {
     id: ChecklistStepId
@@ -33,7 +32,6 @@ export type ChecklistStep = {
     docPath: string
 }
 
-const DONATIONS_GUIDE = '/docs/guides/collect-donations-online-for-your-ngo'
 const SHOP_GUIDE = '/docs/guides/start-an-online-shop-in-kenya'
 
 function doc(tab: string): string {
@@ -42,86 +40,52 @@ function doc(tab: string): string {
     return path
 }
 
-export function checklistSteps(input: ChecklistInput, commerce: boolean): ChecklistStep[] {
-    const payments: ChecklistStep = {
-        id: 'payments',
-        title: 'Set up payments',
-        description: commerce
-            ? 'Connect M-Pesa or PayPal so customers can pay you. Takes about 2 minutes.'
-            : 'Connect M-Pesa or PayPal so supporters can give. Takes about 2 minutes.',
-        done: input.paymentsEnabled,
-        optional: false,
-        tab: 'integrations/payments',
-        docPath: doc('payments'),
-    }
-    const logo: ChecklistStep = {
-        id: 'logo',
-        title: 'Add your logo',
-        description: 'Put your brand at the top of every page.',
-        done: input.hasLogo,
-        optional: false,
-        tab: 'brand',
-        docPath: doc('brand'),
-    }
-    const share: ChecklistStep = {
-        id: 'share',
-        title: 'Share your link',
-        description: commerce
-            ? 'Send your link on WhatsApp, Instagram or wherever your customers are.'
-            : 'Send your link on WhatsApp, Instagram or wherever your supporters are.',
-        done: input.orderCount > 0 || input.linkShared,
-        optional: false,
-        tab: null,
-        docPath: commerce ? SHOP_GUIDE : DONATIONS_GUIDE,
-    }
-
-    if (commerce) {
-        return [
-            {
-                id: 'product',
-                title: 'Add a product',
-                description: 'Give customers something to buy. A name, a price and a photo are enough.',
-                done: input.productCount > 0,
-                optional: false,
-                tab: 'products',
-                docPath: doc('products'),
-            },
-            payments,
-            {
-                id: 'delivery',
-                title: 'Set delivery zones',
-                description: 'Say where you deliver and what it costs.',
-                done: input.deliveryZoneCount > 0,
-                optional: false,
-                tab: 'logistics',
-                docPath: doc('logistics'),
-            },
-            logo,
-            share,
-        ]
-    }
-
+export function checklistSteps(input: ChecklistInput): ChecklistStep[] {
     return [
         {
-            id: 'campaign',
-            title: 'Add a campaign',
-            description: "Tell supporters what you're raising money for and how much you need.",
-            done: input.campaignCount > 0,
+            id: 'product',
+            title: 'Add a product',
+            description: 'Give customers something to buy. A name, a price and a photo are enough.',
+            done: input.productCount > 0,
             optional: false,
-            tab: 'content',
-            docPath: DONATIONS_GUIDE,
+            tab: 'products',
+            docPath: doc('products'),
         },
-        payments,
-        logo,
-        share,
         {
-            id: 'domain',
-            title: 'Use your own domain',
-            description: 'Give your site an address like yourname.org.',
-            done: input.customDomainSet,
-            optional: true,
-            tab: 'domain',
-            docPath: doc('domain'),
+            id: 'payments',
+            title: 'Set up payments',
+            description: 'Connect M-Pesa or PayPal so customers can pay you. Takes about 2 minutes.',
+            done: input.paymentsEnabled,
+            optional: false,
+            tab: 'integrations/payments',
+            docPath: doc('payments'),
+        },
+        {
+            id: 'delivery',
+            title: 'Set delivery zones',
+            description: 'Say where you deliver and what it costs.',
+            done: input.deliveryZoneCount > 0,
+            optional: false,
+            tab: 'logistics',
+            docPath: doc('logistics'),
+        },
+        {
+            id: 'logo',
+            title: 'Add your logo',
+            description: 'Put your brand at the top of every page.',
+            done: input.hasLogo,
+            optional: false,
+            tab: 'brand',
+            docPath: doc('brand'),
+        },
+        {
+            id: 'share',
+            title: 'Share your link',
+            description: 'Send your link on WhatsApp, Instagram or wherever your customers are.',
+            done: input.orderCount > 0 || input.linkShared,
+            optional: false,
+            tab: null,
+            docPath: SHOP_GUIDE,
         },
     ]
 }
@@ -147,6 +111,7 @@ export function parseChecklistState(raw: unknown): ChecklistState {
     const state: ChecklistState = {}
     if (r.hidden === true) state.hidden = true
     if (r.link_shared === true) state.link_shared = true
+    if (r.first_order_seen === true) state.first_order_seen = true
     return state
 }
 

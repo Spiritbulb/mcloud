@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-    contentErrors, editorReducer, initEditor, isDocDirty, listFor, remapIndex, settingsPatch, themePatch,
+    editorReducer, initEditor, isDocDirty, listFor, remapIndex, settingsPatch, themePatch,
     type EditorDoc,
 } from './editor-state'
 
@@ -86,30 +86,18 @@ test('an item edit past the end is dropped, not grown into a hole', () => {
     assert.equal(editorReducer(s, { type: 'item-edit', list: 'programs', index: 3, key: 'title', value: 'x' }), s)
 })
 
-test('settingsPatch sends only changed keys, normalising content', () => {
-    const saved = { mission: 'Wells', campaigns: [], socials: { x: 1 } }
-    const current = {
-        ...saved,
-        mission: '  Clean wells  ',
-        campaigns: [{ id: 'c1', title: ' Water ', description: '', image: '', goalAmount: '5000', presets: '500, 1000', allowCustomAmount: true, minAmount: '' }],
-    }
+test('settingsPatch sends only changed keys, as typed', () => {
+    const saved = { mission: 'Wells', galleryPhotos: [], socials: { x: 1 } }
+    const current = { ...saved, mission: '  Clean wells  ', galleryPhotos: [{ image: 'g.jpg', caption: ' Hi ' }] }
     const patch = settingsPatch(saved, current)
-    assert.deepEqual(Object.keys(patch).sort(), ['campaigns', 'mission'])
-    assert.equal(patch.mission, 'Clean wells')
-    assert.deepEqual(patch.campaigns, [{ id: 'c1', title: 'Water', allowCustomAmount: true, goalAmount: 5000, presets: [500, 1000] }])
+    assert.deepEqual(patch, { mission: '  Clean wells  ', galleryPhotos: [{ image: 'g.jpg', caption: ' Hi ' }] })
 })
 
-test('settingsPatch leaves non-content keys alone and is empty when nothing changed', () => {
+test('settingsPatch is empty when nothing changed', () => {
     const saved = { heroSlides: [{ title: 'A' }] }
     assert.deepEqual(settingsPatch(saved, saved), {})
     const patch = settingsPatch(saved, { heroSlides: [{ title: ' B ' }] })
     assert.deepEqual(patch, { heroSlides: [{ title: ' B ' }] })
-})
-
-test('content errors only when campaigns changed', () => {
-    const bad = [{ id: 'c1', title: '', presets: '', allowCustomAmount: false }]
-    assert.deepEqual(contentErrors({ campaigns: bad }, { campaigns: bad, mission: 'x' }), [])
-    assert.ok(contentErrors({ campaigns: [] }, { campaigns: bad }).length >= 2)
 })
 
 test('a save marks only the parts that succeeded, and adopts normalised settings', () => {
@@ -193,4 +181,61 @@ test('picking a layout is one undo step and is saved as a settings key', () => {
     s = editorReducer(s, { type: 'undo' })
     assert.equal(s.present.settings.themeId, 'classic')
     assert.equal(isDocDirty(s), false)
+})
+
+// ── Colours: the whole system is one value in theme.colors ──
+import { colorSystemFromLegacy } from '@/lib/color-legacy-logic'
+import { setPalette } from './colors-ops'
+import { THEME_SCHEMA } from '@/lib/theme-schema'
+
+test('a colours edit is dirty, undoable, and a run of edits to one control is one step', () => {
+    const colors = colorSystemFromLegacy(null, undefined)
+    let s = initEditor(doc({ theme: { heading_font: 'Inter', colors } }))
+    const a = setPalette(colors, 'accent', '#ff0000')
+    s = editorReducer(s, { type: 'colors', system: a, key: 'palette:accent' })
+    assert.equal(isDocDirty(s), true)
+    s = editorReducer(s, { type: 'colors', system: setPalette(a, 'accent', '#ee0000'), key: 'palette:accent' })
+    assert.equal(s.past.length, 1, 'dragging one picker is one undo step')
+    s = editorReducer(s, { type: 'colors', system: s.present.theme.colors as typeof colors, key: 'palette:accent' })
+    assert.equal(s.past.length, 1, 'the same system changes nothing')
+    s = editorReducer(s, { type: 'undo' })
+    assert.deepEqual(s.present.theme.colors, colors, 'undo restores the previous system')
+    assert.equal(isDocDirty(s), false)
+})
+
+test('themePatch never sends colours; a save marks colours saved only if their write worked', () => {
+    const colors = colorSystemFromLegacy(null, undefined)
+    let s = initEditor(doc({ theme: { heading_font: 'Inter', colors } }))
+    const next = setPalette(colors, 'accent', '#ff0000')
+    s = editorReducer(s, { type: 'colors', system: next, key: null })
+    s = editorReducer(s, { type: 'theme', id: 'heading_font', value: 'Lora' })
+    assert.ok(!('colors' in themePatch(s.saved.theme, s.present.theme, THEME_SCHEMA)), 'colours are not a column patch')
+    const snapshot = s.present
+    const failed = editorReducer(s, { type: 'saved', snapshot, theme: true, colors: false, sections: true, settingsPatch: null })
+    assert.equal(failed.saved.theme.heading_font, 'Lora', 'the fonts saved')
+    assert.deepEqual(failed.saved.theme.colors, colors, 'the colours did not')
+    assert.equal(isDocDirty(failed), true)
+    const ok = editorReducer(s, { type: 'saved', snapshot, theme: true, colors: true, sections: true, settingsPatch: null })
+    assert.equal(isDocDirty(ok), false)
+})
+
+test('picking the preset that is already on adds no undo step', () => {
+    const colors = colorSystemFromLegacy(null, undefined)
+    let s = initEditor(doc({ theme: { heading_font: 'Inter', colors } }))
+    // Equal but not the same object, as after a reload (the saved copy came through jsonb).
+    s = editorReducer(s, { type: 'theme-set', values: { heading_font: 'Inter', colors: structuredClone(colors) } })
+    assert.equal(s.past.length, 0)
+    assert.equal(isDocDirty(s), false)
+})
+
+test('a section list edit coalesces by its own key, and a structural one never does', () => {
+    let s = initEditor(doc({ sections: [{ type: 'faq', settings: { items: [{ title: 'Q' }] } }] }))
+    s = editorReducer(s, { type: 'section-field', index: 0, field: 'items', value: [{ title: 'Qa' }], key: 'items:0:title' })
+    s = editorReducer(s, { type: 'section-field', index: 0, field: 'items', value: [{ title: 'Qab' }], key: 'items:0:title' })
+    assert.equal(s.past.length, 1, 'typing in one item field is one step')
+    s = editorReducer(s, { type: 'section-field', index: 0, field: 'items', value: [{ title: 'Qab' }, {}], key: null })
+    s = editorReducer(s, { type: 'section-field', index: 0, field: 'items', value: [{ title: 'Qab' }, {}, {}], key: null })
+    assert.equal(s.past.length, 3, 'each add is its own step')
+    s = editorReducer(s, { type: 'undo' })
+    assert.equal((s.present.sections[0].settings!.items as unknown[]).length, 2)
 })

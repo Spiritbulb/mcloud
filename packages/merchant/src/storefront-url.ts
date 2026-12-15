@@ -23,6 +23,7 @@
 
 // storefront-links.ts — stays 100% sync, safe for client components
 import { subdomainOf } from './custom-domain'
+import { isStaging } from './deploy-env'
 
 const SITE_ORIGIN =
   process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "https://app.mcloud.co.ke"
@@ -41,14 +42,32 @@ function customHost(customDomain: string): string {
   return subdomainOf(customDomain) ? customDomain : `www.${customDomain}`
 }
 
-export function storefrontUrl(slug: string, customDomain?: string | null): string {
-  if (customDomain) return `https://${customHost(customDomain)}`
+/**
+ * A custom domain points at the live site, so staging (which shares the database) never links to
+ * one: its stores stay on staging's own host.
+ */
+function linkedDomain(customDomain: string | null | undefined, deployEnv: string | undefined): string | null {
+  return customDomain && !isStaging(deployEnv) ? customDomain : null
+}
+
+export function storefrontUrl(
+  slug: string,
+  customDomain?: string | null,
+  deployEnv: string | undefined = process.env.NEXT_PUBLIC_DEPLOY_ENV,
+): string {
+  const domain = linkedDomain(customDomain, deployEnv)
+  if (domain) return `https://${customHost(domain)}`
   return`${SITE_ORIGIN}/${slug}`
 }
 
 /** The same address without the scheme, for showing to people. */
-export function storefrontDisplayUrl(slug: string, customDomain?: string | null): string {
-  if (customDomain) return customHost(customDomain)
+export function storefrontDisplayUrl(
+  slug: string,
+  customDomain?: string | null,
+  deployEnv: string | undefined = process.env.NEXT_PUBLIC_DEPLOY_ENV,
+): string {
+  const domain = linkedDomain(customDomain, deployEnv)
+  if (domain) return customHost(domain)
   return `${SITE_ORIGIN.replace(/^https?:\/\//, "")}/${slug}`
 }
 

@@ -44,3 +44,15 @@ assert.equal(fontScalePercent(0.9), 90)
 assert.equal(fontScalePercent('3'), 140, 'clamped to the Editor range')
 assert.equal(fontScalePercent('1;}body{display:none'), null)
 assert.equal(fontScalePercent('calc(2)'), null)
+
+// ── preview stylesheet for the font picker ──
+import { fontPreviewHref } from './fonts'
+{
+  const href = fontPreviewHref(['Playfair Display', 'Inter', 'Inter', 'serif', 'x;y'], 'Inter Playfair Display')!
+  assert.ok(href.startsWith('https://fonts.googleapis.com/css2?family=Playfair+Display&family=Inter&text='), href)
+  assert.ok(!href.includes('serif&') && !href.includes('x;y'), 'system and hostile names are skipped')
+  const text = decodeURIComponent(new URL(href).searchParams.get('text')!)
+  assert.equal(text, [...new Set('Inter Playfair Display')].sort().join(''), 'each glyph once')
+  assert.equal(fontPreviewHref(['sans-serif'], 'x'), null)
+}
+console.log('fonts.test.ts: preview passed')

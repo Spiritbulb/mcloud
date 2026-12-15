@@ -16,4 +16,14 @@ const whiteRules = css.split('}').filter((r) => /data-sf-theme="studio"/.test(r)
 assert.ok(whiteRules.length > 0, 'studio has white-on-image rules')
 for (const r of whiteRules) assert.ok(r.includes('.sf-hero__slide--image'), `white text needs an image: ${r.trim().slice(0, 80)}`)
 
+// Studio draws a heavy rule under the nav in the text colour. On a dark header the text
+// is near-white, so the rule became a bright bar: there it must use the border colour.
+const rules = css.split('}')
+assert.ok(rules.some((r) => /data-sf-theme="studio"/.test(r) && /\.sf-nav\[data-sf-tone="dark"\]/.test(r)
+    && /border-bottom-color:\s*var\(--sf-border-strong\)/.test(r)), 'a dark studio header dims its nav rule')
+assert.ok(!css.includes('data-sf-mode'), 'no colour mode rules remain')
+// Studio's dark footer is now its default scheme (Ink), not CSS that ignores the merchant.
+assert.ok(!rules.some((r) => /data-sf-theme="studio"/.test(r) && /\.sf-footer\s*\{/.test(r) && /background-color/.test(r)),
+    'studio does not paint the footer itself')
+
 console.log('store-themes-css.test.ts OK')

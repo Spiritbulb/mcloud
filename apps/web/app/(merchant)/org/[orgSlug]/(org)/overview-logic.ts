@@ -2,7 +2,6 @@
 // Pure, no I/O. Plans do not auto-renew: a paid plan runs to period_end and then lapses.
 import { PLAN_PRICE_KES } from '@mcloud/merchant/plans'
 import {
-    isCompletedDonation,
     isSale,
     isToConfirm,
     isToFulfil,
@@ -209,8 +208,7 @@ export function needsYou(input: NeedsYouInput, now: number): { items: NeedsYouIt
     }
 }
 
-export type DonationTotal = { currency: string; last30: number; count30: number }
-export type SalesSummary = { sales: CurrencyRevenue[]; donations: DonationTotal[] }
+export type SalesSummary = { sales: CurrencyRevenue[] }
 export type StoreActivity = { sales30: number; currency: string | null; openOrders: number }
 
 const WINDOW_MS = 30 * DAY_MS
@@ -221,21 +219,9 @@ const inWindow = (o: { created_at: string | null }, now: number) => {
 }
 const currencyOf = (o: { currency: string | null }) => (o.currency || 'KES').toUpperCase()
 
-/** Sales per currency (never summed across currencies) and completed donations in the last 30 days. */
+/** Sales per currency in the last 30 days, never summed across currencies. */
 export function salesSummary(orders: OverviewOrder[], now: number): SalesSummary {
-    const sales = summarizeRevenue(orders.filter(isSale), now)
-    const by = new Map<string, DonationTotal>()
-    for (const o of orders) {
-        if (!isCompletedDonation(o) || !inWindow(o, now)) continue
-        if (typeof o.total !== 'number' || !Number.isFinite(o.total)) continue
-        const currency = currencyOf(o)
-        const row = by.get(currency) ?? { currency, last30: 0, count30: 0 }
-        row.last30 += o.total
-        row.count30 += 1
-        by.set(currency, row)
-    }
-    const donations = [...by.values()].sort((a, b) => b.last30 - a.last30)
-    return { sales, donations }
+    return { sales: summarizeRevenue(orders.filter(isSale), now) }
 }
 
 /**

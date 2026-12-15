@@ -8,11 +8,17 @@ export type ShellNavItem = {
     icon: string
     /** Square image shown instead of the icon, for a partner's own mark (e.g. Reach). */
     image?: string
+    /** `image` for the dark theme (shown under `.dark` instead of `image`). */
+    imageDark?: string
     href: string
     /** Small tag after the label, e.g. "Beta" or "Pro". */
     badge?: string
     /** Opens elsewhere (another origin or a new tab); never the active item. */
     external?: boolean
+    /** Things waiting there, e.g. orders to deliver: a filled count badge. Hidden at 0. */
+    count?: number
+    /** What the count counts, for screen readers: "to deliver" reads "Orders, 3 to deliver". */
+    countLabel?: string
 }
 
 export type ShellNavSection = {

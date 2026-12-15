@@ -1,68 +1,48 @@
 import assert from 'node:assert/strict'
-import { VERTICALS } from './index'
-import { sectionsFor, ALL_TAB_IDS } from './nav'
+import { placesFor, storeSectionsFor, STORE_TAB_IDS, ALL_TAB_IDS } from './nav'
 
-const shop = sectionsFor(VERTICALS.shop)
-const ngo = sectionsFor(VERTICALS.ngo)
+// The Reach seller app's shape, so things are in the same place on phone and web
+// (docs/superpowers/specs/2026-12-08-reach-shell-design.md): a few places, and a Store page for the rest.
+const places = placesFor()
+assert.deepEqual(places.map((t) => t.id), ['home', 'orders', 'products', 'store', 'account'])
+assert.deepEqual(places.map((t) => t.label), ['Home', 'Orders', 'Products', 'Store', 'Account'])
 
-const ids = (secs: ReturnType<typeof sectionsFor>) => secs.map((s) => s.id)
-const tabIds = (secs: ReturnType<typeof sectionsFor>) => secs.flatMap((s) => s.tabs.map((t) => t.id))
+const store = storeSectionsFor()
+assert.deepEqual(store.map((s) => s.id), ['reach', 'storefront', 'selling', 'team', 'settings', 'plan'])
+assert.deepEqual(store.map((s) => s.label), ['Selling on Reach', 'Your storefront', 'Selling', 'Team and numbers', 'Settings', 'Plan and billing'])
 
-// Shop keeps the commerce surface.
-assert.ok(ids(shop).includes('catalog'), 'shop has catalog')
-assert.ok(tabIds(shop).includes('products'), 'shop has products')
-assert.ok(tabIds(shop).includes('customers'), 'shop has customers')
-assert.ok(!tabIds(shop).includes('content'), 'shop has no content tab')
+const ids = (id: string) => store.find((s) => s.id === id)!.tabs.map((t) => t.id)
+assert.deepEqual(ids('reach'), ['reach'])
+assert.deepEqual(ids('storefront'), ['brand', 'editor', 'blog', 'domain', 'visit'])
+assert.deepEqual(ids('selling'), ['services', 'customers', 'reviews', 'signups', 'logistics', 'tracking'])
+assert.deepEqual(ids('team'), ['analytics', 'members'])
+assert.deepEqual(ids('settings'), ['general', 'integrations'])
+assert.deepEqual(ids('plan'), ['billing'])
 
-// Reach (the mobile marketplace) lists goods, so only commerce verticals get its tab.
-assert.ok(tabIds(shop).includes('reach'), 'shop has the Reach marketplace tab')
-assert.ok(!tabIds(ngo).includes('reach'), 'ngo has no Reach tab')
+const tab = (id: string) => [...places, ...store.flatMap((s) => s.tabs)].find((t) => t.id === id)!
+assert.equal(tab('brand').label, 'Look', 'brand keeps its URL, labelled Look')
+assert.deepEqual([tab('reach').image, tab('reach').imageDark], ['/brand/reach-mark-light.svg', '/brand/reach-mark-dark.svg'], 'the Reach mark, one per theme')
+assert.equal(tab('logistics').label, 'Delivery options')
+assert.equal(tab('signups').label, 'Sign-ups')
+assert.equal(tab('signups').plan, undefined, 'the sign-up list is on every plan')
+assert.deepEqual([tab('visit').label, tab('visit').external], ['Visit storefront', 'storefront'])
+assert.deepEqual([tab('billing').label, tab('billing').external], ['Billing', 'billing'])
+for (const id of ['customers', 'blog', 'domain', 'members']) assert.equal(tab(id).plan, 'hobby', id)
+for (const id of ['logistics', 'tracking']) assert.equal(tab(id).beta, true, id)
+for (const gone of ['content', 'appearance']) assert.ok(!ids('storefront').includes(gone), `no ${gone} tab`)
+assert.ok(!(ALL_TAB_IDS as readonly string[]).includes('content'), 'content is not a tab id: its page is gone')
 
-// NGO hides catalog + customers.
-assert.ok(!ids(ngo).includes('catalog'), 'ngo hides catalog')
-assert.ok(!tabIds(ngo).includes('products'), 'ngo hides products')
-assert.ok(!tabIds(ngo).includes('services'), 'ngo hides services')
-assert.ok(!tabIds(ngo).includes('customers'), 'ngo hides customers')
+// Every page that was in the old sidebar is still somewhere: a place or a Store row.
+for (const id of ['home', 'orders', 'products', 'services', 'customers', 'reviews', 'logistics', 'tracking', 'brand', 'editor',
+    'blog', 'domain', 'visit', 'reach', 'analytics', 'members', 'general', 'integrations', 'billing'])
+    assert.ok(tab(id), `${id} is reachable`)
 
-// SP6: ONE Editor replaces Design + Content. Content authoring did not go away,
-// it became a rail entry inside the Editor, so no vertical shows it as a tab.
-assert.ok(tabIds(ngo).includes('editor'), 'ngo has the Editor')
-assert.ok(tabIds(shop).includes('editor'), 'shop has the Editor too')
-assert.ok(!ids(ngo).includes('content'), 'the separate Content group is gone')
-assert.ok(!tabIds(ngo).includes('content'), 'ngo has no separate Content tab')
-for (const secs of [shop, ngo]) {
-  assert.ok(!tabIds(secs).includes('appearance'), 'the separate Design tab is gone')
-}
+// The Store page's own pages (not links out): they get "‹ Store" and mark Store active.
+assert.deepEqual([...STORE_TAB_IDS].sort(), ['analytics', 'blog', 'brand', 'customers', 'domain', 'editor', 'general', 'integrations',
+    'logistics', 'members', 'reach', 'reviews', 'services', 'signups', 'tracking'])
 
-// NGO keeps orders (donations ARE orders) but under a donations group.
-assert.ok(tabIds(ngo).includes('orders'), 'ngo keeps orders')
-assert.ok(ids(ngo).includes('donations'), 'ngo groups them under donations')
-
-// Both keep the vertical-neutral groups.
-for (const secs of [shop, ngo]) {
-  assert.ok(ids(secs).includes('site'), 'has site group')
-  assert.ok(ids(secs).includes('advanced'), 'has advanced')
-  assert.ok(tabIds(secs).includes('home'), 'has overview')
-  assert.ok(tabIds(secs).includes('general'), 'has general')
-  assert.ok(tabIds(secs).includes('editor'), 'has the editor')
-}
-
-// Every tab a vertical shows must be a known tab id, or routing to it 404s.
+// Every tab shown must be a known tab id, or routing to it 404s.
 const KNOWN = new Set<string>(ALL_TAB_IDS)
-for (const secs of [shop, ngo]) {
-  for (const t of secs.flatMap((s) => s.tabs)) {
-    assert.ok(KNOWN.has(t.id), `tab "${t.id}" is in ALL_TAB_IDS`)
-  }
-}
-
-// Copy rule: no merchant-facing label says Store or Shop.
-for (const secs of [shop, ngo]) {
-  for (const s of secs) {
-    assert.ok(!/store|shop/i.test(s.label), `group label "${s.label}" must not say store/shop`)
-    for (const t of s.tabs) {
-      assert.ok(!/store|shop/i.test(t.label), `tab label "${t.label}" must not say store/shop`)
-    }
-  }
-}
+for (const t of [...places, ...store.flatMap((s) => s.tabs)]) assert.ok(KNOWN.has(t.id), `tab "${t.id}" is in ALL_TAB_IDS`)
 
 console.log('nav.test.ts OK')

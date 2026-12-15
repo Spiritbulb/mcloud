@@ -10,6 +10,8 @@
     --sf-background: #ffffff;
     --sf-foreground: #1c2228;
     --sf-muted: #f4f4f5;
+    --sf-heading: var(--sf-foreground);
+    --sf-on-primary: var(--sf-background);
     --sf-border-radius: 0px;
     --sf-font-heading: 'Playfair Display', serif;
     --sf-font-body: 'Inter', sans-serif;
@@ -25,61 +27,34 @@
     font-family: var(--sf-font-body);
 }
 
-/* ── Dark mode ──────────────────────────────────────────────────────────────── */
-/* The layout sets the light colours inline on .storefront-root, and an inline style beats any
-   stylesheet rule, so the six colour declarations below need !important or dark mode never applies.
-   data-sf-mode comes from the Brand page: "auto" (or unset) follows the visitor's
-   device, "dark" and "light" force it. The dark rules are written twice because a
-   media query cannot be combined with an attribute test in one selector list. */
-.storefront-root[data-sf-mode="dark"] {
-    color-scheme: dark;
-    --sf-primary: var(--sf-dark-primary, #e8e0d8) !important;
-    --sf-background: var(--sf-dark-background, #0f0f10) !important;
-    --sf-foreground: var(--sf-dark-foreground, #f0ece6) !important;
-    --sf-muted: var(--sf-dark-muted, #1e1e20) !important;
-    --sf-accent: var(--sf-dark-accent, #c9a96e) !important;
-    --sf-secondary: var(--sf-dark-secondary, #27272a) !important;
-
-    /* Re-derive these for dark mode so they stay readable */
-    --sf-foreground-subtle: color-mix(in srgb, var(--sf-foreground) 80%, var(--sf-background));
-    --sf-border: color-mix(in srgb, var(--sf-foreground) 18%, transparent);
-    --sf-border-strong: color-mix(in srgb, var(--sf-foreground) 35%, transparent);
+/* ── Colour schemes ─────────────────────────────────────────────────────────── */
+/* The page, header, footer and every section wear a scheme (lib/color-logic.ts): the layout
+   writes one rule per scheme setting its six base colours on [data-sf-scheme="<id>"]. The
+   derived tokens below are declared on the same element, so they are worked out from THAT
+   scheme's colours, not inherited from the page's. Keep this rule before the component
+   rules: .sf-footer and friends paint their own tinted backgrounds on top of it. */
+[data-sf-scheme] {
+    --sf-foreground-subtle: color-mix(in srgb, var(--sf-foreground) 75%, var(--sf-background));
+    --sf-border: color-mix(in srgb, var(--sf-foreground) 15%, transparent);
+    --sf-border-strong: color-mix(in srgb, var(--sf-foreground) 30%, transparent);
+    --sf-muted: color-mix(in srgb, var(--sf-foreground) 6%, var(--sf-background));
+    --sf-secondary: color-mix(in srgb, var(--sf-foreground) 4%, var(--sf-background));
+    --sf-danger: color-mix(in srgb, #dc2626 85%, var(--sf-foreground));
+    --sf-success: color-mix(in srgb, #16a34a 85%, var(--sf-foreground));
+    background-color: var(--sf-background);
+    color: var(--sf-foreground);
 }
+[data-sf-tone="dark"] { color-scheme: dark; }
+[data-sf-tone="light"] { color-scheme: light; }
 
-@media (prefers-color-scheme: dark) {
-    .storefront-root:not([data-sf-mode="light"]):not([data-sf-mode="dark"]) {
-        --sf-primary: var(--sf-dark-primary, #e8e0d8) !important;
-        --sf-background: var(--sf-dark-background, #0f0f10) !important;
-        --sf-foreground: var(--sf-dark-foreground, #f0ece6) !important;
-        --sf-muted: var(--sf-dark-muted, #1e1e20) !important;
-        --sf-accent: var(--sf-dark-accent, #c9a96e) !important;
-        --sf-secondary: var(--sf-dark-secondary, #27272a) !important;
-
-        /* Re-derive these for dark mode so they stay readable */
-        --sf-foreground-subtle: color-mix(in srgb, var(--sf-foreground) 80%, var(--sf-background));
-        --sf-border: color-mix(in srgb, var(--sf-foreground) 18%, transparent);
-        --sf-border-strong: color-mix(in srgb, var(--sf-foreground) 35%, transparent);
-    }
-}
-
-/* The page behind the storefront (overscroll, a short page) is the browser's canvas, which
-   follows color-scheme, so it is set from the same mode. The root is also at least
-   viewport-tall, so a short page never shows the canvas under the footer. */
+/* The root is at least viewport-tall, so a short page never shows the canvas under the footer. */
 .storefront-root { min-height: 100dvh; }
-html:has(.storefront-root[data-sf-mode="dark"]) { color-scheme: dark; }
-html:has(.storefront-root[data-sf-mode="light"]) { color-scheme: light; }
-@media (prefers-color-scheme: dark) {
-    html:has(.storefront-root:not([data-sf-mode="light"]):not([data-sf-mode="dark"])) { color-scheme: dark; }
-}
+html:has(.storefront-root[data-sf-tone="dark"]) { color-scheme: dark; }
 
-/* Optional dark-mode logo: the header renders both, the active mode shows one. */
+/* Optional dark logo: the header renders both and shows the one that suits its scheme. */
 .storefront-root .sf-logo--dark { display: none; }
-.storefront-root[data-sf-mode="dark"] .sf-logo--light { display: none; }
-.storefront-root[data-sf-mode="dark"] .sf-logo--dark { display: block; }
-@media (prefers-color-scheme: dark) {
-    .storefront-root:not([data-sf-mode="light"]):not([data-sf-mode="dark"]) .sf-logo--light { display: none; }
-    .storefront-root:not([data-sf-mode="light"]):not([data-sf-mode="dark"]) .sf-logo--dark { display: block; }
-}
+.sf-nav[data-sf-tone="dark"] .sf-logo--light:has(+ .sf-logo--dark) { display: none; }
+.sf-nav[data-sf-tone="dark"] .sf-logo--dark { display: block; }
 
 /* ── Force all text within storefront to use sf tokens, not shadcn defaults ── */
 /* Only applies when the data-sf-css marker is present (CSS-variable themes)    */
@@ -126,7 +101,7 @@ html:has(.storefront-root[data-sf-mode="light"]) { color-scheme: light; }
 .storefront-root[data-sf-css] button:not([data-variant]):not(.sf-pill):not([class*="ghost"]):not([class*="outline"]):not([class*="secondary"]),
 .storefront-root[data-sf-css] button[data-variant="default"] {
     background-color: var(--sf-primary);
-    color: var(--sf-background);
+    color: var(--sf-on-primary);
 }
 
 .storefront-root[data-sf-css] button:not([data-variant]):not(.sf-pill):not([class*="ghost"]):not([class*="outline"]):not([class*="secondary"]):hover,
@@ -217,7 +192,7 @@ html:has(.storefront-root[data-sf-mode="light"]) { color-scheme: light; }
 
 .sf-heading {
     font-family: var(--sf-font-heading);
-    color: var(--sf-foreground);
+    color: var(--sf-heading);
 }
 
 /* ── Navigation ─────────────────────────────────────────────────────────────── */
@@ -228,36 +203,15 @@ html:has(.storefront-root[data-sf-mode="light"]) { color-scheme: light; }
 }
 
 /* ── Logo ────────────────────────────────────────────────────────────────────── */
+/* The monogram when a store has no logo: its button colours, as before schemes. */
 .sf-logo-fallback {
     background-color: var(--sf-primary);
-    color: var(--sf-background);
+    color: var(--sf-on-primary);
 }
 
 /* ── Hero ────────────────────────────────────────────────────────────────────── */
 .sf-hero-fallback {
-    background-color: var(--sf-primary);
-}
-
-/* ── NGO sections (mission / programs / contact) ─────────────────────────────── */
-/* Soft identity band behind the mission headline — light tint, not the solid
-   primary (mission uses dark heading text over it). */
-.sf-mission-fallback {
-    background-color: color-mix(in srgb, var(--sf-muted) 60%, var(--sf-background));
-}
-
-/* Inline links in the contact block (mailto:/tel:/social). */
-.sf-link {
-    color: var(--sf-primary);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-}
-.sf-link:hover {
-    color: var(--sf-accent);
-}
-
-/* Campaign goal progress bar fill */
-.sf-campaign-bar {
-    background-color: var(--sf-primary);
+    background-color: var(--sf-background);
 }
 
 /* The frosted card overlaid on hero images */
@@ -268,7 +222,9 @@ html:has(.storefront-root[data-sf-mode="light"]) { color-scheme: light; }
 
 /* On dark backgrounds (hero with image), card needs to stay readable */
 .sf-hero-card .sf-heading,
-.sf-hero-card h1,
+.sf-hero-card h1 {
+    color: var(--sf-heading);
+}
 .sf-hero-card p {
     color: var(--sf-foreground);
 }
@@ -276,7 +232,7 @@ html:has(.storefront-root[data-sf-mode="light"]) { color-scheme: light; }
 /* ── Primary CTA button ─────────────────────────────────────────────────────── */
 .sf-btn-primary {
     background-color: var(--sf-primary);
-    color: var(--sf-background);
+    color: var(--sf-on-primary);
 }
 
 .sf-btn-primary:hover {
@@ -414,7 +370,7 @@ html:has(.storefront-root[data-sf-mode="light"]) { color-scheme: light; }
 /* ── Product detail / sold-out ──────────────────────────────────────────────── */
 .sf-bg-sold-out {
     background-color: color-mix(in srgb, var(--sf-primary) 80%, transparent);
-    color: var(--sf-background);
+    color: var(--sf-on-primary);
 }
 
 /* ── Stars ───────────────────────────────────────────────────────────────────── */
@@ -438,7 +394,7 @@ html:has(.storefront-root[data-sf-mode="light"]) { color-scheme: light; }
 /* ── Order summary ───────────────────────────────────────────────────────────── */
 .sf-bg-primary {
     background-color: var(--sf-primary);
-    color: var(--sf-background);
+    color: var(--sf-on-primary);
 }
 
 /* ── M-PESA instructions ─────────────────────────────────────────────────────── */
@@ -814,3 +770,183 @@ html:has(.storefront-root[data-sf-mode="light"]) { color-scheme: light; }
 .sf-service-desc__label-open { display: none; }
 .sf-service-desc__details[open] .sf-service-desc__label-closed { display: none; }
 .sf-service-desc__details[open] .sf-service-desc__label-open { display: inline; }
+/* ── Editor-only note for a section with nothing to show (render-page.ts emptyPlaceholder) ── */
+.sf-placeholder {
+    margin: 1.5rem auto;
+    max-width: 72rem;
+    padding: 1.5rem;
+    border: 1px dashed var(--sf-border-strong);
+    border-radius: var(--sf-border-radius);
+    color: var(--sf-foreground-subtle);
+    font-size: 0.875rem;
+    text-align: center;
+}
+.sf-placeholder__title { color: var(--sf-heading); font-weight: 600; margin-bottom: 0.25rem; }
+.sf-placeholder__note { margin-top: 0.5rem; font-size: 0.75rem; opacity: 0.8; }
+/* ── Editor-only note on a paid section or layout above the store's plan (render-page.ts) ── */
+.sf-plan-note {
+    margin: 0;
+    padding: 0.5rem 1rem;
+    border-bottom: 1px dashed var(--sf-border-strong);
+    background: var(--sf-muted);
+    color: var(--sf-foreground);
+    font-size: 0.8125rem;
+    text-align: center;
+}
+
+/* ══ Content sections (packages/liquid/themes/classic/sections: story, columns, faq, ...) ══
+   Written once for every theme: tokens only, so each colour scheme and theme radius applies. */
+.sf-pre { white-space: pre-line; }
+.sf-sec-head { margin: 0 auto 2.5rem; max-width: 42rem; text-align: center; display: grid; gap: 0.75rem; justify-items: center; }
+.sf-sec-head--left { margin-left: 0; text-align: left; justify-items: start; }
+.sf-sec-head__sub, .sf-story__text, .sf-columns__text, .sf-faq__answer, .sf-contact__text { color: var(--sf-foreground-subtle); line-height: 1.7; }
+.sf-sec-btn { border-radius: var(--sf-border-radius); }
+
+.sf-story__media { border-radius: var(--sf-border-radius); aspect-ratio: 4 / 5; max-height: 34rem; }
+.sf-story__frame { border-radius: var(--sf-border-radius); }
+.sf-story__card { background: var(--sf-background); color: var(--sf-foreground); border-radius: var(--sf-border-radius); }
+
+.sf-columns__grid { display: grid; gap: 2rem; list-style: none; padding: 0; margin: 0; counter-reset: none; }
+@media (min-width: 640px) { .sf-columns__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 900px) {
+    .sf-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .sf-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.sf-columns--icons .sf-columns__item, .sf-columns--steps .sf-columns__item { display: grid; gap: 1rem; align-content: start; }
+.sf-columns--cards .sf-columns__body { padding: 1.25rem; }
+.sf-columns__icon { display: inline-grid; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: 999px; background: var(--sf-muted); color: var(--sf-primary); }
+.sf-columns__num { display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 999px; border: 1px solid var(--sf-border-strong); font-family: var(--sf-font-heading); color: var(--sf-heading); font-size: 1.125rem; }
+
+.sf-faq__list { border-top: 1px solid var(--sf-border); }
+.sf-faq__item { border-bottom: 1px solid var(--sf-border); }
+.sf-faq__q { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.125rem 0; cursor: pointer; list-style: none; font-weight: 500; color: var(--sf-heading); }
+.sf-faq__q::-webkit-details-marker { display: none; }
+.sf-faq__mark { position: relative; width: 0.875rem; height: 0.875rem; flex: none; }
+.sf-faq__mark::before, .sf-faq__mark::after { content: ''; position: absolute; inset: 50% 0 auto; height: 1.5px; background: currentColor; transition: transform 0.2s; }
+.sf-faq__mark::after { transform: rotate(90deg); }
+.sf-faq__item[open] .sf-faq__mark::after { transform: rotate(0deg); }
+.sf-faq__item .sf-faq__answer { padding: 0 2rem 1.25rem 0; }
+
+.sf-testimonials__list { display: grid; gap: 1.5rem; list-style: none; padding: 0; margin: 0; }
+@media (min-width: 768px) { .sf-testimonials--cards .sf-testimonials__list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.sf-testimonials--cards .sf-testimonials__item { padding: 1.5rem; display: grid; gap: 1rem; align-content: start; }
+.sf-testimonials--quote .sf-testimonials__list { max-width: 48rem; margin: 0 auto; text-align: center; }
+.sf-testimonials--quote .sf-testimonials__quote { font-family: var(--sf-font-heading); font-size: clamp(1.375rem, 3.2vw, 2rem); line-height: 1.35; color: var(--sf-heading); }
+.sf-testimonials--quote .sf-testimonials__who { justify-content: center; }
+.sf-testimonials__quote { margin: 0; line-height: 1.65; }
+.sf-testimonials__who { display: flex; align-items: center; gap: 0.75rem; font-size: 0.875rem; margin-top: 1rem; }
+.sf-testimonials__who strong { display: block; color: var(--sf-heading); font-weight: 600; }
+.sf-testimonials__place { display: block; color: var(--sf-foreground-subtle); }
+.sf-testimonials__shot { display: block; overflow: hidden; border-radius: var(--sf-border-radius); border: 1px solid var(--sf-border); background: var(--sf-muted); }
+.sf-testimonials__shot img { display: block; width: 100%; max-height: 26rem; object-fit: cover; object-position: top; }
+.sf-testimonials--chats .sf-testimonials__who { margin-top: 0.5rem; gap: 0.5rem; flex-wrap: wrap; }
+.sf-stars { color: var(--sf-accent); letter-spacing: 0.15em; margin: 0; }
+.sf-testimonials__chats { columns: 2 14rem; column-gap: 1.25rem; list-style: none; padding: 0; margin: 0; }
+.sf-testimonials__chat { break-inside: avoid; margin-bottom: 1.25rem; }
+.sf-testimonials__chat img { width: 100%; border-radius: var(--sf-border-radius); border: 1px solid var(--sf-border); }
+
+.sf-contact__facts { list-style: none; padding: 0; margin: 1.5rem 0 0; display: grid; gap: 0.75rem; }
+.sf-contact--centred .sf-contact__facts { justify-content: center; }
+.sf-contact__facts li { display: flex; gap: 0.625rem; align-items: flex-start; color: var(--sf-foreground-subtle); }
+.sf-contact__facts .sf-icon { flex: none; color: var(--sf-primary); margin-top: 0.125rem; }
+.sf-contact__media { border-radius: var(--sf-border-radius); }
+.sf-contact__media img { aspect-ratio: 4 / 3; }
+
+.sf-location__map { position: relative; min-height: 22rem; border-radius: var(--sf-border-radius); overflow: hidden; border: 1px solid var(--sf-border); background: var(--sf-muted); }
+.sf-location__map iframe { position: absolute; inset: 0; }
+.sf-location__open { position: absolute; right: 0.75rem; bottom: 0.75rem; padding: 0.375rem 0.75rem; font-size: 0.8125rem; font-weight: 500; background: var(--sf-background); color: var(--sf-foreground); border: 1px solid var(--sf-border); border-radius: var(--sf-border-radius); }
+
+/* ── Shared hero layouts (classic/snippets/hero-layouts.liquid) ─────────────── */
+.sf-hx { background-color: var(--sf-background); color: var(--sf-foreground); }
+.sf-hx--h-short { min-height: 360px; }
+.sf-hx--h-standard { min-height: 480px; }
+.sf-hx--h-tall { min-height: 100vh; }
+.sf-hero--spotlight, .sf-hero--editorial, .sf-hero--collage { display: flex; align-items: center; }
+.sf-hero--spotlight > *, .sf-hero--editorial > *, .sf-hero--collage > * { width: 100%; }
+
+.sf-hx-spot__media { aspect-ratio: 1; border-radius: var(--sf-border-radius); }
+.sf-hx-spot__price { display: flex; align-items: baseline; gap: 0.75rem; font-size: 1.5rem; margin: 0; }
+.sf-hx-spot__price s { font-size: 1rem; color: var(--sf-foreground-subtle); }
+.sf-hx-spot__more { color: var(--sf-foreground-subtle); }
+
+.sf-hx-ed { display: grid; gap: 2rem; align-items: end; }
+@media (min-width: 768px) { .sf-hx-ed--photo { grid-template-columns: 1fr 14rem; } }
+.sf-hx-ed__title { font-size: clamp(3rem, 10.5vw, 8.5rem); line-height: 0.95; letter-spacing: -0.035em; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
+.sf-hx-ed__foot { display: flex; flex-wrap: wrap; gap: 1.25rem 2.5rem; align-items: center; max-width: 40rem; }
+.sf-hx-ed__photo { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--sf-border-radius); }
+
+.sf-hx-collage { display: grid; gap: 0.75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sf-hx-collage__head { grid-column: 1 / -1; padding: 1rem 0 1.5rem; }
+.sf-hx-collage__tile { overflow: hidden; border-radius: var(--sf-border-radius); aspect-ratio: 1; }
+@media (min-width: 900px) {
+    .sf-hx-collage { grid-template-columns: 1.15fr 1fr 0.85fr; grid-template-rows: repeat(2, minmax(11rem, 1fr)); gap: 1rem; }
+    .sf-hx-collage__head { grid-column: 1; grid-row: 1 / span 2; align-self: center; padding: 0 2rem 0 0; }
+    .sf-hx-collage__tile { aspect-ratio: auto; }
+    .sf-hx-collage__tile--1 { grid-column: 2; grid-row: 1 / span 2; }
+    .sf-hx-collage__tile--2 { grid-column: 3; grid-row: 1; }
+    .sf-hx-collage__tile--3 { grid-column: 3; grid-row: 2; }
+    .sf-hx-collage__tile--4 { display: none; }
+}
+
+.sf-hero--strip { display: flex; flex-direction: column; background-color: color-mix(in srgb, var(--sf-secondary) 60%, var(--sf-background)); }
+.sf-hx-strip__main { flex: 1; }
+.sf-hx-strip { display: flex; overflow: hidden; border-top: 1px solid var(--sf-border); background: var(--sf-primary); color: var(--sf-on-primary); }
+.sf-hx-strip__run { display: flex; flex: none; gap: 3rem; padding: 0.875rem 1.5rem; margin: 0; list-style: none; animation: sf-hx-marquee 30s linear infinite; white-space: nowrap; font-size: 0.875rem; font-weight: 500; letter-spacing: 0.02em; }
+.sf-hx-strip__run li::before { content: '•'; margin-right: 3rem; opacity: 0.5; }
+@keyframes sf-hx-marquee { to { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) { .sf-hx-strip__run { animation: none; } }
+
+.sf-hero--video .sf-hx-video__clip { opacity: 0; transition: opacity 0.6s; }
+.sf-hero--video.sf-hx-video--on .sf-hx-video__clip { opacity: 1; }
+.sf-hero--video.sf-hx--h-standard { height: 70vh; }
+.sf-hero--video.sf-hx--h-short { height: 50vh; }
+.sf-hero--video.sf-hx--h-tall { height: 100vh; }
+
+/* ── Paid sections: logos, video, promo, shop the look ─────────────────────── */
+.sf-logos__list { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2rem 3.5rem; list-style: none; padding: 0; margin: 0; }
+.sf-logos--grid .sf-logos__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 1rem; }
+.sf-logos--grid .sf-logos__item { display: grid; place-items: center; padding: 1.5rem; border: 1px solid var(--sf-border); border-radius: var(--sf-border-radius); }
+.sf-logos__item img { max-height: 3rem; max-width: 9rem; width: auto; object-fit: contain; filter: grayscale(1); opacity: 0.8; transition: filter 0.2s, opacity 0.2s; }
+.sf-logos__item a:hover img, .sf-logos__item:hover img { filter: none; opacity: 1; }
+.sf-logos__band { display: flex; overflow: hidden; }
+.sf-logos__run { display: flex; flex: none; align-items: center; gap: 4rem; padding: 0 2rem; margin: 0; list-style: none; animation: sf-hx-marquee 40s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .sf-logos__run { animation: none; } }
+
+.sf-video__frame { position: relative; aspect-ratio: 16 / 9; width: 100%; overflow: hidden; border-radius: var(--sf-border-radius); background: var(--sf-muted); }
+.sf-video__frame--vertical { aspect-ratio: 9 / 16; max-width: 22rem; }
+.sf-video__frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.sf-video--full .sf-video__frame:not(.sf-video__frame--vertical) { max-width: 60rem; }
+.sf-video__reels { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; list-style: none; padding: 0; margin: 0; justify-items: center; }
+.sf-video__reel { width: 100%; max-width: 22rem; display: grid; gap: 0.625rem; align-content: start; }
+.sf-video__caption { margin: 0; font-size: 0.9375rem; line-height: 1.45; color: var(--sf-heading); text-align: center; }
+
+.sf-promo { background: color-mix(in srgb, var(--sf-accent) 12%, var(--sf-background)); }
+.sf-promo--banner { background: var(--sf-primary); color: var(--sf-on-primary); }
+.sf-promo--banner .sf-btn-outline { color: inherit; border-color: currentColor; background: transparent; }
+.sf-promo__line { margin: 0; font-size: 0.9375rem; }
+.sf-promo__timer { display: flex; gap: 0.75rem; justify-content: inherit; flex-wrap: wrap; }
+.sf-promo--countdown .sf-promo__timer { justify-content: center; }
+.sf-promo__timer span { display: grid; min-width: 4.25rem; padding: 0.75rem 0.5rem; border: 1px solid var(--sf-border-strong); border-radius: var(--sf-border-radius); background: var(--sf-background); text-align: center; }
+.sf-promo__timer b { font-family: var(--sf-font-heading); font-size: 1.75rem; line-height: 1.1; color: var(--sf-heading); font-variant-numeric: tabular-nums; }
+.sf-promo__timer small { font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--sf-foreground-subtle); }
+.sf-promo__code { display: inline-flex; align-items: center; gap: 0.75rem; padding: 0.625rem 1rem; border: 1.5px dashed currentColor; border-radius: var(--sf-border-radius); font-family: ui-monospace, monospace; font-weight: 600; letter-spacing: 0.08em; background: transparent; color: inherit; cursor: pointer; }
+.sf-promo__code small { font-family: var(--sf-font-body); font-weight: 500; letter-spacing: 0; opacity: 0.7; }
+
+.sf-look__photo { border-radius: var(--sf-border-radius); }
+.sf-look__dot { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 999px; background: var(--sf-background); color: var(--sf-foreground); font-size: 0.8125rem; font-weight: 600; box-shadow: 0 0 0 4px color-mix(in srgb, var(--sf-background) 45%, transparent), 0 4px 12px color-mix(in srgb, var(--sf-foreground) 25%, transparent); transition: transform 0.2s; }
+.sf-look__dot:hover { transform: translate(-50%, -50%) scale(1.12); }
+.sf-look__list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; }
+.sf-look__item { display: flex; align-items: center; gap: 0.875rem; padding: 0.625rem; border: 1px solid var(--sf-border); border-radius: var(--sf-border-radius); transition: border-color 0.2s; }
+.sf-look__item:hover { border-color: var(--sf-border-strong); }
+.sf-look__num { display: grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; border-radius: 999px; background: var(--sf-muted); font-size: 0.75rem; font-weight: 600; }
+.sf-look__thumb { flex: none; width: 3.5rem; height: 3.5rem; overflow: hidden; border-radius: calc(var(--sf-border-radius) * 0.6); }
+.sf-look__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.sf-look__name { display: block; font-weight: 500; color: var(--sf-heading); }
+.sf-look__price { display: block; font-size: 0.875rem; color: var(--sf-foreground-subtle); }
+
+/* ── Sign-up (classic/sections/signup.liquid) ── */
+.sf-signup__form { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
+.sf-signup__input { flex: 1 1 14rem; min-width: 0; padding: 0.75rem 1rem; border: 1px solid var(--sf-border-strong); border-radius: var(--sf-border-radius); background: var(--sf-background); color: var(--sf-foreground); font-size: 0.9375rem; }
+.sf-signup__input:focus { outline: 2px solid var(--sf-primary); outline-offset: 1px; }
+.sf-signup__status:not(:empty) { margin-top: 1rem; font-weight: 500; color: var(--sf-heading); }
+.sf-signup__consent { margin-top: 1rem; font-size: 0.75rem; color: var(--sf-foreground-subtle); }

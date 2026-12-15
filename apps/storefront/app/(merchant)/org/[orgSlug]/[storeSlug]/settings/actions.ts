@@ -7,15 +7,17 @@
 // canManage from @mcloud/merchant/stores.
 import { getSession } from '@mcloud/auth/server'
 import { createClient } from '@mcloud/db/server'
-import type { TablesUpdate } from '@mcloud/db/types'
+import type { Json, TablesUpdate } from '@mcloud/db/types'
 import { canManage, requireStoreAccess } from '@mcloud/merchant/stores'
 import { seedPageRows } from '@mcloud/merchant/seed-pages'
 import { THEME_SCHEMA, isValidThemeValue } from '@/lib/theme-schema'
+import { parseColorSystem } from '@/lib/color-logic'
 import { SECTION_REGISTRY } from '@/lib/sections'
 import { validateSectionTypes } from './section-validate'
+import { newOverPlan, refusalMessage } from '@/lib/section-plans'
+import { getStorePlan } from '@mcloud/merchant/plans-server'
 import { revalidateStore } from '@/lib/revalidate-store'
 import { adoptionWrites, isStoreThemeId, themeDef, themeRowForAdoption } from '@/lib/store-themes'
-import { getVertical } from '@mcloud/verticals'
 
 type ActionResult = { error: string | null }
 
@@ -64,6 +66,33 @@ export async function updateStoreTheme(
         .from('store_themes')
         .upsert(
             { store_id: access.storeId, ...update, updated_at: new Date().toISOString() },
+            { onConflict: 'store_id' },
+        )
+    if (!error) revalidateStore(slug)
+    return { error: error ? error.message : null }
+}
+
+/**
+ * Write a store's palette, colour schemes and page/header/footer schemes. Owner/admin
+ * only. The value is written into a <style> on every visitor's page, so it is stored
+ * only as parseColorSystem returns it: 6-digit hex colours and slug ids, nothing else.
+ */
+export async function updateStoreColors(slug: string, colors: unknown): Promise<ActionResult> {
+    const session = await getSession()
+    if (!session?.user) return { error: 'Not signed in' }
+
+    const access = await requireStoreAccess(slug, session.user.id)
+    if (access.error) return { error: 'Site not found' }
+    if (!canManage(access.role)) return { error: 'Not authorized' }
+
+    const parsed = parseColorSystem(colors)
+    if (!parsed) return { error: 'Those colours could not be saved.' }
+
+    const supabase = await createClient()
+    const { error } = await supabase
+        .from('store_themes')
+        .upsert(
+            { store_id: access.storeId, colors: parsed as unknown as Json, updated_at: new Date().toISOString() },
             { onConflict: 'store_id' },
         )
     if (!error) revalidateStore(slug)
@@ -160,7 +189,7 @@ export async function adoptTheme(slug: string, themeId: string): Promise<ActionR
 
     const supabase = await createClient()
     const [{ data: store, error: storeError }, themeRead] = await Promise.all([
-        supabase.from('stores').select('settings, type').eq('id', access.storeId).single(),
+        supabase.from('stores').select('settings').eq('id', access.storeId).single(),
         supabase.from('store_themes').select('*').eq('store_id', access.storeId).maybeSingle(),
     ])
     const themeRow = themeRowForAdoption(themeRead)
@@ -170,7 +199,9 @@ export async function adoptTheme(slug: string, themeId: string): Promise<ActionR
         store.settings && typeof store.settings === 'object' && !Array.isArray(store.settings)
             ? (store.settings as Record<string, unknown>)
             : {}
-    const writes = adoptionWrites(themeRow, themeId, getVertical(store.type).commerce)
+    // The old colour mode decides how a store's unsaved colours convert (forced dark is its own look).
+    const colorMode = typeof current.colorMode === 'string' ? current.colorMode : null
+    const writes = adoptionWrites(themeRow, themeId, colorMode)
 
     // Layout first: if the colour write then fails, the store has its new layout in its
     // existing colours, never new colours on the old layout.
@@ -186,9 +217,14 @@ export async function adoptTheme(slug: string, themeId: string): Promise<ActionR
             // Presets are ours, but they still land in CSS: same whitelist as every theme write.
             if (THEME_SCHEMA.some((f) => f.id === id) && isValidThemeValue(id, value)) values[id] = value
         }
+        const colors = parseColorSystem(writes.colors)
         const { error } = await supabase
             .from('store_themes')
-            .upsert({ store_id: access.storeId, ...values, updated_at: new Date().toISOString() }, { onConflict: 'store_id' })
+            .upsert({
+                store_id: access.storeId, ...values,
+                ...(colors ? { colors: colors as unknown as Json } : {}),
+                updated_at: new Date().toISOString(),
+            }, { onConflict: 'store_id' })
         if (error) {
             revalidateStore(slug)
             return { error: 'Your new design is on, but its colours could not be applied. Pick a preset in the Editor.' }
@@ -197,6 +233,39 @@ export async function adoptTheme(slug: string, themeId: string): Promise<ActionR
 
     revalidateStore(slug)
     return { error: null }
+}
+
+/** The page's stored sections, or [] when it has no row yet. */
+async function storedSections(supabase: Awaited<ReturnType<typeof createClient>>, storeId: string, pageSlug: string) {
+    const { data: page } = await supabase
+        .from('pages')
+        .select('id, sections')
+        .eq('store_id', storeId)
+        .eq('slug', pageSlug)
+        .maybeSingle()
+    return { page, stored: (Array.isArray(page?.sections) ? page.sections : []) as { type: string; settings?: Record<string, unknown> }[] }
+}
+
+/**
+ * Would saving these sections add something above the store's plan? The Editor asks before any
+ * of Save's writes, so a refused Save writes nothing; updatePageSections enforces the same rule.
+ */
+export async function checkSectionsPlan(
+    slug: string,
+    pageSlug: string,
+    sections: { type: string; settings?: Record<string, unknown> }[],
+): Promise<ActionResult & { needsPlan?: boolean }> {
+    const session = await getSession()
+    if (!session?.user) return { error: 'Not signed in' }
+    const access = await requireStoreAccess(slug, session.user.id)
+    if (access.error) return { error: 'Site not found' }
+    if (!canManage(access.role)) return { error: 'Not authorized' }
+    if (!Array.isArray(sections)) return { error: 'Nothing to save' }
+
+    const supabase = await createClient()
+    const { stored } = await storedSections(supabase, access.storeId, pageSlug)
+    const refused = newOverPlan(sections, stored, await getStorePlan(access.storeId), SECTION_REGISTRY)
+    return refused ? { error: refusalMessage(refused), needsPlan: true } : { error: null }
 }
 
 /**
@@ -222,19 +291,16 @@ export async function updatePageSections(
 
     const supabase = await createClient()
 
-    const { data: page } = await supabase
-        .from('pages')
-        .select('id, sections')
-        .eq('store_id', access.storeId)
-        .eq('slug', pageSlug)
-        .maybeSingle()
+    const { page, stored } = await storedSections(supabase, access.storeId, pageSlug)
+    // Paid sections and layouts: only what is NEW above the plan is refused (lib/section-plans.ts).
+    const refused = newOverPlan(sections, stored, await getStorePlan(access.storeId), SECTION_REGISTRY)
+    if (refused) return { error: refusalMessage(refused) }
 
     if (!page) {
         if (!validateSectionTypes(sections, [], Object.keys(SECTION_REGISTRY))) {
             return { error: 'That section type is not allowed. Reload and try again.' }
         }
-        const { data: store } = await supabase.from('stores').select('type').eq('id', access.storeId).single()
-        const seed = seedPageRows(access.storeId, store?.type).find((r) => r.slug === pageSlug)
+        const seed = seedPageRows(access.storeId).find((r) => r.slug === pageSlug)
         if (!seed) return { error: 'Page not found' }
         const { error } = await supabase
             .from('pages')
@@ -243,7 +309,6 @@ export async function updatePageSections(
         return { error: error ? error.message : null }
     }
 
-    const stored = (Array.isArray(page.sections) ? page.sections : []) as { type: string }[]
     if (!validateSectionTypes(sections, stored, Object.keys(SECTION_REGISTRY))) {
       return { error: 'That section type is not allowed. Reload and try again.' }
     }

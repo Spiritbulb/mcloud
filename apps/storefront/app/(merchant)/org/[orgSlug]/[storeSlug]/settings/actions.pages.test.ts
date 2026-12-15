@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { validateSectionTypes } from './section-validate.ts'
 
-const KNOWN = ['hero', 'collections', 'featured', 'all-products', 'mission', 'programs', 'impact', 'contact', 'campaigns']
+const KNOWN = ['hero', 'collections', 'featured', 'all-products', 'services', 'gallery']
 
 test('accepts a longer list when all types are known', () => {
   const stored = [{ type: 'hero' }, { type: 'featured' }]

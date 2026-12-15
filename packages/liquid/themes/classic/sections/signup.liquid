@@ -1,0 +1,51 @@
+{%- comment -%}
+  Sign-up: visitors leave an email or a WhatsApp number for the store's list. Posts to the
+  storefront's own POST /api/store/<slug>/signup (same origin, also on a custom domain).
+  layout: email (the default) | whatsapp. The consent line is fixed copy (spec 2026-12-08, Kenya's
+  Data Protection Act) and cannot be edited away.
+{%- endcomment -%}
+{%- assign kind = section.layout | default: 'email' -%}
+{%- unless kind == 'whatsapp' -%}{%- assign kind = 'email' -%}{%- endunless -%}
+{%- assign heading = section.heading | default: '' -%}
+{%- if heading != '' -%}
+<section class="sf-signup py-16 md:py-20">
+  <div class="container mx-auto max-w-xl px-6 text-center">
+    <div class="space-y-3">
+      <h2 class="sf-heading text-3xl md:text-4xl font-light tracking-tight">{{ heading }}</h2>
+      {%- if section.text and section.text != '' -%}<p class="sf-pre sf-story__text">{{ section.text }}</p>{%- endif -%}
+    </div>
+    <form class="sf-signup__form" data-sf-signup data-kind="{{ kind }}" action="/api/store/{{ store.slug }}/signup" method="post" novalidate>
+      <label class="sr-only" for="sf-signup-{{ kind }}">{% if kind == 'whatsapp' %}WhatsApp number{% else %}Email address{% endif %}</label>
+      {%- if kind == 'whatsapp' -%}
+        <input id="sf-signup-{{ kind }}" name="value" type="tel" inputmode="tel" autocomplete="tel" required placeholder="WhatsApp number, e.g. 0712 345 678" class="sf-signup__input">
+      {%- else -%}
+        <input id="sf-signup-{{ kind }}" name="value" type="email" autocomplete="email" required placeholder="Your email address" class="sf-signup__input">
+      {%- endif -%}
+      <button type="submit" class="sf-btn-primary sf-sec-btn border px-6 py-3 text-sm font-medium">{{ section.buttonText | default: 'Sign up' }}</button>
+    </form>
+    <p class="sf-signup__status" role="status" aria-live="polite"></p>
+    <p class="sf-signup__consent">By signing up you agree to hear from {{ store.name }}. You can ask to be removed any time.</p>
+  </div>
+  <script>
+    (function (s) {
+      var f = s && s.querySelector('[data-sf-signup]');
+      if (!f) return;
+      var status = s.querySelector('.sf-signup__status');
+      f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var input = f.querySelector('input'), btn = f.querySelector('button');
+        if (!input.value.trim()) { input.focus(); return; }
+        btn.disabled = true; status.textContent = '';
+        fetch(f.getAttribute('action'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: f.dataset.kind, value: input.value }) })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (res.ok) { f.hidden = true; status.textContent = 'Thank you. You are on the list.'; }
+            else { status.textContent = (res.d && res.d.error) || 'Could not sign you up. Try again.'; }
+          })
+          .catch(function () { status.textContent = 'Could not sign you up. Check your connection and try again.'; })
+          .finally(function () { btn.disabled = false; });
+      });
+    })(document.currentScript && document.currentScript.closest('section'));
+  </script>
+</section>
+{%- endif -%}

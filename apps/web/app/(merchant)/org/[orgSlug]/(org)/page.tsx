@@ -24,7 +24,7 @@ const ORDER_WINDOW_MS = 60 * DAY_MS
 /** PostgREST returns at most this many rows per request (max-rows, 1000 by default). */
 const PAGE_SIZE = 1000
 const ORDER_COLUMNS =
-    'id, store_id, status, fulfillment_status, total, currency, created_at, is_donation:metadata->>isDonation, payment_status:metadata->>payment_status'
+    'id, store_id, status, fulfillment_status, total, currency, created_at, payment_status:metadata->>payment_status'
 
 type Supabase = Awaited<ReturnType<typeof createClient>>
 
@@ -161,8 +161,6 @@ async function loadOrders(
                         .in('store_id', storeIds)
                         .eq('status', 'paid')
                         .or('fulfillment_status.is.null,fulfillment_status.neq.fulfilled')
-                        // Donations are never fulfilled, and an old one counts for nothing here.
-                        .isDistinct('metadata->>isDonation', 'true')
                         .lt('created_at', since)
                         .order('created_at', { ascending: false })
                         .order('id', { ascending: false })

@@ -7,6 +7,9 @@ import { Field, TextInput } from '@mcloud/ui/kit/form'
 import { Icon } from '@mcloud/ui/kit/icon'
 import { LoadError } from '@mcloud/ui/kit/load-error'
 import { PageHeader } from '@mcloud/ui/kit/page-header'
+import { Row } from '@mcloud/ui/kit/reach/row'
+import { Section } from '@mcloud/ui/kit/reach/section'
+import type { ReachLinks } from '@/lib/reach-links'
 import { Panel } from '@mcloud/ui/kit/panel'
 import { SkeletonLines, Spinner } from '@mcloud/ui/kit/skeleton'
 import { initials } from '@mcloud/ui/kit/ui-logic'
@@ -69,7 +72,7 @@ function PhotoPanel({ user, onUpdate }: { user: User; onUpdate: (url: string) =>
     return (
         <Panel title="Profile photo" description="Shown in your dashboards and to your team.">
             <div className="flex items-center gap-4">
-                <span className="store-avatar-fallback flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full text-[16px] font-bold">
+                <span className="store-avatar-fallback flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full text-[1rem] font-bold">
                     {preview ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={preview} alt="" className="h-full w-full object-cover" />
@@ -82,8 +85,8 @@ function PhotoPanel({ user, onUpdate }: { user: User; onUpdate: (url: string) =>
                         {isPending ? <Spinner size={12} /> : <Icon name="photo_camera" size={14} />}
                         {isPending ? 'Uploading…' : 'Change photo'}
                     </Button>
-                    <p className="text-[13px] text-muted-foreground">JPG, PNG or WebP, up to 2MB.</p>
-                    {error && <p role="alert" className="text-[13px] text-red-700 dark:text-red-300">{error}</p>}
+                    <p className="text-[0.8125rem] text-muted-foreground">JPG, PNG or WebP, up to 2MB.</p>
+                    {error && <p role="alert" className="text-[0.8125rem] text-red-700 dark:text-red-300">{error}</p>}
                 </div>
                 <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleFile} />
             </div>
@@ -124,7 +127,7 @@ function ProfilePanel({ user }: { user: User }) {
             description="How you appear across your stores and to your team."
             footer={
                 <>
-                    {justSaved && <span className="mr-auto text-[13px] text-muted-foreground">Saved</span>}
+                    {justSaved && <span className="mr-auto text-[0.8125rem] text-muted-foreground">Saved</span>}
                     <Button variant="primary" onClick={handleSave} disabled={!dirty || isPending}>
                         {isPending && <Spinner size={13} />}
                         {isPending ? 'Saving…' : 'Save'}
@@ -193,18 +196,18 @@ function ActivityPanel() {
             ) : !sessions ? (
                 <div className="p-4"><SkeletonLines lines={2} /></div>
             ) : sessions.length === 0 ? (
-                <p className="px-4 py-4 text-[14px] text-muted-foreground">No recent sign-ins found.</p>
+                <p className="px-4 py-4 text-[0.875rem] text-muted-foreground">No recent sign-ins found.</p>
             ) : (
                 <ul className="divide-y divide-border">
                     {sessions.map((s) => (
                         <li key={s.id} className="flex items-center gap-3 px-4 py-3">
                             <Icon name="devices" size={16} className="shrink-0 text-muted-foreground" />
                             <div className="min-w-0 flex-1">
-                                <p className="flex items-center gap-2 truncate text-[14px] text-foreground">
+                                <p className="flex items-center gap-2 truncate text-[0.875rem] text-foreground">
                                     <span className="truncate">{s.device}</span>
                                     {s.current && <Badge tone="success">Most recent</Badge>}
                                 </p>
-                                <p className="text-[13px] text-muted-foreground">{s.location} · {s.lastActive}</p>
+                                <p className="text-[0.8125rem] text-muted-foreground">{s.location} · {s.lastActive}</p>
                             </div>
                         </li>
                     ))}
@@ -260,7 +263,33 @@ function DeletePanel() {
 
 // ─── Main Page ─────────────────────────────────────────────────────────────────
 
-export default function AccountPage({ user }: { user: User }) {
+// What was in the header's help and "more" menus and the account dropdown, now that the dashboard has the Reach
+// app's shape (docs/superpowers/specs/2026-12-08-reach-shell-design.md).
+function HelpAndSignOut({ links, isPaid }: { links: ReachLinks; isPaid: boolean }) {
+    return (
+        <>
+            {!isPaid && (
+                <Section caption="Plan">
+                    {/* Plans are bought from the org wallet in Billing; there is no app-store purchase. */}
+                    <Row icon="workspace_premium" tone="highlight" title="Upgrade" subtitle="Custom domain, team, blog and more" href={links.billing} />
+                </Section>
+            )}
+            <Section caption="Help">
+                <Row icon="help" title="Support" href={links.support} external />
+                <Row icon="call" title="Contact" href={links.contact} external />
+                <Row icon="menu_book" title="Documentation" href={links.docs} external />
+                <Row icon="new_releases" title="Changelog" href={links.changelog} external />
+                <Row icon="monitor_heart" title="System status" href={links.status} external />
+            </Section>
+            <Section>
+                {/* A plain link: sign-out is a route on the web app. */}
+                <Row icon="logout" title="Sign out" href={links.signOut} />
+            </Section>
+        </>
+    )
+}
+
+export default function AccountPage({ user, links, isPaid }: { user: User; links: ReachLinks; isPaid: boolean }) {
     const [avatarUrl, setAvatarUrl] = useState(user.avatar_url)
 
     return (
@@ -269,6 +298,7 @@ export default function AccountPage({ user }: { user: User }) {
             <PhotoPanel user={{ ...user, avatar_url: avatarUrl }} onUpdate={setAvatarUrl} />
             <ProfilePanel user={user} />
             <ActivityPanel />
+            <HelpAndSignOut links={links} isPaid={isPaid} />
             <DeletePanel />
         </div>
     )

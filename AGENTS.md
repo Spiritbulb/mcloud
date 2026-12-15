@@ -11,7 +11,7 @@ This block is written and re-added by `turbo` before repository-scoped commands 
 
 # Menengai Cloud (mcloud)
 
-Multi-tenant commerce/site platform for Kenyan merchants and NGOs. Merchants get a hosted
+Multi-tenant commerce/site platform for Kenyan merchants. Merchants get a hosted
 storefront ("store" or "site") plus a settings area.
 Docs index: `docs/README.md`. Read `docs/architecture.md` when new to the repo, `docs/api.md`
 before adding a route, `docs/payments.md` before touching checkout, and `docs/CLEANUP.md` for
@@ -31,7 +31,7 @@ npm workspaces + Turborepo: `apps/web`, `apps/storefront`, `apps/nuru`, `package
 | `packages/merchant`  | Shared merchant logic: plans, stores, store-data, logistics-data, org context, `storefront-url`, seed pages.                                                                                                                                 |
 | `packages/liquid`    | Liquid engine + theme templates (`themes/classic/sections/*.liquid`) that render store pages.                                                                                                                                                |
 | `packages/themes`    | React theme components. **Imports from `apps/storefront` via relative paths** (see Known traps).                                                                                                                                             |
-| `packages/verticals` | Vertical definitions (`shop`, `ngo`): default pages/sections and the settings nav model.                                                                                                                                                     |
+| `packages/verticals` | The one vertical, `shop`: default pages/sections and the settings nav model.                                                                                                                                                                 |
 | `packages/mail`      | Platform email via Resend: `sendEmail()` (never throws) and the templates (`@mcloud/mail/templates`, pure, escaped, tested). Owns the `resend` dep; don't call Resend directly from an app.                                                  |
 | `packages/whatsapp`  | WhatsApp merchant bot core: Cloud API client, webhook signature check, inbound parser and the pure conversation state machine (`bot-logic.ts`). No database; the webhook, tables and panel live in `apps/web` (`docs/whatsapp.md`). |
 | `packages/ui`        | shadcn-style primitives. Owns the Radix/cva/clsx deps. `src/kit/*` (`@mcloud/ui/kit/<name>`) is the admin design kit shared by both apps.                                                                                                    |
@@ -87,7 +87,7 @@ turbo docs (see the managed block above) before changing `turbo.json`.
 - **Imports:** use `@/…` inside an app, `@mcloud/<pkg>` across packages. **Never import
   from `apps/*` inside `packages/*`**, and never import one app from the other.
 - **Pure logic goes in its own `*-logic.ts` / `*-ops.ts` file with a sibling `.test.ts`**
-  (see `editor/section-ops.ts`, `donate-logic.ts`). Route handlers and components stay thin.
+  (see `editor/section-ops.ts`, `setup-checklist-logic.ts`). Route handlers and components stay thin.
 - Money is KES unless a store sets another currency; Daraja (M-Pesa), PalPluss and PayPal are the payment rails.
 - **Don't add dependencies to an app that a package already declares** (e.g. Radix, `clsx`, `cva`, `liquidjs`): declare each dep in the workspace that imports it.
 
@@ -140,7 +140,7 @@ id. Foreign keys in the database are keyed on that. Do **not** remove the `auth0
   externally and point there, and browsers call them via `webApi()`. Don't add storefront copies (the old ones
   diverged and were deleted, `docs/CLEANUP.md` §2.5). Orders carry their store's currency; charge through the
   rules in `packages/merchant/src/payments.ts`, which convert for M-Pesa and PayPal.
-- `apps/storefront/app/(merchant)/globals.css` is a copy of web's `globals.css`; token changes go in both.
+- `apps/storefront/app/(merchant)/globals.css` is a copy of web's `globals.css`; token changes go in both. The store dashboard is Reach-branded: its differences live only in `reach-theme.css` next to it, loaded after `globals.css` (`reach-theme.test.ts` checks every token pair for WCAG AA).
 - **Store settings pages do not check access themselves**: most read the store with the service-role client and rely on
   `settings/layout.tsx`, which renders the page only when the user can access the store. Keep it that way: the layout hands
   the page to `SettingsShell`, a client component, and anything passed to a client component reaches the browser even when

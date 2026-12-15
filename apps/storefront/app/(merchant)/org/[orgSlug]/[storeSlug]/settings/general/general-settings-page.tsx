@@ -121,7 +121,7 @@ export default function GeneralSettingsPage({ store }: { store: Store }) {
                     <Field label="Currency">
                         <div className="relative">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={`https://flagcdn.com/24x18/${flag}.png`} alt="" className="pointer-events-none absolute left-2.5 top-1/2 h-auto w-5 -translate-y-1/2 rounded-[2px]" />
+                            <img src={`https://flagcdn.com/24x18/${flag}.png`} alt="" className="pointer-events-none absolute left-2.5 top-1/2 h-auto w-5 -translate-y-1/2 rounded-[0.125rem]" />
                             <Select value={draft.currency} onChange={(e) => set({ currency: e.target.value })} className="pl-9">
                                 {CURRENCIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
                             </Select>
@@ -140,7 +140,7 @@ export default function GeneralSettingsPage({ store }: { store: Store }) {
             <Panel title="Visibility" description="Whether your store is open for business.">
                 <div className="space-y-3">
                     <Switch label="Site active" description="When off, visitors see a coming soon page." checked={draft.isActive} onChange={(isActive) => set({ isActive })} />
-                    <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-2 text-[0.8125rem] text-muted-foreground">
                         {saved.isActive ? (
                             <>
                                 <Status tone="success">Live</Status>

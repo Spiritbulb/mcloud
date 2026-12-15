@@ -1,6 +1,5 @@
 'use client'
 
-import { getVertical } from '@mcloud/verticals'
 import { ShoppingBag, Heart, User, Menu, X } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
@@ -38,19 +37,20 @@ function WishlistBadge({ count }: { count: number }) {
     )
 }
 
-export default function StoreNav({ store, pages = [], theme = 'classic' }: { store: Store; pages?: NavPage[]; theme?: StoreThemeId }) {
+export default function StoreNav({ store, pages = [], theme = 'classic', scheme }: {
+    store: Store; pages?: NavPage[]; theme?: StoreThemeId
+    /** The scheme the header wears (data-sf-scheme / data-sf-tone). */
+    scheme?: { 'data-sf-scheme': string; 'data-sf-tone': 'light' | 'dark' }
+}) {
     const { cartItems } = useCart()
     const { user } = useCustomerAuth()
     const { wishlistIds } = useWishlist()
     const href = useStoreHref()
     const [menuOpen, setMenuOpen] = useState(false)
-    // Non-commerce verticals (NGO) have no basket or customer account — donations
-    // go through the campaigns section, so the shop chrome is dead weight there.
-    const commerce = getVertical(store.type).commerce
     const darkLogo = darkLogoFrom(store.logo_url, store.settings)
 
     return (
-        <nav className="sf-nav sticky top-0 z-40" data-sf-nav={theme}>
+        <nav className="sf-nav sticky top-0 z-40" data-sf-nav={theme} {...scheme}>
             <div className="sf-nav__bar container mx-auto px-4 md:px-6 h-14 flex items-center justify-between gap-4">
 
                 <Link href={href('/')} className="sf-nav__logo flex items-center gap-3">
@@ -107,7 +107,7 @@ export default function StoreNav({ store, pages = [], theme = 'classic' }: { sto
                         onClick={() => setMenuOpen((o) => !o)}
                         className="md:hidden w-9 h-9 flex items-center justify-center transition-opacity hover:opacity-70 mr-auto ml-2 bg-transparent border-0 p-0 appearance-none cursor-pointer"
                         // A control, not a call to action: it must not compete with
-                        // the Donate CTA. Without an explicit transparent background
+                        // the hero's CTA. Without an explicit transparent background
                         // the button picks up the theme accent and reads as primary.
                         style={{ color: 'var(--sf-foreground)', background: 'transparent' }}
                         aria-label={menuOpen ? 'Close menu' : 'Open menu'}
@@ -117,45 +117,43 @@ export default function StoreNav({ store, pages = [], theme = 'classic' }: { sto
                     </button>
                 )}
 
-                {commerce && (
-                    <div className="flex items-center gap-1">
-                        <Link
-                            href={href('/account/dashboard')}
-                            className="relative w-9 h-9 flex items-center justify-center transition-opacity hover:opacity-70"
-                            style={{ color: 'var(--sf-foreground)' }}
-                            aria-label="Wishlist"
-                        >
-                            <Heart className="w-4 h-4" />
-                            <WishlistBadge count={wishlistIds.size} />
-                        </Link>
+                <div className="flex items-center gap-1">
+                    <Link
+                        href={href('/account/dashboard')}
+                        className="relative w-9 h-9 flex items-center justify-center transition-opacity hover:opacity-70"
+                        style={{ color: 'var(--sf-foreground)' }}
+                        aria-label="Wishlist"
+                    >
+                        <Heart className="w-4 h-4" />
+                        <WishlistBadge count={wishlistIds.size} />
+                    </Link>
 
-                        <Link
-                            href={href(`/account/${user ? 'dashboard' : 'login'}`)}
-                            className="relative w-9 h-9 flex items-center justify-center transition-opacity hover:opacity-70"
-                            style={{ color: 'var(--sf-foreground)' }}
-                            aria-label={user ? 'My account' : 'Sign in'}
-                        >
-                            <User className="w-4 h-4" />
-                            {user && (
-                                <span className="absolute bottom-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-green-500" />
-                            )}
-                        </Link>
+                    <Link
+                        href={href(`/account/${user ? 'dashboard' : 'login'}`)}
+                        className="relative w-9 h-9 flex items-center justify-center transition-opacity hover:opacity-70"
+                        style={{ color: 'var(--sf-foreground)' }}
+                        aria-label={user ? 'My account' : 'Sign in'}
+                    >
+                        <User className="w-4 h-4" />
+                        {user && (
+                            <span className="absolute bottom-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-(--sf-success)" />
+                        )}
+                    </Link>
 
-                        <Link
-                            href={href('/cart')}
-                            className="relative w-9 h-9 flex items-center justify-center transition-opacity hover:opacity-70"
-                            style={{ color: 'var(--sf-foreground)' }}
-                            aria-label="Cart"
-                        >
-                            <ShoppingBag className="w-4 h-4" />
-                            {cartItems.length > 0 && (
-                                <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-red-500 rounded-full flex items-center justify-center text-xs font-medium text-white" >
-                                    {cartItems.length}
-                                </span>
-                            )}
-                        </Link>
-                    </div>
-                )}
+                    <Link
+                        href={href('/cart')}
+                        className="relative w-9 h-9 flex items-center justify-center transition-opacity hover:opacity-70"
+                        style={{ color: 'var(--sf-foreground)' }}
+                        aria-label="Cart"
+                    >
+                        <ShoppingBag className="w-4 h-4" />
+                        {cartItems.length > 0 && (
+                            <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-(--sf-danger) rounded-full flex items-center justify-center text-xs font-medium text-(--sf-background)" >
+                                {cartItems.length}
+                            </span>
+                        )}
+                    </Link>
+                </div>
 
             </div>
 

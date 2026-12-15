@@ -4,7 +4,8 @@ import { useEffect, useRef } from 'react'
 import { Button } from '@mcloud/ui/kit/button'
 import { Icon } from '@mcloud/ui/kit/icon'
 
-export type SectionChoice = { type: string; label: string; description?: string }
+/** `plan`: the plan this section needs, shown as a badge when it is above the store's. */
+export type SectionChoice = { type: string; label: string; description?: string; plan?: string }
 
 /** Picks the kind of section to insert. Opened from the sidebar or from ＋ in the preview. */
 export default function AddSectionDialog({
@@ -32,7 +33,7 @@ export default function AddSectionDialog({
             className="m-auto w-[min(30rem,calc(100vw-2rem))] rounded-lg border border-border bg-card p-0 text-foreground shadow-xl backdrop:bg-black/40"
         >
             <header className="flex items-center justify-between border-b border-border px-5 py-3">
-                <h2 id="add-section-title" className="text-[16px] font-semibold">Add a section</h2>
+                <h2 id="add-section-title" className="text-[1rem] font-semibold">Add a section</h2>
                 <Button variant="ghost" size="sm" aria-label="Close" onClick={onClose}>
                     <Icon name="close" size={16} />
                 </Button>
@@ -47,8 +48,11 @@ export default function AddSectionDialog({
                         >
                             <Icon name={SECTION_ICONS[c.type] ?? 'view_agenda'} size={18} className="mt-0.5 text-muted-foreground" />
                             <span className="min-w-0">
-                                <span className="block text-[14px] font-medium">{c.label}</span>
-                                {c.description && <span className="block text-[13px] text-muted-foreground">{c.description}</span>}
+                                <span className="flex items-center gap-2 text-[0.875rem] font-medium">
+                                    {c.label}
+                                    {c.plan && <span className="rounded-full border border-border px-1.5 py-px text-[0.6875rem] font-medium text-muted-foreground">{c.plan}</span>}
+                                </span>
+                                {c.description && <span className="block text-[0.8125rem] text-muted-foreground">{c.description}</span>}
                             </span>
                         </button>
                     </li>
@@ -64,11 +68,17 @@ export const SECTION_ICONS: Record<string, string> = {
     collections: 'category',
     featured: 'star',
     'all-products': 'grid_view',
-    mission: 'flag',
-    programs: 'volunteer_activism',
-    impact: 'monitoring',
-    contact: 'contact_mail',
-    campaigns: 'campaign',
     gallery: 'photo_library',
     services: 'design_services',
+    story: 'auto_stories',
+    columns: 'view_column',
+    faq: 'quiz',
+    testimonials: 'format_quote',
+    contact: 'chat',
+    location: 'location_on',
+    logos: 'verified',
+    video: 'smart_display',
+    promo: 'sell',
+    'shop-look': 'center_focus_strong',
+    signup: 'contact_mail',
 }

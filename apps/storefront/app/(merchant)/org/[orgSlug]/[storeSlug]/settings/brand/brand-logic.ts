@@ -1,7 +1,9 @@
 // Pure helpers for the Brand page: what to save, whether anything changed, and the
-// colours/fonts summary. Colours, fonts and layout are edited in the Editor, not here.
+// colour and font summary. Colours, fonts and layout are edited in the Editor, not here.
 
-import { colorModeFrom, logoSizeFrom, type ColorMode, type LogoSize } from '@/lib/brand'
+import { logoSizeFrom, type LogoSize } from '@/lib/brand'
+import { PALETTE_KEYS } from '@/lib/color-logic'
+import { effectiveColorSystem } from '@/lib/color-legacy-logic'
 
 export type BrandDraft = {
     logoUrl: string
@@ -11,10 +13,9 @@ export type BrandDraft = {
     logoSize: LogoSize
     iconUrl: string
     iconPath: string
-    colorMode: ColorMode
 }
 
-const FIELDS: (keyof BrandDraft)[] = ['logoUrl', 'logoPath', 'logoDarkUrl', 'logoDarkPath', 'logoSize', 'iconUrl', 'iconPath', 'colorMode']
+const FIELDS: (keyof BrandDraft)[] = ['logoUrl', 'logoPath', 'logoDarkUrl', 'logoDarkPath', 'logoSize', 'iconUrl', 'iconPath']
 
 export function isBrandDirty(a: BrandDraft, b: BrandDraft): boolean {
     return FIELDS.some((k) => a[k] !== b[k])
@@ -34,7 +35,6 @@ export function draftFromStore(
         logoSize: logoSizeFrom(settings),
         iconUrl: store.icon_url ?? '',
         iconPath: str(settings.iconPath),
-        colorMode: colorModeFrom(settings),
     }
 }
 
@@ -52,7 +52,6 @@ export function brandPatch(d: BrandDraft) {
             logoDarkPath: d.logoDarkPath || null,
             logoSize: d.logoSize,
             iconPath: d.iconPath || null,
-            colorMode: d.colorMode,
         },
     }
 }
@@ -63,20 +62,18 @@ export type ThemeSummary = {
     bodyFont: string
 }
 
-const HEX = /^#[0-9a-fA-F]{3,8}$/
+const PALETTE_LABELS = { light: 'Light', soft: 'Soft', accent: 'Accent', dark: 'Dark', ink: 'Ink' } as const
 
-/** Colours/fonts for the read-only summary. Anything that is not a plain hex falls back, so it is safe in a style attribute. */
-export function themeSummary(theme: Record<string, unknown> | null | undefined): ThemeSummary {
+/**
+ * The palette and fonts for the read-only summary. The palette is the store's colour system
+ * (saved, or its old colours converted with `colorMode`), so every swatch is a validated hex.
+ */
+export function themeSummary(theme: Record<string, unknown> | null | undefined, colorMode?: string | null): ThemeSummary {
     const t = theme ?? {}
-    const hex = (v: unknown, fallback: string) => (typeof v === 'string' && HEX.test(v) ? v : fallback)
     const font = (v: unknown, fallback: string) => (typeof v === 'string' && v.trim() ? v.trim() : fallback)
+    const { palette } = effectiveColorSystem(t, colorMode)
     return {
-        swatches: [
-            { label: 'Primary', color: hex(t.primary_color, '#1c2228') },
-            { label: 'Secondary', color: hex(t.secondary_color, '#f5f0eb') },
-            { label: 'Accent', color: hex(t.accent_color, '#c9a96e') },
-            { label: 'Background', color: hex(t.background_color, '#ffffff') },
-        ],
+        swatches: PALETTE_KEYS.map((k) => ({ label: PALETTE_LABELS[k], color: palette[k] })),
         headingFont: font(t.heading_font, 'Playfair Display'),
         bodyFont: font(t.body_font, 'Inter'),
     }

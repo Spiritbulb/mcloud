@@ -13,7 +13,7 @@ export const revalidate = 3600
 
 const title = "Menengai Cloud Docs: guides and store settings help"
 const description =
-    "Learn how to sell online in Kenya with Menengai Cloud: step-by-step guides for M-PESA payments, domains, delivery and donations, plus help for every store setting."
+    "Learn how to sell online in Kenya with Menengai Cloud: step-by-step guides for M-PESA payments, domains and delivery, plus help for every store setting."
 
 export const metadata: Metadata = {
     title,
@@ -34,7 +34,7 @@ export default async function DocsIndexPage() {
                     Menengai Cloud Docs
                 </h1>
                 <p className="text-sm sm:text-base text-muted-foreground max-w-2xl">
-                    Guides for selling and fundraising online in Kenya, and help for every part of your store&apos;s settings, from
+                    Guides for selling online in Kenya, and help for every part of your store&apos;s settings, from
                     general info to payments and beyond.
                 </p>
             </header>

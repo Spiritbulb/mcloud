@@ -6,8 +6,11 @@ import type { ProductDetailData, ProductVariant } from '@mcloud/themes/types'
 import ProductDetailClient from './product-detail-client'
 import { getPublishedPage } from '@/lib/pages'
 import { renderPage } from '@/lib/render-page'
+import { testimonialsFor } from '@/lib/testimonial-reviews'
+import { getStorePlan } from '@mcloud/merchant/plans-server'
 import { castStore, castProducts, castCollections } from '@/lib/db-cast'
 import { dropRetiredImages } from '@mcloud/merchant/retired-images'
+import { storeColors } from '@/lib/store-colors'
 
 // Served from the CDN; merchant edits call revalidateStore(), this is the backstop.
 export const revalidate = 3600
@@ -68,7 +71,9 @@ export default async function ProductDetailPage({ params }: Props) {
             products: pageProducts,
             collections,
             featuredProducts: pageProducts.slice(0, 8),
-            campaigns: [],
+            colors: await storeColors(rawStore.id, rawStore.settings),
+            plan: await getStorePlan(rawStore.id),
+            reviews: await testimonialsFor(supabase, rawStore.id, page.sections),
         })
         return <div data-liquid suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
     }

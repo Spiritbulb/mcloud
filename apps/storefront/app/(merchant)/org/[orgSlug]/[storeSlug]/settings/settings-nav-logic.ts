@@ -1,6 +1,6 @@
 // Pure helpers for the store settings shell: the nav model as shell sections, and which tab a URL
 // is on. No React, so they run under bare `node --test` (see settings-nav-logic.test.ts).
-import type { NavSection } from '@mcloud/verticals'
+import { placesFor, STORE_TAB_IDS, type NavSection } from '@mcloud/verticals'
 import { planAllowsRequired, type Plan } from '@mcloud/merchant/plans'
 import type { ShellNavSection } from '@mcloud/ui/kit/nav-logic'
 
@@ -16,26 +16,48 @@ export function settingsPath(orgSlug: string, storeSlug: string, tab?: string) {
  */
 const PLAN_NAME = { hobby: 'Hobby', pro: 'Pro' } as const
 
-export function settingsSections(groups: readonly NavSection[], orgSlug: string, storeSlug: string, plan: Plan): ShellNavSection[] {
+/** Where the nav's links out go: the store's public site and the org's billing (on the web). */
+export type NavLinksOut = { storefront: string; billing: string }
+
+export function settingsSections(
+    groups: readonly NavSection[], orgSlug: string, storeSlug: string, plan: Plan, out: NavLinksOut,
+): ShellNavSection[] {
     return groups.map((g) => ({
         id: g.id,
         label: g.label,
-        items: g.tabs.map((t) => ({
-            id: t.id,
-            label: t.label,
-            icon: t.icon,
-            image: t.image,
-            href: settingsPath(orgSlug, storeSlug, t.subTabs?.length ? `${t.id}/${t.subTabs[0].id}` : t.id),
-            badge: t.beta ? 'Beta' : t.plan && !planAllowsRequired(plan, t.plan) ? PLAN_NAME[t.plan] : undefined,
-        })),
+        items: g.tabs.map((t) => t.external
+            ? { id: t.id, label: t.label, icon: t.icon, href: out[t.external], external: true }
+            : {
+                id: t.id,
+                label: t.label,
+                icon: t.icon,
+                image: t.image,
+                imageDark: t.imageDark,
+                href: settingsPath(orgSlug, storeSlug, t.subTabs?.length ? `${t.id}/${t.subTabs[0].id}` : t.id),
+                badge: t.beta ? 'Beta' : t.plan && !planAllowsRequired(plan, t.plan) ? PLAN_NAME[t.plan] : undefined,
+            }),
     }))
 }
 
 // Pages that manage their own scrolling and bleed to the edges.
 export const BARE_TABS = new Set(['editor'])
 
-// Routes that exist but have no nav entry: no item is highlighted, and the breadcrumb says where you are.
-export const UNLISTED_LABELS: Record<string, string> = { account: 'Account', content: 'Content' }
+const PLACES = new Set(placesFor().map((t) => t.id))
+
+/** The place (sidebar item, phone tab) a page belongs to: itself, or Store for a page listed on the Store page. */
+export function placeOf(tab: string): string | undefined {
+    if (PLACES.has(tab)) return tab
+    return STORE_TAB_IDS.has(tab) ? 'store' : undefined
+}
+
+/**
+ * "‹ Store" above a page listed on the Store page, in place of breadcrumbs. Not on the Editor: it has its own
+ * toolbar and full-height layout, and the sidebar or tab bar is its way back.
+ */
+export function backLinkFor(tab: string, orgSlug: string, storeSlug: string): { label: string; href: string } | null {
+    if (!STORE_TAB_IDS.has(tab) || BARE_TABS.has(tab)) return null
+    return { label: 'Store', href: settingsPath(orgSlug, storeSlug, 'store') }
+}
 
 /** The settings tab a path is on: "/org/a/s/settings/integrations/payments" -> "integrations". */
 export function tabFromPath(pathname: string): string {

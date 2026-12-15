@@ -24,6 +24,7 @@ WORKOS_API_KEY=
 WORKOS_CLIENT_ID=
 WORKOS_COOKIE_PASSWORD=              # MUST be identical to apps/web so each app can read the other's session
 WORKOS_COOKIE_DOMAIN=.mcloud.co.ke   # share the session cookie across web + app.mcloud.co.ke
+WORKOS_COOKIE_NAME=                  # optional, default wos-session. Staging sets its own (same on staging web) so it never overwrites the live session
 NEXT_PUBLIC_WORKOS_REDIRECT_URI=     # only if the storefront ever hosts the auth callback (currently web does)
 
 # --- Added for settings features ---
@@ -33,6 +34,7 @@ VERCEL_PROJECT_ID=                   # the STOREFRONT project: domains attach to
 VERCEL_TEAM_ID=
 NEXT_PUBLIC_SITE_ORIGIN=             # storefrontUrl() display origin, e.g. https://app.mcloud.co.ke
 NEXT_PUBLIC_STOREFRONT_ORIGIN=       # used by web redirects; listed here for parity
+NEXT_PUBLIC_DEPLOY_ENV=              # "staging" on staging only (inlined at build): noindex, robots.txt, Staging bar, no custom-domain redirects. Unset in production
 
 # --- PalPluss store checkout ---
 PALPLUSS_STORE_PAYMENTS=             # "1" = Pro stores' shoppers get a PalPluss STK push (web does the push). Must match apps/web

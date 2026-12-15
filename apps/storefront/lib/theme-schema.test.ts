@@ -18,21 +18,15 @@ const ids = THEME_SCHEMA.map((f) => f.id)
 assert.equal(new Set(ids).size, ids.length, 'field ids are unique')
 assert.deepEqual([...THEME_COLUMNS].sort(), ids.sort(), 'THEME_COLUMNS matches the schema')
 
-// The dark block in storefront.css reads --sf-dark-accent and --sf-dark-secondary;
-// both must be real, editable fields or merchants can never set them.
-for (const id of ['dark_accent_color', 'dark_secondary_color']) {
-  const f = THEME_SCHEMA.find((x) => x.id === id)
-  assert.ok(f && f.type === 'color', `${id} is a colour field`)
+// Colours are not theme fields any more: they are the colour system (store_themes.colors),
+// and the old columns are frozen, so neither the Editor nor updateStoreTheme can write them.
+import { LEGACY_COLOR_COLUMNS } from './theme-schema'
+for (const id of LEGACY_COLOR_COLUMNS) {
+  assert.ok(REAL_COLUMNS.has(id), `${id} is a real (frozen) column`)
+  assert.ok(!ids.includes(id), `${id} is not editable`)
+  assert.ok(!isValidThemeValue(id, '#ffffff'), `${id} cannot be written`)
 }
-assert.ok(isValidThemeValue('dark_accent_color', '#c9a96e'))
-
-// Validation is the XSS boundary: these values are interpolated into CSS custom
-// properties, so anything that is not a plain colour/font/length is rejected.
-assert.ok(isValidThemeValue('primary_color', '#EFC940'))
-assert.ok(isValidThemeValue('primary_color', '#fff'))
-assert.ok(!isValidThemeValue('primary_color', 'red'), 'named colours rejected')
-assert.ok(!isValidThemeValue('primary_color', '#fff;}body{display:none'), 'CSS injection rejected')
-assert.ok(!isValidThemeValue('primary_color', 'url(javascript:alert(1))'), 'url() rejected')
+assert.deepEqual(ids.sort(), ['body_font', 'border_radius', 'font_scale', 'heading_font'])
 
 assert.ok(isValidThemeValue('heading_font', 'Quicksand'))
 assert.ok(isValidThemeValue('heading_font', 'Playfair Display'))

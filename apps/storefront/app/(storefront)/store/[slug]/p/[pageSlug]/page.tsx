@@ -1,15 +1,15 @@
 import '@/app/(storefront)/store/[slug]/storefront.css'
 
-import { DonateIsland } from '../../DonateIsland'
 import { castStore } from '@/lib/db-cast'
 import { buildHomeContext } from '@/lib/liquid-context'
-import { loadCampaignsWithProgress } from '@/lib/campaigns'
 import { getPublishedPage } from '@/lib/pages'
 import { renderPage } from '@/lib/render-page'
-import { getVertical } from '@mcloud/verticals'
+import { testimonialsFor } from '@/lib/testimonial-reviews'
+import { getStorePlan } from '@mcloud/merchant/plans-server'
 import { createPublicClient } from '@mcloud/db/server'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { storeColors } from '@/lib/store-colors'
 
 // A store's own pages (About, Contact, anything the merchant authors) live as
 // rows in `pages` with a section list, exactly like the home page. Home is
@@ -56,7 +56,8 @@ export default async function StorePage({ params }: { params: Params }) {
     const { slug, pageSlug } = await params
 
     const rawStore = await loadStore(slug)
-    if (!rawStore) notFound()
+    // A store that is switched off shows coming soon (store-gate-logic.ts), never its pages.
+    if (!rawStore || !rawStore.is_active) notFound()
 
     // Unpublished or nonexistent pages are indistinguishable from the outside:
     // both are simply not there.
@@ -64,30 +65,19 @@ export default async function StorePage({ params }: { params: Params }) {
     if (!page || page.sections.length === 0) notFound()
 
     const store = castStore(rawStore)
-    const vertical = getVertical(rawStore.type as string | null | undefined)
+    const context = buildHomeContext({
+        store,
+        products: [],
+        collections: [],
+        featuredProducts: [],
+    })
 
-    // Campaigns are what the donate sections and the hero CTA bind to. Only
-    // non-commerce verticals have them, and the reader is empty-safe.
-    const campaigns = vertical.commerce
-        ? []
-        : await loadCampaignsWithProgress(store.id, rawStore.settings)
+    const html = await renderPage(page.sections, {
+        ...context,
+        colors: await storeColors(rawStore.id, rawStore.settings),
+        plan: await getStorePlan(rawStore.id),
+        reviews: await testimonialsFor(createPublicClient(), rawStore.id, page.sections),
+    })
 
-    const context = {
-        ...buildHomeContext({
-            store,
-            products: [],
-            collections: [],
-            featuredProducts: [],
-        }),
-        campaigns,
-    }
-
-    const html = await renderPage(page.sections, context)
-
-    return (
-        <>
-            <div data-liquid suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
-            {campaigns.length > 0 ? <DonateIsland slug={slug} /> : null}
-        </>
-    )
+    return <div data-liquid suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
 }

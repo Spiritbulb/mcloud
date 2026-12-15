@@ -1,0 +1,8 @@
+{%- comment -%}
+  A merchant's button. The link always goes through safe_url, so a bad link draws no button.
+  Params: text, url, variant ('primary' or 'outline'), extra (more classes).
+{%- endcomment -%}
+{%- assign href = url | safe_url -%}
+{%- if href != '' and text and text != '' -%}
+  <a href="{{ href }}"{% if href contains '://' %} target="_blank" rel="noopener noreferrer"{% endif %} class="{% if variant == 'outline' %}sf-btn-outline{% else %}sf-btn-primary{% endif %} sf-sec-btn inline-flex items-center justify-center gap-2 border px-6 py-3 text-sm font-medium {{ extra }}">{{ text }}</a>
+{%- endif -%}

@@ -2,6 +2,7 @@
 // themes-manifest.ts (no runtime disk access). Server-only.
 import { Liquid } from 'liquidjs'
 import { themeFiles } from './themes-manifest'
+import { safeUrl } from './safe-url'
 
 export const engine = new Liquid({
     extname: '.liquid',
@@ -45,3 +46,7 @@ engine.registerFilter('reading_time', (minutes: number | null) => (minutes ? `${
 engine.registerFilter('img_tag', (url: string, alt = '', cls = '') =>
     url ? `<img src="${url}" alt="${alt}" class="${cls}" />` : '',
 )
+
+// Every merchant-written link goes through this (safe-url.ts): a template writes
+// `href="{{ x | safe_url }}"`, and anything that is not an allowed link becomes ''.
+engine.registerFilter('safe_url', (url: unknown) => safeUrl(url))

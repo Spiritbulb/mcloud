@@ -7,6 +7,7 @@ import '../(merchant)/globals.css'
 import { Geist, Geist_Mono } from 'next/font/google'
 import { SiteHeader } from './_components/site-header'
 import { SiteFooter } from './_components/site-footer'
+import { StagingBar } from '@/components/staging-bar'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] })
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
         template: '%s | MCloud Storefronts',
     },
     description:
-        'Sell online in Kenya: a shop or non-profit website with M-PESA payments straight to your till or paybill, a visual editor and your own domain. Free to start.',
+        'Sell online in Kenya: a shop website with M-PESA payments straight to your till or paybill, a visual editor and your own domain. Free to start.',
     icons: { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' },
 }
 
@@ -51,6 +52,7 @@ export default function MarketingRootLayout({ children }: { children: React.Reac
                 <script dangerouslySetInnerHTML={{ __html: noFlashThemeScript }} />
             </head>
             <body className="antialiased bg-background text-foreground">
+                <StagingBar />
                 <SiteHeader />
                 <main>{children}</main>
                 <SiteFooter />
