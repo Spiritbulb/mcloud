@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { buildLineTotals } from './orders'
+import { buildLineTotals, isUniqueViolation } from './orders'
 
 // computes per-line total (price*qty) and subtotal (sum of line totals)
 const { items, subtotal } = buildLineTotals([
@@ -16,5 +16,10 @@ assert.equal(clamped.items[0].quantity, 2, 'qty floored')
 assert.equal(clamped.items[0].total, 200, 'total uses floored qty')
 const zero = buildLineTotals([{ product_id: 'p1', quantity: 0, price: 100, title: 'A' }])
 assert.equal(zero.items[0].quantity, 1, 'qty clamped up to 1')
+
+// A second insert with the same idempotency key fails with 23505 and returns the first order.
+assert.equal(isUniqueViolation({ code: '23505' }), true)
+assert.equal(isUniqueViolation({ code: '23503' }), false)
+assert.equal(isUniqueViolation(null), false)
 
 console.log('orders.test.ts: all assertions passed')

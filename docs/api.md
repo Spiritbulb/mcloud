@@ -114,7 +114,9 @@ Reach has two kinds of caller, with different tokens:
 
 - **Shopper routes** take who the shopper is only from the verified token. The store, customer
   and price never come from the body; `shop/_body-trust.test.ts` pins this. Checkout is
-  `lib/reach/checkout.ts`, shared with the old WorkOS buyer route `reach/orders`.
+  `lib/reach/checkout.ts`, shared with the old WorkOS buyer route `reach/orders`. It takes an
+  optional `idempotencyKey` per checkout attempt and returns the same order for a retry
+  (`docs/payments.md` › Reach checkout retries).
 - **Vendor store routes** (`vendor/stores`, `vendor/store`, `vendor/keys`) are for owners and
   admins of the store. `vendor/stores` creates or lists a store, and `vendor/store` and
   `vendor/keys` act on the store the user is the vendor of (`myManagedStore`). Key-joined staff

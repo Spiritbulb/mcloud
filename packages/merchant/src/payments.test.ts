@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  orderIsPayable, mpesaAmountDue, mpesaPaymentCovers, normalizeKenyanPhone,
+  orderIsPayable, stkPushWait, mpesaAmountDue, mpesaPaymentCovers, normalizeKenyanPhone,
   paypalAmounts, paypalCaptureMatches, centsToUsd, stkQueryOutcome, toKes, KES_TO_USD,
 } from './payments.ts'
 
@@ -95,4 +95,21 @@ test('PayPal charges a USD order its own amount', () => {
   const a = paypalAmounts([{ title: 'A', price: 50, quantity: 2 }], 5, 'USD')
   assert.equal(a.lines[0].unitCents, 5000)
   assert.equal(a.totalCents, 10500)
+})
+
+test('a second M-PESA prompt waits while one was just sent or is being sent (SPI-10)', () => {
+  const now = Date.parse('2026-12-16T00:00:00Z')
+  const ago = (ms: number) => new Date(now - ms).toISOString()
+  assert.equal(stkPushWait({}, now), null)
+  assert.equal(stkPushWait(null, now), null)
+  // Sent 20 s ago (Daraja or PalPluss): wait.
+  assert.equal(stkPushWait({ daraja_pushed_at: ago(20_000) }, now), 'sent')
+  assert.equal(stkPushWait({ palpluss_pushed_at: ago(59_000) }, now), 'sent')
+  // A minute later the shopper may be prompted again (timed out, cancelled on the phone).
+  assert.equal(stkPushWait({ daraja_pushed_at: ago(61_000) }, now), null)
+  // Another tap is sending one right now: wait, so the phone gets one prompt, not two.
+  assert.equal(stkPushWait({ stk_claimed_at: ago(2_000) }, now), 'sending')
+  // A claim left behind by a request that died does not block for long.
+  assert.equal(stkPushWait({ stk_claimed_at: ago(31_000) }, now), null)
+  assert.equal(stkPushWait({ stk_claimed_at: null, daraja_pushed_at: 'garbage' }, now), null)
 })

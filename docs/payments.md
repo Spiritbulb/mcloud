@@ -14,6 +14,24 @@ delivery rate, stores `order_items`, and returns the `orderNumber` (`ORD-…`) a
 It is idempotent per `idempotencyKey`. Everything after this keys on the **order number**,
 scoped to the store.
 
+### Retrying a checkout (SPI-10)
+
+A double tap, a resend after a lost response, or Pay again after a timed-out poll must not make a
+second order or a second prompt.
+
+- **One key per attempt.** The checkout page keeps one idempotency key while the cart, contact
+  details, payment method and delivery location stay the same (`lib/checkout-attempt.ts`), in memory
+  only, so a later identical cart is a new order. The route returns the existing order for a known key.
+- **Simultaneous requests.** A unique index on `orders (store_id, metadata->>'idempotency_key')`
+  (`migrations/20261216_orders_idempotency_key_unique.sql`) refuses the second insert with `23505`;
+  `createOrderWithPayment` and the Reach checkout then return the first order.
+- **One prompt at a time.** `stk-push` refuses a prompt within a minute of the last one, or while
+  another request is sending one (`stkPushWait`), and claims the order with a compare-and-set on
+  `metadata.stk_claim` before calling Daraja or PalPluss. A failed send releases the claim.
+- **Callbacks twice.** Already safe: `settleDarajaOrder` and `reach_settle_payment` only settle a
+  pending order or payment, and only the call that settled it notifies anyone.
+- **Reach app** (`POST /api/mobile/reach/shop/orders` and the old `/reach/orders`): see below.
+
 ## M-PESA Daraja (STK push)
 
 1. Client → `POST /payments/mpesa/stk-push` with `{ storeSlug, phone, orderId: <orderNumber> }`.
@@ -130,6 +148,18 @@ stores the amount without it, and the webhook credits `topupCreditCents(confirme
 keeps as the fee only what was paid above the requested amount, up to KSh 3, so a top-up
 started before the fee existed is credited in full and an underpayment credits what was paid.
 
+
+### Reach checkout retries
+
+`createReachOrder` (`apps/web/lib/reach/checkout.ts`, rules in `checkout-logic.ts`) takes an optional
+`idempotencyKey` (8 to 100 of `A-Z a-z 0-9 _ . : -`). The app should make one per checkout attempt and
+keep it until the order is paid, fails for good or the cart changes. A request with a known key gets
+the same order back: nothing new while it is paid or its prompt is still pending (a pending payment
+older than 15 s is checked with PalPluss first), and a new prompt **for the same order** after a
+failed, cancelled or expired one. A key reused by another shopper or for a different cart is refused
+with `409`. Builds that send no key are matched by a cart fingerprint (payer, phone, area, address,
+lines) against the same shopper's unpaid orders from the last 15 minutes. Returning an existing order
+does not count against the prompt rate limit.
 ## Invariants (do not break)
 
 - An order becomes `paid` only from a provider-confirmed amount that covers its total.
