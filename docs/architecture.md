@@ -273,13 +273,15 @@ Users, Stores, Store funnel, Subscriptions, Orders, Webhook logs, Audit log, Han
   from existing tables for the new stores: created, a product, an active M-Pesa/PayPal/Stripe integration, a page view or
   the checklist's "link shared" flag, a paid order (own store, or a paid Reach payout for its products), a paid plan
   (`store_subscriptions` active or expired). Each later step counts on its own as a share of the stores created; rules in
-  `funnel-logic.ts`.
+  `funnel-logic.ts`. Drawn with the kit's `FunnelChart` (`@mcloud/ui/kit/funnel-chart`, geometry in `funnel-chart-logic.ts`):
+  one column per step on a shared axis, a soft band between tops for the drop, hover/focus details and a table view;
+  preview at `/dev-ui/funnel`.
 - **Handoff recovery** (`/admin/handoff-recovery`): lists people who signed in on spiritb.uk but have no `users` row (the handoff
   failed for them) and can email them a link back through Resend. The link is `https://spiritb.uk/go/mcloud?to=%2Forg`.
 - **Identity linking:** `ensureLinked()` (`packages/auth/src/providers/workos.ts`) links a WorkOS user to the legacy `auth0|` row
   by email. If linking fails it logs and flags the user (`unlinked`), and `ensureUserRow` will not mirror an unlinked user, so a
   failed link cannot create a duplicate row. `/auth/handoff` also calls `ensureUserRow`.
-- **Dev previews:** `/dev-ui` and `/dev-ui/<stores|orders|users|subs|webhooks|recovery|audit>` render the screens with fixture
+- **Dev previews:** `/dev-ui` and `/dev-ui/<stores|orders|users|subs|webhooks|recovery|audit|funnel>` render the screens with fixture
   data and no login. They 404 in production.
 - **`webhook_logs`** has no writer yet, so the Webhook logs page is empty until a provider callback records into it.
 
