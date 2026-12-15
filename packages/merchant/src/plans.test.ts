@@ -9,6 +9,10 @@ import {
   planAllowsRequired,
   limitMessage,
   monthlyOrderMessage,
+  nextPlan,
+  planEndMessage,
+  planEndNotice,
+  planPriceLine,
   monthlyOrderNudge,
   nairobiMonthStart,
 } from './plans.ts'
@@ -132,4 +136,71 @@ test('monthlyOrderMessage names the plan, counts, and never says checkout stops'
   assert.match(over, /61 orders/)
   assert.match(over, /still/)
   for (const m of [near, over]) assert.doesNotMatch(m, /[-–—]/)
+})
+
+test('monthlyOrderMessage says what the next plan allows and costs', () => {
+  const free = monthlyOrderMessage({ level: 'near', count: 42, limit: 50 }, 'free')
+  assert.match(free, /Hobby allows 500 orders a month for KSh 795\./)
+  const hobby = monthlyOrderMessage({ level: 'over', count: 512, limit: 500 }, 'hobby')
+  assert.match(hobby, /Pro has no monthly order limit for KSh 2,795\./)
+})
+
+test('nextPlan steps up one tier and stops at Pro', () => {
+  assert.equal(nextPlan('free'), 'hobby')
+  assert.equal(nextPlan('hobby'), 'pro')
+  assert.equal(nextPlan('pro'), null)
+})
+
+test('planPriceLine reads the price from PLAN_PRICE_KES', () => {
+  assert.equal(planPriceLine('hobby'), 'Hobby is KSh 795 a month.')
+  assert.equal(planPriceLine('pro'), 'Pro is KSh 2,795 a month.')
+})
+
+test('planEndNotice warns in the last 7 days of a paid plan', () => {
+  const now = new Date('2026-12-15T09:00:00Z')
+  const soon = [{ plan: 'hobby', status: 'active', period_end: '2026-12-20T09:00:00Z' }]
+  assert.deepEqual(planEndNotice(soon, now), { level: 'ending', plan: 'hobby', at: '2026-12-20T09:00:00.000Z' })
+  const later = [{ plan: 'hobby', status: 'active', period_end: '2027-01-10T09:00:00Z' }]
+  assert.equal(planEndNotice(later, now), null)
+})
+
+test('planEndNotice stays quiet when a renewal or an admin grant carries on', () => {
+  const now = new Date('2026-12-15T09:00:00Z')
+  const renewed = [
+    { plan: 'hobby', status: 'active', period_end: '2026-12-18T09:00:00Z' },
+    { plan: 'hobby', status: 'active', period_end: '2027-01-18T09:00:00Z' },
+  ]
+  assert.equal(planEndNotice(renewed, now), null)
+  const granted = [
+    { plan: 'pro', status: 'active', period_end: null },
+    { plan: 'hobby', status: 'active', period_end: '2026-12-16T09:00:00Z' },
+  ]
+  assert.equal(planEndNotice(granted, now), null)
+})
+
+test('planEndNotice reports a lapse for 30 days, then forgets it', () => {
+  const now = new Date('2026-12-15T09:00:00Z')
+  const lapsed = [
+    { plan: 'pro', status: 'expired', period_end: '2026-10-01T09:00:00Z' },
+    { plan: 'hobby', status: 'expired', period_end: '2026-12-10T09:00:00Z' },
+  ]
+  assert.deepEqual(planEndNotice(lapsed, now), { level: 'ended', plan: 'hobby', at: '2026-12-10T09:00:00.000Z' })
+  // Still 'active' in the table because the hourly job has not run yet: the same.
+  assert.equal(planEndNotice([{ plan: 'hobby', status: 'active', period_end: '2026-12-15T08:00:00Z' }], now)?.level, 'ended')
+  assert.equal(planEndNotice([{ plan: 'hobby', status: 'expired', period_end: '2026-11-01T09:00:00Z' }], now), null)
+  // Never paid, or only a cancelled or pending row: nothing to say.
+  assert.equal(planEndNotice([], now), null)
+  assert.equal(planEndNotice([{ plan: 'hobby', status: 'pending', period_end: '2026-12-10T09:00:00Z' }], now), null)
+})
+
+test('planEndMessage gives the Nairobi day and never uses dashes', () => {
+  const now = new Date('2026-12-15T09:00:00Z')
+  // 21:30 UTC on the 20th is already the 21st in Nairobi.
+  const ending = planEndMessage({ level: 'ending', plan: 'hobby', at: '2026-12-20T21:30:00Z' }, now)
+  assert.match(ending, /Hobby plan ends on 21 Dec\./)
+  const ended = planEndMessage({ level: 'ended', plan: 'pro', at: '2026-12-10T09:00:00Z' }, now)
+  assert.match(ended, /Pro plan ended on 10 Dec\. Visitors no longer see your paid sections/)
+  const nextYear = planEndMessage({ level: 'ending', plan: 'pro', at: '2027-01-02T09:00:00Z' }, now)
+  assert.match(nextYear, /2 Jan 2027/)
+  for (const m of [ending, ended, nextYear]) assert.doesNotMatch(m, /[-–—]/)
 })

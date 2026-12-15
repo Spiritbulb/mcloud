@@ -106,9 +106,11 @@ function screen(name: string) {
                     orgName="Preview Org"
                     balanceCents={50_000}
                     canManage
+                    focusStoreId="2"
                     stores={[
-                        { id: "1", name: "Loc'd Essence", slug: "locd26", logo_url: null, is_pro: true, pro_expires_at: null, subscription: { plan: "hobby", status: "active", period_end: iso(-24 * 20) } },
+                        // Opened as from Techtunes' Upgrade link (?store=techtunes): it comes first, highlighted.
                         { id: "2", name: "Techtunes", slug: "techtunes", logo_url: null, is_pro: false, pro_expires_at: null, subscription: null },
+                        { id: "1", name: "Loc'd Essence", slug: "locd26", logo_url: null, is_pro: true, pro_expires_at: null, subscription: { plan: "hobby", status: "active", period_end: iso(-24 * 20) } },
                     ]}
                 />
             )

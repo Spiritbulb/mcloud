@@ -2,7 +2,7 @@
 // rows. Pure, so every line of copy is tested (home-logic.test.ts). Friendly and plain; never a
 // row of zeros, and a seller who sold through Reach is never told they sold nothing.
 import type { SentencePart } from '@mcloud/ui/kit/reach/sentence-logic'
-import { monthlyOrderMessage, type OrderNudge, type Plan } from '@mcloud/merchant/plans'
+import { monthlyOrderMessage, planEndMessage, type OrderNudge, type Plan, type PlanEndNotice } from '@mcloud/merchant/plans'
 import type { ReachHome } from '@mcloud/merchant/reach-sales'
 
 export type HomeLinks = { orders: string; toFulfil: string; analytics: string; reach: string; billing: string; reachApp: string }
@@ -111,10 +111,13 @@ export function todoRows(input: {
     reachToDeliver: number
     nudge: OrderNudge | null
     plan: Plan
+    /** The paid plan ends within a week or just ended (plans do not renew by themselves). */
+    planEnd?: PlanEndNotice | null
     reach: ReachHome | null
     links: HomeLinks
+    now?: Date
 }): HomeRow[] {
-    const { toDeliver, reachToDeliver, nudge, plan, reach, links } = input
+    const { toDeliver, reachToDeliver, nudge, plan, planEnd, reach, links, now } = input
     const rows: HomeRow[] = []
     if (toDeliver > 0) {
         rows.push({ id: 'deliver', icon: 'local_shipping', title: `Deliver ${orders(toDeliver)}`, href: links.toFulfil, tone: 'highlight' })
@@ -123,6 +126,12 @@ export function todoRows(input: {
         rows.push({
             id: 'deliver-reach', icon: 'hub', title: `Deliver ${reachToDeliver === 1 ? '1 Reach order' : `${reachToDeliver} Reach orders`}. Open the Reach app`,
             href: links.reachApp, external: true, tone: 'highlight',
+        })
+    }
+    if (planEnd) {
+        rows.push({
+            id: 'plan-end', icon: 'workspace_premium', title: planEndMessage(planEnd, now), href: links.billing,
+            ...(planEnd.level === 'ended' ? { tone: 'highlight' as const } : {}),
         })
     }
     if (nudge) rows.push({ id: 'plan', icon: 'workspace_premium', title: monthlyOrderMessage(nudge, plan), href: links.billing })

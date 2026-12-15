@@ -4,13 +4,19 @@ import { loginUrlWithReturn } from '@mcloud/auth/routes'
 import { createClient } from '@mcloud/db/server'
 import { effectiveSubscription } from '@mcloud/merchant/plans'
 import BillingClient from './billing-client'
+import { storesWithFocusFirst } from './billing-logic'
 
 export default async function OrgBillingPage({
     params,
+    searchParams,
 }: {
     params: Promise<{ orgSlug: string }>
+    searchParams: Promise<{ store?: string | string[] }>
 }) {
     const { orgSlug } = await params
+    // Opened from a store's settings (an Upgrade link): that store goes first and is highlighted.
+    const { store: storeParam } = await searchParams
+    const focusSlug = typeof storeParam === 'string' ? storeParam : null
     const session = await getSession()
     if (!session?.user) redirect(loginUrlWithReturn(`/org/${orgSlug}/billing`))
 
@@ -94,7 +100,8 @@ export default async function OrgBillingPage({
             orgSlug={orgSlug}
             orgName={org.name}
             balanceCents={wallet?.balance_cents ?? 0}
-            stores={storesWithPlan}
+            stores={storesWithFocusFirst(storesWithPlan, focusSlug)}
+            focusStoreId={storesWithPlan.find((s) => s.slug === focusSlug)?.id ?? null}
             canManage={canManage}
         />
     )

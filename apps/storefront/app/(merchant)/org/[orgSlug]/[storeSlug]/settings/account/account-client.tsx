@@ -10,6 +10,7 @@ import { PageHeader } from '@mcloud/ui/kit/page-header'
 import { Row } from '@mcloud/ui/kit/reach/row'
 import { Section } from '@mcloud/ui/kit/reach/section'
 import type { ReachLinks } from '@/lib/reach-links'
+import { formatPlanPrice } from '@mcloud/merchant/plans'
 import { Panel } from '@mcloud/ui/kit/panel'
 import { SkeletonLines, Spinner } from '@mcloud/ui/kit/skeleton'
 import { initials } from '@mcloud/ui/kit/ui-logic'
@@ -271,7 +272,7 @@ function HelpAndSignOut({ links, isPaid }: { links: ReachLinks; isPaid: boolean 
             {!isPaid && (
                 <Section caption="Plan">
                     {/* Plans are bought from the org wallet in Billing; there is no app-store purchase. */}
-                    <Row icon="workspace_premium" tone="highlight" title="Upgrade" subtitle="Custom domain, team, blog and more" href={links.billing} />
+                    <Row icon="workspace_premium" tone="highlight" title="Upgrade" subtitle={`From ${formatPlanPrice('hobby')} a month. Custom domain, team, blog and more`} href={links.billing} />
                 </Section>
             )}
             <Section caption="Help">
