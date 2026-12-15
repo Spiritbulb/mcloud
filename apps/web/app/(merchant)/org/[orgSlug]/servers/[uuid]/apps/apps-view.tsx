@@ -1,9 +1,8 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { Lock } from 'lucide-react'
+import { useEffect, useOptimistic, useRef, useState } from 'react'
 import { BrandLogo } from '@/components/brand-logo'
-import { Badge, Status } from '@mcloud/ui/kit/badge'
+import { Badge } from '@mcloud/ui/kit/badge'
 import { Button } from '@mcloud/ui/kit/button'
 import { ConfirmDialog } from '@mcloud/ui/kit/confirm-dialog'
 import { EmptyState } from '@mcloud/ui/kit/empty-state'
@@ -11,12 +10,12 @@ import { Field, FormActions, FormGrid, TextArea, TextInput } from '@mcloud/ui/ki
 import { Notice } from '@mcloud/ui/kit/notice'
 import { Panel } from '@mcloud/ui/kit/panel'
 import { Spinner } from '@mcloud/ui/kit/skeleton'
-import { Table, Td, Th, Tr } from '@mcloud/ui/kit/table'
 import { Tabs } from '@mcloud/ui/kit/tabs'
-import { containerStateLabel, containerTone, formatBytes, formatPorts } from '@/lib/server-agent/agent-logic'
-import type { AgentApp, AgentContainer, AppCategory } from '@/lib/server-agent/types'
+import { withPending, type PendingAction, type ShownContainer } from '@/lib/server-agent/pending-logic'
+import type { AgentApp, AgentContainer, AppCategory, ContainerAction } from '@/lib/server-agent/types'
 import { containerAction, fetchContainerLogs, installApp, runContainer } from '../actions'
 import { usePanelRunner } from '../use-panel-runner'
+import ContainersTable from './containers-table'
 
 const CATEGORY_LABEL: Record<AppCategory, string> = { web: 'Web servers', database: 'Databases', app: 'Apps', tool: 'Tools' }
 
@@ -75,6 +74,9 @@ export default function AppsView({
     apps: AgentApp[] | null
 }) {
     const { busyKey, error, setError, run } = usePanelRunner()
+    // The pressed row says what is happening at once; useOptimistic drops that when the action ends,
+    // by which time the fresh list from the agent is showing (or, if it failed, the row is as it was).
+    const [shown, markPending] = useOptimistic<ShownContainer[], PendingAction>(containers, withPending)
     const [logs, setLogs] = useState<LogsState | null>(null)
     const [removing, setRemoving] = useState<string | null>(null)
     const [category, setCategory] = useState<'all' | AppCategory>('all')
@@ -83,7 +85,7 @@ export default function AppsView({
 
     const busy = busyKey !== null
     const categories = Array.from(new Set((apps ?? []).map((a) => a.category)))
-    const shown = !apps ? [] : category === 'all' ? apps : apps.filter((a) => a.category === category)
+    const catalogue = !apps ? [] : category === 'all' ? apps : apps.filter((a) => a.category === category)
 
     async function openLogs(name: string) {
         setLogs({ name, lines: null, error: null })
@@ -91,16 +93,18 @@ export default function AppsView({
         setLogs({ name, lines: r?.ok ? r.data : [], error: r === null ? 'Could not load the logs.' : r.ok ? null : r.error })
     }
 
-    async function act(name: string, action: string) {
+    async function act(name: string, action: ContainerAction) {
         setMessage(null)
-        await run(`${action}:${name}`, () => containerAction(orgSlug, uuid, name, action))
+        return run(`${action}:${name}`, () => containerAction(orgSlug, uuid, name, action), () => markPending({ name, action }))
     }
 
     async function confirmRemove() {
         if (!removing) return
-        const r = await run(`remove:${removing}`, () => containerAction(orgSlug, uuid, removing, 'remove'))
+        const name = removing
+        // The row shows "Removing…" from here, so the dialog need not wait for the agent.
         setRemoving(null)
-        if (r.ok) setMessage(`Removed ${removing}.`)
+        const r = await act(name, 'remove')
+        if (r.ok) setMessage(`Removed ${name}.`)
     }
 
     async function install(app: AgentApp) {
@@ -128,67 +132,14 @@ export default function AppsView({
                 {containers.length === 0 ? (
                     <EmptyState icon="deployed_code" title="Nothing is running yet" description="Install an app below, or run any Docker image." />
                 ) : (
-                    <Table busy={busy}>
-                        <thead>
-                            <tr>
-                                <Th>Name</Th>
-                                <Th>State</Th>
-                                <Th>Ports</Th>
-                                <Th align="right">CPU</Th>
-                                <Th align="right">Memory</Th>
-                                {canManage && <Th align="right">Actions</Th>}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {containers.map((c) => {
-                                const up = c.state === 'running' || c.state === 'restarting'
-                                return (
-                                    <Tr key={c.id}>
-                                        <Td>
-                                            <span className="flex items-center gap-3">
-                                                <BrandLogo id={c.app ?? 'docker'} name={c.app ?? 'Docker'} size={32} />
-                                                <span className="min-w-0">
-                                                    <span className="block font-medium">{c.name}</span>
-                                                    <span className="block truncate font-mono text-[12px] text-muted-foreground">{c.image}</span>
-                                                </span>
-                                            </span>
-                                        </Td>
-                                        <Td label="State"><Status tone={containerTone(c.state)}>{containerStateLabel(c.state)}</Status></Td>
-                                        <Td label="Ports" muted><span className="font-mono text-[13px]">{formatPorts(c.ports)}</span></Td>
-                                        <Td label="CPU" align="right" muted>{up ? `${Math.round(c.cpuPercent)}%` : '—'}</Td>
-                                        <Td label="Memory" align="right" muted>{up ? formatBytes(c.memoryBytes) : '—'}</Td>
-                                        {canManage && (
-                                            <Td align="right">
-                                                <div className="flex flex-wrap justify-end gap-1.5 max-md:justify-start max-md:pt-1">
-                                                    {/* The agent refuses a protected container's logs: they can hold secrets. */}
-                                                    {!c.protected && <Button size="sm" onClick={() => openLogs(c.name)} disabled={busy}>Logs</Button>}
-                                                    {c.protected ? (
-                                                        <span title="Keeps the server running" className="inline-flex items-center px-1.5 text-muted-foreground">
-                                                            <Lock size={14} aria-label="Keeps the server running" role="img" />
-                                                        </span>
-                                                    ) : up ? (
-                                                        <>
-                                                            <Button size="sm" onClick={() => act(c.name, 'restart')} disabled={busy}>
-                                                                {busyKey === `restart:${c.name}` && <Spinner size={12} />}Restart
-                                                            </Button>
-                                                            <Button size="sm" onClick={() => act(c.name, 'stop')} disabled={busy}>
-                                                                {busyKey === `stop:${c.name}` && <Spinner size={12} />}Stop
-                                                            </Button>
-                                                        </>
-                                                    ) : (
-                                                        <Button size="sm" onClick={() => act(c.name, 'start')} disabled={busy}>
-                                                            {busyKey === `start:${c.name}` && <Spinner size={12} />}Start
-                                                        </Button>
-                                                    )}
-                                                    {!c.protected && <Button size="sm" variant="danger" onClick={() => setRemoving(c.name)} disabled={busy}>Remove</Button>}
-                                                </div>
-                                            </Td>
-                                        )}
-                                    </Tr>
-                                )
-                            })}
-                        </tbody>
-                    </Table>
+                    <ContainersTable
+                        containers={shown}
+                        canManage={canManage}
+                        busy={busy}
+                        onLogs={openLogs}
+                        onAction={act}
+                        onRemove={setRemoving}
+                    />
                 )}
             </Panel>
 
@@ -206,7 +157,7 @@ export default function AppsView({
                     )}
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    {shown.map((a) => (
+                    {catalogue.map((a) => (
                         <div key={a.id} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
                             <div className="flex items-center gap-3">
                                 <BrandLogo id={a.id} name={a.name} />
@@ -276,7 +227,6 @@ export default function AppsView({
                         title={`Remove ${removing ?? ''}?`}
                         description="This removes the container. Data an app keeps in its own storage on the server stays, but anything written inside the container itself is lost."
                         confirmLabel="Remove"
-                        busy={busyKey?.startsWith('remove:')}
                         onConfirm={confirmRemove}
                         onCancel={() => { setRemoving(null); setError(null) }}
                     />
