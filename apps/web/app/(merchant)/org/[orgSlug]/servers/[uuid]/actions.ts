@@ -9,6 +9,7 @@ import { getSession } from '@mcloud/auth/server'
 import { loadPanelContext } from '@/lib/server-panel-access'
 import { hasFeature } from '@mcloud/agent-protocol/features'
 import { disconnectAgent, getAgentApi, getPanelAvailability } from '@/lib/server-agent'
+import { rememberedFeature, rememberHealth } from '@/lib/server-agent/feature-memory'
 import { getServerKind, getServerRow, removeOwnServerRow, syncServerCache } from '@/lib/servers-db'
 import { deleteServerNow } from '@/lib/server-lifecycle-deps'
 import { AGENT_RELEASE, agentInstallConfig } from '@/lib/server-agent/agent-cloud-init'
@@ -85,7 +86,13 @@ async function runPanelAction<T>(
       if (server.state !== 'started') throw new ShownError('Start the server first. It has to be running for this.')
     }
     const api = await getAgentApi({ uuid })
-    if (!hasFeature(await api.health(), feature)) throw new ShownError("This server's panel agent can't do that yet.")
+    // The page that sent this action asked the agent for its health moments ago; asking again
+    // would be one more trip through the relay before every change.
+    if (!rememberedFeature(uuid, feature)) {
+      const health = await api.health()
+      rememberHealth(uuid, health)
+      if (!hasFeature(health, feature)) throw new ShownError("This server's panel agent can't do that yet.")
+    }
     return fn(api)
   })
 }
