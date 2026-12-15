@@ -3,8 +3,10 @@
 // unit-tested there; these wrappers just fetch the active subscription row.
 import { createPublicClient } from '@mcloud/db/server'
 import {
+  planEndNotice,
   planHasFeature,
   resolvePlan,
+  type PlanEndNotice,
   type FeatureKey,
   type Plan,
   type SubscriptionRow,
@@ -34,6 +36,17 @@ export async function getStorePlans(storeIds: readonly string[]): Promise<Map<st
   }
   for (const [id, rows] of byStore) plans.set(id, resolvePlan(rows))
   return plans
+}
+
+/** The store's tier and whether its paid plan is about to end or just did (Overview notice). */
+export async function getStorePlanState(storeId: string): Promise<{ plan: Plan; endNotice: PlanEndNotice | null }> {
+  const supabase = createPublicClient()
+  const { data } = await supabase
+    .from('store_subscriptions')
+    .select('plan, status, period_end')
+    .eq('store_id', storeId)
+  const rows: SubscriptionRow[] = data ?? []
+  return { plan: resolvePlan(rows), endNotice: planEndNotice(rows) }
 }
 
 /** Whether the store's tier includes a given feature. */

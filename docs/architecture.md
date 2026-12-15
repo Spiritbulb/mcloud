@@ -214,6 +214,18 @@ it sends people to that page. Platform admins can grant or revoke a plan in the 
 its own `provider = 'admin'` subscription row. Google Play billing was removed; the
 `/api/mobile/stores/[slug]/subscribe` route remains only as a 410 for app builds already in the field.
 
+The way to a paid plan, as a Free shop meets it (SPI-84):
+
+- **Nudges** in store settings (locked tabs, the Editor's refusal, the Account and shell Upgrade links, the
+  Overview's monthly orders notice) say the next plan and its price (`nextPlan`, `planPriceLine` in
+  `plans.ts`) and link to Billing with `?store=<slug>` (`reachLinks(org, store)`), which lists that store
+  first and highlights it.
+- **Paying.** A short wallet is a normal step: the row offers an M-PESA top-up for the difference, then
+  polls the balance and the top-up's own status (`GET /api/org/{org}/wallet/topup/{id}`), so a cancelled
+  or failed prompt is said at once; once the money lands it asks to confirm the plan.
+- **Ending.** Plans do not renew by themselves. The Overview says so in the plan's last 7 days and for 30
+  days after it lapsed (`planEndNotice`), from the same rows `resolvePlan` reads.
+
 ## Other things in `apps/web`
 
 Servers (UpCloud) and the prepaid wallet (PalPluss top-ups, hourly billing), the server panel for apps,

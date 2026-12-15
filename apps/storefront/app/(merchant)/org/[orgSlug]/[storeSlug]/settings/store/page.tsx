@@ -19,7 +19,7 @@ export default async function StorePage({ params }: { params: Promise<{ orgSlug:
     const result = session?.user ? await getStoreSettingsData(session.user.id, storeSlug, orgSlug) : null
     const store = result && !result.error ? result.data : null
     if (!store) return null
-    const links = reachLinks(orgSlug)
+    const links = reachLinks(orgSlug, storeSlug)
     const plan = store.plan ?? 'free'
     const sections = settingsSections(storeSectionsFor(), orgSlug, storeSlug, plan, {
         storefront: storefrontUrl(store.slug, store.custom_domain),

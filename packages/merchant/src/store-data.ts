@@ -7,7 +7,7 @@ import { cache } from 'react'
 import { unstable_cache } from 'next/cache'
 import { createClient, createPublicClient } from '@mcloud/db/server'
 import { isPaidPlan, monthlyOrderNudge, nairobiMonthStart } from './plans'
-import { getStorePlan } from './plans-server'
+import { getStorePlan, getStorePlanState } from './plans-server'
 import { dailySeries } from './overview-series'
 import { loadReachSummary } from './reach-sales'
 import { weekSales } from './week-sales'
@@ -203,7 +203,7 @@ async function loadStoreOverview(
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
 
     const [
-        plan,
+        { plan, endNotice },
         { data: store },
         { count: productCount },
         totals,
@@ -218,7 +218,7 @@ async function loadStoreOverview(
         { count: paidCount },
         reach,
     ] = await Promise.all([
-        getStorePlan(storeId),
+        getStorePlanState(storeId),
         supabase
             .from('stores')
             .select('id, name, slug, logo_url, is_active, currency, custom_domain, settings, is_pro, views')
@@ -391,6 +391,7 @@ custom_domain: store.custom_domain ?? null,
             paid_count: paidCount ?? 0,
             reach,
             order_nudge: monthlyOrderNudge(plan, monthOrdersCount ?? 0),
+            plan_end: endNotice,
         },
     }
 }

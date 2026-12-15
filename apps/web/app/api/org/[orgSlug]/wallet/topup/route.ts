@@ -72,7 +72,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ org
       amountKes: topupChargeKes(amountKes),
       phone,
       accountReference: shortRef,
-      transactionDesc: 'VPS credits',
+      transactionDesc: 'Wallet top up', // shown on the PIN prompt (max 13); store plans and servers both use the wallet
       callbackUrl: `${appUrl}/api/webhooks/palpluss`,
     })
 

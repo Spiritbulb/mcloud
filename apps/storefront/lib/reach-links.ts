@@ -18,12 +18,17 @@ export type ReachLinks = {
     reachApp: string
 }
 
-export function reachLinks(orgSlug: string): ReachLinks {
+/**
+ * Pass the store's slug where there is one: Billing then opens with that store first and
+ * highlighted, so an owner with several stores does not have to find its row.
+ */
+export function reachLinks(orgSlug: string, storeSlug?: string): ReachLinks {
     const org = `/org/${encodeURIComponent(orgSlug)}`
+    const store = storeSlug ? `?store=${encodeURIComponent(storeSlug)}` : ''
     return {
         org: webUrl(org),
         allStores: webUrl(`${org}/stores`),
-        billing: webUrl(`${org}/billing`),
+        billing: webUrl(`${org}/billing${store}`),
         signIn: webUrl('/auth/login'),
         signOut: webUrl('/auth/logout'),
         docs: 'https://mcloud.co.ke/docs',

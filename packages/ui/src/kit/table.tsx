@@ -35,8 +35,9 @@ export function Th({ children, align = 'left' }: { children?: ReactNode; align?:
 
 const ROW = 'border-t border-border transition-colors hover:bg-muted/40 max-md:block max-md:px-4 max-md:py-3'
 
-export function Tr({ children }: { children: ReactNode }) {
-    return <tr className={ROW}>{children}</tr>
+/** A body row. `id` makes it a link target; `className` adds to the row classes (e.g. a highlight). */
+export function Tr({ children, id, className }: { children: ReactNode; id?: string; className?: string }) {
+    return <tr id={id} className={className ? cn(ROW, className) : ROW}>{children}</tr>
 }
 
 /** Row classes for callers that need their own `<tr>` (clickable or expandable rows). */

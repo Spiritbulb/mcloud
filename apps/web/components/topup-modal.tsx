@@ -15,7 +15,8 @@ export function WalletTopupModal({
   orgSlug: string
   open: boolean
   onClose: () => void
-  onTopupInitiated?: () => void
+  /** Called once the prompt is sent, with our top-up id (poll /wallet/topup/{id} for its status). */
+  onTopupInitiated?: (topupId: string | null) => void
   /** Starting amount (e.g. a plan shortfall). Read on mount: mount the modal only while open to reset it. */
   initialAmountKes?: number
 }) {
@@ -49,7 +50,7 @@ export function WalletTopupModal({
       }
 
       setSent(true)
-      onTopupInitiated?.()
+      onTopupInitiated?.(typeof data.topupId === 'string' ? data.topupId : null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to start top-up')
     } finally {

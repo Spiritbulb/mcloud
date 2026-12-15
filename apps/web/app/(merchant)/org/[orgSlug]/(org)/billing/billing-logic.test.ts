@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { currentPlanOf, formatDate, formatKes, isPaidPlanName, planActionLabel, planBenefits, planButtonLabel, planLabel, shortfallMessage, pollStep, topupAmountFor } from './billing-logic.ts'
+import { currentPlanOf, formatDate, formatKes, isPaidPlanName, planActionLabel, planBenefits, planButtonLabel, planLabel, shortfallMessage, pollStep, purchasedMessage, storesWithFocusFirst, topupAmountFor, topupFailed, TOPUP_FAILED_MESSAGE } from './billing-logic.ts'
 
 test('plan names and labels', () => {
     assert.equal(isPaidPlanName('pro'), true)
@@ -57,6 +57,8 @@ test('planBenefits gives two lines per plan, from the plan limits', () => {
     assert.equal(pro.length, 2)
     assert.match(hobby.join(' '), /domain/)
     assert.match(hobby.join(' '), /200 products/)
+    assert.match(hobby.join(' '), /500 orders a month/)
+    assert.match(pro.join(' '), /no monthly order limit/)
     assert.match(pro.join(' '), /Unlimited products/)
     assert.match(pro.join(' '), /branding/)
     for (const line of [...hobby, ...pro]) assert.doesNotMatch(line, /NGO/)
@@ -75,4 +77,26 @@ test('pollStep opens the confirm only when funded and nothing else is in progres
     assert.equal(pollStep(null, 795, 3, 24, false), 'wait')
     assert.equal(pollStep(50_000, 795, 24, 24, false), 'timeout')
     assert.equal(pollStep(null, 795, 24, 24, true), 'timeout')
+})
+
+test('pollStep stops at once when the M-PESA prompt was cancelled, failed or expired', () => {
+    for (const status of ['cancelled', 'failed', 'expired']) assert.equal(pollStep(50_000, 795, 2, 24, false, status), 'failed')
+    assert.equal(pollStep(50_000, 795, 2, 24, false, 'pending'), 'wait')
+    // Money that landed wins over a stale status.
+    assert.equal(pollStep(80_000, 795, 2, 24, false, 'cancelled'), 'confirm')
+    assert.equal(topupFailed('success'), false)
+    assert.equal(topupFailed(null), false)
+    assert.doesNotMatch(TOPUP_FAILED_MESSAGE, /[–—]/)
+})
+
+test('storesWithFocusFirst puts the store Billing was opened for first, else keeps the order', () => {
+    const rows = [{ slug: 'a' }, { slug: 'b' }, { slug: 'c' }]
+    assert.deepEqual(storesWithFocusFirst(rows, 'c').map((s) => s.slug), ['c', 'a', 'b'])
+    assert.deepEqual(storesWithFocusFirst(rows, 'a').map((s) => s.slug), ['a', 'b', 'c'])
+    assert.deepEqual(storesWithFocusFirst(rows, 'zzz').map((s) => s.slug), ['a', 'b', 'c'])
+    assert.deepEqual(storesWithFocusFirst(rows, null).map((s) => s.slug), ['a', 'b', 'c'])
+})
+
+test('purchasedMessage names the plan and when it runs to', () => {
+    assert.match(purchasedMessage('hobby', '2027-01-15T10:00:00Z'), /^Hobby is on until 15 Jan 2027\.$/)
 })

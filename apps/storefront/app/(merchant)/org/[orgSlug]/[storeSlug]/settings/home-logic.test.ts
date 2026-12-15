@@ -115,6 +115,17 @@ test('to do: deliveries, Reach deliveries, the plan nudge and the listing', () =
     assert.deepEqual(todoRows({ ...NO_TODO, reach: { ...REACH, listed: false, payoutPhoneSet: false } }), [], 'an unlisted store is not asked for a payout number')
 })
 
+test('to do: a plan about to end, or just ended, points to Billing', () => {
+    const now = new Date('2026-12-15T09:00:00Z')
+    const ending = todoRows({ ...NO_TODO, now, planEnd: { level: 'ending', plan: 'hobby', at: '2026-12-20T09:00:00Z' } })
+    assert.deepEqual(ending.map((r) => [r.id, r.href, r.tone]), [['plan-end', '/b', undefined]])
+    assert.match(ending[0].title, /Hobby plan ends on 20 Dec/)
+    const ended = todoRows({ ...NO_TODO, now, planEnd: { level: 'ended', plan: 'pro', at: '2026-12-10T09:00:00Z' } })
+    assert.deepEqual(ended.map((r) => [r.id, r.tone]), [['plan-end', 'highlight']])
+    assert.match(ended[0].title, /Visitors no longer see your paid sections/)
+    assert.deepEqual(todoRows({ ...NO_TODO, planEnd: null }), [])
+})
+
 test('to do: a store never on Reach gets no Reach rows', () => {
     assert.deepEqual(todoRows({ ...NO_TODO, reachToDeliver: 3, reach: null }), [])
 })

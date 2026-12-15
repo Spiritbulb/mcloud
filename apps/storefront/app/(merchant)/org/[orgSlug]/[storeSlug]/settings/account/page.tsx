@@ -19,5 +19,5 @@ export default async function Page({
     const session = await getSession()
     const store = session?.user ? await getStoreSettingsData(session.user.id, storeSlug, orgSlug) : null
     const isPaid = !!(store && !store.error && store.data?.is_pro)
-    return <AccountPage user={user} links={reachLinks(orgSlug)} isPaid={isPaid} />
+    return <AccountPage user={user} links={reachLinks(orgSlug, storeSlug)} isPaid={isPaid} />
 }
