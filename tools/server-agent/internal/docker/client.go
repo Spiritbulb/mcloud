@@ -296,9 +296,13 @@ func (e socketError) Error() string { return "docker socket: " + e.err.Error() }
 type Client struct {
 	socket string
 	http   *http.Client
+	now    func() time.Time
 
 	mu     sync.Mutex
 	prefix string // the negotiated "/v1.xx", cleared after a socket error
+
+	smu     sync.Mutex
+	samples map[string]cpuSample // last CPU reading per running container id, for the fast list
 }
 
 func New(socket string) *Client {
@@ -309,7 +313,7 @@ func New(socket string) *Client {
 		},
 		MaxIdleConns: 4,
 	}
-	return &Client{socket: socket, http: &http.Client{Transport: tr}}
+	return &Client{socket: socket, http: &http.Client{Transport: tr}, now: time.Now, samples: map[string]cpuSample{}}
 }
 
 func (c *Client) request(ctx context.Context, method, path string, body any, timeout time.Duration) (reply, error) {
@@ -456,7 +460,11 @@ func (c *Client) List(ctx context.Context) ([]protocol.Container, error) {
 	out := make([]protocol.Container, len(summaries))
 	sem := make(chan struct{}, listWorkers)
 	var wg sync.WaitGroup
+	running := map[string]bool{}
 	for i, s := range summaries {
+		if s.State == "running" {
+			running[s.ID] = true
+		}
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -466,16 +474,62 @@ func (c *Client) List(ctx context.Context) ([]protocol.Container, error) {
 		}()
 	}
 	wg.Wait()
+	c.forgetSamplesExcept(running)
 	return out, nil
 }
 
-// usageOf asks for stats with stream=false (not one-shot), so the Engine includes a previous CPU
-// sample and the percentage is real. Only for running containers; failures leave it empty.
+// cpuSample is the last raw CPU reading taken of a container, so the next list can work out the
+// percentage from the time in between instead of waiting for Docker to take a second sample.
+type cpuSample struct {
+	total, system uint64
+	online        int
+	percent       float64
+	at            time.Time
+}
+
+// samplesMinGap: two readings closer than this are too noisy to divide, so the earlier percentage
+// stands and the earlier reading is kept, giving the next list a longer window.
+const samplesMinGap = 2 * time.Second
+
+func (c *Client) sample(id string) (cpuSample, bool) {
+	c.smu.Lock()
+	defer c.smu.Unlock()
+	s, ok := c.samples[id]
+	return s, ok
+}
+
+func (c *Client) keepSample(id string, s cpuSample) {
+	c.smu.Lock()
+	c.samples[id] = s
+	c.smu.Unlock()
+}
+
+// forgetSamplesExcept drops readings of containers that are gone or no longer running.
+func (c *Client) forgetSamplesExcept(running map[string]bool) {
+	c.smu.Lock()
+	defer c.smu.Unlock()
+	for id := range c.samples {
+		if !running[id] {
+			delete(c.samples, id)
+		}
+	}
+}
+
+// usageOf reads a running container's CPU and memory. The first time it sees a container it asks
+// for stats with stream=false (not one-shot), so the Engine includes a previous CPU sample and the
+// percentage is real; that takes the Engine a second or two. After that it asks for one-shot stats,
+// which answer at once, and works out CPU from the reading it kept last time. A container that
+// restarted starts its counters again, so its CPU shows 0 until the next list. Failures leave it empty.
 func (c *Client) usageOf(ctx context.Context, s Summary) *usage {
 	if s.State != "running" {
 		return nil
 	}
-	r, err := c.call(ctx, "GET", "/containers/"+url.PathEscape(s.ID)+"/stats?stream=false", nil, defaultTimeout)
+	prev, seen := c.sample(s.ID)
+	path := "/containers/" + url.PathEscape(s.ID) + "/stats?stream=false"
+	if seen {
+		path += "&one-shot=true"
+	}
+	r, err := c.call(ctx, "GET", path, nil, defaultTimeout)
 	if err != nil || r.status != 200 {
 		return nil
 	}
@@ -484,7 +538,39 @@ func (c *Client) usageOf(ctx context.Context, s Summary) *usage {
 		return nil
 	}
 	u := st.usage()
+	now := c.now()
+	cur := cpuSample{total: st.CPU.Usage.Total, system: st.CPU.System, online: st.CPU.Online, at: now}
+	hasPrevious := st.PreCPU.System > 0 && st.PreCPU.Usage.Total > 0
+	switch {
+	case !seen || hasPrevious:
+		// A full sample (an Engine older than API 1.41 ignores one-shot and sends one too).
+		cur.percent = u.CPUPercent
+	case cur.system <= prev.system || cur.total < prev.total:
+		// Counters went back: the container restarted since the last reading.
+		cur.percent = 0
+	case now.Sub(prev.at) < samplesMinGap:
+		u.CPUPercent = prev.percent
+		return &u
+	default:
+		cur.percent = cpuPercentBetween(prev, cur)
+	}
+	u.CPUPercent = cur.percent
+	c.keepSample(s.ID, cur)
 	return &u
+}
+
+// cpuPercentBetween is Docker's own formula, over the time between two readings.
+func cpuPercentBetween(prev, cur cpuSample) float64 {
+	cpuDelta := float64(cur.total) - float64(prev.total)
+	sysDelta := float64(cur.system) - float64(prev.system)
+	cpus := cur.online
+	if cpus == 0 {
+		cpus = 1
+	}
+	if cpuDelta <= 0 || sysDelta <= 0 {
+		return 0
+	}
+	return math.Round(cpuDelta/sysDelta*float64(cpus)*1000) / 10
 }
 
 func (c *Client) restartsOf(ctx context.Context, id string) int {
