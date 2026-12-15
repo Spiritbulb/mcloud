@@ -1,7 +1,7 @@
 // @route-kind: public — buyer-initiated; order, store, phone and amount are verified against the stored order
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@mcloud/db/server'
-import { mpesaAmountDue, normalizeKenyanPhone, orderIsPayable } from '@mcloud/merchant/payments'
+import { mpesaAmountDue, normalizeKenyanPhone, orderIsPayable, stkPushWait } from '@mcloud/merchant/payments'
 import { mpesaCallbackUrl } from '@mcloud/merchant/deploy-env'
 import { initiateStkPush } from '@/lib/palpluss'
 import { ensureChannel, palplussSpecForStore } from '@/lib/palpluss-store-payments'
@@ -19,10 +19,6 @@ async function getDarajaToken(consumerKey: string, consumerSecret: string): Prom
     const data = await res.json()
     return data.access_token
 }
-
-// A second prompt for the same order inside this window is refused, so the route cannot be
-// used to spam a phone with payment prompts.
-const REPUSH_WINDOW_MS = 60_000
 
 export async function POST(req: NextRequest) {
     try {
@@ -66,14 +62,30 @@ export async function POST(req: NextRequest) {
         if (normalizeKenyanPhone(order.customer_phone) !== normalizedPhone) {
             return NextResponse.json({ success: false, error: 'Phone does not match the order' }, { status: 403 })
         }
-        const orderMeta = (typeof order.metadata === 'object' && order.metadata ? order.metadata : {}) as Record<string, any>
-        const lastPush = Math.max(
-            Date.parse(orderMeta.daraja_pushed_at ?? ''),
-            Date.parse(orderMeta.palpluss_pushed_at ?? ''),
-        )
-        if (Number.isFinite(lastPush) && Date.now() - lastPush < REPUSH_WINDOW_MS) {
+        const readMeta = (typeof order.metadata === 'object' && order.metadata ? order.metadata : {}) as Record<string, any>
+        // A second prompt for the same order within a minute is refused, so the route cannot be used
+        // to spam a phone, and a double tap cannot send two prompts (stkPushWait).
+        if (stkPushWait(readMeta)) {
             return NextResponse.json({ success: false, error: 'A payment prompt was just sent. Wait a minute to retry.' }, { status: 429 })
         }
+        // Claim the order before calling the provider: only the request whose compare-and-set on
+        // stk_claim wins sends a prompt. Two prompts for one order meant the first one's callback
+        // could no longer find the order (its checkout id was overwritten), so a paid prompt could
+        // be left unmatched (SPI-10).
+        const claim = crypto.randomUUID()
+        const orderMeta = { ...readMeta, stk_claim: claim, stk_claimed_at: new Date().toISOString() }
+        const claimQuery = supabase.from('orders').update({ metadata: orderMeta }).eq('id', order.id).eq('status', 'pending')
+        const { data: claimed } = await (readMeta.stk_claim
+            ? claimQuery.eq('metadata->>stk_claim', String(readMeta.stk_claim))
+            : claimQuery.is('metadata->>stk_claim', null)
+        ).select('id')
+        if (!claimed?.length) {
+            return NextResponse.json({ success: false, error: 'A payment prompt was just sent. Wait a minute to retry.' }, { status: 429 })
+        }
+        // A prompt that never went out frees the order at once, so the shopper can try again.
+        const releaseClaim = () =>
+            supabase.from('orders').update({ metadata: { ...orderMeta, stk_claimed_at: null } })
+                .eq('id', order.id).eq('metadata->>stk_claim', claim)
 
         // Pro stores without their own Daraja keys are charged through PalPluss, straight to the
         // merchant's till or paybill. Null (switch off, not Pro, no details, or working Daraja)
@@ -81,7 +93,10 @@ export async function POST(req: NextRequest) {
         const palplussSpec = await palplussSpecForStore(supabase, store.id)
         if (palplussSpec) {
             const appUrl = process.env.NEXT_PUBLIC_ADMIN_ORIGIN
-            if (!appUrl) return NextResponse.json({ success: false, error: 'Server misconfigured' }, { status: 500 })
+            if (!appUrl) {
+                await releaseClaim()
+                return NextResponse.json({ success: false, error: 'Server misconfigured' }, { status: 500 })
+            }
             try {
                 const channelId = await ensureChannel(store.id, palplussSpec)
                 const stk = await initiateStkPush({
@@ -112,6 +127,7 @@ export async function POST(req: NextRequest) {
                 })
             } catch (e) {
                 console.error('PalPluss store STK push failed', e)
+                await releaseClaim()
                 return NextResponse.json({ success: false, error: 'Could not start the M-PESA prompt. Please try again.' }, { status: 502 })
             }
         }
@@ -124,15 +140,23 @@ export async function POST(req: NextRequest) {
             .single()
 
         if (!integration?.is_active) {
+            await releaseClaim()
             return NextResponse.json({ success: false, error: 'M-PESA not enabled for this store' }, { status: 400 })
         }
 
         const cfg = integration.config as Record<string, any>
         if (!cfg?.darajaEnabled || !cfg?.consumerKey || !cfg?.consumerSecret || !cfg?.passkey || !cfg?.shortcode) {
+            await releaseClaim()
             return NextResponse.json({ success: false, error: 'Daraja not fully configured for this store' }, { status: 400 })
         }
 
-        const token = await getDarajaToken(cfg.consumerKey, cfg.consumerSecret)
+        let token: string
+        try {
+            token = await getDarajaToken(cfg.consumerKey, cfg.consumerSecret)
+        } catch (e) {
+            await releaseClaim()
+            throw e
+        }
 
         const timestamp = new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14)
         const password = Buffer.from(`${cfg.shortcode}${cfg.passkey}${timestamp}`).toString('base64')
@@ -166,6 +190,7 @@ export async function POST(req: NextRequest) {
 
         if (!stkRes.ok || stkData.ResponseCode !== '0') {
             console.error('STK push error:', stkData)
+            await releaseClaim()
             return NextResponse.json({
                 success: false,
                 error: stkData.errorMessage || stkData.ResultDesc || 'STK push failed',

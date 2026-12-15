@@ -1,7 +1,7 @@
 'use client'
 
 import '@/app/(storefront)/store/[slug]/storefront.css'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useCart } from '@/contexts/CartContext'
 import { useRouter } from 'next/navigation'
 import ClassicCheckoutPage from '@mcloud/themes/classic/CheckoutPage'
@@ -11,6 +11,7 @@ import { STORE_API, webApi } from '@/lib/api-base'
 import { useStoreHref } from '@/contexts/StoreContext'
 import { trackCheckout, trackOrderPlaced } from '../lib/analytics'
 import { submitMpesaCode, triggerDarajaStkPush, triggerPaypalOrder } from '@/lib/payment-trigger'
+import { checkoutFingerprint, nextAttempt, type CheckoutAttempt } from '@/lib/checkout-attempt'
 
 const THEME_COMPONENTS: Record<string, React.ComponentType<any>> = {
     classic: ClassicCheckoutPage,
@@ -25,6 +26,10 @@ export default function CheckoutPageContainer() {
     const [mpesaConfig, setMpesaConfig] = useState<MpesaConfig | null>(null)
     const [deliveryZones, setDeliveryZones] = useState<DeliveryZone[]>([])
     const [isProcessing, setIsProcessing] = useState(false)
+    // The current checkout attempt's idempotency key (lib/checkout-attempt.ts). Pressing Pay again
+    // for the same cart reuses it, so the route hands back the same order instead of a second one.
+    const attemptRef = useRef<CheckoutAttempt | null>(null)
+    const placedRef = useRef<string | null>(null)
 
     const safeCartItems = Array.isArray(cartItems) ? cartItems : []
 
@@ -74,33 +79,43 @@ export default function CheckoutPageContainer() {
     const createOrder = async (
         guest: GuestDetails,
         paymentMethod: 'mpesa' | 'paypal',
-        idempotencyKey: string,
         deliveryZoneId: string | null,
     ): Promise<{ orderNumber: string; total: number }> => {
         if (safeCartItems.length === 0) throw new Error('Your cart is empty')
 
+        const lines = safeCartItems.map((item) => ({
+            productId: item.productId,
+            variantId: item.variantId !== item.productId ? item.variantId : null,
+            quantity: item.quantity,
+        }))
+        const guestContact = {
+            mpesaPhone: guest.mpesaPhone.trim(),
+            email: guest.email.trim(),
+            whatsapp: guest.whatsapp.trim(),
+        }
+        const previous = attemptRef.current
+        const attempt = nextAttempt(
+            previous,
+            checkoutFingerprint({ lines, guest: guestContact, paymentMethod, deliveryZoneId }),
+            () => crypto.randomUUID(),
+        )
+        attemptRef.current = attempt
+
         // The real "checkout started" moment: the shopper picked a payment method
         // and committed to it, one event per attempt — not per page view (that
         // used to fire here AND on the cart page's mount, inflating this well
-        // past add_to_cart and making the funnel look inverted).
-        if (storeSlug) trackCheckout(storeSlug)
+        // past add_to_cart and making the funnel look inverted). A retry of the
+        // same attempt is not a new one.
+        if (storeSlug && attempt !== previous) trackCheckout(storeSlug)
 
         const res = await fetch(`/api/store/${storeSlug}/checkout`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                lines: safeCartItems.map((item) => ({
-                    productId: item.productId,
-                    variantId: item.variantId !== item.productId ? item.variantId : null,
-                    quantity: item.quantity,
-                })),
-                guest: {
-                    mpesaPhone: guest.mpesaPhone.trim(),
-                    email: guest.email.trim(),
-                    whatsapp: guest.whatsapp.trim(),
-                },
+                lines,
+                guest: guestContact,
                 paymentMethod,
-                idempotencyKey,
+                idempotencyKey: attempt.key,
                 deliveryZoneId,
             }),
         })
@@ -112,7 +127,8 @@ export default function CheckoutPageContainer() {
             throw new Error(data.error ?? 'Failed to create order')
         }
 
-        if (storeSlug) {
+        if (storeSlug && placedRef.current !== data.orderNumber) {
+            placedRef.current = data.orderNumber
             trackOrderPlaced(storeSlug, safeCartItems[0]?.productId, data.orderNumber)
         }
         return { orderNumber: data.orderNumber, total: data.total ?? subtotalKES }
@@ -121,7 +137,7 @@ export default function CheckoutPageContainer() {
     const handleMpesaCheckout = async (guest: GuestDetails, deliveryZoneId: string | null) => {
         setIsProcessing(true)
         try {
-            const { orderNumber } = await createOrder(guest, 'mpesa', crypto.randomUUID(), deliveryZoneId)
+            const { orderNumber } = await createOrder(guest, 'mpesa', deliveryZoneId)
             await submitMpesaCode(storeSlug ?? '', orderNumber, guest.mpesaCode)
             await clearCart()
             router.push(href(`/orders/${encodeURIComponent(orderNumber)}`))
@@ -145,7 +161,7 @@ export default function CheckoutPageContainer() {
             if (!validItems.length) throw new Error('No valid items in cart')
 
             const guest: GuestDetails = { mpesaPhone: '', mpesaCode: '', whatsapp: '', email: '' }
-            const { orderNumber, total } = await createOrder(guest, 'paypal', crypto.randomUUID(), deliveryZoneId)
+            const { orderNumber, total } = await createOrder(guest, 'paypal', deliveryZoneId)
 
             // Use the server-computed total (subtotal + delivery), not the
             // client's subtotal-only figure, so PayPal charges the right amount.
@@ -160,7 +176,7 @@ export default function CheckoutPageContainer() {
         setIsProcessing(true)
         try {
             const guest: GuestDetails = { mpesaPhone: phone, mpesaCode: '', whatsapp: '', email: '' }
-            const { orderNumber, total } = await createOrder(guest, 'mpesa', crypto.randomUUID(), deliveryZoneId)
+            const { orderNumber, total } = await createOrder(guest, 'mpesa', deliveryZoneId)
             // `total` is the server-authorized amount; prefer it over the
             // caller-supplied `amount` so the STK push always matches the order.
             return await triggerDarajaStkPush(storeSlug ?? '', orderNumber, phone, total)
