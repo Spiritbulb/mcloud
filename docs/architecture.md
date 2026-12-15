@@ -228,7 +228,7 @@ marketplace (`lib/reach`, `/api/mobile/reach`), trading apps, support, and the a
 ## Admin console
 
 `apps/web/app/admin`, gated by `requireAdmin()`. Screens: Overview (revenue and new-user charts, a "needs attention" queue),
-Users, Stores, Subscriptions, Orders, Webhook logs, Audit log, Handoff recovery, and the docs editor.
+Users, Stores, Store funnel, Subscriptions, Orders, Webhook logs, Audit log, Handoff recovery, and the docs editor.
 
 - **UI kit:** `packages/ui/src/kit/*`, imported as `@mcloud/ui/kit/<name>` (page header, panel, stat strip, badge, table,
   fields, button, notice, icon). It lives in a package so the admin, the org hub and store settings all use it (SPI-57; the
@@ -267,6 +267,13 @@ Users, Stores, Subscriptions, Orders, Webhook logs, Audit log, Handoff recovery,
   UPDATE and DELETE; RLS is on and `anon`/`authenticated` have no grants.
 - **Roles:** changing a role goes through `PATCH /api/admin/users/[id]/role`. Revoking an admin resolves to `client` or
   `customer` from ownership, and the last admin cannot be removed (409).
+- **Store funnel** (`/admin/funnel`, SPI-82): how far stores created in the last 30 days got. Step 1 is people whose first
+  visit to the storefront's `/start` was in the window (`start_page_visits`, written once per user by the start page,
+  `migrations/20261215_start_page_visits.sql`; shown as "Not tracked yet" until that is applied). Steps 2 to 7 are read
+  from existing tables for the new stores: created, a product, an active M-Pesa/PayPal/Stripe integration, a page view or
+  the checklist's "link shared" flag, a paid order (own store, or a paid Reach payout for its products), a paid plan
+  (`store_subscriptions` active or expired). Each later step counts on its own as a share of the stores created; rules in
+  `funnel-logic.ts`.
 - **Handoff recovery** (`/admin/handoff-recovery`): lists people who signed in on spiritb.uk but have no `users` row (the handoff
   failed for them) and can email them a link back through Resend. The link is `https://spiritb.uk/go/mcloud?to=%2Forg`.
 - **Identity linking:** `ensureLinked()` (`packages/auth/src/providers/workos.ts`) links a WorkOS user to the legacy `auth0|` row
