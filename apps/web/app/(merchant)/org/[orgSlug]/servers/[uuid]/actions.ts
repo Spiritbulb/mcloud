@@ -165,7 +165,10 @@ export async function removeOwnServerAction(orgSlug: string, uuid: string, confi
  * over SSH. Works on a server whose agent never connected and on one whose agent went quiet: the
  * agent enrols again and the platform pins its new certificate. The token is single use, 24 hours.
  */
-export async function reinstallAgentAction(orgSlug: string, uuid: string): Promise<ActionResult<{ command: string; expiresAt: string }>> {
+export async function reinstallAgentAction(
+  orgSlug: string,
+  uuid: string,
+): Promise<ActionResult<{ command: string; expiresAt: string; sudo: boolean }>> {
   return runServerAction(orgSlug, uuid, 'manage', async () => {
     const install = agentInstallConfig(process.env)
     if (!install) throw new ShownError("The panel agent can't be installed from this platform yet.")
@@ -173,7 +176,9 @@ export async function reinstallAgentAction(orgSlug: string, uuid: string): Promi
     if (!row) throw new ShownError('This server was not found.')
     const session = await getSession()
     const { token, expiresAt } = await issueEnrolment(row.id, session?.user.id ?? null)
-    return { command: reinstallCommand(install.platformUrl, token), expiresAt: expiresAt.toISOString() }
+    // Someone's own machine: they usually log in as a normal user. Our servers log in as root.
+    const sudo = row.kind === 'own'
+    return { command: reinstallCommand(install.platformUrl, token, { sudo }), expiresAt: expiresAt.toISOString(), sudo }
   })
 }
 

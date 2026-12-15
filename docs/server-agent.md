@@ -469,7 +469,8 @@ is not 64 lowercase hex (`400 invalid`), a version that is not newer than its ow
 and a download over 50 MB or with another hash (`502 internal`, "Couldn't download the agent
 update."). In every refusal the installed binary is untouched.
 
-It downloads to `mcloud-agent.new` next to the binary, checks the hash, renames the current binary
+It downloads to `mcloud-agent.new` next to the binary (`/var/lib/mcloud/bin`, which the agent's own
+user owns), checks the hash, renames the current binary
 to `mcloud-agent.previous`, renames the new one into place and writes
 `/var/lib/mcloud/agent/update-pending`. The platform is the only source of `url` and `sha256`
 (`AGENT_RELEASE`), so a tampered release asset is refused.
@@ -569,16 +570,21 @@ after the body is read.
 A token that was used or expired is replaced from the panel: **Reinstall agent** (owners and admins,
 shown when the agent is silent, unreachable or was never installed) mints a fresh 24-hour token, stores
 its hash with who asked (`server_agent_enrolments.created_by`) and shows one command to run on the
-server as root:
+server. For an own server it is run as a normal user with sudo; on a cloud server, as root:
 
 ```sh
+curl -fsSL <platform>/api/agent/install | sudo MCLOUD_ENROL_TOKEN=<token> sh
 curl -fsSL <platform>/api/agent/install | MCLOUD_ENROL_TOKEN=<token> sh
 ```
 
+Only the script needs root. Run without it, it prints the sudo form and stops. It also checks for
+systemd and `useradd` (and apt-get, unless Docker and curl are already there) before changing anything.
+
 `GET /api/agent/install` serves `install-script.ts`: it installs whichever of Docker and curl is missing, stops the
 agent, **wipes `/var/lib/mcloud/agent`** (keeping the `protected` list from `config.json`), writes
-`config.json`, installs the unit and the pinned binary
-(hash checked first) and starts it. The agent then enrols again and `enrol_server_agent` replaces the
+`config.json`, creates the `mcloud-agent` user, installs the units and both copies of the pinned binary
+(hash checked first; see [Running without root](#running-without-root)), removes an old
+`/usr/local/bin/mcloud-agent` and starts it. The agent then enrols again and `enrol_server_agent` replaces the
 pinned certificate, which is only ever possible with a valid token. The same command puts the agent on
 a server created before it existed. The token is on the command line for the run, so it can end up in
 the shell history; it is single use and expires in 24 hours.
@@ -603,8 +609,8 @@ has no UpCloud record.
 - **Add your own server.** A page in an org's Servers area
   (`app/(merchant)/org/[orgSlug]/(org)/servers/own/`), for **platform admins only** for now. It takes
   a name, creates the row and a one-time enrolment token (the usual 24-hour, single-use one) and shows
-  the install command, the same `curl … /api/agent/install | MCLOUD_ENROL_TOKEN=… sh` as Reinstall
-  agent. The write is audited (`recordAudit()`).
+  the install command, `curl … /api/agent/install | sudo MCLOUD_ENROL_TOKEN=… sh`, as Reinstall
+  agent does for own servers. The write is audited (`recordAudit()`).
 - **Panel differences.** No power actions, billing, rename, resize or machine delete. Machine facts
   (hostname, cores, memory, IP) come from the agent's health `machine` field, not UpCloud. State is
   **online** when the agent has sent a heartbeat within the last 3 minutes and **offline** otherwise;
@@ -624,6 +630,44 @@ has no UpCloud record.
   server belongs to exactly one deployment. Production and staging share a database, and rows are
   scoped by `backend`.
 
+## Running without root
+
+Anyone who can use the Docker socket can start a privileged container and become root on the host,
+so the agent never gets the socket. It runs as its own system user, `mcloud-agent` (no shell, no login,
+not in the `docker` group), and reaches Docker through a small filter that runs as root.
+
+| Path | Owner | What it is |
+| --- | --- | --- |
+| `/var/lib/mcloud/bin/mcloud-agent` | `mcloud-agent`, folder 0700 | The agent. Self-update replaces it here. |
+| `/var/lib/mcloud/agent/` | `mcloud-agent`, 0700 | `config.json` and the update markers. |
+| `/usr/local/lib/mcloud/mcloud-docker-filter` | root | The same binary, run as `mcloud-docker-filter docker-filter`. A separate copy, because the agent can rewrite its own. |
+| `/usr/local/lib/mcloud/agent-preflight.sh` | root | The rollback script (runs as the agent's user). |
+| `/run/mcloud/docker.sock` | root:`mcloud-agent`, 0660 | The filter's socket (`mcloud-docker-filter.socket`). |
+
+The filter is started by systemd on first use and runs with no network and no capabilities. It
+accepts connections only from root and `mcloud-agent` (checked with `SO_PEERCRED`) and passes a
+request to `/var/run/docker.sock` only when it is one the agent makes:
+
+- `GET /_ping`, `/version`, `/containers/json`, `/containers/{id}/json`, `/containers/{id}/stats`,
+  `/containers/{id}/logs` (no `follow`)
+- `POST /containers/{id}/start`, `/stop`, `/restart`, `DELETE /containers/{id}`
+- `POST /images/create` with `fromImage` (a pull, never an import)
+- `POST /containers/create`, with the body checked
+
+API versions below 1.24 are refused, and so is any upgrade (attach, exec). A create body is decoded
+with exact key names; any setting that is not on the allowlist must be empty, so `Privileged`,
+`Binds`, `Mounts`, `Devices`, `CapAdd`, `SecurityOpt`, host or container network, pid, ipc, uts,
+userns or cgroup namespaces, `Runtime`, `Sysctls`, `VolumesFrom` and `NetworkingConfig` are all
+refused. The filter forwards a body it writes itself from the allowed keys only, so duplicate keys or
+odd capitalisation can't slip a setting past it. Allowed host settings are port bindings, restart
+policy, auto remove, init, memory and CPU limits, `PidsLimit`, `CapDrop`, read-only root and the
+default bridge network.
+
+A refused request gets `403` with `mcloud docker filter: <reason>`, logged in the filter's journal
+(`journalctl -u mcloud-docker-filter`). The agent answers it as `502 internal`, "This server's Docker
+filter refused that request." Anything new the agent does with Docker (networks and volumes for
+compose apps, for example) needs the filter widened in `internal/dockerproxy` in the same change.
+
 ## Install on a new server
 
 `apps/web/lib/server-agent/agent-cloud-init.ts` builds the cloud-config that goes in `user_data`
@@ -632,11 +676,12 @@ unit `mcloud-agent.service` (it must match `tools/server-agent/mcloud-agent.serv
 downloads the pinned binary, verifies its SHA-256 and enables the service. The steps are one `&&`
 chain, so a failed download or hash mismatch installs and starts nothing.
 
-The unit is sandboxed (`NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, kernel and
-cgroup protections). The agent writes only its state directory (`StateDirectory`) and, when it updates,
-its own binary (`ReadWritePaths=/usr/local/bin`); the Docker socket stays reachable because a read-only
-mount does not block connecting to a socket. Servers installed before 2026-12-04 keep the old unit until
-they are reinstalled; the unit is not part of self-update.
+The unit is sandboxed (`NoNewPrivileges`, no capabilities, `ProtectSystem=strict`, `ProtectHome`,
+`PrivateTmp`, `PrivateDevices`, kernel and cgroup protections) and runs as `mcloud-agent`; see
+[Running without root](#running-without-root). Servers installed before that change keep running the
+agent as root with the old unit until they are reinstalled; the unit is not part of self-update. A
+new agent on an old unit still works: it uses `/var/run/docker.sock` when `MCLOUD_DOCKER_SOCKET` is not
+set, and logs that it was started as root.
 
 It is only for **Debian and Ubuntu** templates (`isAgentTemplate`); other images get no agent and no
 panel. It runs only when all of these hold (`agentInstallConfig`):
@@ -654,7 +699,8 @@ multipart cloud-init so the stand-in behaves the same.
 
 Installing Docker through cloud-init is most of the time a new server takes. Servers made from a
 **prepared template** (Ubuntu 24.04 with Docker, the agent binary, its unit and the preflight script
-already installed, the agent not enabled) skip it: cloud-init only writes `config.json` and runs
+already installed, the `mcloud-agent` user and the Docker filter socket set up, the agent not enabled)
+skip it: cloud-init only writes `config.json` and runs
 `systemctl enable --now mcloud-agent` (`agentUserData({ prepared: true })`). The template uuids are in
 `SERVER_AGENT_PREPARED_TEMPLATES`. The image's agent may be older than the pinned release; it updates
 itself on its first heartbeat, so the image is rebuilt for OS or Docker updates, not agent releases.

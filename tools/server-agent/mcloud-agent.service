@@ -1,28 +1,42 @@
 [Unit]
 Description=Menengai Cloud server agent
-After=network-online.target docker.service
+After=network-online.target docker.service mcloud-docker-filter.socket
 Wants=network-online.target
+Requires=mcloud-docker-filter.socket
 
 [Service]
+# Runs as its own user, not root. It reaches Docker only through the filter's socket, which lets
+# through the calls it makes and refuses anything that would reach the host (docs/server-agent.md).
+User=mcloud-agent
+Group=mcloud-agent
+Environment=MCLOUD_DOCKER_SOCKET=/run/mcloud/docker.sock
+Environment=MCLOUD_AGENT_BIN=/var/lib/mcloud/bin/mcloud-agent
 ExecStartPre=-/usr/local/lib/mcloud/agent-preflight.sh
-ExecStart=/usr/local/bin/mcloud-agent
+ExecStart=/var/lib/mcloud/bin/mcloud-agent
 Restart=always
 RestartSec=5
 RestartPreventExitStatus=78
-StateDirectory=mcloud/agent
+# Its state, and its own binary so it can update itself without root.
+StateDirectory=mcloud/agent mcloud/bin
 StateDirectoryMode=0700
-# Hardening. The agent is root-equivalent through the Docker socket anyway; these contain a bug in the
-# agent itself. It writes only its state directory (above) and its own binary when it updates.
 NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
 ProtectSystem=strict
-ReadWritePaths=/usr/local/bin
 ProtectHome=yes
 PrivateTmp=yes
+PrivateDevices=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
+ProtectKernelLogs=yes
 ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
 RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
 LockPersonality=yes
+SystemCallArchitectures=native
 
 [Install]
 WantedBy=multi-user.target
