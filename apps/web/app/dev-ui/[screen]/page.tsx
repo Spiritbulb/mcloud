@@ -1,5 +1,5 @@
 // Dev-only previews of the admin list screens with fixture data (no login, no database).
-// /dev-ui/stores, /orders, /users, /subs, /webhooks, /recovery, /billing. 404s in production.
+// /dev-ui/stores, /orders, /users, /subs, /webhooks, /recovery, /billing, /funnel. 404s in production.
 import { notFound } from "next/navigation"
 import AdminShell from "@/components/admin/admin-shell"
 import StoresClient from "@/components/admin/stores-client"
@@ -9,6 +9,8 @@ import WebhooksClient from "@/components/admin/webhooks-client"
 import SubscriptionsClient from "@/components/subscriptions-client"
 import RecoveryClient from "../../admin/handoff-recovery/recovery-client"
 import BillingClient from "../../(merchant)/org/[orgSlug]/(org)/billing/billing-client"
+import FunnelView from "../../admin/funnel/funnel-view"
+import { buildFunnel } from "../../admin/funnel/funnel-logic"
 
 export const dynamic = "force-dynamic"
 
@@ -110,6 +112,26 @@ function screen(name: string) {
                     ]}
                 />
             )
+        case "funnel": {
+            // 40 new stores from 64 start page visitors, thinning out step by step.
+            const ids = Array.from({ length: 40 }, (_, i) => `s${i}`)
+            const first = (n: number) => ids.slice(0, n)
+            return (
+                <FunnelView
+                    days={30}
+                    capped={false}
+                    steps={buildFunnel({
+                        startVisits: 64,
+                        stores: ids.map((id, i) => ({ id, settings: i === 20 ? { setup_checklist: { link_shared: true } } : null })),
+                        withProduct: first(29),
+                        withPayments: first(12),
+                        withVisit: first(10),
+                        withOrder: first(4),
+                        withPaidPlan: first(1),
+                    })}
+                />
+            )
+        }
         default:
             return null
     }

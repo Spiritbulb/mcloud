@@ -39,6 +39,8 @@ export type FunnelInput = {
 export type FunnelStep = {
     id: FunnelStepId
     label: string
+    /** Name under the chart's column. */
+    short: string
     detail: string
     /** null: not recorded yet. */
     count: number | null
@@ -68,18 +70,19 @@ export function buildFunnel(input: FunnelInput): FunnelStep[] {
     const visited = countIn(ids, input.withVisit)
     for (const s of input.stores) if (linkShared(s.settings)) visited.add(s.id)
 
-    const later: { id: FunnelStepId; label: string; detail: string; reached: Set<string> }[] = [
-        { id: 'product', label: 'Added a first product', detail: 'At least one product', reached: countIn(ids, input.withProduct) },
-        { id: 'payments', label: 'Set up a way to get paid', detail: 'M-Pesa, PayPal or Stripe turned on', reached: countIn(ids, input.withPayments) },
-        { id: 'visitor', label: 'Shared the link or had a visitor', detail: 'Copied the store link, or the store had a page view (the owner\'s own visits count too)', reached: visited },
-        { id: 'order', label: 'Got a first paid order', detail: 'A paid order in the store, or a paid Reach order for its products', reached: countIn(ids, input.withOrder) },
-        { id: 'paid_plan', label: 'Moved to a paid plan', detail: 'Paid for Hobby or Pro at least once', reached: countIn(ids, input.withPaidPlan) },
+    const later: { id: FunnelStepId; label: string; short: string; detail: string; reached: Set<string> }[] = [
+        { id: 'product', label: 'Added a first product', short: 'Product', detail: 'At least one product', reached: countIn(ids, input.withProduct) },
+        { id: 'payments', label: 'Set up a way to get paid', short: 'Payments', detail: 'M-Pesa, PayPal or Stripe turned on', reached: countIn(ids, input.withPayments) },
+        { id: 'visitor', label: 'Shared the link or had a visitor', short: 'Shared or visited', detail: 'Copied the store link, or the store had a page view (the owner\'s own visits count too)', reached: visited },
+        { id: 'order', label: 'Got a first paid order', short: 'First sale', detail: 'A paid order in the store, or a paid Reach order for its products', reached: countIn(ids, input.withOrder) },
+        { id: 'paid_plan', label: 'Moved to a paid plan', short: 'Paid plan', detail: 'Paid for Hobby or Pro at least once', reached: countIn(ids, input.withPaidPlan) },
     ]
 
     const steps: FunnelStep[] = [
         {
             id: 'start',
             label: 'Opened the start page',
+            short: 'Start page',
             detail: 'People, first visit to the start page',
             count: input.startVisits,
             shareOfStores: null,
@@ -88,6 +91,7 @@ export function buildFunnel(input: FunnelInput): FunnelStep[] {
         {
             id: 'store',
             label: 'Created a store',
+            short: 'Store created',
             detail: 'New stores',
             count: total,
             shareOfStores: null,
@@ -102,6 +106,7 @@ export function buildFunnel(input: FunnelInput): FunnelStep[] {
         steps.push({
             id: step.id,
             label: step.label,
+            short: step.short,
             detail: step.detail,
             count: step.reached.size,
             shareOfStores: total > 0 ? step.reached.size / total : null,
