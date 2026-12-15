@@ -576,3 +576,129 @@ func TestInspectReadsIDNameAndLabels(t *testing.T) {
 	_, err = c.Inspect(context.Background(), "gone")
 	httpErr(t, err, 404, "not_found")
 }
+
+// statsSequence serves one-shot readings (no precpu) from cpu, one per call, and records the urls.
+func statsSequence(cpu [][2]uint64) func(w http.ResponseWriter, r *http.Request, _ string) bool {
+	var mu sync.Mutex
+	n := 0
+	return func(w http.ResponseWriter, r *http.Request, _ string) bool {
+		if !strings.HasSuffix(r.URL.Path, "/stats") || r.URL.Query().Get("one-shot") != "true" {
+			return false
+		}
+		mu.Lock()
+		v := cpu[min(n, len(cpu)-1)]
+		n++
+		mu.Unlock()
+		w.Header().Set("content-type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{
+			"cpu_stats":    map[string]any{"cpu_usage": map[string]any{"total_usage": v[0]}, "system_cpu_usage": v[1], "online_cpus": 2},
+			"precpu_stats": map[string]any{},
+			"memory_stats": map[string]any{"usage": 9000, "stats": map[string]any{"inactive_file": 1000}},
+		})
+		return true
+	}
+}
+
+func statsCalls(e *engine) (full, oneShot int) {
+	for _, s := range e.calls() {
+		if !strings.Contains(s.url, "/stats") {
+			continue
+		}
+		if strings.Contains(s.url, "one-shot=true") {
+			oneShot++
+		} else {
+			full++
+		}
+	}
+	return
+}
+
+func clockAt(t *time.Time) func() time.Time { return func() time.Time { return *t } }
+
+func TestLaterListsUseOneShotAndTheKeptReading(t *testing.T) {
+	// First list: the full sample (300, 2000). Second: one-shot (1300, 12000), 30 s later.
+	// (1300-300)/(12000-2000)*2 cores = 20%.
+	e := startEngine(t, &engine{over: statsSequence([][2]uint64{{1300, 12000}})})
+	clock := time.Unix(1_800_000_000, 0)
+	c := New(e.sock)
+	c.now = clockAt(&clock)
+	first, err := c.List(ctx)
+	if err != nil || first[0].CPUPercent != 40 {
+		t.Fatalf("%+v %v", first, err)
+	}
+	clock = clock.Add(30 * time.Second)
+	second, err := c.List(ctx)
+	if err != nil || second[0].CPUPercent != 20 || second[0].MemoryBytes != 8000 {
+		t.Fatalf("%+v %v", second, err)
+	}
+	if full, oneShot := statsCalls(e); full != 1 || oneShot != 1 {
+		t.Fatalf("full %d one-shot %d: only the first list may wait for a full sample", full, oneShot)
+	}
+}
+
+func TestListsCloseTogetherKeepThePreviousPercent(t *testing.T) {
+	e := startEngine(t, &engine{over: statsSequence([][2]uint64{{301, 2001}, {1300, 12000}})})
+	clock := time.Unix(1_800_000_000, 0)
+	c := New(e.sock)
+	c.now = clockAt(&clock)
+	c.List(ctx)
+	clock = clock.Add(500 * time.Millisecond)
+	quick, _ := c.List(ctx)
+	if quick[0].CPUPercent != 40 {
+		t.Fatalf("a reading half a second later should keep 40%%, got %v", quick[0].CPUPercent)
+	}
+	// The kept reading is still the first one, so the window is the full 30.5 s.
+	clock = clock.Add(30 * time.Second)
+	later, _ := c.List(ctx)
+	if later[0].CPUPercent != 20 {
+		t.Fatalf("got %v", later[0].CPUPercent)
+	}
+}
+
+func TestARestartedContainerShowsZeroUntilTheNextList(t *testing.T) {
+	// Counters lower than the kept reading: the container restarted in between.
+	e := startEngine(t, &engine{over: statsSequence([][2]uint64{{50, 1500}, {550, 6500}})})
+	clock := time.Unix(1_800_000_000, 0)
+	c := New(e.sock)
+	c.now = clockAt(&clock)
+	c.List(ctx)
+	clock = clock.Add(10 * time.Second)
+	restarted, _ := c.List(ctx)
+	if restarted[0].CPUPercent != 0 {
+		t.Fatalf("got %v", restarted[0].CPUPercent)
+	}
+	clock = clock.Add(10 * time.Second)
+	next, _ := c.List(ctx)
+	if next[0].CPUPercent != 20 {
+		t.Fatalf("got %v", next[0].CPUPercent)
+	}
+}
+
+func TestReadingsOfStoppedContainersAreDropped(t *testing.T) {
+	e := startEngine(t, &engine{})
+	c := New(e.sock)
+	c.List(ctx)
+	if _, ok := c.sample(summary["Id"].(string)); !ok {
+		t.Fatal("no reading kept for the running container")
+	}
+	stopped := map[string]any{}
+	for k, v := range summary {
+		stopped[k] = v
+	}
+	stopped["State"] = "exited"
+	e.mu.Lock()
+	e.list = []map[string]any{stopped}
+	e.mu.Unlock()
+	c.List(ctx)
+	if _, ok := c.sample(summary["Id"].(string)); ok {
+		t.Fatal("reading kept for a stopped container")
+	}
+	// Started again: back to a full sample, not a stale one-shot delta.
+	e.mu.Lock()
+	e.list = []map[string]any{summary}
+	e.mu.Unlock()
+	c.List(ctx)
+	if full, _ := statsCalls(e); full != 2 {
+		t.Fatalf("full samples %d", full)
+	}
+}

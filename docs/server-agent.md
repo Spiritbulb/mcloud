@@ -294,6 +294,13 @@ tab that would fail. A health answer without `features` is read as none.
 container was installed from the catalogue. `protected` is present and `true` for a
 [protected container](#protected-containers); the panel shows a lock and hides its actions.
 
+`cpuPercent` and `memoryBytes` are for running containers only. The Go agent keeps each running
+container's last CPU reading, so a list answers at once: the first list after the agent starts
+(or after a container is created) waits the second or two Docker needs for a real CPU sample, and
+later lists ask Docker for a one-shot reading and divide by the time since the kept one. Two lists
+less than 2 seconds apart repeat the earlier percentage. A container that restarted in between
+shows `0` CPU until the next list.
+
 | Request | Does | Answer |
 |---|---|---|
 | `POST /v1/containers` `{ "image", "name"?, "ports": [{ "host", "container" }], "env": { } }` | Pull and run an image | `{ "container": {...} }` |
