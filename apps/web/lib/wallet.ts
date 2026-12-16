@@ -187,18 +187,6 @@ export async function listBillableServers() {
   return data ?? []
 }
 
-export async function markServerBilled(serverId: string, billedAt: string) {
-  const supabase = await createClient()
-  await supabase.from('server_billing').update({ last_billed_at: billedAt }).eq('server_id', serverId)
-}
-
-export async function suspendServerBilling(serverId: string, suspendedAt: string) {
-  const supabase = await createClient()
-  await supabase
-    .from('server_billing')
-    .update({ last_billed_at: suspendedAt, suspended_at: suspendedAt })
-    .eq('server_id', serverId)
-}
 /** One server's billing row, scoped to its org. Null when the server has none (created before billing existed). */
 export async function getServerBilling(orgId: string, upcloudUuid: string) {
   const supabase = await createClient()

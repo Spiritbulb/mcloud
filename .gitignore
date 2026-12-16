@@ -64,3 +64,11 @@ apps/storefront/connect-google-photos.mjs
 /migrations/sb.code-workspace
 # Personal Claude Code settings (shared ones live in .claude/settings.json)
 .claude/settings.local.json
+
+# Test-run notes are kept; their screenshots, videos and logs stay local.
+docs/test-runs/**/*.png
+docs/test-runs/**/*.jp*g
+docs/test-runs/**/*.webp
+docs/test-runs/**/*.webm
+docs/test-runs/**/*.mp4
+docs/test-runs/**/*.log

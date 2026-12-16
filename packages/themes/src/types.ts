@@ -43,11 +43,6 @@ export interface Store {
     }
 }
 
-export interface StoreNavProps {
-    store: Store
-    themeId?: string
-}
-
 export interface GalleryPhoto {
     id: string
     url: string

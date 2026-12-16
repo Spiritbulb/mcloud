@@ -20,6 +20,8 @@
 `docs/superpowers/**` holds historical design specs and plans. They describe the system
 as it was when written (before store settings moved from `apps/web` to `apps/storefront`),
 so paths in them may be stale. `docs/code-reviews` and `docs/test-runs` are dated records.
+Test-run notes are committed without their screenshots (images there are gitignored), so a
+shot a note names may no longer exist.
 
 Documentation rules: describe what is true now, link to code instead of copying it, and
 update the doc in the same change as the behaviour.
