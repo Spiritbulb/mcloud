@@ -17,7 +17,7 @@ export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error:
 
 const fail = (error: string): ActionResult<never> => ({ ok: false, error })
 
-/** Creates the own server's row and a one-time enrolment token; returns the command to run on the machine as root. */
+/** Creates the own server's row and a one-time enrolment token; returns the command to run on the machine (sudo after the pipe). */
 export async function addOwnServerAction(orgSlug: string, title: string): Promise<ActionResult<{ uuid: string; command: string }>> {
     const session = await getSession()
     if (!session?.user) return fail('Your session has ended. Sign in again.')
@@ -46,7 +46,7 @@ export async function addOwnServerAction(orgSlug: string, title: string): Promis
             after: { orgId: org.id, serverId: server.id, title: name },
         })
         revalidatePath(`/org/${org.slug}/servers`)
-        return { ok: true, data: { uuid: server.uuid, command: reinstallCommand(install.platformUrl, token) } }
+        return { ok: true, data: { uuid: server.uuid, command: reinstallCommand(install.platformUrl, token, { sudo: true }) } }
     } catch (e) {
         console.error('add own server failed', e)
         return fail('Something went wrong on our side. Try again in a moment.')

@@ -51,6 +51,9 @@ func failure(status int) *api.HTTPError {
 		return api.NotFound("That container was not found.")
 	case 409:
 		return api.Conflict("That name is already in use, or the container is in a state that does not allow this.")
+	case 403:
+		// The Docker filter in front of the socket refused the call (docs/server-agent.md).
+		return &api.HTTPError{Status: 502, Code: "internal", Message: "This server's Docker filter refused that request."}
 	}
 	return &api.HTTPError{Status: 502, Code: "internal", Message: "Docker could not complete that request."}
 }

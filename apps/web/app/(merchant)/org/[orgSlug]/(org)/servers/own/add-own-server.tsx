@@ -10,6 +10,7 @@ import { Spinner } from '@mcloud/ui/kit/skeleton'
 import { CopyableText } from '@/components/copy'
 import { ownServerTitleError } from '@/lib/own-server-logic'
 import { addOwnServerAction } from './actions'
+import { AGENT_ROOT_NOTE } from '@/lib/server-agent/install-note'
 
 /** Names the server, then shows the one-time install command (shown once; only its hash is stored). */
 export default function AddOwnServer({ orgSlug }: { orgSlug: string }) {
@@ -39,8 +40,9 @@ export default function AddOwnServer({ orgSlug }: { orgSlug: string }) {
         return (
             <Panel>
                 <div className="space-y-3 text-[13px]">
-                    <p className="text-foreground">Run this on the server as root. The token works once, for 24 hours.</p>
+                    <p className="text-foreground">Run this on the server. The token works once, for 24 hours.</p>
                     <CopyableText text={added.command} />
+                    <p className="text-muted-foreground">{AGENT_ROOT_NOTE}</p>
                     <Link href={`/org/${orgSlug}/servers/${added.uuid}`} className={buttonClass('primary')}>
                         Open the server
                     </Link>
