@@ -63,19 +63,19 @@ Medium term: split an explicit, rarely used `createAdminClient()` from an RLS-re
 
 ### 1.5 Unauthenticated routes
 Reviewed and fixed: the PalPluss webhooks re-fetch the transaction; the Daraja callback and `mpesa/status` confirm
-with STK Query; the `shopify/storefront` proxy is gone; `partner/*` needs `x-partner-secret`. Still open:
-- **No rate limit on `/api/store/*/orders/*`.** Order numbers are unguessable and the anonymous view is
-  non-identifying, but a limit stops scraping. Cheapest as a Cloudflare rule (the connector is read-only; needs WAF
-  edit permission).
-- `payments/mpesa/test-credentials` (storefront, store managers only) is not rate-limited.
+with STK Query; the `shopify/storefront` proxy is gone; `partner/*` needs `x-partner-secret`. Since 16 Dec 2026,
+`/api/store/*/orders/*` blocks an IP after 30 failed lookups in 15 minutes (found orders never count, because
+shoppers share carrier IPs) and `payments/mpesa/test-credentials` allows 10 tests per user and store in 15 minutes
+(`app/api/store/_route-ratelimit.ts`). Both are per instance; a Cloudflare rule would make the order limit global.
 
-### 1.6 Auth0 secrets in the Vercel env
-`AUTH0_*` is still set on the Vercel projects and in `apps/web/.env.local`. Remove them; also check git history:
-`git log --all -S"AUTH0_CLIENT_SECRET" --oneline`.
+### 1.6 ~~Auth0 secrets in the Vercel env~~ (done 16 Dec 2026)
+No `AUTH0_*` variable is left in the mcloud-web or reach-web (storefront) Vercel projects or in the local env files,
+and git history holds only the variable names, never a value.
 
 ### 1.7 Open route findings
-- **Legacy Supabase-Auth password pages** in web (`app/auth/forgot-password`, `app/auth/update-password`,
-  `components/forgot-password-form.tsx`) belong to the old provider. Delete them, or confirm what still links there.
+- ~~**Legacy Supabase-Auth pages** in web~~ (done 16 Dec 2026): `auth/confirm`, `auth/error`, `auth/forgot-password`,
+  `auth/update-password`, `auth/sign-up-success` and the two password forms are deleted. Web now imports no browser
+  Supabase client (`browser-db.test.ts`).
 - **No uniform route shape.** Every route declares a `@route-kind` checked by a test (`docs/api.md`), but error
   shapes, input validation (no schema library) and rate limiting are still per route.
 
