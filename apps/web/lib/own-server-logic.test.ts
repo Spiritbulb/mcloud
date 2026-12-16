@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ownServerDetail, ownServerOnline, ownServerTitleError, ownStateLabel } from './own-server-logic'
+import { canAddOwnServer, OWN_SERVER_LIMIT_PER_ORG, ownServerDetail, ownServerLimitError, ownServerOnline, ownServerTitleError, ownStateLabel } from './own-server-logic'
 import { publicIpv4 } from './new-server-logic'
 import type { AgentHealth } from './server-agent/types'
 
@@ -70,4 +70,25 @@ test('a server name is required, at most 64 characters and free of control chara
 test('the name is trimmed before it is checked', () => {
   assert.equal(ownServerTitleError('  reverb \t'), null)
   assert.equal(ownServerTitleError(` ${'a'.repeat(64)} `), null)
+})
+
+test('org owners and admins can add an own server; members and outsiders cannot', () => {
+  assert.equal(canAddOwnServer('owner', false), true)
+  assert.equal(canAddOwnServer('admin', false), true)
+  assert.equal(canAddOwnServer('member', false), false)
+  assert.equal(canAddOwnServer(null, false), false)
+})
+
+test('a platform admin still has to be a member of the org', () => {
+  assert.equal(canAddOwnServer('member', true), true)
+  assert.equal(canAddOwnServer(null, true), false)
+})
+
+test('the per-org limit refuses the one past it, and platform admins are not held to it', () => {
+  const limit = OWN_SERVER_LIMIT_PER_ORG
+  assert.equal(ownServerLimitError(0, false), null)
+  assert.equal(ownServerLimitError(limit - 1, false), null)
+  assert.match(ownServerLimitError(limit, false) ?? '', new RegExp(`${limit} of its ${limit} own servers`))
+  assert.equal(ownServerLimitError(limit + 5, true), null)
+  assert.match(ownServerLimitError(1, false, 1) ?? '', /1 of its 1 own server\./)
 })

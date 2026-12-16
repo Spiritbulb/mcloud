@@ -15,7 +15,7 @@ two. Change it together with `apps/web/lib/server-agent/`.
 | In-memory mock agent | Built. `SERVER_AGENT_MODE=mock` |
 | The relay | Built, not deployed. A Cloudflare Worker plus one Durable Object per server (`tools/agent-relay`); the platform transport is `apps/web/lib/server-agent/agent-transport.ts` and the in-process stand-in used by tests is `relay-standin.ts`. Rollout (Worker deployed for staging and production, secrets set, agents updated) is the next, manual step. See [Transport](#transport). |
 | Reply signing, protected containers, machine facts in health | Built, not deployed. See [Authentication](#authentication), [Containers](#containers) and [Health and stats](#health-and-stats). |
-| Own servers | Built, not deployed. `servers.kind = 'own'`, Add your own server (platform admins), Remove from mcloud. See [Own servers](#own-servers). |
+| Own servers | Built, on staging. `servers.kind = 'own'`, Add your own server (org owners and admins, a per-org limit), Remove from mcloud. See [Own servers](#own-servers). |
 | The real agent | Built in Go (`tools/server-agent`, standard library plus `github.com/coder/websocket`): health, stats and containers. It dials out to the relay (`tools/agent-relay`) and listens on no port. The relay build is not deployed yet; agents already on servers are the older, direct-HTTPS version until they update. `GET /v1/apps` returns an empty list. Domains and firewall answer `404`. About 8 MB, about 13.5 MB of memory on a VM. |
 | Enrolment and install through cloud-init | Built. See [Enrolment](#enrolment) and [Install](#install-on-a-new-server). Off until a release is pinned and the environment is set. The [prepared image](#prepared-image) enrols 41 s after create on reverb. |
 | Heartbeat, Reinstall agent | Built. See [Heartbeat](#heartbeat) and [Enrolment](#enrolment). |
@@ -607,10 +607,17 @@ has no UpCloud record.
   enrolment and the panel routes stay keyed the same way. The reconciler and everything that calls
   UpCloud skip `kind = 'own'`. Pure helpers: `apps/web/lib/own-server-logic.ts`.
 - **Add your own server.** A page in an org's Servers area
-  (`app/(merchant)/org/[orgSlug]/(org)/servers/own/`), for **platform admins only** for now. It takes
-  a name, creates the row and a one-time enrolment token (the usual 24-hour, single-use one) and shows
-  the install command, `curl … /api/agent/install | sudo MCLOUD_ENROL_TOKEN=… sh`, as Reinstall
-  agent does for own servers. The write is audited (`recordAudit()`).
+  (`app/(merchant)/org/[orgSlug]/(org)/servers/own/`), for the org's **owners and admins** and for
+  platform admins who are members (`canAddOwnServer`). It takes a name, creates the row and a one-time
+  enrolment token (the usual 24-hour, single-use one) and shows the install command,
+  `curl … /api/agent/install | sudo MCLOUD_ENROL_TOKEN=… sh`, as Reinstall agent does for own servers.
+  Under the form it explains in plain words what the agent does, what it can reach and how to remove
+  it (`agent-explainer.tsx`; keep it in step with [Running without root](#running-without-root)). The
+  write is audited (`recordAudit()`, `server.own.add`, with the caller's role and the count before).
+- **Limit.** An org may have `OWN_SERVER_LIMIT_PER_ORG` (3) own servers, counted across backends
+  (`countOrgOwnServers`). It is a **placeholder**: plans are per store and there is no org plan yet, so
+  the number moves into the plan tiers when servers are billed by plan. Platform admins are not held
+  to it. Two adds at the same instant can each pass the check; there is no database constraint.
 - **Panel differences.** No power actions, billing, rename, resize or machine delete. Machine facts
   (hostname, cores, memory, IP) come from the agent's health `machine` field, not UpCloud. State is
   **online** when the agent has sent a heartbeat within the last 3 minutes and **offline** otherwise;
@@ -623,12 +630,20 @@ has no UpCloud record.
   until reinstalled; if the disconnect call failed, the relay's 5-minute certificate TTL gets it there
   on its next reconnect. It does not touch the machine.
 - **Who can act.** The normal panel rules: every org member can read, owners and admins can change
-  things and read logs. Only adding one is platform-admin only. Anyone made owner or admin of the
+  things and read logs, and owners and admins can add one. Anyone made owner or admin of the
   org holding reverb can therefore act on reverb's containers, apart from the
   [protected containers](#protected-containers).
 - **Which deployment.** The agent trusts the signing key of the deployment it enrolled with, so an own
   server belongs to exactly one deployment. Production and staging share a database, and rows are
   scoped by `backend`.
+
+## Cloud servers switch
+
+New UpCloud servers are **off** unless `MCLOUD_CLOUD_SERVERS=on` (`apps/web/lib/cloud-servers.ts`):
+the Servers list and the server switcher hide Create server, `/servers/new` redirects to the list, and
+`POST /api/org/:org/servers` answers `403 {code:'cloud_servers_paused'}`. Cloud servers that already
+exist still list, open and can be deleted, so one that is still billed never disappears. Own servers
+are unaffected.
 
 ## Running without root
 

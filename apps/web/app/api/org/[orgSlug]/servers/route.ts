@@ -1,7 +1,7 @@
 // @route-kind: member
 // apps/web/app/api/org/[orgSlug]/servers/route.ts
 // GET  -> list this org's servers (DB mapping + live UpCloud state)
-// POST -> provision a new server for this org (owner/admin only)
+// POST -> provision a new server for this org (owner/admin only; 403 while MCLOUD_CLOUD_SERVERS is not on)
 import { NextResponse, type NextRequest } from 'next/server'
 import { getSession } from '@mcloud/auth/server'
 import { createClient } from '@mcloud/db/server'
@@ -12,6 +12,7 @@ import { agentInstallConfig, agentUserData, AGENT_RELEASE, isAgentTemplate, isPr
 import { hashEnrolToken, newEnrolToken } from '@/lib/server-agent/enrolment-logic'
 import { createEnrolment } from '@/lib/server-agent/enrolment-db'
 import { isReverbUpcloud, reverbOrgAllowed } from '@/lib/reverb-mode'
+import { CLOUD_SERVERS_PAUSED, cloudServersEnabled } from '@/lib/cloud-servers'
 import { canAffordHourlyRate, hourlyRateCentsForMonthlyKes, seedServerBilling, adjustWallet, centsToKes } from '@/lib/wallet'
 
 async function resolveOrg(orgSlug: string) {
@@ -64,6 +65,9 @@ export async function POST(
   const role = await getOrgRole(org.id, session.user.id)
   if (role !== 'owner' && role !== 'admin') {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+  if (!cloudServersEnabled()) {
+    return NextResponse.json({ error: CLOUD_SERVERS_PAUSED, code: 'cloud_servers_paused' }, { status: 403 })
   }
 
   let body: {

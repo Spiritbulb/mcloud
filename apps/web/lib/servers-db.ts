@@ -164,6 +164,22 @@ export async function listOrgOwnServers(orgId: string): Promise<OwnServerListRow
   return (data ?? []).flatMap((s) => (s.upcloud_uuid ? [{ uuid: s.upcloud_uuid, title: s.title, online: ownServerOnline(s.agent_last_seen_at, now) }] : []))
 }
 
+/**
+ * How many own servers an org has, across every backend: staging and production share the database,
+ * so the per-org limit counts both.
+ */
+export async function countOrgOwnServers(orgId: string): Promise<number> {
+  const supabase = await createClient()
+  const { count, error } = await supabase
+    .from('servers')
+    .select('id', { count: 'exact', head: true })
+    .eq('org_id', orgId)
+    .eq('kind', 'own')
+    .in('lifecycle', ['creating', 'active', 'deleting'])
+  if (error) throw new Error(error.message)
+  return count ?? 0
+}
+
 /** A server row by its UpCloud uuid, scoped to this deployment's backend. */
 export async function getServerRow(upcloudUuid: string): Promise<ServerRow | null> {
   const supabase = await createClient()

@@ -12,7 +12,8 @@ import { PageHeader } from '@mcloud/ui/kit/page-header'
 import { Panel } from '@mcloud/ui/kit/panel'
 import { getOrgRole, listOrgOwnServers, listOrgServerUuids, syncServerCache } from '@/lib/servers-db'
 import { listServers, getServerDetail } from '@/lib/upcloud'
-import { ownServerDetail } from '@/lib/own-server-logic'
+import { canAddOwnServer, ownServerDetail } from '@/lib/own-server-logic'
+import { cloudServersEnabled } from '@/lib/cloud-servers'
 import { isPlatformAdmin } from '@/lib/platform-admin'
 import ServersTable, { type ServerListRow } from './servers-table'
 
@@ -40,8 +41,9 @@ export default async function ServersPage({
     if (!role) notFound()
 
     const canManage = role === 'owner' || role === 'admin'
-    // Own servers are for platform admins only for now.
-    const canAddOwn = await isPlatformAdmin(userId)
+    const canAddOwn = canAddOwnServer(role, await isPlatformAdmin(userId))
+    // New cloud servers are off unless MCLOUD_CLOUD_SERVERS=on; existing ones still list below.
+    const canCreateCloud = canManage && cloudServersEnabled()
 
     let servers: ServerListRow[] = []
     let error: string | null = null
@@ -67,14 +69,15 @@ export default async function ServersPage({
         error = e instanceof Error ? e.message : 'Failed to load servers'
     }
 
-    const create = (canManage || canAddOwn) && (
+    const create = (canCreateCloud || canAddOwn) && (
         <div className="flex flex-wrap items-center gap-2">
             {canAddOwn && (
-                <Link href={`/org/${orgSlug}/servers/own`} className={buttonClass('secondary')}>
+                <Link href={`/org/${orgSlug}/servers/own`} className={buttonClass(canCreateCloud ? 'secondary' : 'primary')}>
+                    {!canCreateCloud && <Icon name="add" size={16} />}
                     Add your own server
                 </Link>
             )}
-            {canManage && (
+            {canCreateCloud && (
                 <Link href={`/org/${orgSlug}/servers/new`} className={buttonClass('primary')}>
                     <Icon name="add" size={16} />
                     Create server
@@ -87,7 +90,9 @@ export default async function ServersPage({
         <div className="space-y-6">
             <PageHeader
                 title="Servers"
-                description="New servers can take a few minutes to become reachable. Open a server for its details."
+                description={canCreateCloud
+                    ? 'New servers can take a few minutes to become reachable. Open a server for its details.'
+                    : 'Servers this organization runs, with their agent connected to mcloud. Open a server for its details.'}
                 actions={create}
             />
 
@@ -99,12 +104,18 @@ export default async function ServersPage({
                         <EmptyState
                             icon="dns"
                             title="No servers yet"
-                            description={canManage
+                            description={canCreateCloud
                                 ? 'Create your first server to host apps and services for this organization.'
-                                : 'Ask an organization owner or admin if you need a server created.'}
-                            action={canManage && (
+                                : canAddOwn
+                                    ? 'Add a server you already run. mcloud shows its health and lets you manage its containers from here.'
+                                    : 'Ask an organization owner or admin to add a server.'}
+                            action={canCreateCloud ? (
                                 <Link href={`/org/${orgSlug}/servers/new`} className={buttonClass('primary', 'sm')}>
                                     Create your first server
+                                </Link>
+                            ) : canAddOwn && (
+                                <Link href={`/org/${orgSlug}/servers/own`} className={buttonClass('primary', 'sm')}>
+                                    Add your own server
                                 </Link>
                             )}
                         />

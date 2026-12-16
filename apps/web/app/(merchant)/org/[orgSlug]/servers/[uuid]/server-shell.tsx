@@ -23,6 +23,7 @@ export default function ServerShell({
     server,
     servers,
     canManage,
+    canCreateCloud,
     own,
 }: {
     children: React.ReactNode
@@ -36,6 +37,8 @@ export default function ServerShell({
     server: { title: string; state: string; location: string } | null
     servers: SwitcherServer[]
     canManage: boolean
+    /** Whether new cloud servers can be created here (MCLOUD_CLOUD_SERVERS). */
+    canCreateCloud: boolean
     /** An own server: online or offline, and no power actions (mcloud does not control its power). */
     own: boolean
 }) {
@@ -61,7 +64,7 @@ export default function ServerShell({
             }))}
             links={[
                 { label: 'All servers', href: `${org}/servers`, icon: 'dns' },
-                ...(canManage ? [{ label: 'Create server', href: `${org}/servers/new`, icon: 'add' }] : []),
+                ...(canManage && canCreateCloud ? [{ label: 'Create server', href: `${org}/servers/new`, icon: 'add' }] : []),
             ]}
         />
     )

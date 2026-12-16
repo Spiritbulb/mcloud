@@ -51,6 +51,7 @@ UPCLOUD_API_TOKEN=                   # UpCloud, or the reverb stand-in's token w
 UPCLOUD_API_BASE=                    # dev/staging only: the reverb stand-in; never in production
 REVERB_UPCLOUD_ORGS=
 REVERB_UPCLOUD_SSH_JUMP=
+MCLOUD_CLOUD_SERVERS=                # on to allow creating new UpCloud servers; off (unset) for now, own servers only
 SERVER_AGENT_SIGNING_KEY=            # per deployment; agents trust only the key they enrolled with
 SERVER_AGENT_MODE=                   # mock in local dev only; never in production
 SERVER_AGENT_INSTALL=

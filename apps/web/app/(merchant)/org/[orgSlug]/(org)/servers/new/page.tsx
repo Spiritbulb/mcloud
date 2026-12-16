@@ -5,6 +5,7 @@ import { loginUrlWithReturn } from '@mcloud/auth/routes'
 import { createClient } from '@mcloud/db/server'
 import { getOrgRole } from '@/lib/servers-db'
 import { isReverbUpcloud } from '@/lib/reverb-mode'
+import { cloudServersEnabled } from '@/lib/cloud-servers'
 import NewServerForm from './new-server-form'
 
 export default async function NewServerPage({
@@ -13,6 +14,8 @@ export default async function NewServerPage({
     params: Promise<{ orgSlug: string }>
 }) {
     const { orgSlug } = await params
+    // New cloud servers are off unless MCLOUD_CLOUD_SERVERS=on: back to the list, which offers own servers.
+    if (!cloudServersEnabled()) redirect(`/org/${orgSlug}/servers`)
     const session = await getSession()
     if (!session?.user) redirect(loginUrlWithReturn(`/org/${orgSlug}/servers/new`))
 
