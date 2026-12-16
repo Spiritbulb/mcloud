@@ -49,7 +49,7 @@ export async function cancelOrder(orderId: string, reason: string): Promise<Resu
         .update({
             status: 'cancelled',
             updated_at: now,
-            metadata: { ...meta, cancelled_by: 'admin', cancel_reason: why, cancelled_at: now } as Json,
+            metadata: { ...meta, cancelled_by: 'admin', cancelled_from: order.status, cancel_reason: why, cancelled_at: now } as Json,
         })
         .eq('id', order.id)
     // Only from the status we read, so a payment settling in between isn't overwritten unseen.

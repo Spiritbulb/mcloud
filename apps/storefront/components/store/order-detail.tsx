@@ -8,6 +8,7 @@ import { Thumb } from './order-row'
 import { cn } from '@mcloud/ui/utils'
 import { SegmentedControl } from '@mcloud/ui/kit/reach/segmented-control'
 import { Button } from '@mcloud/ui/kit/button'
+import { shopperCode } from '@/lib/order-payment-logic'
 import { DELIVERY_CHOICES, PAYMENT_CHOICES, choiceChange, currentDelivery, formatMoney, type OrderChange } from './order-logic'
 
 export type OrderItem = {
@@ -87,8 +88,8 @@ export function OrderDetail({ order, items, saving, onChange, onConfirmPayment, 
                         <dd className="tabular-nums">{formatMoney(order.currency, order.total)}</dd>
                     </div>
                 </dl>
-                {order.status === 'pending' && order.mpesa_code && (
-                    <CodePanel code={order.mpesa_code} saving={saving} onConfirm={onConfirmPayment} onReject={onRejectCode} />
+                {order.status === 'pending' && shopperCode(order) && (
+                    <CodePanel code={shopperCode(order) as string} saving={saving} onConfirm={onConfirmPayment} onReject={onRejectCode} />
                 )}
                 {/* Where the order stands, as two switches: each shows the current state and changes it in one tap
                     (with Undo, like the row's button). */}

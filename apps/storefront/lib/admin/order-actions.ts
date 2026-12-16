@@ -7,7 +7,7 @@ import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from '@/components/store/order
 import { requireManagedStore, type ActionResult } from './access'
 import { buildListQuery, buildToDeliverCount, buildOrderLookup, cursorParam, orderNumberParam, pageOf, pagedViewParam } from './order-queries'
 import type { OrderView } from '@/components/store/order-logic'
-import { confirmPaymentPatch, rejectCodePatch, type Meta } from '@/lib/order-payment-logic'
+import { confirmPaymentPatch, markPaidPatch, rejectCodePatch, type Meta } from '@/lib/order-payment-logic'
 
 // The lists the Orders screen offers, so the two cannot drift apart. Not re-exported: a
 // 'use server' file may only export async functions.
@@ -123,12 +123,25 @@ export async function setOrderStatus(
     if (!allowed.includes(value)) return { ok: false, error: 'Invalid status' }
 
     const supabase = await createClient()
+    const now = new Date().toISOString()
+    // A store owner's "paid" is their word, not a provider's: record it (markPaidPatch), so the order always
+    // shows it was paid and the admin page never offers to delete it as never-paid. payment_status is kept,
+    // so an Undo back to pending leaves the order payable.
+    let paidMeta: Json | undefined
+    if (field === 'status' && value === 'paid') {
+        const { data: current } = await supabase
+            .from('orders').select('status, metadata').eq('id', orderId).eq('store_id', gate.storeId).maybeSingle()
+        if (current && current.status !== 'paid') {
+            const meta = (current.metadata && typeof current.metadata === 'object' && !Array.isArray(current.metadata) ? current.metadata : {}) as Meta
+            paidMeta = markPaidPatch(meta, gate.userId, now) as Json
+        }
+    }
     const { data, error } = await supabase
         .from('orders')
         .update(
             field === 'status'
-                ? { status: value, updated_at: new Date().toISOString() }
-                : { fulfillment_status: value, updated_at: new Date().toISOString() },
+                ? { status: value, updated_at: now, ...(paidMeta ? { metadata: paidMeta } : {}) }
+                : { fulfillment_status: value, updated_at: now },
         )
         .eq('id', orderId)
         .eq('store_id', gate.storeId)

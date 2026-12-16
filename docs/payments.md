@@ -68,7 +68,11 @@ the merchant confirms it by hand. The order detail in the store's Orders screen 
 order (`confirmPayment` / `rejectCode` in `lib/admin/order-actions.ts`, rules in `lib/order-payment-logic.ts`).
 
 A `paid` set by the merchant is their word, not a provider's: it is recorded as `paid_confirmed_by: 'merchant'`
-with the user, the time and the code (`paid_confirmed_code`), and `payment_status: 'completed'`. Marking an
+with the user, the time and the code (`paid_confirmed_code`), and `payment_status: 'completed'`. The row's
+**Mark paid** and the Payment switch record the same mark but keep `payment_status`, so their Undo leaves the order
+payable. Only `payment_status: 'submitted'` means a code the shopper typed: an underpaid STK order also stores
+Safaricom's receipt in `mpesa_transaction_code` and keeps its "paid KES X of Y" note. An admin cancel records
+`cancelled_from`, and an order that was ever paid can never be deleted. Marking an
 unpaid order delivered asks "Did the customer pay on delivery?" (Mark paid too / Deliver only): pay on delivery
 is allowed, so it is never blocked.
 

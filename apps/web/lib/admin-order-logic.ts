@@ -19,6 +19,8 @@ const PAID_STATES = new Set(['paid', 'underpaid', 'completed'])
 export function canDelete(o: AdminOrderFacts): boolean {
     if (o.status !== 'pending' && o.status !== 'cancelled') return false
     const m = meta(o)
+    // Ever paid, by a provider or the store owner's word, or cancelled from paid or refunded: keep it.
+    if (m.paid_confirmed_by != null || m.cancelled_from === 'paid' || m.cancelled_from === 'refunded') return false
     if (PAYMENT_TRACES.some((k) => m[k] != null && m[k] !== '')) return false
     return !PAID_STATES.has(String(m.payment_status ?? ''))
 }

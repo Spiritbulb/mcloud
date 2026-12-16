@@ -32,3 +32,11 @@ test('cancelReason trims and bounds the reason', () => {
     assert.equal(cancelReason('x'.repeat(200)), 'x'.repeat(200))
     assert.equal(cancelReason(42), null)
 })
+
+test('canDelete: an order that was ever paid stays, even after a cancel', () => {
+    assert.equal(canDelete({ status: 'cancelled', metadata: { cancelled_from: 'paid' } }), false)
+    assert.equal(canDelete({ status: 'cancelled', metadata: { cancelled_from: 'refunded' } }), false)
+    assert.equal(canDelete({ status: 'cancelled', metadata: { cancelled_from: 'pending' } }), true)
+    assert.equal(canDelete({ status: 'cancelled', metadata: { paid_confirmed_by: 'merchant' } }), false)
+    assert.equal(canDelete({ status: 'pending', metadata: { paid_confirmed_by: 'merchant' } }), false, 'paid then set back to pending')
+})

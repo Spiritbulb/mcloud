@@ -21,10 +21,30 @@ export function confirmPaymentPatch(meta: Meta, userId: string, nowIso: string):
     }
 }
 
-/** Metadata after the store owner says the shopper's code is wrong, or null when there is no code. */
+/**
+ * The row's Mark paid (and the Payment switch), which offers Undo: record the owner's mark like
+ * confirmPaymentPatch but keep `payment_status`, so setting the order back to pending leaves it payable.
+ */
+export function markPaidPatch(meta: Meta, userId: string, nowIso: string): Meta {
+    const out = confirmPaymentPatch(meta, userId, nowIso)
+    if ('payment_status' in meta) out.payment_status = meta.payment_status
+    else delete out.payment_status
+    return out
+}
+
+/**
+ * The code the shopper typed at checkout, or null. Only `payment_status: 'submitted'` means that: an
+ * underpaid STK payment also stores Safaricom's receipt in `mpesa_transaction_code`, and that is not
+ * a code for the store owner to confirm or reject.
+ */
+export function shopperCode(o: { payment_status?: string | null; mpesa_code?: string | null }): string | null {
+    return o.payment_status === 'submitted' && o.mpesa_code ? o.mpesa_code : null
+}
+
+/** Metadata after the store owner says the shopper's code is wrong, or null when there is no shopper code. */
 export function rejectCodePatch(meta: Meta): Meta | null {
     const code = meta.mpesa_transaction_code
-    if (typeof code !== 'string' || !code) return null
+    if (meta.payment_status !== 'submitted' || typeof code !== 'string' || !code) return null
     const rest = { ...meta }
     delete rest.mpesa_transaction_code
     const prior = Array.isArray(meta.mpesa_rejected_codes)

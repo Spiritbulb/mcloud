@@ -2,7 +2,8 @@
 // "did the customer pay on delivery?". Pure rules; the actions live in lib/admin/order-actions.ts.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { codeRejected, confirmPaymentPatch, needsPaymentPrompt, rejectCodePatch } from './order-payment-logic'
+import { codeRejected, confirmPaymentPatch, markPaidPatch, needsPaymentPrompt, rejectCodePatch, shopperCode } from './order-payment-logic'
+import { orderIsPayable } from '@mcloud/merchant/payments'
 
 const NOW = '2026-12-16T12:00:00.000Z'
 
@@ -28,7 +29,7 @@ test('rejectCodePatch returns null without a code', () => {
 })
 
 test('rejectCodePatch moves the code to mpesa_rejected_codes', () => {
-    const out = rejectCodePatch({ mpesa_transaction_code: 'QK2', mpesa_rejected_codes: ['QK1'], mpesa_code_submissions: 2 })
+    const out = rejectCodePatch({ payment_status: 'submitted', mpesa_transaction_code: 'QK2', mpesa_rejected_codes: ['QK1'], mpesa_code_submissions: 2 })
     assert.ok(out)
     assert.equal('mpesa_transaction_code' in out, false)
     assert.deepEqual(out.mpesa_rejected_codes, ['QK1', 'QK2'])
@@ -37,7 +38,7 @@ test('rejectCodePatch moves the code to mpesa_rejected_codes', () => {
 })
 
 test('rejectCodePatch ignores a malformed rejected list', () => {
-    const out = rejectCodePatch({ mpesa_transaction_code: 'QK2', mpesa_rejected_codes: 'junk' })
+    const out = rejectCodePatch({ payment_status: 'submitted', mpesa_transaction_code: 'QK2', mpesa_rejected_codes: 'junk' })
     assert.deepEqual(out?.mpesa_rejected_codes, ['QK2'])
 })
 
@@ -53,4 +54,21 @@ test('codeRejected reads payment_status', () => {
     assert.equal(codeRejected({ payment_status: 'code_rejected' }), true)
     assert.equal(codeRejected({ payment_status: 'submitted' }), false)
     assert.equal(codeRejected(null), false)
+})
+
+test('a Safaricom receipt on an underpaid STK order is not the shopper\'s code', () => {
+    const underpaid = { payment_status: 'underpaid', mpesa_transaction_code: 'SAF123', mpesa_amount_paid: 500 }
+    assert.equal(rejectCodePatch(underpaid), null)
+    assert.equal(shopperCode({ payment_status: 'underpaid', mpesa_code: 'SAF123' }), null)
+    assert.equal(shopperCode({ payment_status: 'submitted', mpesa_code: 'QK1' }), 'QK1')
+    assert.equal(shopperCode({ payment_status: 'submitted', mpesa_code: null }), null)
+})
+
+test('markPaidPatch records the owner\'s mark but leaves the order payable after an Undo', () => {
+    const out = markPaidPatch({ payment_status: 'submitted', mpesa_transaction_code: 'QK1' }, 'user-1', NOW)
+    assert.equal(out.paid_confirmed_by, 'merchant')
+    assert.equal(out.paid_confirmed_code, 'QK1')
+    assert.equal(out.payment_status, 'submitted')
+    assert.equal(orderIsPayable({ status: 'pending', metadata: out }), true)
+    assert.equal('payment_status' in markPaidPatch({}, 'user-1', NOW), false)
 })
