@@ -84,6 +84,8 @@ export type StageFacts = {
     payment_status?: string | null
     /** `metadata.mpesa_amount_paid`: what M-Pesa actually received, in KES. */
     amount_paid?: string | number | null
+    /** `metadata.mpesa_transaction_code`: the code the shopper typed, when they paid by hand. */
+    mpesa_code?: string | null
     total: number | string
     currency: string
 }
@@ -133,6 +135,7 @@ export function nextStep(o: StageFacts, now: number): OrderChange | null {
 
 export function orderNote(o: StageFacts, now: number): string | null {
     const f = { ...o, payment_status: o.payment_status ?? null, created_at: o.created_at ?? null }
+    if (o.status === 'pending' && o.mpesa_code) return `M-Pesa code ${o.mpesa_code}: check your M-Pesa messages.`
     if (isUnderpaid(f)) {
         const paid = Number(o.amount_paid)
         return o.currency === 'KES' && o.amount_paid != null && Number.isFinite(paid)

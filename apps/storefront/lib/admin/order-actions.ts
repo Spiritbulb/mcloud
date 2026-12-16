@@ -2,10 +2,12 @@
 // Orders for the settings screens. Read and manual status changes only: orders are created by
 // the checkout routes and settled by the payment callbacks, never from here.
 import { createClient } from '@mcloud/db/server'
+import type { Json } from '@mcloud/db/types'
 import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from '@/components/store/order-logic'
 import { requireManagedStore, type ActionResult } from './access'
 import { buildListQuery, buildToDeliverCount, buildOrderLookup, cursorParam, orderNumberParam, pageOf, pagedViewParam } from './order-queries'
 import type { OrderView } from '@/components/store/order-logic'
+import { confirmPaymentPatch, rejectCodePatch, type Meta } from '@/lib/order-payment-logic'
 
 // The lists the Orders screen offers, so the two cannot drift apart. Not re-exported: a
 // 'use server' file may only export async functions.
@@ -13,7 +15,7 @@ const ORDER_STATUSES = PAYMENT_STATUSES
 
 
 const ORDER_COLUMNS =
-    'id, order_number, status, fulfillment_status, total, currency, customer_email, customer_phone, subtotal, tax, shipping, discount, notes, created_at, payment_status:metadata->>payment_status, amount_paid:metadata->>mpesa_amount_paid'
+    'id, order_number, status, fulfillment_status, total, currency, customer_email, customer_phone, subtotal, tax, shipping, discount, notes, created_at, payment_status:metadata->>payment_status, amount_paid:metadata->>mpesa_amount_paid, mpesa_code:metadata->>mpesa_transaction_code'
 
 export type OrderRow = {
     id: string
@@ -32,6 +34,7 @@ export type OrderRow = {
     created_at: string
     payment_status: string | null
     amount_paid: string | null
+    mpesa_code: string | null
 }
 export type ItemRow = { order_id: string; title: string; image_url: string | null }
 
@@ -129,6 +132,59 @@ export async function setOrderStatus(
         )
         .eq('id', orderId)
         .eq('store_id', gate.storeId)
+        .select('id')
+        .maybeSingle()
+    return error || !data ? { ok: false, error: 'Could not update the order.' } : { ok: true }
+}
+
+/** The pending order, scoped to the store, for the payment steps below. */
+async function pendingOrder(supabase: Supabase, storeId: string, orderId: string) {
+    const { data } = await supabase
+        .from('orders').select('id, status, metadata').eq('id', orderId).eq('store_id', storeId).maybeSingle()
+    if (!data) return { ok: false as const, error: 'Order not found' }
+    if (data.status !== 'pending') return { ok: false as const, error: 'This order is no longer waiting for payment.' }
+    const meta = (data.metadata && typeof data.metadata === 'object' && !Array.isArray(data.metadata) ? data.metadata : {}) as Meta
+    return { ok: true as const, meta }
+}
+
+/**
+ * The store owner says the money arrived (a checked M-Pesa code, or paid on delivery). Recorded as
+ * the merchant's confirmation, not a provider's. Only a still-pending order changes, so a payment
+ * settled by STK in the meantime is left alone.
+ */
+export async function confirmPayment(storeId: string, orderId: string): Promise<ActionResult> {
+    const gate = await requireManagedStore(storeId)
+    if (!gate.ok) return gate
+    const supabase = await createClient()
+    const order = await pendingOrder(supabase, gate.storeId, orderId)
+    if (!order.ok) return order
+    const now = new Date().toISOString()
+    const { data, error } = await supabase
+        .from('orders')
+        .update({ status: 'paid', metadata: confirmPaymentPatch(order.meta, gate.userId, now) as Json, updated_at: now })
+        .eq('id', orderId)
+        .eq('store_id', gate.storeId)
+        .eq('status', 'pending')
+        .select('id')
+        .maybeSingle()
+    return error || !data ? { ok: false, error: 'Could not update the order.' } : { ok: true }
+}
+
+/** The store owner could not find the shopper's code: clear it so the shopper can send it again. */
+export async function rejectCode(storeId: string, orderId: string): Promise<ActionResult> {
+    const gate = await requireManagedStore(storeId)
+    if (!gate.ok) return gate
+    const supabase = await createClient()
+    const order = await pendingOrder(supabase, gate.storeId, orderId)
+    if (!order.ok) return order
+    const metadata = rejectCodePatch(order.meta)
+    if (!metadata) return { ok: false, error: 'This order has no code to reject.' }
+    const { data, error } = await supabase
+        .from('orders')
+        .update({ metadata: metadata as Json, updated_at: new Date().toISOString() })
+        .eq('id', orderId)
+        .eq('store_id', gate.storeId)
+        .eq('status', 'pending')
         .select('id')
         .maybeSingle()
     return error || !data ? { ok: false, error: 'Could not update the order.' } : { ok: true }
