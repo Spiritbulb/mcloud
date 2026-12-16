@@ -34,7 +34,7 @@ export function storefrontOrigin(): string {
 }
 
 /**
- * The host a custom domain is served on. An apex (locdessence.com) is linked as www., which is how
+ * The host a custom domain is served on. An apex (example.com) is linked as www., which is how
  * it has always been linked; a subdomain (shop.example.com) as itself, since www.shop.example.com
  * does not exist.
  */

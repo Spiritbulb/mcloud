@@ -4,7 +4,7 @@ import { createContext, useContext, useCallback, useMemo, useSyncExternalStore, 
 import { isCustomDomainHost, storeBasePath } from '@/lib/host'
 
 interface StoreContextValue {
-    /** The store's internal slug (e.g. "locd26"). */
+    /** The store's internal slug (e.g. "spiritb"). */
     slug: string
     /**
      * URL prefix for in-store links. Empty string on a custom domain
@@ -50,7 +50,7 @@ export function useStoreContext(): StoreContextValue {
  * relative to the store root, with a leading slash:
  *
  *   const href = useStoreHref()
- *   href('/cart')              // "/cart" on a custom domain, "/store/locd26/cart" otherwise
+ *   href('/cart')              // "/cart" on a custom domain, "/store/spiritb/cart" otherwise
  *   href('/account/login')
  *   href('/')                  // store home
  *   href(`/${product.slug}`)

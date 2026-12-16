@@ -31,7 +31,7 @@ const STORES: OverviewStoreRow[] = [
     { id: "s4", name: "Nuru Notes", slug: "nuru-notes", logo_url: null, icon_url: null, custom_domain: null, plan: "free", orgSlug: ORG.slug },
 ]
 const OTHER_STORES: OverviewStoreRow[] = [
-    { id: "o1", name: "Loc'd Essence", slug: "locd-essence", logo_url: null, icon_url: null, custom_domain: "locdessence.com", plan: "pro", orgSlug: "locd" },
+    { id: "o1", name: "Weird Candy", slug: "weird-candy", logo_url: null, icon_url: null, custom_domain: "shop.example.com", plan: "pro", orgSlug: "locd" },
 ]
 
 const iso = (ms: number) => new Date(ms).toISOString()

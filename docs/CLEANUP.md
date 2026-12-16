@@ -215,8 +215,8 @@ lookup cache, web's org layout no longer loads picker data. Remaining, by expect
 ## 7. P2: product and platform decisions
 
 - ~~**Admin can't act on orders.**~~ (done 16 Dec 2026) The admin Orders page has audited Cancel (any open order, with a
-  reason) and Delete (unpaid orders with no payment trace). The test order `ORD-1796354822527-38LHRSK79` on `locd26`
-  can now be deleted from there.
+  reason) and Delete (unpaid orders with no payment trace). The old test order on a live client store was
+  already gone when checked on 16 Dec 2026. Test orders go on `spiritb`, never on a client's store.
 - **Revenue counts paid orders only** (`migrations/20261204_paid_revenue.sql`, applied 2026-12-04). `get_store_analytics` counted every order not cancelled as revenue and the Overview's
   `store_overview_totals` counted every order of any status, so unpaid orders (KES 293,852 platform-wide against
   17,026 paid) read as money earned. Both now return paid revenue plus `pending_revenue` / `pending_orders`, and the

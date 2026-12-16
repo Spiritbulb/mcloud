@@ -219,7 +219,7 @@ existing order detail, the shopper order page and the admin orders list.
 **Files:**
 - Modify: `docs/payments.md` (manual path: confirm, reject, resend; merchant-confirmed paid is recorded as such)
 - Modify: `docs/CLEANUP.md` (tick "Admin can't act on orders" and "Manual M-PESA orders marked fulfilled before
-  payment"; note the test order on locd26 can now be deleted from the admin page)
+  payment"; test against the spiritb store, never locd26)
 
 - [ ] **Step 1: Update the two docs.**
 - [ ] **Step 2: Run** `npx turbo run typecheck lint test --concurrency=1`, expect all tasks successful.
