@@ -5,9 +5,9 @@
 import { osFamilyOf } from '../new-server-logic'
 
 export const AGENT_RELEASE: { version: string; url: string; sha256: string } = {
-  version: '0.6.0-rc.1',
-  url: 'https://github.com/Spiritbulb/mcloud/releases/download/server-agent-v0.6.0-rc.1/mcloud-agent-linux-x64',
-  sha256: 'be18ea067a68d247ed3d58294607eb17d286a3f066b4c62ebb5bed2e8f0c404b',
+  version: '0.6.0',
+  url: 'https://github.com/Spiritbulb/mcloud/releases/download/server-agent-v0.6.0/mcloud-agent-linux-x64',
+  sha256: 'fea5c5b2f60ed05c1479a0afb3879aec01195907ad8cf83984f5b0b7c5885f2a',
 }
 
 type Release = typeof AGENT_RELEASE
