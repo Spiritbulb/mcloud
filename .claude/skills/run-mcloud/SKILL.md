@@ -123,16 +123,16 @@ curl http://localhost:3000/api/health   # → {"status":"ok"}
 
 Capture each meaningful manual test as a dated note so results accumulate and the process
 can be improved over time. Write to `docs/test-runs/YYYY-MM-DD-<topic>.md` with: what was
-tested, the command(s), pass/fail per route, and the screenshot dir used. Point `SHOT_DIR`
-at a per-run folder so shots travel with the note, e.g.:
+tested, the command(s), pass/fail per route. Only the note is committed: screenshots, videos
+and logs under `docs/test-runs/` are gitignored, so they stay on your machine. Describe what a
+shot showed in the note instead of relying on the image, e.g.:
 
 ```bash
 SHOT_DIR=docs/test-runs/2026-06-30-anon-cleanup/shots \
   node .claude/skills/run-mcloud/driver.mjs smoke | tee docs/test-runs/2026-06-30-anon-cleanup/smoke.log
 ```
 
-(`docs/` is tracked in git as of 2026-06-30.) This is a lightweight convention, not a rigid
-schema — refine it as we learn what's useful.
+This is a lightweight convention, not a rigid schema — refine it as we learn what's useful.
 
 ## Run (human path)
 

@@ -88,11 +88,6 @@ export function storefrontSiteUrl(path = '/'): string {
   return `${SITE_ORIGIN}${path}`
 }
 
-/** Display form for the host alone, e.g. in placeholder or prefix text. */
-export function siteHost(): string {
-  return SITE_ORIGIN.replace(/^https?:\/\//, "")
-}
-
 /**
  * Open a URL outside the current app shell. In a TWA an absolute, out-of-scope
  * URL with `noopener` is the reliable signal to hand off to the browser; the

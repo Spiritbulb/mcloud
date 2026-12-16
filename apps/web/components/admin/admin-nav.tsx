@@ -22,6 +22,7 @@ export const ADMIN_SECTIONS: ShellNavSection[] = [
         items: [
             { id: 'users', label: 'Users', icon: 'people', href: '/admin/users' },
             { id: 'stores', label: 'Stores', icon: 'storefront', href: '/admin/stores' },
+            { id: 'funnel', label: 'Store funnel', icon: 'filter_alt', href: '/admin/funnel' },
         ],
     },
     {

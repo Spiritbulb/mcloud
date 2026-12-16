@@ -74,12 +74,17 @@ test('Remove from mcloud is for own servers only, needs a manager and the typed 
   assert.doesNotMatch(remove, /deleteServerNow|getServerDetail|startServer|stopServer|restartServer/)
 })
 
-test('Add your own server gates on session, platform admin and org membership, in that order, before anything is written', () => {
+test('Add your own server gates on session, org role (owners, admins, platform admins), name and the org limit, in that order, before anything is written', () => {
   const add = readFileSync('app/(merchant)/org/[orgSlug]/(org)/servers/own/actions.ts', 'utf8')
   assert.match(add.split('\n').find((l) => l.trim() && !l.trim().startsWith('//')) ?? '', /^'use server'/)
   const fn = add.slice(add.indexOf('export async function addOwnServerAction(')).split(/^}\s*$/m)[0]
   const at = (re: RegExp) => fn.search(re)
-  const order = [/getSession\(\)/, /isPlatformAdmin\(userId\)/, /getOrgRole\(/, /ownServerTitleError\(/, /createOwnServerRow\(/, /issueEnrolment\(/, /recordAudit\(/]
+  const order = [
+    /getSession\(\)/, /getOrgRole\(/, /if \(!role\) return fail/, /isPlatformAdmin\(userId\)/,
+    /if \(!canAddOwnServer\(role, platformAdmin\)\) return fail/, /ownServerTitleError\(/,
+    /countOrgOwnServers\(org\.id\)/, /if \(limitError\) return fail/,
+    /createOwnServerRow\(/, /issueEnrolment\(/, /recordAudit\(/,
+  ]
   const positions = order.map(at)
   assert.ok(positions.every((p) => p >= 0), 'every step must be present')
   assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'steps must run in order')
@@ -88,8 +93,23 @@ test('Add your own server gates on session, platform admin and org membership, i
   const audit = fn.slice(fn.indexOf('recordAudit('), fn.indexOf('revalidatePath('))
   assert.doesNotMatch(audit, /token|command/)
   const page = readFileSync('app/(merchant)/org/[orgSlug]/(org)/servers/own/page.tsx', 'utf8')
-  assert.match(page, /isPlatformAdmin\(session\.user\.id\)\)\) notFound\(\)/)
   assert.match(page, /getOrgRole\(/)
+  assert.match(page, /if \(!canAddOwnServer\(role, platformAdmin\)\) notFound\(\)/)
+})
+
+test('new cloud servers stay closed unless MCLOUD_CLOUD_SERVERS is on, in the page and the API', () => {
+  const newPage = readFileSync('app/(merchant)/org/[orgSlug]/(org)/servers/new/page.tsx', 'utf8')
+  assert.match(newPage, /if \(!cloudServersEnabled\(\)\) redirect\(/)
+  const route = readFileSync('app/api/org/[orgSlug]/servers/route.ts', 'utf8')
+  const post = route.slice(route.indexOf('export async function POST('))
+  const gate = post.search(/if \(!cloudServersEnabled\(\)\)/)
+  assert.ok(gate > 0, 'POST must check cloudServersEnabled()')
+  assert.ok(gate < post.search(/createIntentRow\(|provisionServer\(/), 'before anything is written or created')
+  const list = readFileSync('app/(merchant)/org/[orgSlug]/(org)/servers/page.tsx', 'utf8')
+  assert.match(list, /canCreateCloud = canManage && cloudServersEnabled\(\)/)
+  for (const m of list.matchAll(/servers\/new/g)) {
+    assert.match(list.slice(Math.max(0, m.index - 200), m.index), /canCreateCloud/, 'every link to servers/new sits behind canCreateCloud')
+  }
 })
 
 console.log('server actions guard: passed')

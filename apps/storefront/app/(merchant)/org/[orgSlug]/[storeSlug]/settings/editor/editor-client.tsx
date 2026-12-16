@@ -484,7 +484,7 @@ export default function EditorClient({
                     <Notice tone="error">
                         <span className="font-medium">Not saved. </span>
                         {needsPlan && (
-                            <a href={reachLinks(orgSlug).billing} target="_blank" rel="noreferrer" className="float-right font-medium underline underline-offset-2">Go to Billing</a>
+                            <a href={reachLinks(orgSlug, slug).billing} target="_blank" rel="noreferrer" className="float-right font-medium underline underline-offset-2">Go to Billing</a>
                         )}
                         {errors.length === 1 ? errors[0] : (
                             <span className="mt-1 block">

@@ -5,9 +5,9 @@
 import { osFamilyOf } from '../new-server-logic'
 
 export const AGENT_RELEASE: { version: string; url: string; sha256: string } = {
-  version: '0.5.1',
-  url: 'https://github.com/Spiritbulb/mcloud/releases/download/server-agent-v0.5.1/mcloud-agent-linux-x64',
-  sha256: '660a052295031601d7470bd3cfe1b44a082c66eca2f0036ec3dfdc80203e3029',
+  version: '0.6.0-rc.1',
+  url: 'https://github.com/Spiritbulb/mcloud/releases/download/server-agent-v0.6.0-rc.1/mcloud-agent-linux-x64',
+  sha256: 'be18ea067a68d247ed3d58294607eb17d286a3f066b4c62ebb5bed2e8f0c404b',
 }
 
 type Release = typeof AGENT_RELEASE
@@ -57,35 +57,111 @@ export function isAgentTemplate(title: string): boolean {
   return family === 'ubuntu' || family === 'debian'
 }
 
+// The agent runs as its own user (docs/server-agent.md, "Running without root"): its binary lives in a
+// directory it owns so it can update itself, and it reaches Docker only through the filter, which is
+// a separate root-owned copy of the same binary started from its own socket.
+export const AGENT_USER = 'mcloud-agent'
+export const AGENT_BIN_PATH = '/var/lib/mcloud/bin/mcloud-agent'
+export const AGENT_DOCKER_FILTER_PATH = '/usr/local/lib/mcloud/mcloud-docker-filter'
+
+/** Creates the agent's system user and group if they are missing. One shell command. */
+export const AGENT_USER_SETUP =
+  `{ getent group ${AGENT_USER} >/dev/null || groupadd --system ${AGENT_USER}; } && ` +
+  `{ id -u ${AGENT_USER} >/dev/null 2>&1 || useradd --system --gid ${AGENT_USER} --home-dir /var/lib/mcloud --no-create-home --shell /usr/sbin/nologin ${AGENT_USER}; }`
+
 // Must stay byte-identical to tools/server-agent/mcloud-agent.service (a test enforces it).
 export const AGENT_SERVICE_UNIT = `[Unit]
 Description=Menengai Cloud server agent
-After=network-online.target docker.service
+After=network-online.target docker.service mcloud-docker-filter.socket
 Wants=network-online.target
+Requires=mcloud-docker-filter.socket
 
 [Service]
+# Runs as its own user, not root. It reaches Docker only through the filter's socket, which lets
+# through the calls it makes and refuses anything that would reach the host (docs/server-agent.md).
+User=mcloud-agent
+Group=mcloud-agent
+Environment=MCLOUD_DOCKER_SOCKET=/run/mcloud/docker.sock
+Environment=MCLOUD_AGENT_BIN=/var/lib/mcloud/bin/mcloud-agent
 ExecStartPre=-/usr/local/lib/mcloud/agent-preflight.sh
-ExecStart=/usr/local/bin/mcloud-agent
+ExecStart=/var/lib/mcloud/bin/mcloud-agent
 Restart=always
 RestartSec=5
 RestartPreventExitStatus=78
-StateDirectory=mcloud/agent
+# Its state, and its own binary so it can update itself without root.
+StateDirectory=mcloud/agent mcloud/bin
 StateDirectoryMode=0700
-# Hardening. The agent is root-equivalent through the Docker socket anyway; these contain a bug in the
-# agent itself. It writes only its state directory (above) and its own binary when it updates.
 NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
 ProtectSystem=strict
-ReadWritePaths=/usr/local/bin
 ProtectHome=yes
 PrivateTmp=yes
+PrivateDevices=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
+ProtectKernelLogs=yes
 ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
 RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
 LockPersonality=yes
+SystemCallArchitectures=native
 
 [Install]
 WantedBy=multi-user.target
+`
+
+// Must stay byte-identical to tools/server-agent/mcloud-docker-filter.socket (a test enforces it).
+export const AGENT_DOCKER_FILTER_SOCKET_UNIT = `[Unit]
+Description=Menengai Cloud Docker filter socket (for the server agent)
+
+[Socket]
+ListenStream=/run/mcloud/docker.sock
+SocketUser=root
+SocketGroup=mcloud-agent
+SocketMode=0660
+DirectoryMode=0755
+
+[Install]
+WantedBy=sockets.target
+`
+
+// Must stay byte-identical to tools/server-agent/mcloud-docker-filter.service (a test enforces it).
+export const AGENT_DOCKER_FILTER_SERVICE_UNIT = `[Unit]
+Description=Menengai Cloud Docker filter (lets the server agent use only what it needs)
+Requires=mcloud-docker-filter.socket
+After=docker.service
+
+[Service]
+# Root, because it talks to Docker's own socket. A separate root-owned copy of the agent binary: the
+# agent can replace its own binary when it updates, so root never runs that one.
+ExecStart=/usr/local/lib/mcloud/mcloud-docker-filter docker-filter
+Environment=MCLOUD_AGENT_USER=mcloud-agent
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
 `
 
 // Must stay byte-identical to tools/server-agent/agent-preflight.sh (a test enforces it). Runs before
@@ -94,7 +170,7 @@ export const AGENT_PREFLIGHT_SCRIPT = `#!/bin/sh
 # Runs before every start of mcloud-agent (ExecStartPre in mcloud-agent.service). After an update the
 # agent writes update-pending; each start that never reached "healthy" adds one, and on the fourth
 # start the previous binary is put back. A healthy agent removes the marker after 30 seconds.
-BIN="\${MCLOUD_AGENT_BIN:-/usr/local/bin/mcloud-agent}"
+BIN="\${MCLOUD_AGENT_BIN:-/var/lib/mcloud/bin/mcloud-agent}"
 MARK="\${MCLOUD_AGENT_DIR:-/var/lib/mcloud/agent}/update-pending"
 [ -f "$MARK" ] || exit 0
 n="$(cat "$MARK" 2>/dev/null)"
@@ -139,14 +215,17 @@ export function agentUserData(opts: { platformUrl: string; token: string; releas
   // One entry, one && chain: a failed download or hash check stops everything after it, so no
   // binary is installed and the service is never started. (Separate runcmd entries would each run.)
   const install = [
-    'mkdir -p /var/lib/mcloud/agent',
-    'chmod 700 /var/lib/mcloud/agent',
+    AGENT_USER_SETUP,
+    'mkdir -p /var/lib/mcloud/agent /var/lib/mcloud/bin',
+    'chmod 700 /var/lib/mcloud/agent /var/lib/mcloud/bin',
     `curl -fsSL ${q(release.url)} -o ${tmp}`,
     `echo "${release.sha256}  ${tmp}" | sha256sum -c -`,
-    `install -m 0755 ${tmp} /usr/local/bin/mcloud-agent`,
+    `install -o ${AGENT_USER} -g ${AGENT_USER} -m 0755 ${tmp} ${AGENT_BIN_PATH}`,
+    `install -o root -g root -m 0755 ${tmp} ${AGENT_DOCKER_FILTER_PATH}`,
+    `chown -R ${AGENT_USER}:${AGENT_USER} /var/lib/mcloud/agent /var/lib/mcloud/bin`,
     `rm -f ${tmp}`,
     'systemctl daemon-reload',
-    'systemctl enable --now docker mcloud-agent',
+    'systemctl enable --now docker mcloud-docker-filter.socket mcloud-agent',
   ].join(' && ')
 
   return [
@@ -159,6 +238,12 @@ export function agentUserData(opts: { platformUrl: string; token: string; releas
     '  - path: "/etc/systemd/system/mcloud-agent.service"',
     "    permissions: '0644'",
     `    content: ${q(AGENT_SERVICE_UNIT)}`,
+    '  - path: "/etc/systemd/system/mcloud-docker-filter.socket"',
+    "    permissions: '0644'",
+    `    content: ${q(AGENT_DOCKER_FILTER_SOCKET_UNIT)}`,
+    '  - path: "/etc/systemd/system/mcloud-docker-filter.service"',
+    "    permissions: '0644'",
+    `    content: ${q(AGENT_DOCKER_FILTER_SERVICE_UNIT)}`,
     `  - path: ${q(AGENT_PREFLIGHT_PATH)}`,
     "    permissions: '0755'",
     `    content: ${q(AGENT_PREFLIGHT_SCRIPT)}`,

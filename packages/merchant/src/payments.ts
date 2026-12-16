@@ -24,6 +24,26 @@ export function orderIsPayable(order: { status: string | null; metadata: unknown
     return meta.payment_status !== 'completed'
 }
 
+/** A second prompt for the same order inside this window is refused (no spamming a phone). */
+export const STK_REPUSH_WINDOW_MS = 60_000
+/** A prompt being sent right now holds the order this long, so a double tap can't send two. */
+export const STK_CLAIM_HOLD_MS = 30_000
+
+/**
+ * Why a new M-PESA prompt for this order must wait, or null when one may be sent. Reads the order
+ * metadata the STK push route keeps: the last prompt sent (Daraja or PalPluss) and the claim taken
+ * by a request that is sending one now (SPI-10).
+ */
+export function stkPushWait(metadata: unknown, now: number = Date.now()): 'sent' | 'sending' | null {
+    const meta = isRecord(metadata) ? metadata : {}
+    // Each time on its own: Math.max with a missing one is NaN, which let every prompt through.
+    const pushes = [meta.daraja_pushed_at, meta.palpluss_pushed_at].map((t) => Date.parse(String(t ?? ''))).filter(Number.isFinite)
+    if (pushes.some((t) => now - t < STK_REPUSH_WINDOW_MS)) return 'sent'
+    const claimedAt = Date.parse(String(meta.stk_claimed_at ?? ''))
+    if (Number.isFinite(claimedAt) && now - claimedAt < STK_CLAIM_HOLD_MS) return 'sending'
+    return null
+}
+
 /**
  * Daraja only accepts whole shillings; the amount we ask for is the order total in KES, rounded up.
  * Null when the order's currency can't be charged in shillings.

@@ -62,28 +62,68 @@ function countLabel(n: number, noun: string): string {
     return n === Infinity ? `Unlimited ${noun}` : `Up to ${n} ${noun}`
 }
 
-/** Two short lines on what a plan gives, built from PLAN_LIMITS so they match what the app unlocks. */
+function ordersLabel(n: number): string {
+    return n === Infinity ? 'no monthly order limit' : `${n.toLocaleString('en-KE')} orders a month`
+}
+
+/**
+ * Two short lines on what a plan gives, built from PLAN_LIMITS so they match what the app unlocks.
+ * The monthly orders are named because the Overview's orders notice is what sends most Free shops here.
+ */
 export function planBenefits(plan: PaidPlan): string[] {
     const limits = PLAN_LIMITS[plan]
     if (plan === 'hobby') {
         return [
             'Your own domain, analytics and a blog',
-            `${countLabel(limits.products, 'products')} and ${limits.members} team members`,
+            `${countLabel(limits.products, 'products')}, ${ordersLabel(limits.monthlyOrders)}, ${limits.members} team members`,
         ]
     }
     return [
         'Everything in Hobby, without our branding',
-        `${countLabel(limits.products, 'products')}, ${limits.members} team members, priority support`,
+        `${countLabel(limits.products, 'products')}, ${ordersLabel(limits.monthlyOrders)}, ${limits.members} team members, priority support`,
     ]
 }
 
-export type PollStep = 'confirm' | 'balance-ready' | 'timeout' | 'wait'
+/**
+ * Billing opened from a store's settings (`?store=<slug>`): that store goes first so its row is
+ * the one in view. Unknown or missing slug: the order is unchanged.
+ */
+export function storesWithFocusFirst<T extends { slug: string }>(stores: readonly T[], focusSlug: string | null | undefined): T[] {
+    const i = focusSlug ? stores.findIndex((s) => s.slug === focusSlug) : -1
+    if (i <= 0) return [...stores]
+    return [stores[i], ...stores.slice(0, i), ...stores.slice(i + 1)]
+}
+
+/** The success line under a store once a plan is paid: "Hobby is on until 15 Jan 2027." */
+export function purchasedMessage(plan: PaidPlan, periodEnd: string): string {
+    return `${planLabel(plan)} is on until ${formatDate(periodEnd)}.`
+}
+
+/** A top-up that will not land: the prompt was cancelled, failed or ran out of time. */
+export function topupFailed(status: string | null | undefined): boolean {
+    return status === 'failed' || status === 'cancelled' || status === 'expired'
+}
+
+export const TOPUP_FAILED_MESSAGE = "The M-PESA payment didn't go through. It may have been cancelled or timed out. Top up again to continue."
+
+
+export type PollStep = 'confirm' | 'balance-ready' | 'failed' | 'timeout' | 'wait'
 
 /**
  * One balance check after a shortfall top-up. `busy` means another confirm or purchase is open or
  * running: then the plan's confirm must not replace it, so the row is told the balance is ready.
+ * `topupStatus` is the prompt's own status when known: a cancelled or failed prompt stops the wait
+ * at once, rather than after `maxTries`.
  */
-export function pollStep(balanceCents: number | null, priceKes: number, tries: number, maxTries: number, busy: boolean): PollStep {
+export function pollStep(
+    balanceCents: number | null,
+    priceKes: number,
+    tries: number,
+    maxTries: number,
+    busy: boolean,
+    topupStatus: string | null = null,
+): PollStep {
     if (balanceCents !== null && balanceCents / 100 >= priceKes) return busy ? 'balance-ready' : 'confirm'
+    if (topupFailed(topupStatus)) return 'failed'
     return tries >= maxTries ? 'timeout' : 'wait'
 }

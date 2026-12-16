@@ -26,8 +26,10 @@ import {
     planButtonLabel,
     planLabel,
     pollStep,
+    purchasedMessage,
     shortfallMessage,
     topupAmountFor,
+    TOPUP_FAILED_MESSAGE,
     type PaidPlan,
     type StoreSubscription,
 } from './billing-logic'
@@ -44,7 +46,7 @@ type StoreRow = {
 }
 
 /** A message under a store row. `shortfall` ones offer a top-up for `plan`. */
-type RowError = { message: string; plan?: PaidPlan; shortfall?: boolean }
+type RowError = { message: string; plan?: PaidPlan; shortfall?: boolean; failed?: boolean }
 
 /** Check the balance this often, this many times, after a shortfall top-up prompt (2 minutes). */
 const POLL_MS = 5_000
@@ -59,17 +61,22 @@ export default function BillingClient({
     balanceCents,
     stores,
     canManage,
+    focusStoreId = null,
 }: {
     orgSlug: string
     orgName: string
     balanceCents: number
     stores: StoreRow[]
     canManage: boolean
+    /** The store Billing was opened for from its settings (`?store=`): first in the list and highlighted. */
+    focusStoreId?: string | null
 }) {
     const [balance, setBalance] = useState(balanceCents)
     const [pendingPurchase, setPendingPurchase] = useState<{ storeId: string; plan: PaidPlan } | null>(null)
     const [confirming, setConfirming] = useState<{ store: StoreRow; plan: PaidPlan } | null>(null)
     const [errors, setErrors] = useState<Record<string, RowError>>({})
+    // "Hobby is on until 15 Jan 2027." under a store once its plan is paid.
+    const [done, setDone] = useState<Record<string, string>>({})
     const [isPending, startTransition] = useTransition()
     // The top-up box, when open. `awaiting` is the plan purchase to resume once the money lands.
     const [topup, setTopup] = useState<{ amountKes?: number; awaiting?: { storeId: string; plan: PaidPlan } } | null>(null)
@@ -85,6 +92,13 @@ export default function BillingClient({
     useEffect(() => () => {
         if (pollRef.current) clearInterval(pollRef.current)
     }, [])
+
+    // Opened for one store: bring its row into view (it is first, but the page has panels above it).
+    useEffect(() => {
+        if (!focusStoreId) return
+        document.getElementById(`store-${focusStoreId}`)?.scrollIntoView({ block: 'center' })
+    }, [focusStoreId])
+    const focusStore = focusStoreId ? stores.find((s) => s.id === focusStoreId) ?? null : null
 
     // The poll runs in an interval, so it reads "is another confirm or purchase open?" from a ref.
     const busyRef = useRef(false)
@@ -102,8 +116,20 @@ export default function BillingClient({
         return data.balanceCents
     }
 
-    /** After a shortfall top-up: wait for the money, then ask to confirm the plan it was for. */
-    function resumeWhenFunded(storeId: string, plan: PaidPlan) {
+    /** The top-up's own status (pending, success, failed, cancelled, expired), or null when unknown. */
+    async function topupStatus(topupId: string | null): Promise<string | null> {
+        if (!topupId) return null
+        const res = await fetch(`/api/org/${orgSlug}/wallet/topup/${topupId}`, { cache: 'no-store' }).catch(() => null)
+        if (!res?.ok) return null
+        const data = await res.json().catch(() => null)
+        return typeof data?.status === 'string' ? data.status : null
+    }
+
+    /**
+     * After a shortfall top-up: wait for the money, then ask to confirm the plan it was for.
+     * A cancelled or failed prompt ends the wait at once and offers the top-up again.
+     */
+    function resumeWhenFunded(storeId: string, plan: PaidPlan, topupId: string | null) {
         const store = stores.find((s) => s.id === storeId)
         if (!store) return
         if (pollRef.current) clearInterval(pollRef.current)
@@ -114,16 +140,21 @@ export default function BillingClient({
             if (checking) return
             checking = true
             tries += 1
-            const cents = await refreshBalance()
+            const [cents, status] = await Promise.all([refreshBalance(), topupStatus(topupId)])
             checking = false
             // A newer poll (or unmount) replaced this one while the balance was being read.
             if (pollRef.current !== id) return
-            const step = pollStep(cents, PLAN_PRICE_KES[plan], tries, POLL_TRIES, busyRef.current)
+            const step = pollStep(cents, PLAN_PRICE_KES[plan], tries, POLL_TRIES, busyRef.current, status)
             if (step === 'wait') return
             stopPolling()
             if (step === 'confirm') {
                 setErrors((current) => ({ ...current, [storeId]: { message: '' } }))
+                // The "Check your phone" box would sit over the confirm; the money is in, so close it.
+                setTopup(null)
                 setConfirming({ store, plan })
+            } else if (step === 'failed') {
+                setTopup(null)
+                setErrors((current) => ({ ...current, [storeId]: { message: TOPUP_FAILED_MESSAGE, plan, shortfall: true, failed: true } }))
             } else {
                 const message = step === 'balance-ready' ? BALANCE_READY : PAYMENT_NOT_ARRIVED
                 setErrors((current) => ({ ...current, [storeId]: { message } }))
@@ -145,6 +176,7 @@ export default function BillingClient({
     function requestPurchase(store: StoreRow, plan: PaidPlan) {
         const shortfall = shortfallMessage(balanceKes, plan, PLAN_PRICE_KES[plan])
         setErrors((current) => ({ ...current, [store.id]: { message: shortfall ?? '', plan, shortfall: !!shortfall } }))
+        setDone((current) => ({ ...current, [store.id]: '' }))
         if (!shortfall) setConfirming({ store, plan })
     }
 
@@ -159,6 +191,8 @@ export default function BillingClient({
                 return
             }
             setBalance(result.newBalanceCents)
+            setErrors((current) => ({ ...current, [storeId]: { message: '' } }))
+            setDone((current) => ({ ...current, [storeId]: purchasedMessage(plan, result.periodEnd) }))
         })
     }
 
@@ -181,7 +215,15 @@ export default function BillingClient({
                 <Stat label="Stores" value={String(stores.length)} />
             </StatStrip>
 
-            {isLowBalance && <Notice tone="warning">Add funds to your wallet before buying or renewing a plan.</Notice>}
+            {focusStore && !isPaidPlanName(currentPlanOf(focusStore.subscription)) && !done[focusStore.id] && (
+                <Notice>
+                    {canManage
+                        ? <>Choose a plan for <span className="font-medium text-foreground">{focusStore.name}</span> below. If the wallet is short, you can top it up with M-PESA on the way.</>
+                        : <>Plans for <span className="font-medium text-foreground">{focusStore.name}</span> are bought by an owner or admin of {orgName}.</>}
+                </Notice>
+            )}
+
+            {isLowBalance && !focusStore && <Notice tone="warning">Add funds to your wallet before buying or renewing a plan.</Notice>}
 
             <Panel title="Plans" description="Each store is on its own plan, paid monthly from the wallet.">
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -199,7 +241,7 @@ export default function BillingClient({
                 </div>
             </Panel>
 
-            <Panel title="Store plans" description="Each store has its own plan and billing cycle." flush>
+            <Panel title="Store plans" description="Each store has its own plan. Plans do not renew by themselves: pay for the next month here before it ends." flush>
                 {stores.length === 0 ? (
                     <EmptyState icon="inventory_2" title="No stores yet" description="Create a store in this organization to manage its plan here." />
                 ) : (
@@ -208,7 +250,8 @@ export default function BillingClient({
                             <tr>
                                 <Th>Store</Th>
                                 <Th>Plan</Th>
-                                <Th>Renews</Th>
+                                {/* Plans do not renew by themselves: the owner buys the next month here. */}
+                                <Th>Paid until</Th>
                                 <Th align="right">Cost</Th>
                                 {canManage && <Th align="right"><span className="sr-only">Change plan</span></Th>}
                             </tr>
@@ -221,13 +264,19 @@ export default function BillingClient({
                                 const storePending = isPending && pendingPurchase?.storeId === store.id
                                 const error = errors[store.id]
                                 return (
-                                    <Tr key={store.id}>
+                                    <Tr key={store.id} id={`store-${store.id}`} className={store.id === focusStoreId ? 'bg-primary/[0.06]' : undefined}>
                                         <Td>
                                             <div className="flex items-center gap-3">
                                                 <Avatar name={store.name} src={store.icon_url ?? store.logo_url} />
                                                 <div className="min-w-0">
                                                     <p className="truncate font-medium">{store.name}</p>
-                                                    {error?.message && <p role="alert" className="mt-0.5 max-w-sm text-[13px] text-red-700 dark:text-red-300">{error.message}</p>}
+                                                    {/* A short wallet is a normal step on the way to a plan, not an error: muted, with the top-up below. */}
+                                                    {error?.message && (
+                                                        error.shortfall && !error.failed
+                                                            ? <p role="status" className="mt-0.5 max-w-sm text-[13px] text-muted-foreground">{error.message}</p>
+                                                            : <p role="alert" className="mt-0.5 max-w-sm text-[13px] text-red-700 dark:text-red-300">{error.message}</p>
+                                                    )}
+                                                    {done[store.id] && <p role="status" className="mt-0.5 max-w-sm text-[13px] text-emerald-700 dark:text-emerald-300">{done[store.id]}</p>}
                                                     {canManage && error?.shortfall && error.plan && waitingStoreId === null && (
                                                         <Button
                                                             size="sm"
@@ -250,7 +299,7 @@ export default function BillingClient({
                                             </div>
                                         </Td>
                                         <Td label="Plan"><PlanBadge plan={currentPlan} /></Td>
-                                        <Td label="Renews" muted>{paid ? formatDate(renewal ?? null) : '—'}</Td>
+                                        <Td label="Paid until" muted>{paid ? formatDate(renewal ?? null) : '—'}</Td>
                                         <Td label="Cost" align="right"><span className="whitespace-nowrap">{paid ? `${formatKes(PLAN_PRICE_KES[currentPlan])}/mo` : '—'}</span></Td>
                                         {canManage && (
                                             <Td align="right" label="Change plan">
@@ -303,9 +352,9 @@ export default function BillingClient({
                     open
                     initialAmountKes={topup.amountKes}
                     onClose={() => setTopup(null)}
-                    onTopupInitiated={() => {
+                    onTopupInitiated={(topupId) => {
                         if (topup.awaiting) {
-                            resumeWhenFunded(topup.awaiting.storeId, topup.awaiting.plan)
+                            resumeWhenFunded(topup.awaiting.storeId, topup.awaiting.plan, topupId)
                             return
                         }
                         window.setTimeout(() => {

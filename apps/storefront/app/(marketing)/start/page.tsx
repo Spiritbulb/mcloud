@@ -25,6 +25,35 @@ async function firstSiteHref(userId: string): Promise<string | null> {
     return store && org ? `/org/${org.slug}/${store.slug}/settings` : null
 }
 
+type VisitsDb = {
+    from(table: 'start_page_visits'): {
+        upsert(
+            row: { user_id: string },
+            options: { onConflict: 'user_id'; ignoreDuplicates: true },
+        ): PromiseLike<{ error: { code?: string; message: string } | null }>
+    }
+}
+
+/**
+ * Notes the first time this person opened the start page: step 1 of the admin store funnel
+ * (SPI-82, migrations/20261215_start_page_visits.sql). A repeat visit changes nothing. Never
+ * throws and never blocks the page: before the migration is applied the table is missing and
+ * this does nothing.
+ */
+async function recordStartVisit(userId: string): Promise<void> {
+    try {
+        // start_page_visits is newer than the generated DB types.
+        const db = (await createClient()) as unknown as VisitsDb
+        const { error } = await db
+            .from('start_page_visits')
+            .upsert({ user_id: userId }, { onConflict: 'user_id', ignoreDuplicates: true })
+        // 42P01 / PGRST205: the table isn't there yet.
+        if (error && error.code !== '42P01' && error.code !== 'PGRST205') console.error('[start] visit', error.message)
+    } catch (e) {
+        console.error('[start] visit', e)
+    }
+}
+
 export default async function StartPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
     const { new: wantsNew } = await searchParams
 
@@ -38,6 +67,8 @@ export default async function StartPage({ searchParams }: { searchParams: Promis
         const href = await firstSiteHref(session.user.id)
         if (href) redirect(href)
     }
+
+    await recordStartVisit(session.user.id)
 
     return <StartClient firstName={session.user.name?.split(' ')[0] ?? null} />
 }

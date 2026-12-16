@@ -14,6 +14,7 @@ import { agentMode, getAgentApi, getPanelAvailability } from './server-agent'
 import { showUnavailableNotice, type PanelAvailability } from './server-agent/enrolment-logic'
 import { agentInstallConfig } from './server-agent/agent-cloud-init'
 import { AgentError, type AgentApi, type AgentHealth } from './server-agent/types'
+import { rememberHealth } from './server-agent/feature-memory'
 import { publicIpv4 } from './new-server-logic'
 import { getAgentRecord } from './server-agent/enrolment-db'
 import { agentLiveness, livenessMessage, type AgentLiveness } from './server-agent/heartbeat-logic'
@@ -97,6 +98,7 @@ export const loadServerPanel = cache(async (orgSlug: string, uuid: string): Prom
     } catch (e) {
       agentError = e instanceof AgentError ? e.message : "Couldn't reach this server's agent."
     }
+    rememberHealth(uuid, health)
   }
   if (kind === 'own' && row) server = ownServerDetail({ upcloud_uuid: uuid, title: row.title }, health, online || health !== null)
   const ip = server ? publicIpv4(server) : undefined

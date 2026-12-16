@@ -24,23 +24,6 @@ async function uniqueOrgSlug(supabase: any, base: string) {
     return data ? `${slug}-${Math.floor(Math.random() * 10000)}` : slug
 }
 
-// ─── Track visit ──────────────────────────────────────────────────────────────
-
-export async function trackVisit(storeId: string) {
-    const session = await getSession()
-    if (!session?.user) return
-
-    const { id: userId } = session.user
-    const supabase = await createClient()
-
-    await supabase
-        .from('store_visits')
-        .upsert(
-            { user_id: userId, store_id: storeId, visited_at: new Date().toISOString() },
-            { onConflict: 'user_id,store_id' }
-        )
-}
-
 // ─── Org CRUD ─────────────────────────────────────────────────────────────────
 
 export async function createOrg(name: string): Promise<{ error?: string; org?: { id: string; slug: string } }> {
@@ -138,32 +121,6 @@ export async function deleteOrg(orgId: string): Promise<{ error?: string; next?:
 
     revalidatePath('/org')
     return { next: await dashboardPath(userId) }
-}
-
-// ─── Store ↔ org CRUD ─────────────────────────────────────────────────────────
-
-export async function moveStore(storeId: string, orgId: string | null): Promise<{ error?: string }> {
-    const session = await getSession()
-    if (!session?.user) return { error: 'Not authenticated' }
-
-    const { id: userId } = session.user
-    const supabase = await createClient()
-
-    const { data: store } = await supabase.from('stores').select('owner_id').eq('id', storeId).single()
-    if (!store) return { error: 'Store not found.' }
-    if (store.owner_id !== userId) return { error: 'Only the store owner can move it.' }
-
-    if (orgId && !(await canManageOrg(supabase, orgId, userId))) return { error: 'You are not a member of that organization.' }
-
-    const { error } = await supabase
-        .from('stores')
-        .update({ org_id: orgId, updated_at: new Date().toISOString() })
-        .eq('id', storeId)
-
-    if (error) return { error: error.message }
-
-    revalidatePath('/org')
-    return {}
 }
 
 // ─── Onboarding: create org ───────────────────────────────────────────────────

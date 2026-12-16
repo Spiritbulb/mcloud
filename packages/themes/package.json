@@ -12,7 +12,6 @@
   },
   "dependencies": {
     "@mcloud/ui": "^0.0.0",
-    "framer-motion": "^14.0.0",
     "lucide-react": "^1.52.0"
   },
   "peerDependencies": {

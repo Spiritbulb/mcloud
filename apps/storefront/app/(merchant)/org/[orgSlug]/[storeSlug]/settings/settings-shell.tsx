@@ -35,7 +35,7 @@ export default function SettingsShell({
     const error = initialError
     const { stores: pickerStores, orgSlug: ctxOrgSlug } = useOrgContext()
     const pathname = usePathname()
-    const links = reachLinks(orgSlug)
+    const links = reachLinks(orgSlug, slug)
     const toDeliver = useToDeliver(store?.id, pathname)
 
     if (error || !store) {

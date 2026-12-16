@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import type { OrderNudge, Plan } from '@mcloud/merchant/plans'
+import type { OrderNudge, Plan, PlanEndNotice } from '@mcloud/merchant/plans'
 import type { ReachHome } from '@mcloud/merchant/reach-sales'
 import { storefrontUrl, openExternal } from '@mcloud/merchant/storefront-url'
 import { Button, buttonClass } from '@mcloud/ui/kit/button'
@@ -49,6 +49,8 @@ type HomeData = {
     reach?: ReachHome | null
     /** Set when this month's orders are near or past the plan's monthly orders (a nudge, never a block). */
     order_nudge?: OrderNudge | null
+    /** Set when the paid plan ends within a week or ended in the last 30 days. */
+    plan_end?: PlanEndNotice | null
 }
 
 export default function SettingsHomeClient({ slug, orgSlug, initialData = null, firstName = null }: {
@@ -95,7 +97,7 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
     }
 
     const settings = (tab: string) => `/org/${orgSlug}/${slug}/settings/${tab}`
-    const out = reachLinks(orgSlug)
+    const out = reachLinks(orgSlug, slug)
     const links: HomeLinks = {
         orders: settings('orders'), toFulfil: `${settings('orders')}?filter=to-fulfil`, analytics: settings('analytics'), reach: settings('reach'),
         billing: out.billing, reachApp: out.reachApp,
@@ -142,6 +144,7 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
         reachToDeliver: reach?.toDeliver ?? 0,
         nudge: data?.order_nudge ?? null,
         plan: store.plan ?? 'free',
+        planEnd: data?.plan_end ?? null,
         reach,
         links,
     })

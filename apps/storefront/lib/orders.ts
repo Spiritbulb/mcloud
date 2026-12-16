@@ -35,6 +35,11 @@ export function guestCustomerMatch(
   return null
 }
 
+/** Postgres unique_violation: here, the orders (store_id, idempotency_key) index (SPI-10). */
+export function isUniqueViolation(error: { code?: string } | null | undefined): boolean {
+  return error?.code === '23505'
+}
+
 export interface DeliveryInput {
   zoneId: string
   optionId: string | null
@@ -75,12 +80,16 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
   const admin = await createClient()
 
   // ── Idempotency: an existing order for this key is returned unchanged. ──
-  const { data: prior } = await admin
-    .from('orders')
-    .select('id, order_number, total')
-    .eq('store_id', storeId)
-    .eq('metadata->>idempotency_key', idempotencyKey)
-    .maybeSingle()
+  const findPrior = async () => {
+    const { data } = await admin
+      .from('orders')
+      .select('id, order_number, total')
+      .eq('store_id', storeId)
+      .eq('metadata->>idempotency_key', idempotencyKey)
+      .maybeSingle()
+    return data
+  }
+  const prior = await findPrior()
   if (prior) {
     return { error: null, orderNumber: prior.order_number, total: Number(prior.total) }
   }
@@ -169,6 +178,13 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
     })
     .select('id, order_number')
     .single()
+  if (isUniqueViolation(orderError)) {
+    // A simultaneous request with the same key got there first (double tap, or a retry sent while
+    // the first was still running). The unique index on (store_id, idempotency_key) stopped the
+    // second order; hand back the first one.
+    const winner = await findPrior()
+    if (winner) return { error: null, orderNumber: winner.order_number, total: Number(winner.total) }
+  }
   if (orderError || !order) return { error: 'Could not create order', status: 500 }
 
   const { error: itemsError } = await admin.from('order_items').insert(

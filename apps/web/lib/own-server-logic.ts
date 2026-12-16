@@ -50,3 +50,23 @@ export function ownServerTitleError(title: string): string | null {
   if (/[\u0000-\u001f\u007f-\u009f]/.test(t)) return "The name can't contain control characters."
   return null
 }
+
+/**
+ * How many own servers one org may have. PLACEHOLDER: plans are per store today and there is no org
+ * plan to read a limit from, so this is one number for every org until server limits move into the
+ * plan tiers. Platform admins are not held to it.
+ */
+export const OWN_SERVER_LIMIT_PER_ORG = 3
+
+/** Who may add an own server: the org's owners and admins, and platform admins who are members. */
+export function canAddOwnServer(role: string | null, platformAdmin: boolean): boolean {
+  if (!role) return false
+  return role === 'owner' || role === 'admin' || platformAdmin
+}
+
+/** Why one more own server is refused, or null. `count` is the org's own servers now. No dashes (house copy rule). */
+export function ownServerLimitError(count: number, platformAdmin: boolean, limit: number = OWN_SERVER_LIMIT_PER_ORG): string | null {
+  if (platformAdmin || count < limit) return null
+  const noun = limit === 1 ? 'server' : 'servers'
+  return `This organization already has ${count} of its ${limit} own ${noun}. Remove one from its Settings page to add another.`
+}

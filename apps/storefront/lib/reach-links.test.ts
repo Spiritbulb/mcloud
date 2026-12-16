@@ -15,5 +15,8 @@ assert.equal(l.support, 'https://mcloud.co.ke/support')
 assert.equal(l.contact, 'https://mcloud.co.ke/contact')
 assert.equal(l.reachApp, 'https://play.google.com/store/apps/details?id=app.spiritb.reach')
 assert.equal(reachLinks('a b').billing, webUrl('/org/a%20b/billing'), 'org slug is encoded')
+assert.equal(reachLinks('acme', 'munch-hub').billing, webUrl('/org/acme/billing?store=munch-hub'), 'billing names the store')
+assert.equal(reachLinks('acme', 'a&b').billing, webUrl('/org/acme/billing?store=a%26b'), 'store slug is encoded')
+assert.equal(reachLinks('acme', 'munch-hub').org, webUrl('/org/acme'), 'only billing takes the store')
 
 console.log('reach-links.test.ts OK')

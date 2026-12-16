@@ -18,13 +18,16 @@ only writes the agent's `config.json` and starts it (`SERVER_AGENT_PREPARED_TEMP
 1. Create a server from the public Ubuntu 24.04 template in the zone (smallest plan, 10 GB disk), with
    an SSH key and **no** `user_data`.
 2. Over SSH as root, run the same steps as the reverb script's `lxc exec` block: install `docker.io`
-   and `curl`, enable Docker, copy `tools/server-agent/mcloud-agent.service` to
-   `/etc/systemd/system/` and `tools/server-agent/agent-preflight.sh` to
-   `/usr/local/lib/mcloud/` (mode 0755), download the pinned binary from `AGENT_RELEASE.url`, check
-   `AGENT_RELEASE.sha256`, install it at `/usr/local/bin/mcloud-agent` (0755), `systemctl daemon-reload`.
+   and `curl`, create the `mcloud-agent` system user and group (`AGENT_USER_SETUP`), copy
+   `tools/server-agent/mcloud-agent.service`, `mcloud-docker-filter.socket` and
+   `mcloud-docker-filter.service` to `/etc/systemd/system/` and `tools/server-agent/agent-preflight.sh`
+   to `/usr/local/lib/mcloud/` (mode 0755), download the pinned binary from `AGENT_RELEASE.url`, check
+   `AGENT_RELEASE.sha256`, install it at `/var/lib/mcloud/bin/mcloud-agent` (0755, owned by
+   `mcloud-agent`, folder 0700) and at `/usr/local/lib/mcloud/mcloud-docker-filter` (0755, owned by
+   root), `systemctl daemon-reload`, `systemctl enable docker mcloud-docker-filter.socket`.
    Do **not** enable `mcloud-agent`. Then `apt-get clean`, remove `/var/lib/apt/lists/*` and
-   `/var/lib/mcloud`, `cloud-init clean --logs --machine-id`, empty `/etc/machine-id`, remove root's
-   `~/.ssh/authorized_keys` and shell history.
+   `/var/lib/mcloud/agent` (keep `/var/lib/mcloud/bin`), `cloud-init clean --logs --machine-id`, empty
+   `/etc/machine-id`, remove root's `~/.ssh/authorized_keys` and shell history.
 3. Stop the server: `POST /1.3/server/{uuid}/stop` (soft), wait for `stopped`.
 4. Turn its disk into a template: `POST /1.3/storage/{storage uuid}/templatize` with
    `{"storage": {"title": "Ubuntu Server 24.04 LTS with Menengai panel"}}`. Wait until the template's

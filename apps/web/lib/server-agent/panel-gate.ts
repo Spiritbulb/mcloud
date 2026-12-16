@@ -58,10 +58,6 @@ const META: Record<SectionId, { label: string; icon: string }> = {
   settings: { label: 'Settings', icon: 'settings' },
 }
 
-export function sectionLabel(id: SectionId): string {
-  return META[id].label
-}
-
 /** The sidebar: grouped, sample sections badged, hidden ones and empty groups left out. */
 export function serverNav(basePath: string, s: PanelSources): ShellNavSection[] {
   const item = (id: SectionId, source: SectionSource | null = 'live'): ShellNavItem[] =>

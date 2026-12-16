@@ -19,6 +19,7 @@ import (
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/api"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/certs"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/docker"
+	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/dockerproxy"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/enrol"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/heartbeat"
 	"github.com/Spiritbulb/mcloud/tools/server-agent/internal/machine"
@@ -61,6 +62,16 @@ func agentDir() string {
 	return "/var/lib/mcloud/agent"
 }
 
+// dockerSocket is where the agent reaches Docker: the filter's socket when the unit names it
+// (MCLOUD_DOCKER_SOCKET, docs/server-agent.md "Running without root"), else Docker's own socket, as
+// on servers installed before the agent had its own user.
+func dockerSocket() string {
+	if s := os.Getenv("MCLOUD_DOCKER_SOCKET"); s != "" {
+		return s
+	}
+	return "/var/run/docker.sock"
+}
+
 func run(ctx context.Context) error {
 	dir := agentDir()
 	config := state.LoadConfig(dir)
@@ -88,7 +99,7 @@ func run(ctx context.Context) error {
 		Version:   version,
 		StartedAt: time.Now(),
 		Features:  []string{"stats", "containers"},
-		Docker:    docker.New("/var/run/docker.sock"),
+		Docker:    docker.New(dockerSocket()),
 		Stats:     sampler,
 		Machine:   func() protocol.Machine { return machine.Read(machine.System{}) },
 	}
@@ -238,7 +249,11 @@ func run(ctx context.Context) error {
 		}
 		go s.Run(ctx, time.Minute)
 	}
-	logf("[mcloud-agent] %s started", version)
+	if os.Geteuid() == 0 {
+		logf("[mcloud-agent] %s started as root; reinstall the agent so it runs as its own user", version)
+	} else {
+		logf("[mcloud-agent] %s started", version)
+	}
 	if saved != nil {
 		startRelay(saved.ServerUUID)
 		startHeartbeat(saved.ServerUUID, platformKeys(saved))
@@ -311,6 +326,17 @@ func main() {
 	log.SetFlags(0)
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	// The Docker filter is the same binary, installed as a separate root-owned copy and started by
+	// mcloud-docker-filter.service: the agent can replace its own binary, so root never runs that one.
+	if len(os.Args) > 1 && os.Args[1] == "docker-filter" {
+		o := dockerproxy.OptionsFromEnv()
+		o.Logf = logf
+		if err := dockerproxy.Serve(ctx, o); err != nil {
+			log.Printf("[docker-filter] fatal: %v", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := run(ctx); err != nil {
 		log.Printf("[mcloud-agent] fatal: %v", err)
 		_, pending := os.Stat(filepath.Join(agentDir(), "update-pending"))
