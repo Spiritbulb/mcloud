@@ -2,7 +2,7 @@ import { createClient } from "@mcloud/db/server"
 import type { Metadata } from "next"
 import OrdersClient from "@/components/admin/orders-client"
 import { ORDER_FILTERS } from "@/components/admin/orders-filters"
-import { canCancel, canDelete } from "@/lib/admin-order-logic"
+import { canCancel, canDelete, moneyRecorded } from "@/lib/admin-order-logic"
 import { likeTerm, orIlike, pageRange, parseListQuery, totalPages } from "@mcloud/ui/kit/list-query"
 
 export const metadata: Metadata = {
@@ -50,6 +50,7 @@ export default async function OrdersPage({
         store: Array.isArray(row.stores) ? row.stores[0] ?? null : row.stores,
         canCancel: canCancel({ status: row.status, metadata }),
         canDelete: canDelete({ status: row.status, metadata }),
+        moneyRecorded: moneyRecorded({ status: row.status, metadata }),
     }))
 
     return (

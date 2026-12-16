@@ -8,6 +8,10 @@ import { requireManagedStore, type ActionResult } from './access'
 import { buildListQuery, buildToDeliverCount, buildOrderLookup, cursorParam, orderNumberParam, pageOf, pagedViewParam } from './order-queries'
 import type { OrderView } from '@/components/store/order-logic'
 import { confirmPaymentPatch, markPaidPatch, rejectCodePatch, type Meta } from '@/lib/order-payment-logic'
+import { withMetadataGuards } from '@mcloud/merchant/order-guards'
+
+// The order's payment details changed between reading and writing (a callback or a new code).
+const CHANGED = 'This order just changed. Reload and try again.'
 
 // The lists the Orders screen offers, so the two cannot drift apart. Not re-exported: a
 // 'use server' file may only export async functions.
@@ -128,15 +132,18 @@ export async function setOrderStatus(
     // shows it was paid and the admin page never offers to delete it as never-paid. payment_status is kept,
     // so an Undo back to pending leaves the order payable.
     let paidMeta: Json | undefined
+    let readMeta: Meta | undefined
+    let readStatus: string | undefined
     if (field === 'status' && value === 'paid') {
         const { data: current } = await supabase
             .from('orders').select('status, metadata').eq('id', orderId).eq('store_id', gate.storeId).maybeSingle()
         if (current && current.status !== 'paid') {
-            const meta = (current.metadata && typeof current.metadata === 'object' && !Array.isArray(current.metadata) ? current.metadata : {}) as Meta
-            paidMeta = markPaidPatch(meta, gate.userId, now) as Json
+            readMeta = (current.metadata && typeof current.metadata === 'object' && !Array.isArray(current.metadata) ? current.metadata : {}) as Meta
+            readStatus = current.status
+            paidMeta = markPaidPatch(readMeta, gate.userId, now) as Json
         }
     }
-    const { data, error } = await supabase
+    let update = supabase
         .from('orders')
         .update(
             field === 'status'
@@ -145,9 +152,11 @@ export async function setOrderStatus(
         )
         .eq('id', orderId)
         .eq('store_id', gate.storeId)
-        .select('id')
-        .maybeSingle()
-    return error || !data ? { ok: false, error: 'Could not update the order.' } : { ok: true }
+    // Rewriting metadata: only over what was read, so a payment callback or a new code isn't overwritten.
+    if (paidMeta && readStatus) update = withMetadataGuards(update.eq('status', readStatus), readMeta)
+    const { data, error } = await update.select('id').maybeSingle()
+    if (error) return { ok: false, error: 'Could not update the order.' }
+    return data ? { ok: true } : { ok: false, error: paidMeta ? CHANGED : 'Could not update the order.' }
 }
 
 /** The pending order, scoped to the store, for the payment steps below. */
@@ -172,15 +181,15 @@ export async function confirmPayment(storeId: string, orderId: string): Promise<
     const order = await pendingOrder(supabase, gate.storeId, orderId)
     if (!order.ok) return order
     const now = new Date().toISOString()
-    const { data, error } = await supabase
+    const update = supabase
         .from('orders')
         .update({ status: 'paid', metadata: confirmPaymentPatch(order.meta, gate.userId, now) as Json, updated_at: now })
         .eq('id', orderId)
         .eq('store_id', gate.storeId)
         .eq('status', 'pending')
-        .select('id')
-        .maybeSingle()
-    return error || !data ? { ok: false, error: 'Could not update the order.' } : { ok: true }
+    const { data, error } = await withMetadataGuards(update, order.meta).select('id').maybeSingle()
+    if (error) return { ok: false, error: 'Could not update the order.' }
+    return data ? { ok: true } : { ok: false, error: CHANGED }
 }
 
 /** The store owner could not find the shopper's code: clear it so the shopper can send it again. */
@@ -192,13 +201,14 @@ export async function rejectCode(storeId: string, orderId: string): Promise<Acti
     if (!order.ok) return order
     const metadata = rejectCodePatch(order.meta)
     if (!metadata) return { ok: false, error: 'This order has no code to reject.' }
-    const { data, error } = await supabase
+    const update = supabase
         .from('orders')
         .update({ metadata: metadata as Json, updated_at: new Date().toISOString() })
         .eq('id', orderId)
         .eq('store_id', gate.storeId)
         .eq('status', 'pending')
-        .select('id')
-        .maybeSingle()
-    return error || !data ? { ok: false, error: 'Could not update the order.' } : { ok: true }
+    // A code the shopper resent meanwhile must not be thrown away with the old one.
+    const { data, error } = await withMetadataGuards(update, order.meta).select('id').maybeSingle()
+    if (error) return { ok: false, error: 'Could not update the order.' }
+    return data ? { ok: true } : { ok: false, error: CHANGED }
 }

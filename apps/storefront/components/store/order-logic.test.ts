@@ -121,6 +121,11 @@ test('orderNote shows the shopper\'s code', () => {
     assert.equal(orderNote(o({ status: 'paid', mpesa_code: 'QK3ABC', payment_status: 'submitted' }), DEC8), null, 'only while pending')
 })
 
+test('a rejected code says the store is waiting for the customer', () => {
+    assert.equal(orderNote(o({ payment_status: 'code_rejected' }), DEC8), 'Code rejected. Waiting for the customer to send it again.')
+    assert.equal(orderNote(o({ status: 'paid', payment_status: 'code_rejected' }), DEC8), null)
+})
+
 test('notes', () => {
     assert.equal(orderNote(o({ created_at: daysAgo(0.1), payment_status: 'submitted' }), DEC8), 'Customer may have paid. Check your M-Pesa messages.')
     assert.equal(orderNote(o({ payment_status: 'underpaid', amount_paid: '500' }), DEC8), 'Customer paid KES 500 of 850')

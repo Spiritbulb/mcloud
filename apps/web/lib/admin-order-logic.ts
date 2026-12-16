@@ -31,3 +31,10 @@ export function cancelReason(raw: unknown): string | null {
     const r = raw.trim()
     return r.length >= 3 && r.length <= 200 ? r : null
 }
+
+/** Money came in (paid, or any amount recorded): the cancel dialog warns that cancelling doesn't refund. */
+export function moneyRecorded(o: AdminOrderFacts): boolean {
+    if (o.status === 'paid') return true
+    const m = meta(o)
+    return m.mpesa_amount_paid != null || m.paypal_captured_amount != null || PAID_STATES.has(String(m.payment_status ?? ''))
+}

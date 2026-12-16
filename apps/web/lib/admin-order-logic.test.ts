@@ -2,7 +2,7 @@
 // money or a payment code, so a real payment can never vanish from the books.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { canCancel, canDelete, cancelReason } from './admin-order-logic'
+import { canCancel, canDelete, cancelReason, moneyRecorded } from './admin-order-logic'
 
 test('canCancel: open orders yes, cancelled or refunded no', () => {
     assert.equal(canCancel({ status: 'pending', metadata: {} }), true)
@@ -39,4 +39,12 @@ test('canDelete: an order that was ever paid stays, even after a cancel', () => 
     assert.equal(canDelete({ status: 'cancelled', metadata: { cancelled_from: 'pending' } }), true)
     assert.equal(canDelete({ status: 'cancelled', metadata: { paid_confirmed_by: 'merchant' } }), false)
     assert.equal(canDelete({ status: 'pending', metadata: { paid_confirmed_by: 'merchant' } }), false, 'paid then set back to pending')
+})
+
+test('moneyRecorded: paid, or any amount that came in', () => {
+    assert.equal(moneyRecorded({ status: 'paid', metadata: {} }), true)
+    assert.equal(moneyRecorded({ status: 'pending', metadata: { payment_status: 'underpaid', mpesa_amount_paid: 500 } }), true)
+    assert.equal(moneyRecorded({ status: 'pending', metadata: { paypal_captured_amount: '10.00' } }), true)
+    assert.equal(moneyRecorded({ status: 'pending', metadata: { payment_status: 'submitted', mpesa_transaction_code: 'QK1' } }), false)
+    assert.equal(moneyRecorded({ status: 'pending', metadata: {} }), false)
 })

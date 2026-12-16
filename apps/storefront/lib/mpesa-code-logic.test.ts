@@ -3,7 +3,7 @@
 // (found in the 2026-12-04 review).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mpesaCodeSubmission } from './mpesa-code-logic'
+import { isRejectedCode, mpesaCodeSubmission } from './mpesa-code-logic'
 
 const pending = (meta: Record<string, unknown> = {}) => ({ status: 'pending', metadata: meta })
 
@@ -43,4 +43,11 @@ test('the third rejection leaves the shopper at the cap', () => {
         mpesaCodeSubmission(pending({ payment_status: 'code_rejected', mpesa_code_submissions: 3 })),
         { ok: false, reason: 'too_many' },
     )
+})
+
+test('a code the store already rejected is refused, whatever its case', () => {
+    assert.equal(isRejectedCode({ mpesa_rejected_codes: ['QK1ABC'] }, 'qk1abc'), true)
+    assert.equal(isRejectedCode({ mpesa_rejected_codes: ['QK1ABC'] }, 'QK2ABC'), false)
+    assert.equal(isRejectedCode({}, 'QK1ABC'), false)
+    assert.equal(isRejectedCode(null, 'QK1ABC'), false)
 })

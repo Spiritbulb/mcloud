@@ -16,3 +16,11 @@ export function mpesaCodeSubmission(order: { status: string | null; metadata: un
     if (prior >= MAX_MPESA_CODE_SUBMISSIONS) return { ok: false, reason: 'too_many' }
     return { ok: true, notify: !meta.mpesa_transaction_code, count: prior + 1 }
 }
+
+/** The store owner already said this code is wrong: don't let it use up another submission. */
+export function isRejectedCode(meta: unknown, code: string): boolean {
+    const m = meta && typeof meta === 'object' && !Array.isArray(meta) ? (meta as Record<string, unknown>) : {}
+    const rejected = Array.isArray(m.mpesa_rejected_codes) ? m.mpesa_rejected_codes : []
+    const want = code.trim().toUpperCase()
+    return rejected.some((c) => typeof c === 'string' && c.toUpperCase() === want)
+}

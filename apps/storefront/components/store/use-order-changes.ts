@@ -3,7 +3,7 @@
 // (which saves the old value back). A failed save puts the row back and says so.
 import { useCallback, useRef, useState } from 'react'
 import { toast } from '@mcloud/ui/kit/toast'
-import { confirmPayment, rejectCode, setOrderStatus } from '@/lib/admin/order-actions'
+import { confirmPayment, getOrder, rejectCode, setOrderStatus } from '@/lib/admin/order-actions'
 import { applyChange, doneMessage } from './order-changes-logic'
 import { shortOrderNumber, type OrderChange } from './order-logic'
 
@@ -49,19 +49,38 @@ export function useOrderChanges<O extends Changeable>(storeId: string, update: U
         })
     }, [save])
 
+    /** After a failed step, load the order again, so a row that went stale (paid by STK meanwhile) stops offering it. */
+    const refresh = useCallback(async (order: O) => {
+        const res = await getOrder(storeId, order.order_number)
+        if (!res.ok || !res.order) return
+        const fresh = res.order
+        update((list) => list.map((o) => (o.id === order.id ? { ...o, ...fresh } : o)))
+    }, [storeId, update])
+
     /** Runs one payment step on an order, holding its row busy; false (with a toast) when it fails. */
-    const step = useCallback(async (order: O, run: () => Promise<{ ok: true } | { ok: false; error: string }>, after: (list: O[]) => O[]) => {
-        if (busy.current.has(order.id)) return false
+    const step = useCallback(async (
+        order: O,
+        run: () => Promise<{ ok: true } | { ok: false; error: string }>,
+        after: <T extends Changeable>(list: T[]) => T[],
+    ) => {
+        if (busy.current.has(order.id)) {
+            toast(`#${shortOrderNumber(order.order_number)} is still saving. Try again in a moment.`)
+            return false
+        }
         busy.current.add(order.id)
         setPending((p) => ({ ...p, [order.id]: true }))
         const res = await run()
         busy.current.delete(order.id)
         setPending((p) => { const next = { ...p }; delete next[order.id]; return next })
-        if (!res.ok) { toast.error(res.error); return false }
-        update((list) => after(list as unknown as O[]) as unknown as typeof list)
+        if (!res.ok) {
+            toast.error(res.error)
+            void refresh(order)
+            return false
+        }
+        update(after)
         window.dispatchEvent(new Event(ORDERS_CHANGED))
         return true
-    }, [update])
+    }, [update, refresh])
 
     /** The store owner says the money arrived. No Undo: it is recorded as their confirmation. */
     const confirmPaid = useCallback(async (order: O) => {
@@ -75,7 +94,8 @@ export function useOrderChanges<O extends Changeable>(storeId: string, update: U
 
     /** The store owner couldn't find the shopper's code: it is cleared so the shopper can send it again. */
     const rejectShopperCode = useCallback(async (order: O) => {
-        const ok = await step(order, () => rejectCode(storeId, order.id), (list) => list.map((o) => (o.id === order.id ? { ...o, mpesa_code: null } : o)))
+        const ok = await step(order, () => rejectCode(storeId, order.id), (list) =>
+            list.map((o) => (o.id === order.id ? { ...o, mpesa_code: null, payment_status: 'code_rejected' } : o)))
         if (ok) toast('Code cleared. The customer can send it again.')
         return ok
     }, [step, storeId])

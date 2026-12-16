@@ -29,6 +29,8 @@ type Order = {
     store: { name: string | null; slug: string | null } | null
     canCancel: boolean
     canDelete: boolean
+    /** Paid, or some amount came in: cancelling doesn't refund it. */
+    moneyRecorded: boolean
 }
 
 type Pending = { kind: 'cancel' | 'delete'; order: Order } | null
@@ -129,8 +131,9 @@ export default function OrdersClient({
                 title={pending?.kind === 'delete' ? `Delete order ${pending.order.order_number ?? ''}?` : `Cancel order ${pending?.order.order_number ?? ''}?`}
                 description={pending?.kind === 'delete'
                     ? 'It and its lines are removed for good. This is logged.'
-                    : pending?.order.status === 'paid' ? 'Cancelling does not refund the customer. This is logged.' : 'This is logged.'}
+                    : pending?.order.moneyRecorded ? 'Cancelling does not refund the customer. This is logged.' : 'This is logged.'}
                 confirmLabel={pending?.kind === 'delete' ? 'Delete order' : 'Cancel order'}
+                cancelLabel="Keep order"
                 busy={busy}
                 confirmDisabled={pending?.kind === 'cancel' && reason.trim().length < 3}
                 onConfirm={() => void run()}

@@ -10,6 +10,10 @@ import { headers } from 'next/headers'
 import { recordAudit } from '@/lib/audit'
 import { clientIp } from '@/lib/audit-logic'
 import { canCancel, canDelete, cancelReason } from '@/lib/admin-order-logic'
+import { withMetadataGuards } from '@mcloud/merchant/order-guards'
+
+// Tables other than order_items that point at an order (database.types.ts). Any row in one keeps the order.
+const LINKED_TABLES = ['payment_links', 'payment_transactions', 'product_reviews', 'reach_payments', 'reach_vendor_payouts', 'store_analytics', 'whatsapp_messages'] as const
 
 type Result = { ok: true } | { ok: false; error: string }
 
@@ -54,8 +58,9 @@ export async function cancelOrder(orderId: string, reason: string): Promise<Resu
         .eq('id', order.id)
     // Only from the status we read, so a payment settling in between isn't overwritten unseen.
     update = order.status === null ? update.is('status', null) : update.eq('status', order.status)
-    const { data, error } = await update.select('id').maybeSingle()
-    if (error || !data) return { ok: false, error: 'Could not cancel the order. Reload and try again.' }
+    // ...and over the payment details as read, so a callback landing meanwhile isn't erased.
+    const { data, error } = await withMetadataGuards(update, order.metadata).select('id').maybeSingle()
+    if (error || !data) return { ok: false, error: 'This order just changed. Reload and try again.' }
 
     await recordAudit({
         actor: { id: user.id, email: user.email },
@@ -79,17 +84,25 @@ export async function deleteOrder(orderId: string): Promise<Result> {
     if (!canDelete(order)) return { ok: false, error: 'Only unpaid orders with no payment or M-Pesa code can be deleted. Cancel it instead.' }
 
     const supabase = await createClient()
+    // Check every other table first, so a refusal never leaves the order without its lines.
+    for (const table of LINKED_TABLES) {
+        const { count, error } = await supabase.from(table).select('order_id', { count: 'exact', head: true }).eq('order_id', order.id)
+        if (error) return { ok: false, error: 'Could not check what points at this order. Try again.' }
+        if (count) return { ok: false, error: 'Other records point at this order. Cancel it instead.' }
+    }
+    // Still unpaid and untouched since it was read: a code or payment landing meanwhile keeps it.
     const remove = () =>
-        supabase.from('orders').delete().eq('id', order.id).in('status', ['pending', 'cancelled']).select('id').maybeSingle()
+        withMetadataGuards(supabase.from('orders').delete().eq('id', order.id).in('status', ['pending', 'cancelled']), order.metadata)
+            .select('id').maybeSingle()
     let res = await remove()
-    // The order's own lines may block it; anything else linked to it (payments, reviews, messages) means keep it.
+    // Its own lines block it only if their foreign key doesn't cascade: remove them, then the order.
     if (res.error?.code === '23503' && res.error.message.includes('order_items')) {
         const { error: itemsError } = await supabase.from('order_items').delete().eq('order_id', order.id)
         if (itemsError) return { ok: false, error: 'Could not delete the order. Try again.' }
         res = await remove()
     }
     if (res.error?.code === '23503') return { ok: false, error: 'Other records point at this order. Cancel it instead.' }
-    if (res.error || !res.data) return { ok: false, error: 'Could not delete the order. Reload and try again.' }
+    if (res.error || !res.data) return { ok: false, error: 'This order just changed. Reload and try again.' }
 
     await recordAudit({
         actor: { id: user.id, email: user.email },

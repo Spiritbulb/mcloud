@@ -142,6 +142,7 @@ export function orderNote(o: StageFacts, now: number): string | null {
             ? `Customer paid KES ${paid.toLocaleString()} of ${Number(o.total).toLocaleString()}`
             : 'Customer paid less than the total'
     }
+    if (o.status === 'pending' && o.payment_status === 'code_rejected') return 'Code rejected. Waiting for the customer to send it again.'
     const code = o.status === 'pending' ? shopperCode(o) : null
     if (code) return `M-Pesa code ${code}: check your M-Pesa messages.`
     if (isToConfirm(f, now)) return 'Customer may have paid. Check your M-Pesa messages.'

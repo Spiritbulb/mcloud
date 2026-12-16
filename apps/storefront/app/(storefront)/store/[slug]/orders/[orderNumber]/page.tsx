@@ -24,8 +24,9 @@ export default function OrderPage() {
     const [data, setData] = useState<Payload | null>(null)
     const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading')
     const justPaid = useSearchParam('payment') === 'success'
-    // Bumped after the shopper resends an M-Pesa code, to load the order again.
+    // Bumped after the shopper resends an M-Pesa code, to load the order again (which restarts polling).
     const [reload, setReload] = useState(0)
+    const [codeSent, setCodeSent] = useState(false)
 
     useEffect(() => {
         if (!slug || !orderNumber) return
@@ -111,8 +112,11 @@ export default function OrderPage() {
                     slug={slug}
                     orderNumber={order.orderNumber}
                     canResend={order.canResendCode}
-                    onSent={() => setReload((n) => n + 1)}
+                    onSent={() => { setCodeSent(true); setReload((n) => n + 1) }}
                 />
+            )}
+            {codeSent && !order.codeRejected && order.status === 'pending' && (
+                <p role="status" className="text-sm border p-3">Code sent. The store will check it and confirm your order.</p>
             )}
 
             <div className="border p-4 space-y-3">

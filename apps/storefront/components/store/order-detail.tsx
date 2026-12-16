@@ -8,6 +8,8 @@ import { Thumb } from './order-row'
 import { cn } from '@mcloud/ui/utils'
 import { SegmentedControl } from '@mcloud/ui/kit/reach/segmented-control'
 import { Button } from '@mcloud/ui/kit/button'
+import { ConfirmDialog } from '@mcloud/ui/kit/confirm-dialog'
+import { useState } from 'react'
 import { shopperCode } from '@/lib/order-payment-logic'
 import { DELIVERY_CHOICES, PAYMENT_CHOICES, choiceChange, currentDelivery, formatMoney, type OrderChange } from './order-logic'
 
@@ -126,6 +128,8 @@ function Switch({ label, field, value, choices, onChange }: {
 /** The M-Pesa code the shopper typed, for the store owner to check against their M-Pesa messages. */
 function CodePanel({ code, saving, onConfirm, onReject }: { code: string; saving: boolean; onConfirm: () => void; onReject: () => void }) {
     const copy = () => { navigator.clipboard?.writeText(code).catch(() => {}) }
+    // Rejecting asks the shopper to send the code again, so a mis-tap is caught here first.
+    const [asking, setAsking] = useState(false)
     return (
         <div className="space-y-2.5 rounded-xl border border-border bg-card p-3">
             <p className="text-[0.8125rem] font-semibold text-muted-foreground">Customer&apos;s M-Pesa code</p>
@@ -138,8 +142,17 @@ function CodePanel({ code, saving, onConfirm, onReject }: { code: string; saving
             <p className="text-[0.8125rem] text-muted-foreground">Check this code in your M-Pesa messages.</p>
             <div className="flex flex-wrap gap-2">
                 <Button variant="primary" onClick={onConfirm} disabled={saving}>Confirm payment</Button>
-                <Button onClick={onReject} disabled={saving}>Code is wrong</Button>
+                <Button onClick={() => setAsking(true)} disabled={saving}>Code is wrong</Button>
             </div>
+            <ConfirmDialog
+                open={asking}
+                title={`Reject code ${code}?`}
+                description="The customer is asked to check it and send it again."
+                confirmLabel="Code is wrong"
+                cancelLabel="Keep code"
+                onConfirm={() => { setAsking(false); onReject() }}
+                onCancel={() => setAsking(false)}
+            />
         </div>
     )
 }
