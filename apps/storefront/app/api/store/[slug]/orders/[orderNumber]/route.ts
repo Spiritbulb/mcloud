@@ -43,7 +43,7 @@ export async function GET(
         .from('orders')
         .select(
             'order_number, status, fulfillment_status, currency, total, subtotal, shipping, created_at, tracking_number, ' +
-            'customer_id, customer_email, customer_phone, shipping_address, ' +
+            'customer_id, customer_email, customer_phone, shipping_address, metadata, ' +
             'order_items(title, variant_title, quantity, price, total)',
         )
         .eq('store_id', storeId)
