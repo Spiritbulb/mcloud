@@ -1,5 +1,9 @@
 'use client'
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { Button } from '@mcloud/ui/kit/button'
+import { ConfirmDialog } from '@mcloud/ui/kit/confirm-dialog'
+import { cancelOrder, deleteOrder } from '@/app/admin/orders/actions'
 import { PageHeader } from '@mcloud/ui/kit/page-header'
 import { Panel } from '@mcloud/ui/kit/panel'
 import { Status, fulfillmentTone, orderStatusTone } from '@mcloud/ui/kit/badge'
@@ -23,7 +27,11 @@ type Order = {
     fulfillment_status: string | null
     created_at: string
     store: { name: string | null; slug: string | null } | null
+    canCancel: boolean
+    canDelete: boolean
 }
+
+type Pending = { kind: 'cancel' | 'delete'; order: Order } | null
 
 export default function OrdersClient({
     orders,
@@ -40,6 +48,22 @@ export default function OrdersClient({
 }) {
     const [now] = useState(() => Date.now())
     const filtered = isFiltered(q)
+    const router = useRouter()
+    const [pending, setPending] = useState<Pending>(null)
+    const [reason, setReason] = useState('')
+    const [busy, setBusy] = useState(false)
+    const [actionError, setActionError] = useState<string | null>(null)
+
+    const open = (kind: 'cancel' | 'delete', order: Order) => { setPending({ kind, order }); setReason(''); setActionError(null) }
+    const run = async () => {
+        if (!pending) return
+        setBusy(true)
+        const res = pending.kind === 'cancel' ? await cancelOrder(pending.order.id, reason) : await deleteOrder(pending.order.id)
+        setBusy(false)
+        if (!res.ok) { setActionError(res.error); return }
+        setPending(null)
+        router.refresh()
+    }
 
     return (
         <div className="mx-auto w-full max-w-page space-y-6">
@@ -66,6 +90,7 @@ export default function OrdersClient({
                                 <Th>Status</Th>
                                 <Th>Fulfillment</Th>
                                 <Th align="right">Placed</Th>
+                                <Th align="right"><span className="sr-only">Actions</span></Th>
                             </tr>
                         </thead>
                         <tbody>
@@ -84,6 +109,12 @@ export default function OrdersClient({
                                     <Td label="Status"><Status tone={orderStatusTone(order.status)}>{humanize(order.status)}</Status></Td>
                                     <Td label="Fulfillment" muted={!order.fulfillment_status}>{order.fulfillment_status ? <Status tone={fulfillmentTone(order.fulfillment_status)}>{humanize(order.fulfillment_status)}</Status> : '—'}</Td>
                                     <Td align="right" muted label="Placed">{timeAgo(order.created_at, now)}</Td>
+                                    <Td align="right" label="Actions">
+                                        <span className="inline-flex gap-1.5">
+                                            {order.canCancel && <Button size="sm" onClick={() => open('cancel', order)}>Cancel</Button>}
+                                            {order.canDelete && <Button size="sm" variant="danger" onClick={() => open('delete', order)}>Delete</Button>}
+                                        </span>
+                                    </Td>
                                 </Tr>
                             ))}
                         </tbody>
@@ -92,6 +123,33 @@ export default function OrdersClient({
             </Panel>
 
             <Pagination basePath="/admin/orders" q={q} pages={pages} total={total} newestFirst />
+
+            <ConfirmDialog
+                open={!!pending}
+                title={pending?.kind === 'delete' ? `Delete order ${pending.order.order_number ?? ''}?` : `Cancel order ${pending?.order.order_number ?? ''}?`}
+                description={pending?.kind === 'delete'
+                    ? 'It and its lines are removed for good. This is logged.'
+                    : pending?.order.status === 'paid' ? 'Cancelling does not refund the customer. This is logged.' : 'This is logged.'}
+                confirmLabel={pending?.kind === 'delete' ? 'Delete order' : 'Cancel order'}
+                busy={busy}
+                confirmDisabled={pending?.kind === 'cancel' && reason.trim().length < 3}
+                onConfirm={() => void run()}
+                onCancel={() => setPending(null)}
+            >
+                {pending?.kind === 'cancel' && (
+                    <label className="block space-y-1.5 text-[0.875rem]">
+                        <span className="font-medium">Reason</span>
+                        <input
+                            value={reason}
+                            onChange={(e) => setReason(e.target.value)}
+                            maxLength={200}
+                            placeholder="e.g. test order"
+                            className="w-full rounded-md border border-border bg-background px-3 py-2 text-base"
+                        />
+                    </label>
+                )}
+                {actionError && <Notice tone="error">{actionError}</Notice>}
+            </ConfirmDialog>
         </div>
     )
 }

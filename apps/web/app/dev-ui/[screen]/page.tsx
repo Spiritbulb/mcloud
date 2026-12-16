@@ -33,11 +33,11 @@ function screen(name: string) {
             return (
                 <OrdersClient
                     orders={[
-                        { id: "1", order_number: "1042", store_id: "1", customer_email: "amina@example.org", total: 4800, currency: "KES", status: "paid", fulfillment_status: "unfulfilled", created_at: iso(0.2), store: { name: "Loc'd Essence", slug: "locd26" } },
-                        { id: "2", order_number: "1041", store_id: "2", customer_email: "peter@example.org", total: 12500, currency: "KES", status: "pending", fulfillment_status: "unfulfilled", created_at: iso(1), store: { name: "Techtunes", slug: "techtunes" } },
-                        { id: "3", order_number: "1040", store_id: "3", customer_email: "wanjiru@example.org", total: 2300, currency: "KES", status: "paid", fulfillment_status: "fulfilled", created_at: iso(30), store: { name: "Southern Bypass", slug: "southernbypass" } },
-                        { id: "4", order_number: "1039", store_id: "1", customer_email: "otieno@example.org", total: 9100, currency: "KES", status: "refunded", fulfillment_status: "partial", created_at: iso(96), store: { name: "Loc'd Essence", slug: "locd26" } },
-                        { id: "5", order_number: "1038", store_id: "2", customer_email: null, total: 650, currency: "KES", status: "cancelled", fulfillment_status: null, created_at: iso(400), store: null },
+                        { id: "1", order_number: "1042", store_id: "1", customer_email: "amina@example.org", total: 4800, currency: "KES", status: "paid", fulfillment_status: "unfulfilled", created_at: iso(0.2), store: { name: "Loc'd Essence", slug: "locd26" }, canCancel: true, canDelete: false },
+                        { id: "2", order_number: "1041", store_id: "2", customer_email: "peter@example.org", total: 12500, currency: "KES", status: "pending", fulfillment_status: "unfulfilled", created_at: iso(1), store: { name: "Techtunes", slug: "techtunes" }, canCancel: true, canDelete: true },
+                        { id: "3", order_number: "1040", store_id: "3", customer_email: "wanjiru@example.org", total: 2300, currency: "KES", status: "paid", fulfillment_status: "fulfilled", created_at: iso(30), store: { name: "Southern Bypass", slug: "southernbypass" }, canCancel: true, canDelete: false },
+                        { id: "4", order_number: "1039", store_id: "1", customer_email: "otieno@example.org", total: 9100, currency: "KES", status: "refunded", fulfillment_status: "partial", created_at: iso(96), store: { name: "Loc'd Essence", slug: "locd26" }, canCancel: false, canDelete: false },
+                        { id: "5", order_number: "1038", store_id: "2", customer_email: null, total: 650, currency: "KES", status: "cancelled", fulfillment_status: null, created_at: iso(400), store: null, canCancel: false, canDelete: true },
                     ]}
                     total={120}
                     pages={3}

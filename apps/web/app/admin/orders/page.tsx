@@ -2,6 +2,7 @@ import { createClient } from "@mcloud/db/server"
 import type { Metadata } from "next"
 import OrdersClient from "@/components/admin/orders-client"
 import { ORDER_FILTERS } from "@/components/admin/orders-filters"
+import { canCancel, canDelete } from "@/lib/admin-order-logic"
 import { likeTerm, orIlike, pageRange, parseListQuery, totalPages } from "@mcloud/ui/kit/list-query"
 
 export const metadata: Metadata = {
@@ -24,7 +25,7 @@ export default async function OrdersPage({
     let query = supabase
         .from("orders")
         .select(
-            `id, order_number, store_id, customer_email, total, currency, status, fulfillment_status, created_at, stores ( name, slug )`,
+            `id, order_number, store_id, customer_email, total, currency, status, fulfillment_status, created_at, metadata, stores ( name, slug )`,
             { count: "exact" },
         )
         .order("created_at", { ascending: false })
@@ -42,10 +43,13 @@ export default async function OrdersPage({
     }
 
     const { data, count, error } = await query
-    const orders = (data ?? []).map((row) => ({
+    // Metadata stays on the server: the client gets only what the buttons need.
+    const orders = (data ?? []).map(({ metadata, ...row }) => ({
         ...row,
         created_at: row.created_at ?? "",
         store: Array.isArray(row.stores) ? row.stores[0] ?? null : row.stores,
+        canCancel: canCancel({ status: row.status, metadata }),
+        canDelete: canDelete({ status: row.status, metadata }),
     }))
 
     return (
