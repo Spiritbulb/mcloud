@@ -61,7 +61,20 @@ Query response carries no receipt number, so an order settled by the poll alone 
 `mpesa_transaction_code`.
 
 The manual path (`/api/store/[slug]/checkout/mpesa-code`) attaches a code the buyer typed;
-the merchant confirms it by hand.
+the merchant confirms it by hand. The order detail in the store's Orders screen shows the code, with
+**Confirm payment** (marks it `paid`) and **Code is wrong** (moves the code to `mpesa_rejected_codes` and sets
+`payment_status: 'code_rejected'`; the buyer's order page then offers to send it again, up to the 3 submissions
+`mpesa-code-logic.ts` allows, and each new code notifies the store's managers). Both act only on a still-pending
+order (`confirmPayment` / `rejectCode` in `lib/admin/order-actions.ts`, rules in `lib/order-payment-logic.ts`).
+
+A `paid` set by the merchant is their word, not a provider's: it is recorded as `paid_confirmed_by: 'merchant'`
+with the user, the time and the code (`paid_confirmed_code`), and `payment_status: 'completed'`. Marking an
+unpaid order delivered asks "Did the customer pay on delivery?" (Mark paid too / Deliver only): pay on delivery
+is allowed, so it is never blocked.
+
+Platform admins can cancel any order not already cancelled or refunded (a reason is required; cancelling never
+refunds) and delete only unpaid or cancelled orders with no payment trace at all, from the admin Orders page
+(`apps/web/app/admin/orders/actions.ts`, rules in `lib/admin-order-logic.ts`). Both are audited.
 
 ### Where a store's M-PESA details come from
 

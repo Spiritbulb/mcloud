@@ -214,18 +214,18 @@ lookup cache, web's org layout no longer loads picker data. Remaining, by expect
 
 ## 7. P2: product and platform decisions
 
-- **Admin can't act on orders.** The admin screens have no way to cancel or delete an order, so a test order
-  (or a spam one) needs SQL. Add an audited (`recordAudit()`) cancel action, and delete for orders with no payment.
-  One test order is waiting on it: `ORD-1796354822527-38LHRSK79` on `locd26` (2026-12-04, failed PalPluss push).
+- ~~**Admin can't act on orders.**~~ (done 16 Dec 2026) The admin Orders page has audited Cancel (any open order, with a
+  reason) and Delete (unpaid orders with no payment trace). The test order `ORD-1796354822527-38LHRSK79` on `locd26`
+  can now be deleted from there.
 - **Revenue counts paid orders only** (`migrations/20261204_paid_revenue.sql`, applied 2026-12-04). `get_store_analytics` counted every order not cancelled as revenue and the Overview's
   `store_overview_totals` counted every order of any status, so unpaid orders (KES 293,852 platform-wide against
   17,026 paid) read as money earned. Both now return paid revenue plus `pending_revenue` / `pending_orders`, and the
   Analytics page and Overview show "KES X pending in N orders" under Revenue, linking to the Orders tab's pending
   filter. Follow-ups: show pending in the merchant app and Reach (both read the same keys; they get paid-only
   revenue with no extra work), and the admin dashboard's revenue panel.
-- **Manual M-PESA orders marked fulfilled before payment is confirmed** (21 of 47 `pending` orders were
-  `fulfilled` at last count); the order page says "Awaiting payment confirmation". Decide whether manual-code orders
-  need an explicit "confirm payment" step.
+- ~~**Manual M-PESA orders marked fulfilled before payment is confirmed**~~ (done 16 Dec 2026) Store owners now see
+  the shopper's code with Confirm payment / Code is wrong, and marking an unpaid order delivered asks whether the
+  customer paid on delivery (`docs/payments.md`). Orders already marked delivered while pending are untouched.
 - **Shop stores have no contact email setting.** The checkout's "don't see your area?" line uses
   `settings.contact.email` (only the removed NGO editor ever set it) or the store's WhatsApp link, else plain text. Add the field to shop
   settings.
