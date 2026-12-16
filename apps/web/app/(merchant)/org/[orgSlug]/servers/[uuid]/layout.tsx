@@ -13,6 +13,7 @@ import { listOrgServersForSwitcher, type SwitcherServer } from '@/lib/servers-db
 import { ZONE_META } from '@/lib/new-server-logic'
 import { loadShellUser } from '../../load-org'
 import ServerShell from './server-shell'
+import { cloudServersEnabled } from '@/lib/cloud-servers'
 
 export default async function ServerLayout({
     children,
@@ -49,6 +50,7 @@ export default async function ServerLayout({
             own={kind === 'own'}
             servers={servers}
             canManage={ctx.canManage}
+            canCreateCloud={cloudServersEnabled()}
         >
             <div className="space-y-6">
                 {loadError && <Notice tone="error">{loadError}</Notice>}
