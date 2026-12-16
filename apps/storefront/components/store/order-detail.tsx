@@ -7,6 +7,7 @@ import type { OrderRow as Order } from '@/lib/admin/order-actions'
 import { Thumb } from './order-row'
 import { cn } from '@mcloud/ui/utils'
 import { SegmentedControl } from '@mcloud/ui/kit/reach/segmented-control'
+import { Button } from '@mcloud/ui/kit/button'
 import { DELIVERY_CHOICES, PAYMENT_CHOICES, choiceChange, currentDelivery, formatMoney, type OrderChange } from './order-logic'
 
 export type OrderItem = {
@@ -19,12 +20,14 @@ export type OrderItem = {
     image_url: string | null
 }
 
-export function OrderDetail({ order, items, saving, onChange }: {
+export function OrderDetail({ order, items, saving, onChange, onConfirmPayment, onRejectCode }: {
     order: Order
     /** Undefined while loading. */
     items: OrderItem[] | undefined
     saving: boolean
     onChange: (change: OrderChange) => void
+    onConfirmPayment: () => void
+    onRejectCode: () => void
 }) {
     const totals = [
         { label: 'Subtotal', value: order.subtotal },
@@ -84,6 +87,9 @@ export function OrderDetail({ order, items, saving, onChange }: {
                         <dd className="tabular-nums">{formatMoney(order.currency, order.total)}</dd>
                     </div>
                 </dl>
+                {order.status === 'pending' && order.mpesa_code && (
+                    <CodePanel code={order.mpesa_code} saving={saving} onConfirm={onConfirmPayment} onReject={onRejectCode} />
+                )}
                 {/* Where the order stands, as two switches: each shows the current state and changes it in one tap
                     (with Undo, like the row's button). */}
                 <div className={cn('space-y-3', saving && 'pointer-events-none opacity-60')} aria-busy={saving}>
@@ -112,6 +118,27 @@ function Switch({ label, field, value, choices, onChange }: {
                 onChange={(v) => { if (v !== value) onChange(choiceChange(field, v)) }}
                 className="flex w-full [&>button]:flex-1 [&>button]:px-2"
             />
+        </div>
+    )
+}
+
+/** The M-Pesa code the shopper typed, for the store owner to check against their M-Pesa messages. */
+function CodePanel({ code, saving, onConfirm, onReject }: { code: string; saving: boolean; onConfirm: () => void; onReject: () => void }) {
+    const copy = () => { navigator.clipboard?.writeText(code).catch(() => {}) }
+    return (
+        <div className="space-y-2.5 rounded-xl border border-border bg-card p-3">
+            <p className="text-[0.8125rem] font-semibold text-muted-foreground">Customer&apos;s M-Pesa code</p>
+            <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[1.25rem] font-semibold tracking-wider text-foreground">{code}</span>
+                <button type="button" onClick={copy} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[0.8125rem] font-semibold text-primary hover:bg-muted">
+                    <Icon name="content_copy" size={16} />Copy
+                </button>
+            </div>
+            <p className="text-[0.8125rem] text-muted-foreground">Check this code in your M-Pesa messages.</p>
+            <div className="flex flex-wrap gap-2">
+                <Button variant="primary" onClick={onConfirm} disabled={saving}>Confirm payment</Button>
+                <Button onClick={onReject} disabled={saving}>Code is wrong</Button>
+            </div>
         </div>
     )
 }
