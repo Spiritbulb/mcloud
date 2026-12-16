@@ -1,5 +1,6 @@
 // Whether a shopper may attach a manual M-Pesa code to an order. Only a payable order takes one,
-// a few corrections are allowed for typos, and only the first submission pushes to managers.
+// a few corrections are allowed for typos, and a push goes to managers only when the order has no
+// current code (the first one, or a resend after the store owner rejected the last).
 import { orderIsPayable } from '@mcloud/merchant/payments'
 
 export const MAX_MPESA_CODE_SUBMISSIONS = 3
@@ -13,5 +14,5 @@ export function mpesaCodeSubmission(order: { status: string | null; metadata: un
     const meta = order.metadata && typeof order.metadata === 'object' ? (order.metadata as Record<string, unknown>) : {}
     const prior = Number(meta.mpesa_code_submissions) || (meta.mpesa_transaction_code ? 1 : 0)
     if (prior >= MAX_MPESA_CODE_SUBMISSIONS) return { ok: false, reason: 'too_many' }
-    return { ok: true, notify: prior === 0, count: prior + 1 }
+    return { ok: true, notify: !meta.mpesa_transaction_code, count: prior + 1 }
 }

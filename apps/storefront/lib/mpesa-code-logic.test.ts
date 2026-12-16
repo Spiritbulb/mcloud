@@ -30,3 +30,17 @@ test('a paid order is refused', () => {
 test('a cancelled order is refused', () => {
     assert.deepEqual(mpesaCodeSubmission({ status: 'cancelled', metadata: null }), { ok: false, reason: 'not_payable' })
 })
+
+test('a resend after rejection notifies again', () => {
+    assert.deepEqual(
+        mpesaCodeSubmission(pending({ payment_status: 'code_rejected', mpesa_code_submissions: 1, mpesa_rejected_codes: ['QK1'] })),
+        { ok: true, notify: true, count: 2 },
+    )
+})
+
+test('the third rejection leaves the shopper at the cap', () => {
+    assert.deepEqual(
+        mpesaCodeSubmission(pending({ payment_status: 'code_rejected', mpesa_code_submissions: 3 })),
+        { ok: false, reason: 'too_many' },
+    )
+})
