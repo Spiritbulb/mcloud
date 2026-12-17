@@ -121,10 +121,6 @@ Reach shoppers sign in with Supabase and use `/api/mobile/reach/shop/*`. The Wor
 `requireMobileUserOrShopper` remain for old app builds. Remove them, and `reach_users` rows with role `buyer`, once
 analytics show no old builds checking out. Keep `reach_shoppers.legacy_user_id`: linked buyers' history depends on it.
 
-### 2.11 Org creation, three ways
-`createOrgForUser` (`@mcloud/merchant/stores`, used by storefront `/start`) does what web's `org/actions.ts` and
-`api/mobile/orgs/route.ts` each do with their own `uniqueOrgSlug`. Point both at the package function.
-
 ---
 
 ## 3. P1: infrastructure and config
@@ -226,9 +222,6 @@ lookup cache, web's org layout no longer loads picker data. Remaining, by expect
 - ~~**Manual M-PESA orders marked fulfilled before payment is confirmed**~~ (done 16 Dec 2026) Store owners now see
   the shopper's code with Confirm payment / Code is wrong, and marking an unpaid order delivered asks whether the
   customer paid on delivery (`docs/payments.md`). Orders already marked delivered while pending are untouched.
-- **Shop stores have no contact email setting.** The checkout's "don't see your area?" line uses
-  `settings.contact.email` (only the removed NGO editor ever set it) or the store's WhatsApp link, else plain text. Add the field to shop
-  settings.
 - **Cookie hygiene.** Cookies set before `WORKOS_COOKIE_DOMAIN` existed are host-only and can coexist with the shared
   one ("logged out on one app"). Consider clearing both host-only and domain cookies on logout.
 - **`spiritb.uk` shares the cookie password** with web and the storefront, though cookies can't cross registrable
@@ -247,7 +240,7 @@ lookup cache, web's org layout no longer loads picker data. Remaining, by expect
    rate limit and §1.6's secrets. §1.7's remaining items (legacy password pages) can go with §4.
 2. Consolidate the payment routes (§2.5) once the providers' URLs can move.
 3. Auth0 identity mapping (§4), after counting unlinked users.
-4. Duplication and layering (§2.7, §2.9, §2.11); turbo env split (§3.3); CI build (§3.5).
+4. Duplication and layering (§2.7, §2.9); turbo env split (§3.3); CI build (§3.5).
 5. Naming and docs (§5); flip 307 → 308 (§3.7).
 
 For each batch: `npx turbo run typecheck lint test`, a build for anything touching routing, auth, proxy or build
@@ -408,6 +401,10 @@ rules needs WAF edit permission on those zones.
 ---
 
 ## Done
+
+- **Org creation** (§2.11, 17 Dec 2026): web's `org/actions.ts` and `api/mobile/orgs` call `createOrgForUser`.
+- **Shop contact email** (17 Dec 2026): General settings sets `settings.contact.email` (`updateContactEmail`, validated in `general/contact-email-logic.ts`), which the checkout links to.
+- **Root `eas.json`** left over from the mobile move, removed 17 Dec 2026.
 
 One line each; git history has the details.
 
