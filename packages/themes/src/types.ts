@@ -416,5 +416,7 @@ export interface CheckoutPageProps {
         deliveryZoneId: string | null,
     ) => Promise<{ orderId: string; checkoutRequestId: string }>
     onPaypalCheckout: (deliveryZoneId: string | null) => Promise<void>
+    /** The STK payment was confirmed: the container empties the cart before the order page opens. */
+    onDarajaPaid?: () => void
     isProcessing: boolean
 }

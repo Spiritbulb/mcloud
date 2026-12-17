@@ -30,11 +30,15 @@ export default function CheckoutPageContainer() {
     // for the same cart reuses it, so the route hands back the same order instead of a second one.
     const attemptRef = useRef<CheckoutAttempt | null>(null)
     const placedRef = useRef<string | null>(null)
+    // Set once a paid or submitted order is on its way to the order page. Emptying the cart then
+    // must not trip the empty-cart redirect below, which used to win the race and send the
+    // shopper to the homepage instead of their order.
+    const leavingRef = useRef(false)
 
     const safeCartItems = Array.isArray(cartItems) ? cartItems : []
 
     useEffect(() => {
-        if (!loading && safeCartItems.length === 0) {
+        if (!loading && safeCartItems.length === 0 && !leavingRef.current) {
             router.replace(href('/'))
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -139,8 +143,9 @@ export default function CheckoutPageContainer() {
         try {
             const { orderNumber } = await createOrder(guest, 'mpesa', deliveryZoneId)
             await submitMpesaCode(storeSlug ?? '', orderNumber, guest.mpesaCode)
-            await clearCart()
+            leavingRef.current = true
             router.push(href(`/orders/${encodeURIComponent(orderNumber)}`))
+            clearCart()
         } finally {
             setIsProcessing(false)
         }
@@ -200,6 +205,10 @@ export default function CheckoutPageContainer() {
             onMpesaCheckout={handleMpesaCheckout}
             onDarajaCheckout={handleDarajaCheckout}
             onPaypalCheckout={handlePaypalCheckout}
+            onDarajaPaid={() => {
+                leavingRef.current = true
+                clearCart()
+            }}
             isProcessing={isProcessing}
         />
     )

@@ -34,6 +34,7 @@ export default function ClassicCheckoutPage({
     onMpesaCheckout,
     onDarajaCheckout,
     onPaypalCheckout,
+    onDarajaPaid,
     apiBaseUrl,
     isProcessing,
     currency = 'KES',
@@ -68,7 +69,11 @@ export default function ClassicCheckoutPage({
                 if (data.paymentStatus === 'completed') {
                     stopPolling()
                     setDarajaState({ phase: 'success', mpesaCode: data.mpesaCode ?? '' })
-                    setTimeout(() => router.push(href(`/orders/${encodeURIComponent(orderId)}`)), 1800)
+                    // Empty the cart as the order page opens, not before: the summary stays on screen meanwhile.
+                    setTimeout(() => {
+                        router.push(href(`/orders/${encodeURIComponent(orderId)}`))
+                        onDarajaPaid?.()
+                    }, 1800)
                 } else if (data.paymentStatus === 'failed') {
                     stopPolling()
                     setDarajaState({ phase: 'failed', reason: 'Payment was cancelled or failed. Please try again.' })
@@ -80,7 +85,7 @@ export default function ClassicCheckoutPage({
                 // network blip — keep polling
             }
         }, 3000)
-    }, [stopPolling, router, apiBaseUrl])
+    }, [stopPolling, router, apiBaseUrl, onDarajaPaid])
 
     const setField = (field: keyof GuestDetails) =>
         (e: React.ChangeEvent<HTMLInputElement>) =>
