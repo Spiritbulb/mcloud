@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import type { Tables } from '@mcloud/db/types'
-import { updateStoreSettings } from '../actions'
+import { updateContactEmail, updateStoreSettings } from '../actions'
+import { contactEmailOf } from './contact-email-logic'
 import { storefrontUrl, storefrontDisplayUrl } from '@mcloud/merchant/storefront-url'
 import { Status } from '@mcloud/ui/kit/badge'
 import { Field, FormGrid, Select, Switch, TextArea, TextInput } from '@mcloud/ui/kit/form'
@@ -54,6 +55,7 @@ function fromStore(store: Store) {
         currency: store.currency,
         timezone: store.timezone ?? 'Africa/Nairobi',
         isActive: store.is_active ?? false,
+        contactEmail: contactEmailOf(store.settings),
     }
 }
 
@@ -84,7 +86,18 @@ export default function GeneralSettingsPage({ store }: { store: Store }) {
                 is_active: draft.isActive,
             })
             if (error) throw new Error(error)
-            setSaved(draft)
+            const contactEmail = draft.contactEmail.trim().toLowerCase()
+            if (contactEmail !== saved.contactEmail) {
+                const { error } = await updateContactEmail(store.slug, contactEmail)
+                if (error) {
+                    // The other fields did save: keep them, leave the email dirty.
+                    setSaved({ ...draft, contactEmail: saved.contactEmail })
+                    throw new Error(error)
+                }
+            }
+            const next = { ...draft, contactEmail }
+            setSaved(next)
+            setDraft(next)
             setJustSaved(true)
             setTimeout(() => setJustSaved(false), 2500)
         } catch (e) {
@@ -110,6 +123,9 @@ export default function GeneralSettingsPage({ store }: { store: Store }) {
                             <TextInput value={storefrontDisplayUrl(store.slug)} disabled readOnly />
                         </Field>
                     </FormGrid>
+                    <Field label="Contact email" hint="Shown at checkout so customers outside your delivery areas can ask you. Leave empty to hide it.">
+                        <TextInput type="email" value={draft.contactEmail} placeholder="orders@yourshop.co.ke" autoCapitalize="none" spellCheck={false} onChange={(e) => set({ contactEmail: e.target.value })} />
+                    </Field>
                     <Field label="Description">
                         <TextArea value={draft.description} rows={3} placeholder="Tell customers what you sell…" onChange={(e) => set({ description: e.target.value })} />
                     </Field>
