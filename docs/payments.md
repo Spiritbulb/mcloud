@@ -64,7 +64,10 @@ The manual path (`/api/store/[slug]/checkout/mpesa-code`) attaches a code the bu
 the merchant confirms it by hand. The order detail in the store's Orders screen shows the code, with
 **Confirm payment** (marks it `paid`) and **Code is wrong** (moves the code to `mpesa_rejected_codes` and sets
 `payment_status: 'code_rejected'`; the buyer's order page then offers to send it again, up to the 3 submissions
-`mpesa-code-logic.ts` allows, and each new code notifies the store's managers). Both act only on a still-pending
+`mpesa-code-logic.ts` allows, and each new code notifies the store's managers). A shopper who left an email is
+emailed that the code was not found, with a link to their order page (`codeRejectedEmail`, once per code). Every order
+with a usable phone number has a **WhatsApp** link in its detail, with a message already written; after a rejection it
+names the code and links the order page (`components/store/order-whatsapp-logic.ts`). Both act only on a still-pending
 order (`confirmPayment` / `rejectCode` in `lib/admin/order-actions.ts`, rules in `lib/order-payment-logic.ts`).
 
 A `paid` set by the merchant is their word, not a provider's: it is recorded as `paid_confirmed_by: 'merchant'`

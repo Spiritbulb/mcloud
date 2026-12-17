@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+    codeRejectedEmail,
     escapeHtml,
     formatMoney,
     inviteEmail,
@@ -70,4 +71,16 @@ test('plan email shows the period end in Nairobi time', () => {
 
 test('waitlist', () => {
     assert.equal(waitlistEmail({ productLabel: 'Nuru' }).subject, "You're on the Nuru waitlist")
+})
+
+test('code rejected email names the code and links to the order page, escaped', () => {
+    const mail = codeRejectedEmail({ ...order, code: 'QW12<x>', orderUrl: 'https://shop.example.com/orders/ORD-1042', storeWhatsapp: '254712345678' })
+    assert.equal(mail.subject, 'Your Loc<d> Essence order ORD-1042: please check your M-Pesa code')
+    assert.ok(mail.text.includes('the code QW12<x> on order ORD-1042 (KES 4,850)'))
+    assert.ok(mail.html.includes('QW12&lt;x&gt;'))
+    assert.ok(!mail.html.includes('QW12<x>'))
+    assert.ok(mail.html.includes('href="https://shop.example.com/orders/ORD-1042"'))
+    assert.ok(mail.text.includes('https://wa.me/254712345678'))
+    const plain = codeRejectedEmail({ ...order, code: 'QW12', orderUrl: 'https://s.example/o' })
+    assert.ok(!plain.text.includes('WhatsApp'))
 })

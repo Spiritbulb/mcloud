@@ -9,6 +9,10 @@ import { buildListQuery, buildToDeliverCount, buildOrderLookup, cursorParam, ord
 import type { OrderView } from '@/components/store/order-logic'
 import { confirmPaymentPatch, markPaidPatch, rejectCodePatch, type Meta } from '@/lib/order-payment-logic'
 import { withMetadataGuards } from '@mcloud/merchant/order-guards'
+import { storefrontUrl } from '@mcloud/merchant/storefront-url'
+import { sendEmail } from '@mcloud/mail'
+import { codeRejectedEmail } from '@mcloud/mail/templates'
+import { whatsappDigits } from '@/lib/section-context'
 
 // The order's payment details changed between reading and writing (a callback or a new code).
 const CHANGED = 'This order just changed. Reload and try again.'
@@ -212,5 +216,38 @@ export async function rejectCode(storeId: string, orderId: string): Promise<Acti
     // A code the shopper resent meanwhile must not be thrown away with the old one.
     const { data, error } = await withMetadataGuards(update, order.meta).select('id').maybeSingle()
     if (error) return { ok: false, error: 'Could not update the order.' }
-    return data ? { ok: true } : { ok: false, error: CHANGED }
+    if (!data) return { ok: false, error: CHANGED }
+    await emailCodeRejected(supabase, gate.storeId, orderId, String(order.meta.mpesa_transaction_code))
+    return { ok: true }
+}
+
+/**
+ * Tell the shopper their code was not found, when they left an email, so they know to send
+ * another. Best-effort: the rejection is already saved and sendEmail never throws. One email per
+ * rejected code (the idempotency key), however often the action is retried.
+ */
+async function emailCodeRejected(supabase: Supabase, storeId: string, orderId: string, code: string) {
+    try {
+        const [{ data: order }, { data: store }] = await Promise.all([
+            supabase.from('orders').select('order_number, total, currency, customer_email').eq('id', orderId).eq('store_id', storeId).maybeSingle(),
+            supabase.from('stores').select('name, slug, custom_domain, settings').eq('id', storeId).maybeSingle(),
+        ])
+        if (!order?.customer_email || !store) return
+        const settings = (store.settings ?? {}) as { socialLinks?: { whatsapp?: unknown } }
+        await sendEmail({
+            to: order.customer_email,
+            idempotencyKey: `code-rejected/${orderId}/${code}`,
+            ...codeRejectedEmail({
+                storeName: store.name,
+                orderNumber: order.order_number,
+                total: Number(order.total),
+                currency: order.currency,
+                code,
+                orderUrl: `${storefrontUrl(store.slug, store.custom_domain)}/orders/${encodeURIComponent(order.order_number)}`,
+                storeWhatsapp: whatsappDigits(settings.socialLinks?.whatsapp),
+            }),
+        })
+    } catch (err) {
+        console.error('[orders] code-rejected email failed (rejection still saved):', err)
+    }
 }
