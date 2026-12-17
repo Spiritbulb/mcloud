@@ -94,8 +94,13 @@ export function useOrderChanges<O extends Changeable>(storeId: string, update: U
 
     /** The store owner couldn't find the shopper's code: it is cleared so the shopper can send it again. */
     const rejectShopperCode = useCallback(async (order: O) => {
+        // Kept in the row so the detail can name the rejected code without a reload.
+        const code = (order as { mpesa_code?: string | null }).mpesa_code
+        const withCode = (prior: unknown) => [...(Array.isArray(prior) ? prior : []), ...(code ? [code] : [])]
         const ok = await step(order, () => rejectCode(storeId, order.id), (list) =>
-            list.map((o) => (o.id === order.id ? { ...o, mpesa_code: null, payment_status: 'code_rejected' } : o)))
+            list.map((o) => (o.id === order.id
+                ? { ...o, mpesa_code: null, payment_status: 'code_rejected', rejected_codes: withCode((o as { rejected_codes?: unknown }).rejected_codes) }
+                : o)))
         if (ok) toast('Code cleared. The customer can send it again.')
         return ok
     }, [step, storeId])

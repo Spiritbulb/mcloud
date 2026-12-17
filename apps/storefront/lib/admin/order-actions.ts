@@ -19,7 +19,7 @@ const ORDER_STATUSES = PAYMENT_STATUSES
 
 
 const ORDER_COLUMNS =
-    'id, order_number, status, fulfillment_status, total, currency, customer_email, customer_phone, subtotal, tax, shipping, discount, notes, created_at, payment_status:metadata->>payment_status, amount_paid:metadata->>mpesa_amount_paid, mpesa_code:metadata->>mpesa_transaction_code'
+    'id, order_number, status, fulfillment_status, total, currency, customer_email, customer_phone, subtotal, tax, shipping, discount, notes, created_at, payment_status:metadata->>payment_status, amount_paid:metadata->>mpesa_amount_paid, mpesa_code:metadata->>mpesa_transaction_code, rejected_codes:metadata->mpesa_rejected_codes'
 
 export type OrderRow = {
     id: string
@@ -39,6 +39,8 @@ export type OrderRow = {
     payment_status: string | null
     amount_paid: string | null
     mpesa_code: string | null
+    /** Codes the owner said were wrong, oldest first (JSON as stored). */
+    rejected_codes: unknown
 }
 export type ItemRow = { order_id: string; title: string; image_url: string | null }
 

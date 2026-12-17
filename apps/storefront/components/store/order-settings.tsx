@@ -17,7 +17,7 @@ import { SegmentedControl } from '@mcloud/ui/kit/reach/segmented-control'
 import { Sentence } from '@mcloud/ui/kit/reach/sentence'
 import { Skeleton, Spinner } from '@mcloud/ui/kit/skeleton'
 import { helpFor } from '@/lib/help-links'
-import { OrderDetail, type OrderItem } from './order-detail'
+import { OrderDetail, type OrderItem, type OrderStore } from './order-detail'
 import { OrderRow } from './order-row'
 import { promoteToTodo } from './order-changes-logic'
 import { useOrderChanges, type UpdateOrders } from './use-order-changes'
@@ -55,7 +55,7 @@ function pagedViewFor(tab: OrderTab, filter: OrderFilter | null): PagedView | nu
 /** On screen it is "Delivered", never "Fulfilled". */
 const viewTitle = (view: 'paid' | 'fulfilled' | 'cancelled') => (view === 'fulfilled' ? 'Delivered' : statusLabel(view))
 
-export default function OrderSettings({ storeId, initial }: { storeId: string; initial: InitialView }) {
+export default function OrderSettings({ storeId, store, initial }: { storeId: string; store: OrderStore; initial: InitialView }) {
     const router = useRouter()
     const pathname = usePathname()
     // One clock per visit, so lists don't reshuffle between renders.
@@ -176,7 +176,7 @@ export default function OrderSettings({ storeId, initial }: { storeId: string; i
         const saving = !!pending[order.id]
         return (
             <OrderRow key={order.id} order={order} items={previews[order.id] ?? []} now={now} open={openId === order.id} saving={saving} onToggle={() => toggle(order)} onChange={onChange}>
-                <OrderDetail order={order} items={details[order.id]} saving={saving} onChange={onChange} onConfirmPayment={() => void confirmPaid(order)} onRejectCode={() => void rejectShopperCode(order)} />
+                <OrderDetail order={order} store={store} items={details[order.id]} saving={saving} onChange={onChange} onConfirmPayment={() => void confirmPaid(order)} onRejectCode={() => void rejectShopperCode(order)} />
             </OrderRow>
         )
     }

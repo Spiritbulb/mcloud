@@ -7,10 +7,11 @@ import type { OrderRow as Order } from '@/lib/admin/order-actions'
 import { Thumb } from './order-row'
 import { cn } from '@mcloud/ui/utils'
 import { SegmentedControl } from '@mcloud/ui/kit/reach/segmented-control'
-import { Button } from '@mcloud/ui/kit/button'
+import { Button, buttonClass } from '@mcloud/ui/kit/button'
 import { ConfirmDialog } from '@mcloud/ui/kit/confirm-dialog'
 import { useState } from 'react'
 import { shopperCode } from '@/lib/order-payment-logic'
+import { awaitingNewCode, lastRejectedCode, orderWhatsappLink } from './order-whatsapp-logic'
 import { DELIVERY_CHOICES, PAYMENT_CHOICES, choiceChange, currentDelivery, formatMoney, type OrderChange } from './order-logic'
 
 export type OrderItem = {
@@ -23,8 +24,12 @@ export type OrderItem = {
     image_url: string | null
 }
 
-export function OrderDetail({ order, items, saving, onChange, onConfirmPayment, onRejectCode }: {
+/** What the WhatsApp message needs about the store: its name and where its order pages live. */
+export type OrderStore = { name: string; ordersUrl: string }
+
+export function OrderDetail({ order, store, items, saving, onChange, onConfirmPayment, onRejectCode }: {
     order: Order
+    store: OrderStore
     /** Undefined while loading. */
     items: OrderItem[] | undefined
     saving: boolean
@@ -38,6 +43,7 @@ export function OrderDetail({ order, items, saving, onChange, onConfirmPayment, 
         { label: 'Shipping', value: order.shipping },
         { label: 'Discount', value: -order.discount },
     ].filter((r) => Number(r.value) !== 0)
+    const whatsapp = orderWhatsappLink(order, { name: store.name, orderUrl: `${store.ordersUrl}/${encodeURIComponent(order.order_number)}` })
 
     return (
         <div className="grid gap-6 border-t border-border bg-muted/30 px-5 py-5 md:grid-cols-[minmax(0,1fr)_17rem]">
@@ -45,6 +51,7 @@ export function OrderDetail({ order, items, saving, onChange, onConfirmPayment, 
                 {order.customer_email || order.customer_phone ? (
                     <div className="flex flex-wrap gap-x-5 gap-y-1 text-[0.875rem] text-muted-foreground">
                         {order.customer_phone && <a href={`tel:${order.customer_phone}`} className="inline-flex items-center gap-1.5 hover:text-foreground"><Icon name="call" size={16} />{order.customer_phone}</a>}
+                        {whatsapp && <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 hover:text-foreground"><Icon name="chat" size={16} />WhatsApp</a>}
                         {order.customer_email && <a href={`mailto:${order.customer_email}`} className="inline-flex items-center gap-1.5 hover:text-foreground"><Icon name="mail" size={16} />{order.customer_email}</a>}
                     </div>
                 ) : (
@@ -92,6 +99,9 @@ export function OrderDetail({ order, items, saving, onChange, onConfirmPayment, 
                 </dl>
                 {order.status === 'pending' && shopperCode(order) && (
                     <CodePanel code={shopperCode(order) as string} saving={saving} onConfirm={onConfirmPayment} onReject={onRejectCode} />
+                )}
+                {awaitingNewCode(order) && (
+                    <RejectedPanel code={lastRejectedCode(order)} whatsapp={whatsapp} emailed={!!order.customer_email} />
                 )}
                 {/* Where the order stands, as two switches: each shows the current state and changes it in one tap
                     (with Undo, like the row's button). */}
@@ -153,6 +163,26 @@ function CodePanel({ code, saving, onConfirm, onReject }: { code: string; saving
                 onConfirm={() => { setAsking(false); onReject() }}
                 onCancel={() => setAsking(false)}
             />
+        </div>
+    )
+}
+
+/** After "Code is wrong": what the customer has been told, and a one-tap way to tell them yourself. */
+function RejectedPanel({ code, whatsapp, emailed }: { code: string | null; whatsapp: string | null; emailed: boolean }) {
+    return (
+        <div className="space-y-2.5 rounded-xl border border-border bg-card p-3">
+            <p className="text-[0.8125rem] font-semibold text-muted-foreground">Waiting for a new code</p>
+            <p className="text-[0.875rem] text-foreground">
+                You said {code ? <span className="font-mono font-semibold">{code}</span> : 'the code'} was wrong. The customer can send
+                another from their order page{emailed ? ', and we emailed them to say so' : ''}.
+            </p>
+            {whatsapp ? (
+                <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={buttonClass('primary')}>
+                    <Icon name="chat" size={16} />Message on WhatsApp
+                </a>
+            ) : (
+                !emailed && <p className="text-[0.8125rem] text-muted-foreground">They left no phone or email, so they only see this if they open their order.</p>
+            )}
         </div>
     )
 }
