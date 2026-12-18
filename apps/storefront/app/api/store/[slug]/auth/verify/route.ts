@@ -9,8 +9,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { ShopperAuthNotConfigured, scopedSessionToken, setShopperCookie, verifyShopperCode } from '@mcloud/auth/shopper'
 import { normalizeShopperEmail } from '@mcloud/auth/shopper-logic'
 import { getActiveStoreId, getActiveStoreOnDomain } from '@/lib/customer-auth'
-import { isPlatformHost } from '@/lib/host'
-import { sessionScopeFor } from '@/lib/shopper-scope-logic'
+import { platformOrigin } from '@/lib/host'
+import { issuesGlobalSession, sessionScopeFor } from '@/lib/shopper-scope-logic'
 import { isJsonRequest } from '@/lib/signup-logic'
 import { recordShopperVerifyMiss, shopperVerifyBlocked } from '../../../_route-ratelimit'
 
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
         return NextResponse.json({ error: 'Store not found' }, { status: 404, headers })
     }
     const host = req.headers.get('host') ?? ''
-    const isPlatform = isPlatformHost(host)
+    const isPlatform = issuesGlobalSession(host, platformOrigin())
     const scope = sessionScopeFor({
         isPlatform,
         domainStore: isPlatform ? null : await getActiveStoreOnDomain(host),

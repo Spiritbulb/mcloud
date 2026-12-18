@@ -12,6 +12,7 @@ import { SHOPPER_STATE_COOKIE, readState, shopperCookieOptions } from '@mcloud/a
 import { isStaging } from '@mcloud/merchant/deploy-env'
 import { getActiveStoreOnDomain } from '@/lib/customer-auth'
 import { platformOrigin } from '@/lib/host'
+import { issuesGlobalSession } from '@/lib/shopper-scope-logic'
 import { createTicket } from '@/lib/shopper-ticket'
 
 const headers = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }
@@ -36,6 +37,8 @@ export async function GET(req: NextRequest) {
     const host = req.headers.get('host') ?? ''
     const origin = platformOrigin()
     const home = `${origin}/`
+    // The WorkOS session is set on this host below, so it must be exactly the platform host.
+    if (!issuesGlobalSession(host, origin)) return NextResponse.redirect(home, { status: 303, headers })
 
     const stateParam = req.nextUrl.searchParams.get('state') ?? ''
     const code = req.nextUrl.searchParams.get('code') ?? ''

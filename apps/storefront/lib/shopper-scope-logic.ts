@@ -17,3 +17,14 @@ export function sessionScopeFor(o: {
     if (!o.domainStore || o.domainStore.slug !== o.slug) return null
     return { storeId: o.domainStore.id }
 }
+
+/**
+ * Whether this host may hold the global WorkOS session: exactly the platform origin's host, or a
+ * real local-dev host. Exact matches only; `localhost.attacker.com` is a merchant's domain.
+ */
+export function issuesGlobalSession(host: string, platformOrigin: string): boolean {
+    const h = host.toLowerCase()
+    if (h === new URL(platformOrigin).host) return true
+    const hostname = h.replace(/:\d+$/, '')
+    return hostname === 'localhost' || hostname === '127.0.0.1' || /^192\.168\.1\.\d{1,3}$/.test(hostname)
+}
