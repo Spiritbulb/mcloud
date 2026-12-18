@@ -6,6 +6,9 @@
 // order numbers produces misses; real shoppers open orders that exist. Many Kenyan mobile users
 // share one carrier IP, so capping every lookup per IP would block real buyers.
 //
+// Shopper sign-in codes count every send, per email and per IP, so the route cannot be used to mail
+// strangers. Code checks count only wrong codes per IP, like order lookups.
+//
 // Credential tests (POST .../payments/mpesa/test-credentials) are capped per user and store, so
 // a signed-in manager cannot use the route to hammer Safaricom's token endpoint.
 
@@ -17,6 +20,11 @@ const ORDER_MISS_WINDOW_MS = 15 * MINUTE
 const ORDER_MISS_MAX = 30
 const CRED_WINDOW_MS = 15 * MINUTE
 const CRED_MAX = 10
+const CODE_WINDOW_MS = 15 * MINUTE
+const CODE_MAX_PER_EMAIL = 5
+const CODE_MAX_PER_IP = 20
+const VERIFY_MISS_WINDOW_MS = 15 * MINUTE
+const VERIFY_MISS_MAX = 30
 
 function sweep(now: number) {
   if (buckets.size < 5000) return
@@ -52,4 +60,22 @@ export function recordOrderLookupMiss(ip: string): void {
 /** True if a Daraja credential test is allowed (max 10 / 15 min per user and store). */
 export function allowCredentialTest(userId: string, storeId: string): boolean {
   return add(`cred:${userId}:${storeId}`, CRED_WINDOW_MS, Date.now()) <= CRED_MAX
+}
+
+/** True if a sign-in code may be sent: every send counts, max 5 per email and 20 per IP / 15 min. */
+export function allowShopperCode(ip: string, email: string): boolean {
+  const now = Date.now()
+  const perEmail = add(`shopper-code-email:${email}`, CODE_WINDOW_MS, now)
+  const perIp = add(`shopper-code-ip:${ip}`, CODE_WINDOW_MS, now)
+  return perEmail <= CODE_MAX_PER_EMAIL && perIp <= CODE_MAX_PER_IP
+}
+
+/** True once this IP has entered 30 wrong sign-in codes in 15 minutes. Check before the code is tried. */
+export function shopperVerifyBlocked(ip: string): boolean {
+  return (current(`shopper-verify-miss:${ip}`, Date.now())?.count ?? 0) >= VERIFY_MISS_MAX
+}
+
+/** Count a wrong or expired sign-in code. */
+export function recordShopperVerifyMiss(ip: string): void {
+  add(`shopper-verify-miss:${ip}`, VERIFY_MISS_WINDOW_MS, Date.now())
 }

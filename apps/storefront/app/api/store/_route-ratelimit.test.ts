@@ -1,7 +1,7 @@
 // apps/storefront/app/api/store/_route-ratelimit.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { orderLookupBlocked, recordOrderLookupMiss, allowCredentialTest } from './_route-ratelimit.ts'
+import { orderLookupBlocked, recordOrderLookupMiss, allowCredentialTest, allowShopperCode, shopperVerifyBlocked, recordShopperVerifyMiss } from './_route-ratelimit.ts'
 
 test('order lookups are open until an IP has missed 30 times', () => {
   const ip = `10.0.0.${Date.now() % 250}-a`
@@ -30,4 +30,27 @@ test('credential tests allow 10 per user and store, then block', () => {
   assert.equal(allowCredentialTest(user, 'store-1'), false)
   assert.equal(allowCredentialTest(user, 'store-2'), true)
   assert.equal(allowCredentialTest(`${user}-x`, 'store-1'), true)
+})
+
+test('shopper codes: 5 per email per window, other emails unaffected', () => {
+  const ip = `10.1.0.${Date.now() % 250}-d`
+  for (let i = 0; i < 5; i++) assert.equal(allowShopperCode(ip, 'a@x.co'), true)
+  assert.equal(allowShopperCode(ip, 'a@x.co'), false)
+  assert.equal(allowShopperCode(ip, 'b@x.co'), true)
+})
+
+test('shopper codes: the 21st send from one IP across emails is refused', () => {
+  const ip = `10.1.1.${Date.now() % 250}-e`
+  for (let i = 0; i < 20; i++) assert.equal(allowShopperCode(ip, `u${i}-${ip}@x.co`), true)
+  assert.equal(allowShopperCode(ip, `u21-${ip}@x.co`), false)
+})
+
+test('shopper verify is blocked after 30 misses from an IP', () => {
+  const ip = `10.1.2.${Date.now() % 250}-f`
+  for (let i = 0; i < 30; i++) {
+    assert.equal(shopperVerifyBlocked(ip), false)
+    recordShopperVerifyMiss(ip)
+  }
+  assert.equal(shopperVerifyBlocked(ip), true)
+  assert.equal(shopperVerifyBlocked(`${ip}-other`), false)
 })

@@ -42,6 +42,14 @@ test('public store pages never read request data', () => {
     assert.deepEqual(offenders, [])
 })
 
+test('public store pages never import shopper auth', () => {
+    const offenders = walk(publicTree)
+        .filter((f) => !EXEMPT.some((x) => f.includes(x)))
+        .filter((f) => /from\s*'(@mcloud\/auth\/shopper|@\/lib\/customer-auth)'/.test(readFileSync(f, 'utf8')))
+        .map((f) => path.relative(root, f))
+    assert.deepEqual(offenders, [])
+})
+
 test('the home route takes no search params; only the preview route may', () => {
     const home = readFileSync(path.join(publicTree, 'page.tsx'), 'utf8')
     assert.ok(!/searchParams/.test(home), 'page.tsx must not read searchParams')

@@ -17,7 +17,7 @@ export const KINDS = {
     member: [/requireStoreAccess(ById)?\(|getStoreSettingsData\(|getStoreOverview\(|canManage\(|getOrgRole\(|getStoreRole\(|store_members|org_members/],
     // Nuru: cookie session or bearer token, the caller's own data
     user: [/requireUser\(/],
-    // the shopper's own Supabase customer session (storefront cookies, or a Reach bearer token)
+    // the shopper's own signed-in session (storefront mc-shopper cookie via WorkOS, or a Reach bearer token)
     customer: [/getStoreCustomer\(|requireReachShopper\(/],
     // The kinds below have no (or a weaker) gate, so a reason after the dash is mandatory.
     // signed-in only, acting on the caller's own data or reading a global catalog

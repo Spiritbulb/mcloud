@@ -1,0 +1,48 @@
+// @route-kind: public — shopper sign-in: checks a code with WorkOS, rate-limited
+// app/api/store/[slug]/auth/verify/route.ts
+//
+// Exchanges the emailed code for a shopper session and sets the host-only cookie.
+
+import { NextRequest, NextResponse } from 'next/server'
+import { ShopperAuthNotConfigured, setShopperCookie, verifyShopperCode } from '@mcloud/auth/shopper'
+import { normalizeShopperEmail } from '@mcloud/auth/shopper-logic'
+import { getActiveStoreId } from '@/lib/customer-auth'
+import { recordShopperVerifyMiss, shopperVerifyBlocked } from '../../../_route-ratelimit'
+
+const headers = { 'Cache-Control': 'no-store' }
+
+export async function POST(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+    const { slug } = await params
+    if (!(await getActiveStoreId(slug))) {
+        return NextResponse.json({ error: 'Store not found' }, { status: 404, headers })
+    }
+
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown'
+    if (shopperVerifyBlocked(ip)) {
+        return NextResponse.json({ error: 'Too many attempts. Try again later.' }, { status: 429, headers })
+    }
+
+    const wrong = () => {
+        recordShopperVerifyMiss(ip)
+        return NextResponse.json({ error: 'That code is wrong or has expired.' }, { status: 400, headers })
+    }
+
+    const body = await req.json().catch(() => null)
+    const email = normalizeShopperEmail(body?.email)
+    const code = typeof body?.code === 'string' ? body.code.trim() : ''
+    if (!email || !/^\d{6}$/.test(code)) return wrong()
+
+    try {
+        const result = await verifyShopperCode(email, code)
+        if (!result) return wrong()
+        const res = NextResponse.json({ email }, { status: 200, headers })
+        setShopperCookie(res, result.sealedSession, req.headers.get('host') ?? '')
+        return res
+    } catch (e) {
+        if (e instanceof ShopperAuthNotConfigured) {
+            return NextResponse.json({ error: 'Sign-in is not available right now.' }, { status: 503, headers })
+        }
+        console.error('shopper code verify failed', e)
+        return wrong()
+    }
+}

@@ -10,7 +10,8 @@
     "./callback": "./src/callback.ts",
     "./types": "./src/types.ts",
     "./standalone": "./src/standalone.ts",
-    "./shopper": "./src/shopper.ts"
+    "./shopper": "./src/shopper.ts",
+    "./shopper-logic": "./src/shopper-logic.ts"
   },
   "dependencies": {
     "@mcloud/db": "^0.0.0",
