@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
     SCOPED_SESSION_TTL_MS,
+    isShopperBindHash,
     normalizeShopperEmail,
     readScopedSession,
     readState,
@@ -42,6 +43,17 @@ test('state round-trips and rejects tampering', () => {
     const flipped = (payload[0] === 'A' ? 'B' : 'A') + payload.slice(1)
     assert.equal(readState(`${flipped}.${sig}`, 's', p.exp - 1), null)
     assert.equal(readState('garbage', 's', p.exp - 1), null)
+})
+
+test('state carries a browser-binding hash when given one, and only a well-formed one', () => {
+    const bind = 'a'.repeat(64)
+    const p = { returnTo: 'https://shop.example/checkout', nonce: 'abc', exp: 1_000_000 }
+    assert.deepEqual(readState(signState({ ...p, bind }, 's'), 's', p.exp - 1), { returnTo: p.returnTo, nonce: 'abc', bind })
+    assert.equal(readState(signState({ ...p, bind: 'nothex' }, 's'), 's', p.exp - 1), null)
+    assert.equal(isShopperBindHash(bind), true)
+    assert.equal(isShopperBindHash('A'.repeat(64)), false)
+    assert.equal(isShopperBindHash('a'.repeat(63)), false)
+    assert.equal(isShopperBindHash(null), false)
 })
 
 test('sessionOutcome', () => {

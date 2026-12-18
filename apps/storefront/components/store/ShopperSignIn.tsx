@@ -1,13 +1,17 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { useCustomerAuth } from '@/contexts/CustomerAuthContext'
-import { platformOrigin } from '@/lib/host'
 import { cleanCode, isCodeReady } from '@/lib/signup-code-logic'
 
 const FIELD = 'w-full border-b border-(--sf-border-strong) focus:border-(--sf-foreground) outline-none py-2 text-sm transition-colors bg-transparent'
 const PRIMARY = 'w-full bg-(--sf-primary) text-(--sf-on-primary) py-2.5 text-sm tracking-wide hover:opacity-80 transition-colors disabled:opacity-40'
 const LINK = 'underline underline-offset-4 hover:text-(--sf-foreground) disabled:opacity-40'
+
+// Same-origin, so a custom-domain sign-in is tied to this browser before it leaves for Google.
+const googleHref = (target: string) => `/api/shopper/start?return=${encodeURIComponent(target)}`
+const noSubscribe = () => () => {}
+const currentHref = () => window.location.href
 
 // Sign in or create an account in one step: Google, or an emailed code typed in place. No passwords.
 // A good code sets the session cookie; the caller reacts to `user` (or to onSignedIn).
@@ -20,9 +24,10 @@ export function ShopperSignIn({ returnTo, onSignedIn }: { returnTo?: string; onS
     const [notice, setNotice] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
 
-    // Without a returnTo the shopper comes back to the page they are on. window is only read on click:
-    // this renders on the server too.
-    const googleHref = (target: string) => `${platformOrigin()}/api/shopper/google?return=${encodeURIComponent(target)}`
+    // Without a returnTo the shopper comes back to the page they are on. The server (and hydration)
+    // has no location, so the href is filled in on the client right after mount.
+    const here = useSyncExternalStore(noSubscribe, currentHref, () => null)
+    const googleUrl = googleHref(returnTo ?? here ?? '/')
 
     const handleEmail = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -104,8 +109,7 @@ export function ShopperSignIn({ returnTo, onSignedIn }: { returnTo?: string; onS
     return (
         <div className="space-y-4">
             <a
-                href={googleHref(returnTo ?? '/')}
-                onClick={e => { e.currentTarget.href = googleHref(returnTo ?? window.location.href) }}
+                href={googleUrl}
                 className="block w-full border border-(--sf-border-strong) py-2.5 text-center text-sm tracking-wide hover:opacity-80 transition-colors"
             >
                 Continue with Google

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { decideReturn, parseReturn } from './shopper-return-logic'
 
 const platformOrigin = 'https://app.mcloud.co.ke'
-const live = { platformOrigin, allowCustomDomains: true }
-const staging = { platformOrigin, allowCustomDomains: false }
+const live = { platformOrigin, allowCustomDomains: true, bound: true }
+const staging = { platformOrigin, allowCustomDomains: false, bound: true }
 
 test('a platform-host return URL stays as it is, with no handoff', () => {
     const url = parseReturn('https://app.mcloud.co.ke/store/spiritb/checkout?x=1')
@@ -19,6 +19,14 @@ test('a store custom domain hands off to that host, keeping path and query', () 
     assert.deepEqual(decideReturn(url, { ...live, domainSlug: 'spiritb' }), {
         url: 'https://shop.example.com/checkout?x=1',
         handoffHost: 'shop.example.com',
+    })
+})
+
+test('a custom domain sign-in not bound to the browser falls back to the platform host', () => {
+    const url = parseReturn('https://shop.example.com/checkout?x=1')
+    assert.deepEqual(decideReturn(url, { ...live, bound: false, domainSlug: 'spiritb' }), {
+        url: 'https://app.mcloud.co.ke/',
+        handoffHost: null,
     })
 })
 

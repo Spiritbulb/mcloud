@@ -1,7 +1,26 @@
 // Single-use handoff tickets (pure parts). shopper-ticket.ts stores and redeems them.
-import { createHash } from 'node:crypto'
+import { createHash, timingSafeEqual } from 'node:crypto'
 
 export const TICKET_TTL_MS = 60_000
+
+/**
+ * Host-only cookie set by /api/shopper/start on a custom domain. Its sha256 rides in the signed
+ * OAuth state and on the ticket, so only the browser that started the sign-in can redeem it.
+ */
+export const SHOPPER_BIND_COOKIE = 'mc-shopper-bind'
+export const BIND_TTL_SECONDS = 10 * 60
+
+export function bindHash(cookie: string): string {
+    return createHash('sha256').update(cookie).digest('hex')
+}
+
+/** Constant-time: does this browser's bind cookie hash to the one the ticket was made for? */
+export function bindMatches(cookie: string | undefined, rowBindHash: string): boolean {
+    if (!cookie || !/^[0-9a-f]{64}$/.test(rowBindHash)) return false
+    const given = Buffer.from(bindHash(cookie), 'hex')
+    const want = Buffer.from(rowBindHash, 'hex')
+    return given.length === want.length && timingSafeEqual(given, want)
+}
 
 /** Only this hash is stored, so a database read cannot replay a ticket. */
 export function ticketHash(token: string): string {

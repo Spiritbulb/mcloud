@@ -51,7 +51,13 @@ function verified(payload: string, sig: string, secret: string, purpose: Purpose
     return given.length === want.length && timingSafeEqual(given, want)
 }
 
-export function signState(p: { returnTo: string; nonce: string; exp: number }, secret: string): string {
+/** sha256 hex of the browser-binding cookie a custom-domain sign-in starts with (`/api/shopper/start`). */
+export function isShopperBindHash(v: unknown): v is string {
+    return typeof v === 'string' && /^[0-9a-f]{64}$/.test(v)
+}
+
+/** `bind` ties a custom-domain sign-in to the browser that started it; absent on the platform host. */
+export function signState(p: { returnTo: string; nonce: string; exp: number; bind?: string }, secret: string): string {
     const payload = b64url(Buffer.from(JSON.stringify(p)))
     return `${payload}.${b64url(mac(payload, secret, 'mc-shopper-state-v1'))}`
 }
@@ -60,7 +66,7 @@ export function readState(
     state: string,
     secret: string,
     nowMs: number,
-): { returnTo: string; nonce: string } | null {
+): { returnTo: string; nonce: string; bind?: string } | null {
     const parts = state.split('.')
     if (parts.length !== 2) return null
     const [payload, sig] = parts
@@ -69,7 +75,8 @@ export function readState(
         const p = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))
         if (typeof p?.returnTo !== 'string' || typeof p?.nonce !== 'string' || typeof p?.exp !== 'number') return null
         if (nowMs > p.exp) return null
-        return { returnTo: p.returnTo, nonce: p.nonce }
+        if (p.bind !== undefined && !isShopperBindHash(p.bind)) return null
+        return p.bind === undefined ? { returnTo: p.returnTo, nonce: p.nonce } : { returnTo: p.returnTo, nonce: p.nonce, bind: p.bind }
     } catch {
         return null
     }

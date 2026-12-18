@@ -87,11 +87,11 @@ go through `webUrl()` (storefront → web) and `storeSettingsUrl()` (web → sto
 - **Storefront shoppers** sign in on a separate WorkOS environment (`SHOPPER_WORKOS_*`;
   `@mcloud/auth/shopper`, pure parts in `shopper-logic`), never the merchant one. Cookie `mc-shopper`,
   host-only. Sign-in is an emailed 6-digit code (`/api/store/[slug]/auth/{code,verify,signout,me}`) or Google
-  (`/api/shopper/{google,callback,ticket}` on the platform host). On the platform host the cookie holds the WorkOS
+  (`/api/shopper/start` on the shopper's host, then `/api/shopper/{google,callback}` on the platform host and `/api/shopper/ticket` back on a custom domain). On the platform host the cookie holds the WorkOS
   sealed session (works across path-based stores); on a merchant's custom domain it holds a store-scoped HMAC token
   (`s1.`, 30 days, that store only), so a custom domain never receives the global session. Google from a custom domain
   returns through a 60 s single-use ticket (`shopper_handoff_tickets`: user id, email, store id; bound to the minting
-  origin; never a session). Staging never hands off. Identity is the verified email, lowercased;
+  origin and to the browser that started sign-in by a host-only cookie `/api/shopper/start` sets; never a session). Staging never hands off. Identity is the verified email, lowercased;
   `getStoreCustomer(storeId)` maps it to the store's `customers` row (unique on `(store_id, lower(email))`).
   Checkout needs a session (no guest checkout). Read sessions in route handlers and server actions only (refresh
   rewrites the cookie); public store pages learn who is signed in from `/auth/me`, so they stay ISR.

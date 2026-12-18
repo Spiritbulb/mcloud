@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { TICKET_TTL_MS, ticketHash, ticketUsable } from './shopper-ticket-logic'
+import { TICKET_TTL_MS, bindHash, bindMatches, ticketHash, ticketUsable } from './shopper-ticket-logic'
 
 const expiresMs = Date.parse('2026-12-18T10:00:00.000Z')
 const row = {
@@ -44,6 +44,17 @@ test('ticketHash is deterministic and is not the token', () => {
     assert.match(ticketHash('abc'), /^[0-9a-f]{64}$/)
 })
 
+test('bind: redeems only for the browser whose cookie hashes to the stored bind', () => {
+    const stored = bindHash('browser-cookie')
+    assert.match(stored, /^[0-9a-f]{64}$/)
+    assert.equal(bindMatches('browser-cookie', stored), true)
+    assert.equal(bindMatches(undefined, stored), false)
+    assert.equal(bindMatches('', stored), false)
+    assert.equal(bindMatches('another-browser', stored), false)
+    assert.equal(bindMatches('browser-cookie', ''), false)
+    assert.equal(bindMatches('browser-cookie', 'zz'.repeat(32)), false)
+})
+
 const src = readFileSync(path.join(import.meta.dirname, 'shopper-ticket.ts'), 'utf8')
 
 function fnBody(name: string): string {
@@ -64,4 +75,10 @@ test('redeemTicket deletes the row in one step and never updates it', () => {
 test('createTicket stores the hash, never the raw token', () => {
     const body = fnBody('createTicket')
     assert.match(body, /token_hash: ticketHash\(/)
+})
+
+test('redeemTicket checks the browser binding', () => {
+    const body = fnBody('redeemTicket')
+    assert.match(body, /bindMatches\(/)
+    assert.match(fnBody('createTicket'), /bind_hash:/)
 })

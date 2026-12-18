@@ -5,8 +5,9 @@
 -- (store_id, email) is case-sensitive, so "Jane@x.co" and "jane@x.co" could both exist for one
 -- store. This lowercases what is there and replaces the key with one on (store_id, lower(email)).
 --
--- If the index step fails with "could not create unique index", two rows in one store differ only in
--- case. List them with:
+-- If two rows in one store differ only in case, the update fails: lowercasing one collides with the
+-- other under the old (store_id, email) key ("duplicate key value violates unique constraint
+-- customers_store_id_email_key"), and the transaction rolls back. List them with:
 --   select store_id, lower(email), array_agg(id) from public.customers
 --   group by 1, 2 having count(*) > 1;
 -- and merge or delete the duplicate before running this again.

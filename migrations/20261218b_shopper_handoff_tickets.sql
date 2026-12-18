@@ -4,7 +4,9 @@
 -- is host-only, so when the shopper started on a custom domain the callback stores who signed in
 -- (WorkOS user id, verified email, the domain's store) here under the sha256 of a random ticket and
 -- redirects to that domain's /api/shopper/ticket?t=…, which deletes the row (single use) and sets a
--- session scoped to that one store on its own host. The WorkOS session is never stored here or handed
+-- session scoped to that one store on its own host. Sign-in on a custom domain starts at its
+-- /api/shopper/start, which sets a host-only random cookie; bind_hash is its sha256, and the ticket
+-- is redeemed only in the browser holding that cookie. The WorkOS session is never stored here or handed
 -- to a custom domain: the merchant controls the domain and could log its cookies. A ticket lives 60
 -- seconds, is redeemed only on the host of its return URL and only when made by this platform origin.
 -- Expired rows are swept when the next ticket is made.
@@ -17,6 +19,7 @@ create table if not exists public.shopper_handoff_tickets (
   store_id uuid not null references public.stores(id) on delete cascade,
   return_url text not null,
   origin text not null,
+  bind_hash text not null,
   expires_at timestamptz not null,
   created_at timestamptz not null default now()
 );

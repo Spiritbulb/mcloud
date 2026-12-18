@@ -15,11 +15,12 @@ export function parseReturn(raw: string | null): URL | null {
 /**
  * `domainSlug` is the slug of the active store whose custom domain is `url`'s host (null when none).
  * Staging shares the database, so a custom domain there is the live site: it never hands off and
- * maps the return onto the platform's /store/<slug> path instead.
+ * maps the return onto the platform's /store/<slug> path instead. `bound` says the sign-in started on
+ * that domain's /api/shopper/start, which ties it to the browser; without it there is no handoff.
  */
 export function decideReturn(
     url: URL | null,
-    ctx: { platformOrigin: string; domainSlug: string | null; allowCustomDomains: boolean },
+    ctx: { platformOrigin: string; domainSlug: string | null; allowCustomDomains: boolean; bound: boolean },
 ): { url: string; handoffHost: string | null } {
     const home = { url: `${ctx.platformOrigin}/`, handoffHost: null }
     if (!url) return home
@@ -29,6 +30,6 @@ export function decideReturn(
         const rest = url.pathname === '/' ? '' : url.pathname
         return { url: `${ctx.platformOrigin}/store/${ctx.domainSlug}${rest}${url.search}`, handoffHost: null }
     }
-    if (url.protocol === 'https:') return { url: url.href, handoffHost: url.host }
+    if (url.protocol === 'https:' && ctx.bound) return { url: url.href, handoffHost: url.host }
     return home
 }
