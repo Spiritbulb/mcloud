@@ -101,6 +101,7 @@ function toSession(user: { id: string; email: string; emailVerified: boolean }):
     return email ? { userId: user.id, email } : null
 }
 
+/** Current shopper, or null. Call only from a route handler or server action: a token refresh must write the cookie back. */
 export async function getShopperSession(): Promise<ShopperSession | null> {
     const store = await cookies()
     const sessionData = store.get(SHOPPER_COOKIE)?.value
@@ -116,9 +117,13 @@ export async function getShopperSession(): Promise<ShopperSession | null> {
         if (!refreshed.authenticated) return null
         if (refreshed.sealedSession) {
             try {
-                // Throws outside a route handler / server action; the session is still good.
+                // Contract: call getShopperSession only from a route handler or server action. A refresh
+                // rotates the refresh token, so the new sealed session must be written back; if this write
+                // fails the shopper is signed out on their next request.
                 store.set(SHOPPER_COOKIE, refreshed.sealedSession, shopperCookieOptions((await headers()).get('host') ?? ''))
-            } catch {}
+            } catch {
+                console.warn('[shopper] could not write refreshed session cookie; call getShopperSession only from a route handler or server action')
+            }
         }
         return toSession(refreshed.user)
     } catch {
