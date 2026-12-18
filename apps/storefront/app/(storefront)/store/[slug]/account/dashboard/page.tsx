@@ -239,8 +239,8 @@ export default function DashboardPage() {
                 <div role="tablist" className="flex gap-6 border-b border-(--sf-border)">
                     {tabs.map(t => (
                         <button
-                            {...PLAIN}
                             key={t.id}
+                            {...PLAIN}
                             type="button"
                             role="tab"
                             aria-selected={tab === t.id}
