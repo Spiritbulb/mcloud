@@ -1,10 +1,11 @@
 'use client'
 
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useCustomerAuth } from '@/contexts/CustomerAuthContext'
 import { useStoreContext } from '@/contexts/StoreContext'
-import { ReachLogo } from '@/components/reach-logo'
+import { ReachIcon } from '@/components/reach-logo'
 import { cleanCode, isCodeReady } from '@/lib/signup-code-logic'
+import { TERMS_TICK_KEY, shouldAutoAccept } from '@/lib/shopper-terms-tick-logic'
 
 const FIELD = 'w-full rounded-(--sf-border-radius) border border-(--sf-border-strong) bg-(--sf-background) px-3 py-2.5 text-sm outline-none transition-colors focus:border-(--sf-foreground)'
 const PRIMARY = 'w-full rounded-(--sf-border-radius) bg-(--sf-primary) text-(--sf-on-primary) py-3 text-sm font-medium tracking-wide hover:opacity-90 transition-opacity disabled:opacity-40'
@@ -16,6 +17,13 @@ export const TERMS_URL = 'https://www.spiritb.uk/terms'
 const googleHref = (target: string) => `/api/shopper/start?return=${encodeURIComponent(target)}`
 const noSubscribe = () => () => {}
 const currentHref = () => window.location.href
+
+const readTick = () => {
+    try { return sessionStorage.getItem(TERMS_TICK_KEY) === '1' } catch { return false }
+}
+const writeTick = (on: boolean) => {
+    try { if (on) sessionStorage.setItem(TERMS_TICK_KEY, '1'); else sessionStorage.removeItem(TERMS_TICK_KEY) } catch { /* storage blocked */ }
+}
 
 function GoogleMark() {
     // Google's "G" in its own brand colours, as Google's sign-in guidelines require.
@@ -29,11 +37,16 @@ function GoogleMark() {
     )
 }
 
-// "Reach" heading over every step: one account for every Reach store, this one named underneath.
-function ReachHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+type Variant = 'page' | 'checkout'
+
+// The sign-in page carries the Reach icon and names the store; checkout stays in the store's voice.
+function Header({ variant, title, subtitle }: { variant: Variant; title: string; subtitle?: string }) {
+    if (variant === 'checkout') {
+        return <h2 className="text-lg font-medium tracking-tight text-(--sf-heading)">{title}</h2>
+    }
     return (
         <div className="space-y-3 text-center">
-            <ReachLogo className="mx-auto h-5 w-auto text-(--sf-foreground)" />
+            <ReachIcon className="mx-auto h-8 w-8 text-(--sf-foreground)" />
             <div className="space-y-1">
                 <h2 className="text-xl font-medium tracking-tight text-(--sf-heading)">{title}</h2>
                 {subtitle && <p className="text-sm text-(--sf-foreground-subtle)">{subtitle}</p>}
@@ -42,88 +55,84 @@ function ReachHeader({ title, subtitle }: { title: string; subtitle?: string }) 
     )
 }
 
-// The one-time Reach consent step, for a signed-in identity that has not accepted the terms yet.
-function TermsStep({ email, onDone }: { email: string; onDone?: () => void }) {
-    const { acceptTerms, signOut } = useCustomerAuth()
-    const { name } = useStoreContext()
-    const [agreed, setAgreed] = useState(false)
-    const [busy, setBusy] = useState(false)
-    const [error, setError] = useState<string | null>(null)
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault()
-        if (!agreed) return
-        setBusy(true)
-        setError(null)
-        const { error } = await acceptTerms()
-        setBusy(false)
-        if (error) return setError(error)
-        onDone?.()
-    }
-
+// The one line of consent under the form. Required before Google or the email code.
+function TermsTick({ checked, onChange, nudge }: { checked: boolean; onChange: (v: boolean) => void; nudge: boolean }) {
     return (
-        <form onSubmit={handleSubmit} className="space-y-6">
-            <ReachHeader
-                title="Welcome to Reach"
-                subtitle={`Your Reach account works in every Reach store${name ? `, including ${name}` : ''}.`}
+        <label className={`flex items-start gap-2.5 text-xs leading-relaxed cursor-pointer ${nudge ? 'text-(--sf-danger)' : 'text-(--sf-foreground-subtle)'}`}>
+            <input
+                type="checkbox"
+                checked={checked}
+                onChange={e => onChange(e.target.checked)}
+                className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-(--sf-primary)"
             />
-
-            <p className="text-center text-sm text-(--sf-foreground-subtle)">
-                Signed in as <strong className="font-medium text-(--sf-foreground) break-all">{email}</strong>
-            </p>
-
-            <label className="flex items-start gap-3 rounded-(--sf-border-radius) border border-(--sf-border) bg-(--sf-muted) p-4 text-sm leading-relaxed cursor-pointer">
-                <input
-                    type="checkbox"
-                    checked={agreed}
-                    onChange={e => setAgreed(e.target.checked)}
-                    className="mt-1 h-4 w-4 shrink-0 accent-(--sf-primary)"
-                />
-                <span>
-                    I accept Spiritbulb&apos;s{' '}
-                    <a href={TERMS_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
-                        terms of service
-                    </a>{' '}
-                    and allow Reach to create and manage my account for this store and other stores in the marketplace.
-                </span>
-            </label>
-
-            {error && <p className="text-sm text-(--sf-danger)" role="alert">{error}</p>}
-
-            <button type="submit" disabled={busy || !agreed} className={PRIMARY}>
-                {busy ? 'Saving…' : 'Continue'}
-            </button>
-
-            <p className="text-center text-sm text-(--sf-foreground-subtle)">
-                Not you?{' '}
-                <button type="button" data-variant="link" onClick={() => void signOut()} className={LINK}>Sign out</button>
-            </p>
-        </form>
+            <span>
+                I accept Spiritbulb&apos;s{' '}
+                <a href={TERMS_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                    terms of service
+                </a>{' '}
+                and allow Reach to create and manage my account for this store and other stores in the marketplace.
+            </span>
+        </label>
     )
 }
 
 // Sign in or create a Reach account in one step: Google, or an emailed code typed in place. No passwords.
-// A good code sets the session cookie. A shopper who has not accepted the Reach terms then gets the
-// consent step; once accepted the caller reacts to `user` (or to onSignedIn).
-export function ShopperSignIn({ returnTo, onSignedIn }: { returnTo?: string; onSignedIn?: () => void }) {
-    const { sendCode, verifyCode, pendingTerms } = useCustomerAuth()
+// The terms tick sits under the form; once sign-in completes and the server says this identity still
+// needs the terms, the panel records acceptance itself. Only a session from before the tick existed
+// lands on the compact fallback (tick + Continue). The caller reacts to `user` (or to onSignedIn).
+export function ShopperSignIn({ returnTo, onSignedIn, variant = 'page' }: { returnTo?: string; onSignedIn?: () => void; variant?: Variant }) {
+    const { sendCode, verifyCode, pendingTerms, acceptTerms, signOut } = useCustomerAuth()
     const { name } = useStoreContext()
     const [email, setEmail] = useState('')
     const [code, setCode] = useState('')
     const [step, setStep] = useState<'email' | 'code'>('email')
+    // `ticked` is the tick given before signing in (it auto-accepts); `laterTick` is the fallback's own.
+    const [ticked, setTicked] = useState(false)
+    const [laterTick, setLaterTick] = useState(false)
+    const [nudge, setNudge] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
+    const accepting = useRef(false)
 
     // Without a returnTo the shopper comes back to the page they are on. The server (and hydration)
     // has no location, so the href is filled in on the client right after mount.
     const here = useSyncExternalStore(noSubscribe, currentHref, () => null)
     const googleUrl = googleHref(returnTo ?? here ?? '/')
 
-    if (pendingTerms) return <TermsStep email={pendingTerms.email} onDone={onSignedIn} />
+    // Back from Google: the tick given before leaving counts.
+    useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the tick carried across the Google round trip
+        if (readTick()) setTicked(true)
+    }, [])
+
+    // Signed in but the terms not yet recorded, with the box ticked: record it, no extra step.
+    useEffect(() => {
+        if (!shouldAutoAccept({ pendingTerms: !!pendingTerms, ticked }) || accepting.current) return
+        accepting.current = true
+        void acceptTerms().then(({ error }) => {
+            accepting.current = false
+            writeTick(false)
+            if (error) setError(error)
+            else onSignedIn?.()
+        })
+    }, [pendingTerms, ticked, acceptTerms, onSignedIn])
+
+    const setTick = (v: boolean) => {
+        setTicked(v)
+        writeTick(v)
+        if (v) setNudge(false)
+    }
+
+    const needTick = () => {
+        if (ticked) return false
+        setNudge(true)
+        return true
+    }
 
     const handleEmail = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (needTick()) return
         setBusy(true)
         setError(null)
         const { error } = await sendCode(email.trim())
@@ -143,7 +152,7 @@ export function ShopperSignIn({ returnTo, onSignedIn }: { returnTo?: string; onS
         setBusy(false)
         if (error) return setError(error)
         setStep('email')
-        onSignedIn?.()
+        // A first sign-in is finished by the auto-accept effect; a returning shopper is done now.
     }
 
     const handleResend = async () => {
@@ -157,6 +166,16 @@ export function ShopperSignIn({ returnTo, onSignedIn }: { returnTo?: string; onS
         setNotice('New code sent. Use the latest one.')
     }
 
+    const handleLaterAccept = async () => {
+        if (!laterTick) return setNudge(true)
+        setBusy(true)
+        setError(null)
+        const { error } = await acceptTerms()
+        setBusy(false)
+        if (error) return setError(error)
+        onSignedIn?.()
+    }
+
     const useDifferentEmail = () => {
         setStep('email')
         setCode('')
@@ -164,11 +183,42 @@ export function ShopperSignIn({ returnTo, onSignedIn }: { returnTo?: string; onS
         setNotice(null)
     }
 
+    // Ticked before signing in: the effect above is recording it.
+    if (pendingTerms && ticked && !error) {
+        return (
+            <div className="flex items-center justify-center gap-3 py-10 text-sm text-(--sf-foreground-subtle)" role="status">
+                <span className="h-5 w-5 rounded-full border-2 border-(--sf-foreground) border-t-transparent animate-spin" />
+                Signing you in…
+            </div>
+        )
+    }
+
+    // A session from before the tick existed: ask once, compactly.
+    if (pendingTerms) {
+        return (
+            <div className="space-y-5">
+                <Header variant={variant} title="One more thing" subtitle={variant === 'page' ? 'Your Reach account works in every Reach store.' : undefined} />
+                <p className="text-sm text-(--sf-foreground-subtle)">
+                    Signed in as <strong className="font-medium text-(--sf-foreground) break-all">{pendingTerms.email}</strong>
+                </p>
+                <TermsTick checked={laterTick} onChange={v => { setLaterTick(v); if (v) setNudge(false) }} nudge={nudge} />
+                {error && <p className="text-sm text-(--sf-danger)" role="alert">{error}</p>}
+                <button type="button" onClick={handleLaterAccept} disabled={busy} className={PRIMARY}>
+                    {busy ? 'Saving…' : 'Continue'}
+                </button>
+                <p className="text-sm text-(--sf-foreground-subtle)">
+                    Not you?{' '}
+                    <button type="button" data-variant="link" onClick={() => void signOut()} className={LINK}>Sign out</button>
+                </p>
+            </div>
+        )
+    }
+
     if (step === 'code') {
         return (
-            <form onSubmit={handleCode} className="space-y-6">
-                <ReachHeader title="Check your email" />
-                <p className="text-center text-sm text-(--sf-foreground-subtle)">
+            <form onSubmit={handleCode} className="space-y-5">
+                <Header variant={variant} title="Check your email" />
+                <p className={`text-sm text-(--sf-foreground-subtle) ${variant === 'page' ? 'text-center' : ''}`}>
                     Enter the 6-digit code we sent to <strong className="font-medium text-(--sf-foreground) break-all">{email.trim()}</strong>
                 </p>
                 <div className="space-y-1.5">
@@ -203,14 +253,14 @@ export function ShopperSignIn({ returnTo, onSignedIn }: { returnTo?: string; onS
     }
 
     return (
-        <div className="space-y-6">
-            <ReachHeader
-                title="Sign in with your Reach account"
-                subtitle={name ? `to continue to ${name}` : undefined}
-            />
+        <div className="space-y-5">
+            {variant === 'checkout'
+                ? <Header variant="checkout" title="You'll need to sign in to check out" />
+                : <Header variant="page" title="Sign in with your Reach account" subtitle={name ? `to continue to ${name}` : undefined} />}
 
             <a
                 href={googleUrl}
+                onClick={e => { if (needTick()) e.preventDefault() }}
                 className="flex w-full items-center justify-center gap-2.5 rounded-(--sf-border-radius) border border-(--sf-border-strong) bg-(--sf-background) py-3 text-sm font-medium hover:bg-(--sf-muted) transition-colors"
             >
                 <GoogleMark />
@@ -245,9 +295,7 @@ export function ShopperSignIn({ returnTo, onSignedIn }: { returnTo?: string; onS
                 </button>
             </form>
 
-            <p className="text-center text-xs leading-relaxed text-(--sf-foreground-subtle)">
-                New to Reach? One account works in every Reach store. We&apos;ll set it up the first time you sign in.
-            </p>
+            <TermsTick checked={ticked} onChange={setTick} nudge={nudge} />
         </div>
     )
 }

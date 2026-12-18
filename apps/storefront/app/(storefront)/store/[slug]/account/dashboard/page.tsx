@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Package, Heart, LogOut, ChevronRight, ShoppingBag } from 'lucide-react'
 import type { Tables } from '@mcloud/db/types'
-import { ReachLogo } from '@/components/reach-logo'
+import { ReachIcon } from '@/components/reach-logo'
 import { formatMoney } from '@/lib/currency'
 import { greetingName, orderChip, orderTitle, type ChipTone } from '@/lib/account-orders-logic'
 
@@ -220,7 +220,7 @@ export default function DashboardPage() {
                             <span className="break-all">{user?.email}</span>
                             <span aria-hidden="true">·</span>
                             <span className="inline-flex items-center gap-1.5">
-                                <ReachLogo className="h-3 w-auto text-(--sf-foreground)" /> account
+                                <ReachIcon className="h-4 w-4 text-(--sf-foreground)" /> Reach account
                             </span>
                         </p>
                     </div>

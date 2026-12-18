@@ -207,7 +207,7 @@ export default function CheckoutPageContainer() {
             mpesaConfig={mpesaConfig}
             shopperEmail={user?.email ?? null}
             authLoading={authLoading}
-            signInPanel={authLoading ? null : <ShopperSignIn />}
+            signInPanel={authLoading ? null : <ShopperSignIn variant="checkout" />}
             apiBaseUrl={webApi()}
             onMpesaCheckout={handleMpesaCheckout}
             onDarajaCheckout={handleDarajaCheckout}
