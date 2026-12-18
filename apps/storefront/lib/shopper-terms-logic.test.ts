@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { SHOPPER_TERMS_VERSION, acceptanceRow, hasAcceptedTerms } from './shopper-terms-logic'
+import { SHOPPER_TERMS_VERSION, acceptanceRow, acceptedFromRead, hasAcceptedTerms } from './shopper-terms-logic'
 
 const read = (p: string) => readFileSync(path.join(import.meta.dirname, '..', p), 'utf8')
 
@@ -50,4 +50,13 @@ test('the terms route is public with a reason, session-read and JSON-only', () =
     assert.match(src, /^\/\/ @route-kind: public — /)
     assert.match(src, /getShopperSession\(\)/)
     assert.match(src, /isJsonRequest\(/)
+})
+
+test('a failed read of the terms record is an error, not "not accepted"', () => {
+    assert.throws(() => acceptedFromRead({ data: null, error: { message: 'relation does not exist' } }), /terms/)
+})
+
+test('a successful read decides from the record', () => {
+    assert.equal(acceptedFromRead({ data: { terms_version: '2026-12-18' }, error: null }), true)
+    assert.equal(acceptedFromRead({ data: null, error: null }), false)
 })

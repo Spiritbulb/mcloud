@@ -19,3 +19,12 @@ export function acceptanceRow(
 ): { user_id: string; email: string; terms_version: string; store_id: string } {
     return { user_id: s.userId, email: s.email.toLowerCase(), terms_version: version, store_id: storeId }
 }
+
+/**
+ * Decide from a read of the terms record. A failed read throws: treating it as "not accepted" would
+ * show the consent step again to shoppers who already accepted and lock them out of checkout.
+ */
+export function acceptedFromRead(r: { data: { terms_version: string } | null; error: { message: string } | null }): boolean {
+    if (r.error) throw new Error(`could not read shopper terms acceptance: ${r.error.message}`)
+    return hasAcceptedTerms(r.data)
+}
