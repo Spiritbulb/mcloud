@@ -93,6 +93,11 @@ go through `webUrl()` (storefront → web) and `storeSettingsUrl()` (web → sto
   returns through a 60 s single-use ticket (`shopper_handoff_tickets`: user id, email, store id; bound to the minting
   origin and to the browser that started sign-in by a host-only cookie `/api/shopper/start` sets; never a session). Staging never hands off. Identity is the verified email, lowercased;
   `getStoreCustomer(storeId)` maps it to the store's `customers` row (unique on `(store_id, lower(email))`).
+  Shoppers see this as their **Reach account**. Before first use each identity accepts Spiritbulb's terms and Reach
+  managing the account across the marketplace, once (`shopper_terms_acceptances`, keyed by WorkOS user id, with
+  `SHOPPER_TERMS_VERSION` in `lib/shopper-terms-logic.ts`; bump it to ask everyone again). Until then
+  `getStoreCustomer` returns null, `/auth/me` reports `needsTerms`, and the sign-in panel shows the consent step,
+  which posts to `/auth/terms`.
   Checkout needs a session (no guest checkout). Read sessions in route handlers and server actions only (refresh
   rewrites the cookie); public store pages learn who is signed in from `/auth/me`, so they stay ISR.
 - **Reach shoppers** still use Supabase Auth, sent as a bearer token
