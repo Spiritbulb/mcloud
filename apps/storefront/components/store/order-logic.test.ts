@@ -114,6 +114,18 @@ test('labels and next step', () => {
         assert.equal(nextStep(o(p), DEC8), null, JSON.stringify(p))
 })
 
+test('orderNote shows the shopper\'s code', () => {
+    assert.equal(orderNote(o({ mpesa_code: 'QK3ABC', payment_status: 'submitted' }), DEC8), 'M-Pesa code QK3ABC: check your M-Pesa messages.')
+    assert.equal(orderNote(o({ mpesa_code: 'QK3ABC', payment_status: 'submitted', created_at: daysAgo(5) }), DEC8), 'M-Pesa code QK3ABC: check your M-Pesa messages.', 'shown whatever the age')
+    assert.equal(orderNote(o({ mpesa_code: 'SAF123', payment_status: 'underpaid', amount_paid: '500' }), DEC8), 'Customer paid KES 500 of 850', 'an STK receipt on an underpaid order keeps the underpaid note')
+    assert.equal(orderNote(o({ status: 'paid', mpesa_code: 'QK3ABC', payment_status: 'submitted' }), DEC8), null, 'only while pending')
+})
+
+test('a rejected code says the store is waiting for the customer', () => {
+    assert.equal(orderNote(o({ payment_status: 'code_rejected' }), DEC8), 'Code rejected. Waiting for the customer to send it again.')
+    assert.equal(orderNote(o({ status: 'paid', payment_status: 'code_rejected' }), DEC8), null)
+})
+
 test('notes', () => {
     assert.equal(orderNote(o({ created_at: daysAgo(0.1), payment_status: 'submitted' }), DEC8), 'Customer may have paid. Check your M-Pesa messages.')
     assert.equal(orderNote(o({ payment_status: 'underpaid', amount_paid: '500' }), DEC8), 'Customer paid KES 500 of 850')

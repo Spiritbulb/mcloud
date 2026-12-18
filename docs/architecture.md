@@ -84,11 +84,28 @@ go through `webUrl()` (storefront → web) and `storeSettingsUrl()` (web → sto
   (`auth_handoff_tickets`) that web redeems into a cookie session.
 - **Partner sites** (spiritb.uk) call `/api/partner/*` server-to-server with
   `x-partner-secret`.
-- **Shoppers** (customers of a store) are a separate Supabase Auth path
-  (`@mcloud/db` `customer-client`/`customer-server`), scoped per store. This is the only
+- **Storefront shoppers** sign in on a separate WorkOS environment (`SHOPPER_WORKOS_*`;
+  `@mcloud/auth/shopper`, pure parts in `shopper-logic`), never the merchant one. Cookie `mc-shopper`,
+  host-only. Sign-in is an emailed 6-digit code (`/api/store/[slug]/auth/{code,verify,signout,me}`) or Google
+  (`/api/shopper/start` on the shopper's host, then `/api/shopper/{google,callback}` on the platform host and `/api/shopper/ticket` back on a custom domain). On the platform host the cookie holds the WorkOS
+  sealed session (works across path-based stores); on a merchant's custom domain it holds a store-scoped HMAC token
+  (`s1.`, 30 days, that store only), so a custom domain never receives the global session. Google from a custom domain
+  returns through a 60 s single-use ticket (`shopper_handoff_tickets`: user id, email, store id; bound to the minting
+  origin and to the browser that started sign-in by a host-only cookie `/api/shopper/start` sets; never a session). Staging never hands off. Identity is the verified email, lowercased;
+  `getStoreCustomer(storeId)` maps it to the store's `customers` row (unique on `(store_id, lower(email))`).
+  Shoppers see this as their **Reach account**. Before first use each identity accepts Spiritbulb's terms and Reach
+  managing the account across the marketplace, once (`shopper_terms_acceptances`, keyed by WorkOS user id, with
+  `SHOPPER_TERMS_VERSION` in `lib/shopper-terms-logic.ts`; bump it to ask everyone again). Until then
+  `getStoreCustomer` returns null and `/auth/me` reports `needsTerms`. The tick sits under the sign-in form and is
+  required for Google and the email code; once sign-in completes the panel posts `/auth/terms` itself (Google
+  carries the tick in sessionStorage). Only a session from before the tick sees a compact fallback.
+  Shoppers pick a delivery location on the cart (remembered per store in localStorage, `zoneStorageKey`), and
+  checkout shows it as one line; the checkout route still reads the zone's rate from the database.
+  Checkout needs a session (no guest checkout). Read sessions in route handlers and server actions only (refresh
+  rewrites the cookie); public store pages learn who is signed in from `/auth/me`, so they stay ISR.
+- **Reach shoppers** still use Supabase Auth, sent as a bearer token
+  (`@mcloud/db/customer-token`, `requireReachShopper`); this is the only
   place `supabase.auth.getUser()` is meaningful.
-- **Reach shoppers** use that same Supabase account, sent as a bearer token
-  (`@mcloud/db/customer-token`, `requireReachShopper`).
   - Shoppers are not in `users`; each has a `reach_shoppers` row.
   - On first sign-in, an old WorkOS Reach buyer with the same *confirmed* email is linked
     (`legacy_user_id`), so their profile and orders carry over (`lib/reach/shop-logic.ts`

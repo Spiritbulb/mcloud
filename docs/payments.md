@@ -61,7 +61,34 @@ Query response carries no receipt number, so an order settled by the poll alone 
 `mpesa_transaction_code`.
 
 The manual path (`/api/store/[slug]/checkout/mpesa-code`) attaches a code the buyer typed;
-the merchant confirms it by hand.
+the merchant confirms it by hand. The order detail in the store's Orders screen shows the code, with
+**Confirm payment** (marks it `paid`) and **Code is wrong** (moves the code to `mpesa_rejected_codes` and sets
+`payment_status: 'code_rejected'`; the buyer's order page then offers to send it again, up to the 3 submissions
+`mpesa-code-logic.ts` allows, and each new code notifies the store's managers). A shopper who left an email is
+emailed that the code was not found, with a link to their order page (`codeRejectedEmail`, once per code). Every order
+with a usable phone number has a **WhatsApp** link in its detail, with a message already written; after a rejection it
+names the code and links the order page (`components/store/order-whatsapp-logic.ts`). Both act only on a still-pending
+order (`confirmPayment` / `rejectCode` in `lib/admin/order-actions.ts`, rules in `lib/order-payment-logic.ts`).
+
+A `paid` set by the merchant is their word, not a provider's: it is recorded as `paid_confirmed_by: 'merchant'`
+with the user, the time and the code (`paid_confirmed_code`), and `payment_status: 'completed'`. The row's
+**Mark paid** and the Payment switch record the same mark but keep `payment_status`, so their Undo leaves the order
+payable. Only `payment_status: 'submitted'` means a code the shopper typed: an underpaid STK order also stores
+Safaricom's receipt in `mpesa_transaction_code` and keeps its "paid KES X of Y" note. An admin cancel records
+`cancelled_from`, and an order that was ever paid can never be deleted.
+
+Every write that rewrites an order's metadata (confirm, reject, Mark paid, the shopper's code, admin cancel and
+delete) is a compare-and-set: `withMetadataGuards` (`@mcloud/merchant/order-guards`) makes it land only if
+`payment_status`, the code, the submission count and the amount's absence are still what was read, so a callback
+or a resent code is never overwritten. Of several code submissions at once only one lands and notifies managers, and
+a code the store already rejected is refused without using a submission. Admin delete refuses an order that any
+other table points at, before removing anything. Marking an
+unpaid order delivered asks "Did the customer pay on delivery?" (Mark paid too / Deliver only): pay on delivery
+is allowed, so it is never blocked.
+
+Platform admins can cancel any order not already cancelled or refunded (a reason is required; cancelling never
+refunds) and delete only unpaid or cancelled orders with no payment trace at all, from the admin Orders page
+(`apps/web/app/admin/orders/actions.ts`, rules in `lib/admin-order-logic.ts`). Both are audited.
 
 ### Where a store's M-PESA details come from
 

@@ -22,7 +22,7 @@ function screen(name: string) {
             return (
                 <StoresClient
                     stores={[
-                        { id: "1", name: "Loc'd Essence", slug: "locd26", logo_url: null, is_pro: true, is_active: true, pro_since: iso(900), pro_expires_at: null, owner_id: "a", currency: "KES", created_at: iso(2000), owner: { name: "Joan Maday", email: "joanmadaybusiness@gmail.com" } },
+                        { id: "1", name: "Weird Candy", slug: "spiritb", logo_url: null, is_pro: true, is_active: true, pro_since: iso(900), pro_expires_at: null, owner_id: "a", currency: "KES", created_at: iso(2000), owner: { name: "Joan Maday", email: "joanmadaybusiness@gmail.com" } },
                         { id: "2", name: "Techtunes", slug: "techtunes", logo_url: null, is_pro: false, is_active: true, pro_since: null, pro_expires_at: null, owner_id: "b", currency: "KES", created_at: iso(1500), owner: { name: null, email: "techtunes@zohomail.com" } },
                         { id: "3", name: "Southern Bypass", slug: "southernbypass", logo_url: null, is_pro: false, is_active: false, pro_since: null, pro_expires_at: null, owner_id: "c", currency: "KES", created_at: iso(3000), owner: { name: "Claudio S.", email: "claudioserem@gmail.com" } },
                         { id: "4", name: "REACH", slug: "reeeaach", logo_url: null, is_pro: true, is_active: true, pro_since: iso(300), pro_expires_at: null, owner_id: "d", currency: "KES", created_at: iso(5000), owner: { name: "Bentley Bush", email: "kurozai@spiritbulb.org" } },
@@ -33,11 +33,11 @@ function screen(name: string) {
             return (
                 <OrdersClient
                     orders={[
-                        { id: "1", order_number: "1042", store_id: "1", customer_email: "amina@example.org", total: 4800, currency: "KES", status: "paid", fulfillment_status: "unfulfilled", created_at: iso(0.2), store: { name: "Loc'd Essence", slug: "locd26" } },
-                        { id: "2", order_number: "1041", store_id: "2", customer_email: "peter@example.org", total: 12500, currency: "KES", status: "pending", fulfillment_status: "unfulfilled", created_at: iso(1), store: { name: "Techtunes", slug: "techtunes" } },
-                        { id: "3", order_number: "1040", store_id: "3", customer_email: "wanjiru@example.org", total: 2300, currency: "KES", status: "paid", fulfillment_status: "fulfilled", created_at: iso(30), store: { name: "Southern Bypass", slug: "southernbypass" } },
-                        { id: "4", order_number: "1039", store_id: "1", customer_email: "otieno@example.org", total: 9100, currency: "KES", status: "refunded", fulfillment_status: "partial", created_at: iso(96), store: { name: "Loc'd Essence", slug: "locd26" } },
-                        { id: "5", order_number: "1038", store_id: "2", customer_email: null, total: 650, currency: "KES", status: "cancelled", fulfillment_status: null, created_at: iso(400), store: null },
+                        { id: "1", order_number: "1042", store_id: "1", customer_email: "amina@example.org", total: 4800, currency: "KES", status: "paid", fulfillment_status: "unfulfilled", created_at: iso(0.2), store: { name: "Weird Candy", slug: "spiritb" }, canCancel: true, canDelete: false, moneyRecorded: true },
+                        { id: "2", order_number: "1041", store_id: "2", customer_email: "peter@example.org", total: 12500, currency: "KES", status: "pending", fulfillment_status: "unfulfilled", created_at: iso(1), store: { name: "Techtunes", slug: "techtunes" }, canCancel: true, canDelete: true, moneyRecorded: false },
+                        { id: "3", order_number: "1040", store_id: "3", customer_email: "wanjiru@example.org", total: 2300, currency: "KES", status: "paid", fulfillment_status: "fulfilled", created_at: iso(30), store: { name: "Southern Bypass", slug: "southernbypass" }, canCancel: true, canDelete: false, moneyRecorded: true },
+                        { id: "4", order_number: "1039", store_id: "1", customer_email: "otieno@example.org", total: 9100, currency: "KES", status: "refunded", fulfillment_status: "partial", created_at: iso(96), store: { name: "Weird Candy", slug: "spiritb" }, canCancel: false, canDelete: false, moneyRecorded: true },
+                        { id: "5", order_number: "1038", store_id: "2", customer_email: null, total: 650, currency: "KES", status: "cancelled", fulfillment_status: null, created_at: iso(400), store: null, canCancel: false, canDelete: true, moneyRecorded: false },
                     ]}
                     total={120}
                     pages={3}
@@ -66,7 +66,7 @@ function screen(name: string) {
                 <SubscriptionsClient
                     subscriptions={[
                         { id: "1", status: "pending", amount: 1500, currency: "KES", created_at: iso(3), provider: "wallet", google_play_order_id: null, stores: { id: "2", name: "Techtunes", slug: "techtunes", is_pro: false } },
-                        { id: "2", status: "active", amount: 1500, currency: "KES", created_at: iso(700), provider: "wallet", google_play_order_id: null, stores: { id: "1", name: "Loc'd Essence", slug: "locd26", is_pro: true } },
+                        { id: "2", status: "active", amount: 1500, currency: "KES", created_at: iso(700), provider: "wallet", google_play_order_id: null, stores: { id: "1", name: "Weird Candy", slug: "spiritb", is_pro: true } },
                         { id: "3", status: "cancelled", amount: 0, currency: "KES", created_at: iso(2000), provider: "admin", google_play_order_id: null, stores: { id: "3", name: "Southern Bypass", slug: "southernbypass", is_pro: false } },
                     ]}
                 />
@@ -75,7 +75,7 @@ function screen(name: string) {
             return (
                 <WebhooksClient
                     logs={[
-                        { id: "1", provider: "daraja", event_type: "stk.callback", status: "success", store_id: "1", created_at: iso(0.1), error_message: null, payload: { ResultCode: 0, Amount: 4800 }, store: { name: "Loc'd Essence" } },
+                        { id: "1", provider: "daraja", event_type: "stk.callback", status: "success", store_id: "1", created_at: iso(0.1), error_message: null, payload: { ResultCode: 0, Amount: 4800 }, store: { name: "Weird Candy" } },
                         { id: "2", provider: "palpluss", event_type: "payment.failed", status: "failed", store_id: "2", created_at: iso(5), error_message: "Amount does not cover order total", payload: { amount: 100 }, store: { name: "Techtunes" } },
                         { id: "3", provider: "paypal", event_type: "capture.completed", status: "success", store_id: null, created_at: iso(50), error_message: null, payload: {}, store: null },
                     ]}
@@ -110,7 +110,7 @@ function screen(name: string) {
                     stores={[
                         // Opened as from Techtunes' Upgrade link (?store=techtunes): it comes first, highlighted.
                         { id: "2", name: "Techtunes", slug: "techtunes", logo_url: null, is_pro: false, pro_expires_at: null, subscription: null },
-                        { id: "1", name: "Loc'd Essence", slug: "locd26", logo_url: null, is_pro: true, pro_expires_at: null, subscription: { plan: "hobby", status: "active", period_end: iso(-24 * 20) } },
+                        { id: "1", name: "Weird Candy", slug: "spiritb", logo_url: null, is_pro: true, pro_expires_at: null, subscription: { plan: "hobby", status: "active", period_end: iso(-24 * 20) } },
                     ]}
                 />
             )

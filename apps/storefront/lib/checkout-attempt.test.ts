@@ -9,7 +9,7 @@ const shape: AttemptShape = {
         { productId: 'p1', variantId: 'v1', quantity: 2 },
         { productId: 'p2', variantId: 'p2', quantity: 1 }, // old clients send variantId === productId
     ],
-    guest: { mpesaPhone: '0712345678', email: 'A@b.co', whatsapp: '' },
+    contact: { mpesaPhone: '0712345678', whatsapp: '' },
     paymentMethod: 'mpesa',
     deliveryZoneId: 'z1',
 }
@@ -21,12 +21,12 @@ assert.equal(first.key, 'key-1')
 assert.equal(nextAttempt(first, fp, newKey).key, 'key-1')
 assert.equal(nextAttempt(first, checkoutFingerprint({ ...shape, lines: [...shape.lines].reverse() }), newKey).key, 'key-1')
 assert.equal(nextAttempt(first, checkoutFingerprint({ ...shape, lines: [shape.lines[0], { productId: 'p2', variantId: null, quantity: 1 }] }), newKey).key, 'key-1')
-assert.equal(nextAttempt(first, checkoutFingerprint({ ...shape, guest: { ...shape.guest, email: ' a@b.co ' } }), newKey).key, 'key-1')
+assert.equal(nextAttempt(first, checkoutFingerprint({ ...shape, contact: { ...shape.contact, mpesaPhone: ' 0712345678 ' } }), newKey).key, 'key-1')
 
 // Anything that changes the order starts a new attempt.
 const changed: AttemptShape[] = [
     { ...shape, lines: [{ productId: 'p1', variantId: 'v1', quantity: 3 }, shape.lines[1]] },
-    { ...shape, guest: { ...shape.guest, mpesaPhone: '0712345679' } },
+    { ...shape, contact: { ...shape.contact, mpesaPhone: '0712345679' } },
     { ...shape, paymentMethod: 'paypal' },
     { ...shape, deliveryZoneId: 'z2' },
     { ...shape, deliveryZoneId: null },

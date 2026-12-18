@@ -2,10 +2,10 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Loader2, Plus, Minus, Trash2, ShoppingBag, Shield } from 'lucide-react'
+import { Loader2, Plus, Minus, Trash2, ShoppingBag, Shield, ChevronLeft } from 'lucide-react'
 import { imageOrNull } from '../image-logic'
 import { formatMoney } from '../../../../apps/storefront/lib/currency'
-import { cartShippingLabel } from '../../../../apps/storefront/lib/delivery-zones-logic'
+import { cartNeedsZone, cartShippingLabel } from '../../../../apps/storefront/lib/delivery-zones-logic'
 import { useStoreHref } from '../../../../apps/storefront/contexts/StoreContext'
 import { Button } from '@mcloud/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@mcloud/ui/card'
@@ -20,12 +20,22 @@ export default function ClassicCartPage({
     onRemoveItem,
     hasDeliveryZones,
     currency = 'KES',
+    deliveryZones = [],
+    deliveryZoneId = null,
+    onSelectZone,
 }: CartOnlyPageProps) {
     const router = useRouter()
     // Host-aware: bare paths on a custom domain, /store/{slug}/... on the platform host.
     const href = useStoreHref()
 
     const subtotal = cartItems.reduce((s, i) => s + i.price * i.quantity, 0)
+    const zonesExist = deliveryZones.length > 0 || !!hasDeliveryZones
+    const zone = deliveryZones.find((z) => z.id === deliveryZoneId && z.available) ?? null
+    const shipping = zone?.rate ?? 0
+    const total = subtotal + shipping
+    // With locations to choose from, checkout waits for one, so the total the shopper sees here is the
+    // one they pay. (While the list is still loading there is nothing to pick yet.)
+    const needsZone = cartNeedsZone(deliveryZones, deliveryZoneId)
 
     if (loading) {
         return (
@@ -64,7 +74,7 @@ export default function ClassicCartPage({
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10">
 
                     {/* ── Cart items ── */}
-                    <div className="lg:col-span-7 xl:col-span-8 space-y-2">
+                    <div className="order-2 lg:col-span-7 xl:col-span-8 space-y-2">
                         <div className="flex items-center justify-between mb-4">
                             <h1 className="sf-heading text-2xl font-light">
                                 Cart
@@ -72,10 +82,14 @@ export default function ClassicCartPage({
                                     ({cartItems.length} {cartItems.length === 1 ? 'item' : 'items'})
                                 </span>
                             </h1>
-                            <div className="hidden sm:flex items-center gap-1.5 text-xs" style={{ color: 'var(--sf-foreground-subtle)' }}>
-                                <Shield className="w-3.5 h-3.5" />
-                                Secure checkout
-                            </div>
+                            <Link
+                                href={href('/products')}
+                                className="inline-flex items-center gap-1 text-sm hover:underline underline-offset-4"
+                                style={{ color: 'var(--sf-foreground-subtle)' }}
+                            >
+                                <ChevronLeft className="w-4 h-4" />
+                                Continue shopping
+                            </Link>
                         </div>
 
                         <div className="sf-card divide-y" style={{ borderColor: 'var(--sf-border)', border: '1px solid var(--sf-border)' }}>
@@ -158,18 +172,10 @@ export default function ClassicCartPage({
                             ))}
                         </div>
 
-                        <div className="pt-2">
-                            <Link
-                                href={href('/products')}
-                                className="sf-pill sf-pill-inactive border inline-flex items-center gap-2 px-4 py-2 text-sm"
-                            >
-                                ← Continue Shopping
-                            </Link>
-                        </div>
                     </div>
 
                     {/* ── Order summary ── */}
-                    <div className="lg:col-span-5 xl:col-span-4">
+                    <div className="order-1 lg:col-span-5 xl:col-span-4">
                         <div className="lg:sticky lg:top-24 space-y-4">
                             <Card className="sf-card">
                                 <CardHeader className="px-5 pb-3">
@@ -182,31 +188,53 @@ export default function ClassicCartPage({
                                         <span>Subtotal</span>
                                         <span style={{ color: 'var(--sf-foreground)' }}>{formatMoney(subtotal, currency)}</span>
                                     </div>
+                                    {deliveryZones.length > 0 && (
+                                        <div className="space-y-2 pt-1">
+                                            <p className="text-xs uppercase tracking-wider" style={{ color: 'var(--sf-foreground-subtle)' }}>
+                                                Delivery location
+                                            </p>
+                                            <div className="space-y-1.5" role="radiogroup" aria-label="Delivery location">
+                                                {deliveryZones.map((z) => (
+                                                    <button
+                                                        key={z.id}
+                                                        type="button"
+                                                        role="radio"
+                                                        aria-checked={deliveryZoneId === z.id}
+                                                        disabled={!z.available}
+                                                        onClick={() => onSelectZone?.(z.id)}
+                                                        className={`w-full flex items-center justify-between px-3 py-2.5 text-sm border transition-colors sf-pill ${deliveryZoneId === z.id ? 'sf-pill-active' : 'sf-pill-inactive'}`}
+                                                        style={{ opacity: z.available ? 1 : 0.45, cursor: z.available ? 'pointer' : 'not-allowed' }}
+                                                    >
+                                                        <span>{z.location_name}</span>
+                                                        <span>{z.available ? formatMoney(z.rate, currency) : 'Unavailable'}</span>
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
                                     <div className="flex justify-between text-sm" style={{ color: 'var(--sf-foreground-subtle)' }}>
-                                        <span>Shipping</span>
-                                        <span style={{ color: 'var(--sf-foreground)' }}>{cartShippingLabel(hasDeliveryZones)}</span>
+                                        <span>Delivery</span>
+                                        <span style={{ color: 'var(--sf-foreground)' }}>
+                                            {cartShippingLabel(zonesExist, zone ? formatMoney(zone.rate, currency) : null)}
+                                        </span>
                                     </div>
                                     <div style={{ height: '1px', backgroundColor: 'var(--sf-border)' }} />
                                     <div className="flex justify-between items-baseline">
                                         <span className="text-sm" style={{ color: 'var(--sf-foreground)' }}>Total</span>
                                         <span className="sf-heading text-2xl font-light" style={{ color: 'var(--sf-foreground)' }}>
-                                            {formatMoney(subtotal, currency)}
+                                            {formatMoney(total, currency)}
                                         </span>
                                     </div>
-                                    {hasDeliveryZones && (
-                                        <p className="text-xs" style={{ color: 'var(--sf-foreground-subtle)' }}>
-                                            Delivery is added once you choose your location.
-                                        </p>
-                                    )}
                                 </CardContent>
                             </Card>
 
                             <Button
                                 size="lg"
                                 className="w-full sf-btn-primary"
+                                disabled={needsZone}
                                 onClick={() => router.push(href('/checkout'))}
                             >
-                                Proceed to Checkout
+                                {needsZone ? 'Choose a delivery location' : 'Proceed to Checkout'}
                             </Button>
 
                             <div className="sf-security-badge flex items-center justify-center gap-1.5 text-xs py-2">

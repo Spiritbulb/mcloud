@@ -18,6 +18,8 @@ export const AUDIT_ACTIONS = {
     'reach.area.update': 'Reach area changed',
     'reach.payout_phone.change': 'Reach payout number changed',
     'reach.order.deliver': 'Reach order marked delivered',
+    'order.cancel': 'Order cancelled',
+    'order.delete': 'Order deleted',
 } as const
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS
@@ -29,7 +31,7 @@ export function isAuditAction(value: string): value is AuditAction {
 export type AuditEntry = {
     actor: { id: string; email?: string | null }
     action: AuditAction
-    targetType?: 'store' | 'user' | 'subscription' | 'server' | 'docs' | 'reach_vendor' | 'reach_area' | null
+    targetType?: 'store' | 'user' | 'subscription' | 'server' | 'docs' | 'reach_vendor' | 'reach_area' | 'order' | null
     targetId?: string | null
     summary: string
     before?: unknown

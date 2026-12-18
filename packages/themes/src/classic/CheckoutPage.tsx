@@ -4,7 +4,7 @@ import { useState, useRef, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
-    Loader2, Shield, Info, AlertCircle, Phone, Mail, MessageCircle,
+    Loader2, Shield, Info, AlertCircle, Phone, MessageCircle,
     CheckCircle2, XCircle, ChevronLeft,
 } from 'lucide-react'
 import { formatKES, formatMoney, formatUSD, inKes, inUsd } from '../../../../apps/storefront/lib/currency'
@@ -16,7 +16,7 @@ import { Label } from '@mcloud/ui/label'
 import { CopyButton } from '../../../../apps/storefront/components/animate-ui/components/buttons/copy'
 import type { CheckoutPageProps, GuestDetails } from '../types'
 
-const EMPTY_GUEST: GuestDetails = { mpesaPhone: '', mpesaCode: '', whatsapp: '', email: '' }
+const EMPTY_GUEST: GuestDetails = { mpesaPhone: '', mpesaCode: '', whatsapp: '' }
 
 type DarajaState =
     | { phase: 'idle' }
@@ -27,6 +27,7 @@ type DarajaState =
 export default function ClassicCheckoutPage({
     storeSlug,
     deliveryZones = [],
+    chosenZoneId = null,
     contact,
     cartItems,
     loading,
@@ -34,9 +35,13 @@ export default function ClassicCheckoutPage({
     onMpesaCheckout,
     onDarajaCheckout,
     onPaypalCheckout,
+    onDarajaPaid,
     apiBaseUrl,
     isProcessing,
     currency = 'KES',
+    shopperEmail,
+    signInPanel,
+    authLoading = false,
 }: CheckoutPageProps) {
     const router = useRouter()
     const [paymentMethod, setPaymentMethod] = useState<'paypal' | 'mpesa'>('mpesa')
@@ -45,9 +50,13 @@ export default function ClassicCheckoutPage({
     const [darajaState, setDarajaState] = useState<DarajaState>({ phase: 'idle' })
     const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
     const href = useStoreHref()
-    // Nothing is preselected when there is a choice: defaulting to the first zone quietly charged
-    // shoppers for an area they never picked. The one-zone case has nothing to choose between.
-    const [deliveryZoneId, setDeliveryZoneId] = useState<string | null>(() => initialZoneId(deliveryZones))
+    // The location comes from the cart (chosenZoneId, still valid). Without one, the list below is the
+    // fallback. Nothing is preselected when there is a choice: defaulting to the first zone quietly
+    // charged shoppers for an area they never picked. Derived, not stored once, because the zones load
+    // after the first render.
+    const [pickedZoneId, setDeliveryZoneId] = useState<string | null>(null)
+    const deliveryZoneId = pickedZoneId ?? chosenZoneId ?? initialZoneId(deliveryZones)
+    const fromCart = !pickedZoneId && !!chosenZoneId
 
     const selectedZone = deliveryZones.find((z) => z.id === deliveryZoneId) ?? null
     const shipping = selectedZone?.rate ?? 0
@@ -68,7 +77,11 @@ export default function ClassicCheckoutPage({
                 if (data.paymentStatus === 'completed') {
                     stopPolling()
                     setDarajaState({ phase: 'success', mpesaCode: data.mpesaCode ?? '' })
-                    setTimeout(() => router.push(href(`/orders/${encodeURIComponent(orderId)}`)), 1800)
+                    // Empty the cart as the order page opens, not before: the summary stays on screen meanwhile.
+                    setTimeout(() => {
+                        router.push(href(`/orders/${encodeURIComponent(orderId)}`))
+                        onDarajaPaid?.()
+                    }, 1800)
                 } else if (data.paymentStatus === 'failed') {
                     stopPolling()
                     setDarajaState({ phase: 'failed', reason: 'Payment was cancelled or failed. Please try again.' })
@@ -80,7 +93,7 @@ export default function ClassicCheckoutPage({
                 // network blip — keep polling
             }
         }, 3000)
-    }, [stopPolling, router, apiBaseUrl])
+    }, [stopPolling, router, apiBaseUrl, onDarajaPaid])
 
     const setField = (field: keyof GuestDetails) =>
         (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -109,8 +122,6 @@ export default function ClassicCheckoutPage({
                     return 'Invalid M-PESA transaction code format'
             }
         }
-        if (guest.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guest.email))
-            return 'Enter a valid email address'
         return null
     }
 
@@ -176,8 +187,20 @@ export default function ClassicCheckoutPage({
                 </div>
 
                 <div className="space-y-4">
-                    {/* Delivery zone — only shown when the store actually has zones. */}
-                    {deliveryZones.length > 0 && (
+                    {/* Delivery: the location picked on the cart as one line; Change goes back there. */}
+                    {fromCart && selectedZone && (
+                        <div className="flex items-center justify-between gap-3 border px-3 py-2.5 text-sm" style={{ borderColor: 'var(--sf-border)' }}>
+                            <span>
+                                Delivery to <span className="font-medium">{selectedZone.location_name}</span>
+                                <span style={{ color: 'var(--sf-foreground-subtle)' }}> · {formatMoney(selectedZone.rate, currency)}</span>
+                            </span>
+                            <Link href={href('/cart')} className="underline underline-offset-4 shrink-0" style={{ color: 'var(--sf-foreground-subtle)' }}>
+                                Change
+                            </Link>
+                        </div>
+                    )}
+                    {/* Fallback list, when nothing valid was picked on the cart (an old tab, a direct link). */}
+                    {deliveryZones.length > 0 && !(fromCart && selectedZone) && (
                         <div className="space-y-2">
                             <p className="text-xs uppercase tracking-wider" style={{ color: 'var(--sf-foreground-subtle)' }}>
                                 Delivery location
@@ -229,7 +252,17 @@ export default function ClassicCheckoutPage({
                     )}
                 </div>
 
+                {authLoading ? (
+                <div className="mt-4 flex justify-center py-8" role="status" aria-label="Loading">
+                    <div className="h-7 w-7 rounded-full border-2 border-(--sf-foreground) border-t-transparent animate-spin" />
+                </div>
+                ) : !shopperEmail ? (
+                <div className="mt-4">{signInPanel}</div>
+                ) : (
                 <div className="mt-4 space-y-4">
+                    <p className="text-xs" style={{ color: 'var(--sf-foreground-subtle)' }}>
+                        Signed in as <span className="font-medium" style={{ color: 'var(--sf-foreground)' }}>{shopperEmail}</span>
+                    </p>
                     {/* Payment toggle */}
                     <div className="space-y-2">
                         <p className="text-xs uppercase tracking-wider" style={{ color: 'var(--sf-foreground-subtle)' }}>
@@ -402,13 +435,6 @@ export default function ClassicCheckoutPage({
                                         </Label>
                                         <Input id="whatsapp" value={guest.whatsapp} onChange={setField('whatsapp')} placeholder="0712 345 678" inputMode="tel" disabled={isProcessing} />
                                     </div>
-                                    <div className="space-y-1.5">
-                                        <Label htmlFor="email" className="text-xs flex items-center gap-1.5" style={{ color: 'var(--sf-foreground-subtle)' }}>
-                                            <Mail className="w-3 h-3" />
-                                            Email <span style={{ opacity: 0.55 }}>(for receipt)</span>
-                                        </Label>
-                                        <Input id="email" value={guest.email} onChange={setField('email')} placeholder="you@example.com" type="email" disabled={isProcessing} />
-                                    </div>
                                 </>
                             )}
                         </div>
@@ -467,6 +493,7 @@ export default function ClassicCheckoutPage({
                         <Link href="https://spiritb.uk/privacy" className="underline underline-offset-2" style={{ color: 'var(--sf-foreground)' }}>Privacy Policy</Link>
                     </p>
                 </div>
+                )}
             </div>
         </div>
     )

@@ -7,6 +7,7 @@ import { useParams } from 'next/navigation'
 import { useStoreHref } from '@/contexts/StoreContext'
 import { useSearchParam } from '@/hooks/useSearchParam'
 import { describeOrder, formatAddress, type OrderView } from '@/lib/order-view'
+import { STORE_API } from '@/lib/api-base'
 
 type Payload = { order: OrderView; signedIn: boolean; owner: boolean }
 
@@ -23,6 +24,9 @@ export default function OrderPage() {
     const [data, setData] = useState<Payload | null>(null)
     const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading')
     const justPaid = useSearchParam('payment') === 'success'
+    // Bumped after the shopper resends an M-Pesa code, to load the order again (which restarts polling).
+    const [reload, setReload] = useState(0)
+    const [codeSent, setCodeSent] = useState(false)
 
     useEffect(() => {
         if (!slug || !orderNumber) return
@@ -50,7 +54,7 @@ export default function OrderPage() {
             cancelled = true
             if (timer) clearTimeout(timer)
         }
-    }, [slug, orderNumber])
+    }, [slug, orderNumber, reload])
 
     const here = href(`/orders/${encodeURIComponent(orderNumber ?? '')}`)
     const next = encodeURIComponent(here)
@@ -102,6 +106,18 @@ export default function OrderPage() {
                 <p className="text-sm font-medium">{summary.headline}</p>
                 <p className="text-sm text-(--sf-foreground-subtle)">{summary.detail}</p>
             </div>
+
+            {order.codeRejected && order.status === 'pending' && (
+                <ResendCode
+                    slug={slug}
+                    orderNumber={order.orderNumber}
+                    canResend={order.canResendCode}
+                    onSent={() => { setCodeSent(true); setReload((n) => n + 1) }}
+                />
+            )}
+            {codeSent && !order.codeRejected && order.status === 'pending' && (
+                <p role="status" className="text-sm border p-3">Code sent. The store will check it and confirm your order.</p>
+            )}
 
             <div className="border p-4 space-y-3">
                 <p className="text-xs uppercase tracking-wider text-(--sf-foreground-subtle)">Items</p>
@@ -170,6 +186,59 @@ export default function OrderPage() {
             )}
 
             <Link href={href('/')} className="inline-block text-sm text-(--sf-foreground-subtle) underline underline-offset-4">← Back to the store</Link>
+        </div>
+    )
+}
+
+/** After the store couldn't find the shopper's M-Pesa code: send it again, or contact the store at the cap. */
+function ResendCode({ slug, orderNumber, canResend, onSent }: { slug: string; orderNumber: string; canResend: boolean; onSent: () => void }) {
+    const [code, setCode] = useState('')
+    const [sending, setSending] = useState(false)
+    const [error, setError] = useState<string | null>(null)
+
+    const send = async (e: React.FormEvent) => {
+        e.preventDefault()
+        if (!code.trim() || sending) return
+        setSending(true)
+        setError(null)
+        try {
+            const res = await fetch(`${STORE_API}/store/${slug}/checkout/mpesa-code`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ orderNumber, code: code.trim() }),
+            })
+            const body = await res.json().catch(() => ({}))
+            if (!res.ok) setError(typeof body.error === 'string' ? body.error : 'Could not send the code. Try again.')
+            else onSent()
+        } catch {
+            setError('Could not send the code. Check your connection and try again.')
+        } finally {
+            setSending(false)
+        }
+    }
+
+    return (
+        <div role="status" className="border p-4 space-y-3">
+            <p className="text-sm">The store couldn&apos;t find that M-Pesa code. Check it and send it again.</p>
+            {canResend ? (
+                <form onSubmit={send} className="flex flex-wrap gap-2">
+                    <label htmlFor="resend-mpesa-code" className="sr-only">M-Pesa code</label>
+                    <input
+                        id="resend-mpesa-code"
+                        value={code}
+                        onChange={(e) => setCode(e.target.value.toUpperCase())}
+                        autoComplete="off"
+                        placeholder="M-Pesa code"
+                        className="flex-1 min-w-0 border px-3 py-2 text-base uppercase tracking-wider bg-transparent"
+                    />
+                    <button type="submit" disabled={sending || !code.trim()} className="border px-4 py-2 text-sm font-medium disabled:opacity-50">
+                        {sending ? 'Sending…' : 'Send'}
+                    </button>
+                </form>
+            ) : (
+                <p className="text-sm text-(--sf-foreground-subtle)">Contact the store.</p>
+            )}
+            {error && <p className="text-sm text-(--sf-danger)">{error}</p>}
         </div>
     )
 }

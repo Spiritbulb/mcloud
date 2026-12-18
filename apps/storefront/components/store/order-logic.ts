@@ -2,6 +2,7 @@
 // labels. No React or I/O, tested in order-logic.test.ts.
 
 import { isToConfirm, isToFulfil, isUnderpaid } from '@mcloud/merchant/order-rules'
+import { shopperCode } from '@/lib/order-payment-logic'
 import type { SentencePart } from '@mcloud/ui/kit/reach/sentence-logic'
 
 export const ORDER_FILTERS = ['all', 'to-fulfil', 'to-confirm', 'underpaid', 'pending', 'paid', 'fulfilled', 'cancelled'] as const
@@ -84,6 +85,8 @@ export type StageFacts = {
     payment_status?: string | null
     /** `metadata.mpesa_amount_paid`: what M-Pesa actually received, in KES. */
     amount_paid?: string | number | null
+    /** `metadata.mpesa_transaction_code`: the code the shopper typed, when they paid by hand. */
+    mpesa_code?: string | null
     total: number | string
     currency: string
 }
@@ -139,6 +142,9 @@ export function orderNote(o: StageFacts, now: number): string | null {
             ? `Customer paid KES ${paid.toLocaleString()} of ${Number(o.total).toLocaleString()}`
             : 'Customer paid less than the total'
     }
+    if (o.status === 'pending' && o.payment_status === 'code_rejected') return 'Code rejected. Waiting for the customer to send it again.'
+    const code = o.status === 'pending' ? shopperCode(o) : null
+    if (code) return `M-Pesa code ${code}: check your M-Pesa messages.`
     if (isToConfirm(f, now)) return 'Customer may have paid. Check your M-Pesa messages.'
     return null
 }

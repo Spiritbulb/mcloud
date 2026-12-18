@@ -2,10 +2,20 @@
 // Orders for the settings screens. Read and manual status changes only: orders are created by
 // the checkout routes and settled by the payment callbacks, never from here.
 import { createClient } from '@mcloud/db/server'
+import type { Json } from '@mcloud/db/types'
 import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from '@/components/store/order-logic'
 import { requireManagedStore, type ActionResult } from './access'
 import { buildListQuery, buildToDeliverCount, buildOrderLookup, cursorParam, orderNumberParam, pageOf, pagedViewParam } from './order-queries'
 import type { OrderView } from '@/components/store/order-logic'
+import { confirmPaymentPatch, markPaidPatch, rejectCodePatch, type Meta } from '@/lib/order-payment-logic'
+import { withMetadataGuards } from '@mcloud/merchant/order-guards'
+import { storefrontUrl } from '@mcloud/merchant/storefront-url'
+import { sendEmail } from '@mcloud/mail'
+import { codeRejectedEmail } from '@mcloud/mail/templates'
+import { whatsappDigits } from '@/lib/section-context'
+
+// The order's payment details changed between reading and writing (a callback or a new code).
+const CHANGED = 'This order just changed. Reload and try again.'
 
 // The lists the Orders screen offers, so the two cannot drift apart. Not re-exported: a
 // 'use server' file may only export async functions.
@@ -13,7 +23,7 @@ const ORDER_STATUSES = PAYMENT_STATUSES
 
 
 const ORDER_COLUMNS =
-    'id, order_number, status, fulfillment_status, total, currency, customer_email, customer_phone, subtotal, tax, shipping, discount, notes, created_at, payment_status:metadata->>payment_status, amount_paid:metadata->>mpesa_amount_paid'
+    'id, order_number, status, fulfillment_status, total, currency, customer_email, customer_phone, subtotal, tax, shipping, discount, notes, created_at, payment_status:metadata->>payment_status, amount_paid:metadata->>mpesa_amount_paid, mpesa_code:metadata->>mpesa_transaction_code, rejected_codes:metadata->mpesa_rejected_codes'
 
 export type OrderRow = {
     id: string
@@ -32,6 +42,9 @@ export type OrderRow = {
     created_at: string
     payment_status: string | null
     amount_paid: string | null
+    mpesa_code: string | null
+    /** Codes the owner said were wrong, oldest first (JSON as stored). */
+    rejected_codes: unknown
 }
 export type ItemRow = { order_id: string; title: string; image_url: string | null }
 
@@ -120,16 +133,121 @@ export async function setOrderStatus(
     if (!allowed.includes(value)) return { ok: false, error: 'Invalid status' }
 
     const supabase = await createClient()
-    const { data, error } = await supabase
+    const now = new Date().toISOString()
+    // A store owner's "paid" is their word, not a provider's: record it (markPaidPatch), so the order always
+    // shows it was paid and the admin page never offers to delete it as never-paid. payment_status is kept,
+    // so an Undo back to pending leaves the order payable.
+    let paidMeta: Json | undefined
+    let readMeta: Meta | undefined
+    let readStatus: string | undefined
+    if (field === 'status' && value === 'paid') {
+        const { data: current } = await supabase
+            .from('orders').select('status, metadata').eq('id', orderId).eq('store_id', gate.storeId).maybeSingle()
+        if (current && current.status !== 'paid') {
+            readMeta = (current.metadata && typeof current.metadata === 'object' && !Array.isArray(current.metadata) ? current.metadata : {}) as Meta
+            readStatus = current.status
+            paidMeta = markPaidPatch(readMeta, gate.userId, now) as Json
+        }
+    }
+    let update = supabase
         .from('orders')
         .update(
             field === 'status'
-                ? { status: value, updated_at: new Date().toISOString() }
-                : { fulfillment_status: value, updated_at: new Date().toISOString() },
+                ? { status: value, updated_at: now, ...(paidMeta ? { metadata: paidMeta } : {}) }
+                : { fulfillment_status: value, updated_at: now },
         )
         .eq('id', orderId)
         .eq('store_id', gate.storeId)
-        .select('id')
-        .maybeSingle()
-    return error || !data ? { ok: false, error: 'Could not update the order.' } : { ok: true }
+    // Rewriting metadata: only over what was read, so a payment callback or a new code isn't overwritten.
+    if (paidMeta && readStatus) update = withMetadataGuards(update.eq('status', readStatus), readMeta)
+    const { data, error } = await update.select('id').maybeSingle()
+    if (error) return { ok: false, error: 'Could not update the order.' }
+    return data ? { ok: true } : { ok: false, error: paidMeta ? CHANGED : 'Could not update the order.' }
+}
+
+/** The pending order, scoped to the store, for the payment steps below. */
+async function pendingOrder(supabase: Supabase, storeId: string, orderId: string) {
+    const { data } = await supabase
+        .from('orders').select('id, status, metadata').eq('id', orderId).eq('store_id', storeId).maybeSingle()
+    if (!data) return { ok: false as const, error: 'Order not found' }
+    if (data.status !== 'pending') return { ok: false as const, error: 'This order is no longer waiting for payment.' }
+    const meta = (data.metadata && typeof data.metadata === 'object' && !Array.isArray(data.metadata) ? data.metadata : {}) as Meta
+    return { ok: true as const, meta }
+}
+
+/**
+ * The store owner says the money arrived (a checked M-Pesa code, or paid on delivery). Recorded as
+ * the merchant's confirmation, not a provider's. Only a still-pending order changes, so a payment
+ * settled by STK in the meantime is left alone.
+ */
+export async function confirmPayment(storeId: string, orderId: string): Promise<ActionResult> {
+    const gate = await requireManagedStore(storeId)
+    if (!gate.ok) return gate
+    const supabase = await createClient()
+    const order = await pendingOrder(supabase, gate.storeId, orderId)
+    if (!order.ok) return order
+    const now = new Date().toISOString()
+    const update = supabase
+        .from('orders')
+        .update({ status: 'paid', metadata: confirmPaymentPatch(order.meta, gate.userId, now) as Json, updated_at: now })
+        .eq('id', orderId)
+        .eq('store_id', gate.storeId)
+        .eq('status', 'pending')
+    const { data, error } = await withMetadataGuards(update, order.meta).select('id').maybeSingle()
+    if (error) return { ok: false, error: 'Could not update the order.' }
+    return data ? { ok: true } : { ok: false, error: CHANGED }
+}
+
+/** The store owner could not find the shopper's code: clear it so the shopper can send it again. */
+export async function rejectCode(storeId: string, orderId: string): Promise<ActionResult> {
+    const gate = await requireManagedStore(storeId)
+    if (!gate.ok) return gate
+    const supabase = await createClient()
+    const order = await pendingOrder(supabase, gate.storeId, orderId)
+    if (!order.ok) return order
+    const metadata = rejectCodePatch(order.meta)
+    if (!metadata) return { ok: false, error: 'This order has no code to reject.' }
+    const update = supabase
+        .from('orders')
+        .update({ metadata: metadata as Json, updated_at: new Date().toISOString() })
+        .eq('id', orderId)
+        .eq('store_id', gate.storeId)
+        .eq('status', 'pending')
+    // A code the shopper resent meanwhile must not be thrown away with the old one.
+    const { data, error } = await withMetadataGuards(update, order.meta).select('id').maybeSingle()
+    if (error) return { ok: false, error: 'Could not update the order.' }
+    if (!data) return { ok: false, error: CHANGED }
+    await emailCodeRejected(supabase, gate.storeId, orderId, String(order.meta.mpesa_transaction_code))
+    return { ok: true }
+}
+
+/**
+ * Tell the shopper their code was not found, when they left an email, so they know to send
+ * another. Best-effort: the rejection is already saved and sendEmail never throws. One email per
+ * rejected code (the idempotency key), however often the action is retried.
+ */
+async function emailCodeRejected(supabase: Supabase, storeId: string, orderId: string, code: string) {
+    try {
+        const [{ data: order }, { data: store }] = await Promise.all([
+            supabase.from('orders').select('order_number, total, currency, customer_email').eq('id', orderId).eq('store_id', storeId).maybeSingle(),
+            supabase.from('stores').select('name, slug, custom_domain, settings').eq('id', storeId).maybeSingle(),
+        ])
+        if (!order?.customer_email || !store) return
+        const settings = (store.settings ?? {}) as { socialLinks?: { whatsapp?: unknown } }
+        await sendEmail({
+            to: order.customer_email,
+            idempotencyKey: `code-rejected/${orderId}/${code}`,
+            ...codeRejectedEmail({
+                storeName: store.name,
+                orderNumber: order.order_number,
+                total: Number(order.total),
+                currency: order.currency,
+                code,
+                orderUrl: `${storefrontUrl(store.slug, store.custom_domain)}/orders/${encodeURIComponent(order.order_number)}`,
+                storeWhatsapp: whatsappDigits(settings.socialLinks?.whatsapp),
+            }),
+        })
+    } catch (err) {
+        console.error('[orders] code-rejected email failed (rejection still saved):', err)
+    }
 }

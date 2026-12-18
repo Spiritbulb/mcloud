@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { dashboardPath } from '@/lib/first-org'
 import { closeOrg } from '@mcloud/merchant/org-closing'
+import { createOrgForUser } from '@mcloud/merchant/stores'
 import { revalidateStorefront } from '@/lib/revalidate-storefront'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -18,12 +19,6 @@ function slugify(s: string) {
         .replace(/^-+|-+$/g, '')
 }
 
-async function uniqueOrgSlug(supabase: any, base: string) {
-    const slug = slugify(base) || 'org'
-    const { data } = await supabase.from('orgs').select('slug').eq('slug', slug).maybeSingle()
-    return data ? `${slug}-${Math.floor(Math.random() * 10000)}` : slug
-}
-
 // ─── Org CRUD ─────────────────────────────────────────────────────────────────
 
 export async function createOrg(name: string): Promise<{ error?: string; org?: { id: string; slug: string } }> {
@@ -33,25 +28,9 @@ export async function createOrg(name: string): Promise<{ error?: string; org?: {
     const session = await getSession()
     if (!session?.user) return { error: 'Not authenticated' }
 
-    const { id: userId } = session.user
-    const supabase = await createClient()
-
-    const slug = await uniqueOrgSlug(supabase, trimmed)
-    const publicId = `org_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`
-
-    const { data: org, error } = await supabase
-        .from('orgs')
-        .insert({ name: trimmed, slug, owner_id: userId, public_id: publicId })
-        .select('id, slug')
-        .single()
-
-    if (error || !org) return { error: error?.message ?? 'Could not create organization.' }
-
-    const { error: memberError } = await supabase
-        .from('org_members')
-        .insert({ org_id: org.id, user_id: userId, role: 'owner' })
-
-    if (memberError) return { error: memberError.message }
+    const created = await createOrgForUser(trimmed, session.user.id)
+    if (created.error !== null) return { error: created.error }
+    const { org } = created
 
     revalidatePath('/org')
     return { org }
@@ -147,22 +126,9 @@ export async function completeOnboarding(formData: FormData) {
     const trimmed = orgName?.trim()
     if (!trimmed || trimmed.length < 2) return { error: 'Organisation name must be at least 2 characters.' }
 
-    const slug = await uniqueOrgSlug(supabase, trimmed)
-    const publicId = `org_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`
-
-    const { data: org, error } = await supabase
-        .from('orgs')
-        .insert({ name: trimmed, slug, owner_id: userId, public_id: publicId })
-        .select('id, slug')
-        .single()
-
-    if (error || !org) return { error: error?.message ?? 'Could not create organisation.' }
-
-    const { error: memberError } = await supabase
-        .from('org_members')
-        .insert({ org_id: org.id, user_id: userId, role: 'owner' })
-
-    if (memberError) return { error: memberError.message }
+    const created = await createOrgForUser(trimmed, userId)
+    if (created.error !== null) return { error: created.error }
+    const { org } = created
 
     return { success: true, orgId: org.id, slug: org.slug }
 }

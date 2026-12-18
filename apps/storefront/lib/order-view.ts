@@ -3,6 +3,8 @@
 // exists, whether it is paid, and what is in it. Anything that identifies the person or where it is
 // going (contact, address, delivery fee, tracking, per-line prices) needs the signed-in owner.
 // Pure on purpose, so the line between the two tiers is tested rather than trusted.
+import { codeRejected } from './order-payment-logic'
+import { MAX_MPESA_CODE_SUBMISSIONS } from './mpesa-code-logic'
 
 export type OrderItemRow = {
     title?: string | null
@@ -26,6 +28,8 @@ export type OrderRow = {
     customer_phone?: string | null
     shipping_address?: unknown
     order_items?: OrderItemRow[] | null
+    /** Read only for the two code flags below; never copied into a view. */
+    metadata?: unknown
 }
 
 export interface BasicOrderView {
@@ -36,6 +40,10 @@ export interface BasicOrderView {
     fulfillmentStatus: string | null
     currency: string
     total: number
+    /** The store owner couldn't find the M-Pesa code the shopper sent. */
+    codeRejected: boolean
+    /** ...and the shopper may still send another (pending, under the submission cap). */
+    canResendCode: boolean
     items: { title: string; variantTitle: string | null; quantity: number }[]
 }
 
@@ -57,6 +65,8 @@ const num = (v: unknown): number => {
 }
 
 export function viewOrder(row: OrderRow, full: boolean): OrderView {
+    const meta = row.metadata && typeof row.metadata === 'object' ? (row.metadata as Record<string, unknown>) : {}
+    const rejected = codeRejected(meta)
     const base = {
         orderNumber: row.order_number,
         createdAt: row.created_at ?? null,
@@ -64,6 +74,8 @@ export function viewOrder(row: OrderRow, full: boolean): OrderView {
         fulfillmentStatus: row.fulfillment_status ?? null,
         currency: row.currency || 'KES',
         total: num(row.total),
+        codeRejected: rejected,
+        canResendCode: rejected && row.status === 'pending' && num(meta.mpesa_code_submissions) < MAX_MPESA_CODE_SUBMISSIONS,
     }
     const items = row.order_items ?? []
 

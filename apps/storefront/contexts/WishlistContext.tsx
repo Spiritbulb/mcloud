@@ -14,7 +14,7 @@ interface WishlistContextType {
 const WishlistContext = createContext<WishlistContextType | null>(null)
 
 // Server-mediated: all wishlist reads/writes go through /api/store/[slug]/wishlist,
-// which authorizes the customer from their verified Supabase Auth session and uses
+// which authorizes the customer from their verified WorkOS shopper session and uses
 // the service-role client. The browser no longer holds an anon DB key or trusts a
 // client-supplied customer id.
 export function WishlistProvider({ children, storeSlug }: { children: React.ReactNode; storeSlug: string }) {

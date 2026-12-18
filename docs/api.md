@@ -34,7 +34,7 @@ in each app (web, storefront and nuru).
 | `member` | Signed in **and** a member of the store/org it touches | `requireStoreAccess[ById]`, `getStoreSettingsData`, `getOrgRole`, `getStoreRole` or a `store_members`/`org_members` check |
 | `mobile` | WorkOS bearer token from the mobile apps | `requireMobileUser()` (`apps/web/app/api/mobile/_lib.ts`); `requireMobileUserOrShopper()` for the catalog reads Reach shoppers share |
 | `user` | Nuru only: the caller's own data, by cookie session or bearer token | `requireUser()` (`apps/nuru/lib/session.ts`) |
-| `customer` | The shopper's own Supabase session: storefront cookie, or a Reach bearer token | `getStoreCustomer()` (storefront) or `requireReachShopper()` (web `/api/mobile/reach/shop/*`) |
+| `customer` | The shopper's own session: the storefront's WorkOS shopper cookie, or a Reach (Supabase) bearer token | `getStoreCustomer()` (storefront) or `requireReachShopper()` (web `/api/mobile/reach/shop/*`) |
 | `partner` | Trusted partner site | `requirePartnerSecret()` (fails closed) |
 | `relay` | Agent relay Worker (Cloudflare) fetching an agent's pinned certificate | `requireRelaySecret()` (`apps/web/lib/server-agent/relay-secret.ts`; fails closed) |
 | `cron` | Vercel cron | `CRON_SECRET` check |
@@ -65,7 +65,7 @@ or an amount check (see [payments.md](payments.md)).
    come from the database; ids from the client are only lookup keys, and lookups are scoped
    to the store.
 3. **`supabase.auth.getUser()` is always empty** server-side (identity is WorkOS). Use
-   `getSession()` / `getMobileSession()`.
+   `getSession()` / `getMobileSession()`; storefront shoppers use `getStoreCustomer()` (WorkOS shopper session).
 4. **Webhooks:** acknowledge fast, be idempotent (a settled order is never re-processed),
    and re-fetch status and amount from the provider rather than trusting the body.
 5. **Cache headers:** authenticated and per-user responses send `Cache-Control: no-store`.

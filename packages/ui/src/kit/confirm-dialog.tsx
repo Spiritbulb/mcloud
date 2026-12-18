@@ -14,23 +14,31 @@ export function ConfirmDialog({
     title,
     description,
     confirmLabel = 'Confirm',
+    cancelLabel = 'Cancel',
     tone = 'danger',
     busy,
     confirmDisabled,
     onConfirm,
     onCancel,
+    secondaryLabel,
+    onSecondary,
     children,
 }: {
     open: boolean
     title: string
     description?: ReactNode
     confirmLabel?: string
+    /** The dismiss button, e.g. "Keep order" when the action itself is called "Cancel order". */
+    cancelLabel?: string
     tone?: 'danger' | 'primary'
     busy?: boolean
     /** Disables only the confirm button, e.g. until the person has typed the name. */
     confirmDisabled?: boolean
     onConfirm: () => void
     onCancel: () => void
+    /** An optional second action beside the main one, e.g. "Deliver only" next to "Mark paid too". */
+    secondaryLabel?: string
+    onSecondary?: () => void
     /** Extra content between the text and the buttons, such as a "type the name to confirm" field. */
     children?: ReactNode
 }) {
@@ -59,7 +67,8 @@ export function ConfirmDialog({
                 {children && <div className="mt-4">{children}</div>}
             </div>
             <div className="flex justify-end gap-2 border-t border-border bg-muted/30 px-5 py-3">
-                <Button onClick={onCancel} disabled={busy}>Cancel</Button>
+                <Button onClick={onCancel} disabled={busy}>{cancelLabel}</Button>
+                {secondaryLabel && onSecondary && <Button onClick={onSecondary} disabled={busy}>{secondaryLabel}</Button>}
                 <Button variant={tone === 'danger' ? 'danger' : 'primary'} onClick={onConfirm} disabled={busy || confirmDisabled}>
                     {busy && <Spinner size={13} />}
                     {confirmLabel}

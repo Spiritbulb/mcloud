@@ -1,7 +1,6 @@
-// Shopper email confirmation by code: Supabase emails {{ .Token }} and the
-// register/login pages check it with verifyOtp instead of a confirmation link.
+// Helpers for the shopper's emailed sign-in code (ShopperSignIn).
 
-// Supabase OTPs are 6 digits by default and can be set up to 10 in the project.
+// Codes are 6 digits; up to 10 is tolerated.
 export const MAX_CODE_LENGTH = 10
 export const MIN_CODE_LENGTH = 6
 
@@ -12,26 +11,4 @@ export function cleanCode(raw: string): string {
 
 export function isCodeReady(code: string): boolean {
     return code.length >= MIN_CODE_LENGTH && code.length <= MAX_CODE_LENGTH
-}
-
-type AuthErrorLike = { code?: string; message?: string } | null | undefined
-
-// Sign-in with a password whose email was never confirmed.
-export function isEmailNotConfirmed(error: AuthErrorLike): boolean {
-    if (!error) return false
-    if (error.code === 'email_not_confirmed') return true
-    return /email not confirmed/i.test(error.message ?? '')
-}
-
-// What to show the shopper when checking or resending a code fails.
-export function codeErrorMessage(error: AuthErrorLike): string {
-    switch (error?.code) {
-        case 'otp_expired':
-            return 'That code has expired or is wrong. Check it, or send a new one.'
-        case 'over_email_send_rate_limit':
-        case 'over_request_rate_limit':
-            return 'Too many attempts. Wait a minute and try again.'
-        default:
-            return 'We could not check that code. Try again.'
-    }
 }

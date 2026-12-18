@@ -6,6 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { usePathname, useRouter } from 'next/navigation'
 import { getOrder, listOrderItems, listOrders, listTodoOrders, type ItemRow, type OrderRow as Order } from '@/lib/admin/order-actions'
 import { Button } from '@mcloud/ui/kit/button'
+import { ConfirmDialog } from '@mcloud/ui/kit/confirm-dialog'
+import { needsPaymentPrompt } from '@/lib/order-payment-logic'
+import type { OrderChange } from './order-logic'
 import { LoadError } from '@mcloud/ui/kit/load-error'
 import { Notice } from '@mcloud/ui/kit/notice'
 import { PageHeader } from '@mcloud/ui/kit/page-header'
@@ -14,7 +17,7 @@ import { SegmentedControl } from '@mcloud/ui/kit/reach/segmented-control'
 import { Sentence } from '@mcloud/ui/kit/reach/sentence'
 import { Skeleton, Spinner } from '@mcloud/ui/kit/skeleton'
 import { helpFor } from '@/lib/help-links'
-import { OrderDetail, type OrderItem } from './order-detail'
+import { OrderDetail, type OrderItem, type OrderStore } from './order-detail'
 import { OrderRow } from './order-row'
 import { promoteToTodo } from './order-changes-logic'
 import { useOrderChanges, type UpdateOrders } from './use-order-changes'
@@ -52,7 +55,7 @@ function pagedViewFor(tab: OrderTab, filter: OrderFilter | null): PagedView | nu
 /** On screen it is "Delivered", never "Fulfilled". */
 const viewTitle = (view: 'paid' | 'fulfilled' | 'cancelled') => (view === 'fulfilled' ? 'Delivered' : statusLabel(view))
 
-export default function OrderSettings({ storeId, initial }: { storeId: string; initial: InitialView }) {
+export default function OrderSettings({ storeId, store, initial }: { storeId: string; store: OrderStore; initial: InitialView }) {
     const router = useRouter()
     const pathname = usePathname()
     // One clock per visit, so lists don't reshuffle between renders.
@@ -136,7 +139,19 @@ export default function OrderSettings({ storeId, initial }: { storeId: string; i
     }, [])
     // An order sent back to To do from Done or All joins To do's own list, so it stays there after a tab change.
     const keepInTodo = useCallback((order: Order) => setTodo((t) => ({ ...t, orders: promoteToTodo(t.orders, order, now) })), [now])
-    const { pending, change } = useOrderChanges(storeId, update, keepInTodo)
+    const { pending, change, confirmPaid, rejectShopperCode } = useOrderChanges(storeId, update, keepInTodo)
+    // Delivering an unpaid order asks first: pay on delivery is allowed, but the owner says whether money came in.
+    const [prompt, setPrompt] = useState<{ order: Order; change: OrderChange } | null>(null)
+    const [prompting, setPrompting] = useState(false)
+    const answerPrompt = async (markPaid: boolean) => {
+        if (!prompt) return
+        setPrompting(true)
+        const { order, change: c } = prompt
+        const paid = markPaid ? await confirmPaid(order) : true
+        setPrompting(false)
+        setPrompt(null)
+        if (paid) void change(markPaid ? { ...order, status: 'paid' } : order, c)
+    }
 
     const toggle = (order: Order) => {
         if (openId === order.id) { setOpenId(null); return }
@@ -157,11 +172,11 @@ export default function OrderSettings({ storeId, initial }: { storeId: string; i
     const groups = useMemo(() => todoGroups(ordersInView(known, 'all', now), now), [known, now])
 
     const row = (order: Order) => {
-        const onChange = (c: Parameters<typeof change>[1]) => void change(order, c)
+        const onChange = (c: OrderChange) => (needsPaymentPrompt(order, c) ? setPrompt({ order, change: c }) : void change(order, c))
         const saving = !!pending[order.id]
         return (
             <OrderRow key={order.id} order={order} items={previews[order.id] ?? []} now={now} open={openId === order.id} saving={saving} onToggle={() => toggle(order)} onChange={onChange}>
-                <OrderDetail order={order} items={details[order.id]} saving={saving} onChange={onChange} />
+                <OrderDetail order={order} store={store} items={details[order.id]} saving={saving} onChange={onChange} onConfirmPayment={() => void confirmPaid(order)} onRejectCode={() => void rejectShopperCode(order)} />
             </OrderRow>
         )
     }
@@ -237,6 +252,19 @@ export default function OrderSettings({ storeId, initial }: { storeId: string; i
             </div>
 
             <div className="space-y-6">{pagedView ? pagedBody(pagedView) : todoBody()}</div>
+
+            <ConfirmDialog
+                open={!!prompt}
+                title="Did the customer pay on delivery?"
+                description={prompt ? `Order #${prompt.order.order_number} isn't marked paid yet.` : undefined}
+                confirmLabel="Mark paid too"
+                tone="primary"
+                busy={prompting}
+                onConfirm={() => void answerPrompt(true)}
+                secondaryLabel="Deliver only"
+                onSecondary={() => void answerPrompt(false)}
+                onCancel={() => setPrompt(null)}
+            />
         </div>
     )
 }

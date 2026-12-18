@@ -318,7 +318,6 @@ export interface GuestDetails {
     mpesaPhone: string
     mpesaCode: string
     whatsapp: string
-    email: string
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -382,11 +381,15 @@ export interface CartOnlyPageProps {
     itemLoadingStates: Record<string, boolean>
     onUpdateQuantity: (variantId: string, quantity: number) => void
     onRemoveItem: (variantId: string) => void
-    /** Whether the store has delivery zones. The cart cannot price shipping (the zone is chosen at
-     *  checkout), so it must not say "Free" for a store that charges for delivery. */
+    /** Whether the store has delivery zones, so the cart never says "Free" for a store that charges. */
     hasDeliveryZones?: boolean
     /** The currency the store's prices are in; KES when absent. */
     currency?: string
+    /** The store's delivery locations: the shopper picks one on the cart, before signing in. */
+    deliveryZones?: DeliveryZone[]
+    /** The picked location (remembered per store), or null. */
+    deliveryZoneId?: string | null
+    onSelectZone?: (zoneId: string) => void
 }
 
 // ── Delivery ─────────────────────────────────────────────────────────────────
@@ -403,12 +406,20 @@ export interface CheckoutPageProps {
     /** The currency the store's prices are in; KES when absent. */
     currency?: string
     deliveryZones: DeliveryZone[]
+    /** The location picked on the cart, when still valid: checkout shows it as one line. */
+    chosenZoneId?: string | null
     cartItems: CartItem[]
     loading: boolean
     apiBaseUrl: string
     /** The store's own public contact points, for "don't see your area?". Either may be absent. */
     contact?: { email?: string | null; whatsapp?: string | null }
     mpesaConfig: MpesaConfig | null
+    /** The signed-in shopper's verified email, or null while nobody is signed in. */
+    shopperEmail: string | null
+    /** Shown in place of the contact and payment form while `shopperEmail` is null. */
+    signInPanel?: React.ReactNode
+    /** True until the session check answers: show neither the sign-in panel nor the form yet. */
+    authLoading?: boolean
     onMpesaCheckout: (guest: GuestDetails, deliveryZoneId: string | null) => Promise<void>
     onDarajaCheckout: (
         phone: string,
@@ -416,5 +427,7 @@ export interface CheckoutPageProps {
         deliveryZoneId: string | null,
     ) => Promise<{ orderId: string; checkoutRequestId: string }>
     onPaypalCheckout: (deliveryZoneId: string | null) => Promise<void>
+    /** The STK payment was confirmed: the container empties the cart before the order page opens. */
+    onDarajaPaid?: () => void
     isProcessing: boolean
 }

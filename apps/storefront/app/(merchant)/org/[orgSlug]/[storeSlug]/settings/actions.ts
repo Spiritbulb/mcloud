@@ -14,6 +14,7 @@ import { THEME_SCHEMA, isValidThemeValue } from '@/lib/theme-schema'
 import { parseColorSystem } from '@/lib/color-logic'
 import { SECTION_REGISTRY } from '@/lib/sections'
 import { validateSectionTypes } from './section-validate'
+import { parseContactEmail, withContactEmail } from './general/contact-email-logic'
 import { newOverPlan, refusalMessage } from '@/lib/section-plans'
 import { getStorePlan } from '@mcloud/merchant/plans-server'
 import { revalidateStore } from '@/lib/revalidate-store'
@@ -167,6 +168,37 @@ export async function patchStoreSettings(
     const { error } = await supabase
         .from('stores')
         .update({ settings: { ...current, ...patch } as never })
+        .eq('id', access.storeId)
+    if (!error) revalidateStore(slug)
+    return { error: error ? error.message : null }
+}
+
+/**
+ * Set or clear the store's public contact email (settings.contact.email), which the
+ * checkout links to. Validated here, merged onto the row as it is now. Owner/admin only.
+ */
+export async function updateContactEmail(slug: string, input: string): Promise<ActionResult> {
+    const session = await getSession()
+    if (!session?.user) return { error: 'Not signed in' }
+
+    const access = await requireStoreAccess(slug, session.user.id)
+    if (access.error) return { error: 'Store not found' }
+    if (!canManage(access.role)) return { error: 'Not authorized' }
+
+    const parsed = parseContactEmail(input)
+    if ('error' in parsed) return { error: parsed.error }
+
+    const supabase = await createClient()
+    const { data: row, error: readError } = await supabase
+        .from('stores')
+        .select('settings')
+        .eq('id', access.storeId)
+        .single()
+    if (readError) return { error: readError.message }
+
+    const { error } = await supabase
+        .from('stores')
+        .update({ settings: withContactEmail(row?.settings, parsed.email) as Json })
         .eq('id', access.storeId)
     if (!error) revalidateStore(slug)
     return { error: error ? error.message : null }

@@ -65,3 +65,28 @@ test('an address is one readable line, or nothing', () => {
     assert.equal(formatAddress('1 Moi Ave'), null)
     assert.equal(formatAddress(['a']), null)
 })
+
+const pendingWith = (metadata: Record<string, unknown>): OrderRow => ({ ...order, status: 'pending', metadata })
+
+test('a rejected code is flagged and resendable', () => {
+    const v = viewOrder(pendingWith({ payment_status: 'code_rejected', mpesa_code_submissions: 1 }), false)
+    assert.equal(v.codeRejected, true)
+    assert.equal(v.canResendCode, true)
+})
+
+test('at the cap it is flagged but not resendable', () => {
+    const v = viewOrder(pendingWith({ payment_status: 'code_rejected', mpesa_code_submissions: 3 }), false)
+    assert.equal(v.codeRejected, true)
+    assert.equal(v.canResendCode, false)
+})
+
+test('a paid order is never resendable', () => {
+    const v = viewOrder({ ...order, metadata: { payment_status: 'code_rejected' } }, true)
+    assert.equal(v.canResendCode, false)
+})
+
+test('the anonymous view still leaks no metadata', () => {
+    const v = viewOrder(pendingWith({ payment_status: 'code_rejected', mpesa_rejected_codes: ['QK1SECRET'], paid_confirmed_by_user: 'user-x' }), false)
+    assert.deepEqual(Object.keys(v).sort(), ['canResendCode', 'codeRejected', 'createdAt', 'currency', 'detail', 'fulfillmentStatus', 'items', 'orderNumber', 'status', 'total'])
+    assert.ok(!JSON.stringify(v).includes('QK1SECRET'))
+})
