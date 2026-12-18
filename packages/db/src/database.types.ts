@@ -2425,6 +2425,50 @@ export type Database = {
           },
         ]
       }
+      shopper_handoff_tickets: {
+        Row: {
+          bind_hash: string
+          created_at: string
+          email: string
+          expires_at: string
+          origin: string
+          return_url: string
+          store_id: string
+          token_hash: string
+          user_id: string
+        }
+        Insert: {
+          bind_hash: string
+          created_at?: string
+          email: string
+          expires_at: string
+          origin: string
+          return_url: string
+          store_id: string
+          token_hash: string
+          user_id: string
+        }
+        Update: {
+          bind_hash?: string
+          created_at?: string
+          email?: string
+          expires_at?: string
+          origin?: string
+          return_url?: string
+          store_id?: string
+          token_hash?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shopper_handoff_tickets_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       store_analytics: {
         Row: {
           country_code: string | null
