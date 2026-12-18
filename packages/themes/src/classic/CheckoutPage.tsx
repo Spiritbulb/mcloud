@@ -40,6 +40,7 @@ export default function ClassicCheckoutPage({
     currency = 'KES',
     shopperEmail,
     signInPanel,
+    authLoading = false,
 }: CheckoutPageProps) {
     const router = useRouter()
     const [paymentMethod, setPaymentMethod] = useState<'paypal' | 'mpesa'>('mpesa')
@@ -234,7 +235,11 @@ export default function ClassicCheckoutPage({
                     )}
                 </div>
 
-                {!shopperEmail ? (
+                {authLoading ? (
+                <div className="mt-4 flex justify-center py-8" role="status" aria-label="Loading">
+                    <div className="h-7 w-7 rounded-full border-2 border-(--sf-foreground) border-t-transparent animate-spin" />
+                </div>
+                ) : !shopperEmail ? (
                 <div className="mt-4">{signInPanel}</div>
                 ) : (
                 <div className="mt-4 space-y-4">

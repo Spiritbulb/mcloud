@@ -412,6 +412,8 @@ export interface CheckoutPageProps {
     shopperEmail: string | null
     /** Shown in place of the contact and payment form while `shopperEmail` is null. */
     signInPanel?: React.ReactNode
+    /** True until the session check answers: show neither the sign-in panel nor the form yet. */
+    authLoading?: boolean
     onMpesaCheckout: (guest: GuestDetails, deliveryZoneId: string | null) => Promise<void>
     onDarajaCheckout: (
         phone: string,

@@ -24,7 +24,7 @@ export default function CheckoutPageContainer() {
     const router = useRouter()
     const { themeId, contact, currency } = useStoreInfo(storeSlug)
     const href = useStoreHref()
-    const { user, refresh } = useCustomerAuth()
+    const { user, loading: authLoading, refresh } = useCustomerAuth()
 
     const [mpesaConfig, setMpesaConfig] = useState<MpesaConfig | null>(null)
     const [deliveryZones, setDeliveryZones] = useState<DeliveryZone[]>([])
@@ -214,7 +214,8 @@ export default function CheckoutPageContainer() {
             loading={loading}
             mpesaConfig={mpesaConfig}
             shopperEmail={user?.email ?? null}
-            signInPanel={<ShopperSignIn />}
+            authLoading={authLoading}
+            signInPanel={authLoading ? null : <ShopperSignIn />}
             apiBaseUrl={webApi()}
             onMpesaCheckout={handleMpesaCheckout}
             onDarajaCheckout={handleDarajaCheckout}
