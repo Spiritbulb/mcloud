@@ -101,8 +101,8 @@ export default async function StoreLayout({
     const textScale = fontScalePercent(theme?.font_scale)
 
     return (
-        // CustomerAuthProvider has no server deps — sits at the top
-        <CustomerAuthProvider>
+        // CustomerAuthProvider asks /api/store/[slug]/auth/me from the browser, so the page stays cacheable
+        <CustomerAuthProvider storeSlug={slug}>
             {fontHref && (
                 <link rel="stylesheet" href={fontHref} />
             )}

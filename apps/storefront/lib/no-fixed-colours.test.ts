@@ -10,7 +10,7 @@ const S = 'apps/storefront/app/(storefront)/store/[slug]'
 const FILES = [
   'apps/storefront/components/store/store-nav.tsx',
   'apps/storefront/components/store/WishlistButton.tsx',
-  'apps/storefront/components/store/VerifyEmailCode.tsx',
+  'apps/storefront/components/store/ShopperSignIn.tsx',
   `${S}/account/login/page.tsx`,
   `${S}/account/register/page.tsx`,
   `${S}/account/layout.tsx`,
