@@ -2469,6 +2469,38 @@ export type Database = {
           },
         ]
       }
+      shopper_terms_acceptances: {
+        Row: {
+          accepted_at: string
+          email: string
+          store_id: string | null
+          terms_version: string
+          user_id: string
+        }
+        Insert: {
+          accepted_at?: string
+          email: string
+          store_id?: string | null
+          terms_version: string
+          user_id: string
+        }
+        Update: {
+          accepted_at?: string
+          email?: string
+          store_id?: string | null
+          terms_version?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shopper_terms_acceptances_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       store_analytics: {
         Row: {
           country_code: string | null

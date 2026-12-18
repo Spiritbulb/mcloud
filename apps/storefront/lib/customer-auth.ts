@@ -9,6 +9,7 @@ import { getShopperSession } from '@mcloud/auth/shopper'
 import { createClient } from '@mcloud/db/server'
 import { exactIlike } from '@/lib/customer-auth-logic'
 import { isUniqueViolation } from '@/lib/orders'
+import { shopperHasAcceptedTerms } from '@/lib/shopper-terms'
 
 export interface StoreCustomer {
     /** customers.id for THIS store. */
@@ -40,6 +41,8 @@ export async function getStoreCustomer(
     if (!session) return null
     // A custom-domain session is good only for the store it was made for.
     if (session.storeId !== null && session.storeId !== storeId) return null
+    // Until this Reach identity accepts the shopper terms it is signed out for every customer action.
+    if (!(await shopperHasAcceptedTerms(session.userId))) return null
     const email = session.email.toLowerCase()
 
     const admin = await createClient()
