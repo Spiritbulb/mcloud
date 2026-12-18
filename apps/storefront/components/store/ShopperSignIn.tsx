@@ -5,7 +5,7 @@ import { useCustomerAuth } from '@/contexts/CustomerAuthContext'
 import { useStoreContext } from '@/contexts/StoreContext'
 import { ReachIcon } from '@/components/reach-logo'
 import { cleanCode, isCodeReady } from '@/lib/signup-code-logic'
-import { TERMS_TICK_KEY, shouldAutoAccept } from '@/lib/shopper-terms-tick-logic'
+import { TERMS_TICK_KEY, shouldAutoAccept, tickFlagFresh, tickFlagValue } from '@/lib/shopper-terms-tick-logic'
 
 const FIELD = 'w-full rounded-(--sf-border-radius) border border-(--sf-border-strong) bg-(--sf-background) px-3 py-2.5 text-sm outline-none transition-colors focus:border-(--sf-foreground)'
 const PRIMARY = 'w-full rounded-(--sf-border-radius) bg-(--sf-primary) text-(--sf-on-primary) py-3 text-sm font-medium tracking-wide hover:opacity-90 transition-opacity disabled:opacity-40'
@@ -18,11 +18,18 @@ const googleHref = (target: string) => `/api/shopper/start?return=${encodeURICom
 const noSubscribe = () => () => {}
 const currentHref = () => window.location.href
 
-const readTick = () => {
-    try { return sessionStorage.getItem(TERMS_TICK_KEY) === '1' } catch { return false }
+// The tick crosses the Google round trip in sessionStorage: written only as the shopper leaves for
+// Google, removed the moment it is read back, and ignored once stale, so it never carries over to the
+// next person on a shared device.
+const takeTick = () => {
+    try {
+        const raw = sessionStorage.getItem(TERMS_TICK_KEY)
+        sessionStorage.removeItem(TERMS_TICK_KEY)
+        return tickFlagFresh(raw, Date.now())
+    } catch { return false }
 }
-const writeTick = (on: boolean) => {
-    try { if (on) sessionStorage.setItem(TERMS_TICK_KEY, '1'); else sessionStorage.removeItem(TERMS_TICK_KEY) } catch { /* storage blocked */ }
+const leaveTickForGoogle = () => {
+    try { sessionStorage.setItem(TERMS_TICK_KEY, tickFlagValue(Date.now())) } catch { /* storage blocked */ }
 }
 
 function GoogleMark() {
@@ -100,10 +107,10 @@ export function ShopperSignIn({ returnTo, onSignedIn, variant = 'page' }: { retu
     const here = useSyncExternalStore(noSubscribe, currentHref, () => null)
     const googleUrl = googleHref(returnTo ?? here ?? '/')
 
-    // Back from Google: the tick given before leaving counts.
+    // Back from Google: the tick given just before leaving counts (read once, then gone).
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the tick carried across the Google round trip
-        if (readTick()) setTicked(true)
+        if (takeTick()) setTicked(true)
     }, [])
 
     // Signed in but the terms not yet recorded, with the box ticked: record it, no extra step.
@@ -112,7 +119,6 @@ export function ShopperSignIn({ returnTo, onSignedIn, variant = 'page' }: { retu
         accepting.current = true
         void acceptTerms().then(({ error }) => {
             accepting.current = false
-            writeTick(false)
             if (error) setError(error)
             else onSignedIn?.()
         })
@@ -120,7 +126,6 @@ export function ShopperSignIn({ returnTo, onSignedIn, variant = 'page' }: { retu
 
     const setTick = (v: boolean) => {
         setTicked(v)
-        writeTick(v)
         if (v) setNudge(false)
     }
 
@@ -260,7 +265,7 @@ export function ShopperSignIn({ returnTo, onSignedIn, variant = 'page' }: { retu
 
             <a
                 href={googleUrl}
-                onClick={e => { if (needTick()) e.preventDefault() }}
+                onClick={e => { if (needTick()) e.preventDefault(); else leaveTickForGoogle() }}
                 className="flex w-full items-center justify-center gap-2.5 rounded-(--sf-border-radius) border border-(--sf-border-strong) bg-(--sf-background) py-3 text-sm font-medium hover:bg-(--sf-muted) transition-colors"
             >
                 <GoogleMark />

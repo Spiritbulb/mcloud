@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Loader2, Plus, Minus, Trash2, ShoppingBag, Shield, ChevronLeft } from 'lucide-react'
 import { imageOrNull } from '../image-logic'
 import { formatMoney } from '../../../../apps/storefront/lib/currency'
-import { cartShippingLabel } from '../../../../apps/storefront/lib/delivery-zones-logic'
+import { cartNeedsZone, cartShippingLabel } from '../../../../apps/storefront/lib/delivery-zones-logic'
 import { useStoreHref } from '../../../../apps/storefront/contexts/StoreContext'
 import { Button } from '@mcloud/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@mcloud/ui/card'
@@ -35,7 +35,7 @@ export default function ClassicCartPage({
     const total = subtotal + shipping
     // With locations to choose from, checkout waits for one, so the total the shopper sees here is the
     // one they pay. (While the list is still loading there is nothing to pick yet.)
-    const needsZone = deliveryZones.length > 0 && !zone
+    const needsZone = cartNeedsZone(deliveryZones, deliveryZoneId)
 
     if (loading) {
         return (

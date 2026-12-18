@@ -61,3 +61,13 @@ export function zoneProblem(zones: readonly ZoneInput[]): string | null {
     }
     return null
 }
+
+/**
+ * Whether the cart must wait for a location before checkout: only when there is an available one to
+ * pick and none is picked. With every zone switched off the shopper goes on to checkout, which says
+ * how to reach the store.
+ */
+export function cartNeedsZone(zones: readonly ZoneLike[], chosenId: string | null): boolean {
+    const available = zones.filter((z) => z.available)
+    return available.length > 0 && !available.some((z) => z.id === chosenId)
+}

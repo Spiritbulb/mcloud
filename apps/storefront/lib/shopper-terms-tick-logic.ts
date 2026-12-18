@@ -8,3 +8,18 @@ export const TERMS_TICK_KEY = 'mc-reach-terms-ticked'
 export function shouldAutoAccept(s: { pendingTerms: boolean; ticked: boolean }): boolean {
     return s.pendingTerms && s.ticked
 }
+
+/** How long a tick given before leaving for Google stays good. */
+export const TICK_FLAG_TTL_MS = 10 * 60 * 1000
+
+/** The flag's value: when the tick was given. Written only as the shopper leaves for Google. */
+export function tickFlagValue(nowMs: number): string {
+    return String(nowMs)
+}
+
+/** Whether a stored flag still counts. An abandoned attempt, or a value from an older build, never does. */
+export function tickFlagFresh(raw: string | null, nowMs: number): boolean {
+    if (!raw || !/^\d{12,}$/.test(raw)) return false
+    const at = Number(raw)
+    return nowMs >= at && nowMs - at < TICK_FLAG_TTL_MS
+}

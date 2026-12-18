@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cartShippingLabel, chosenZoneId, initialZoneId, zoneProblem, zoneStorageKey } from './delivery-zones-logic'
+import { cartNeedsZone, cartShippingLabel, chosenZoneId, initialZoneId, zoneProblem, zoneStorageKey } from './delivery-zones-logic'
 
 test('initialZoneId preselects only when there is nothing to choose between', () => {
     assert.equal(initialZoneId([]), null)
@@ -55,4 +55,11 @@ test('a zone that is switched off needs no rate, but every zone needs a name', (
     assert.equal(zoneProblem([{ location_name: 'Mombasa', rate: null, available: false }]), null)
     assert.match(zoneProblem([{ location_name: '  ', rate: 100, available: true }]) ?? '', /location name/)
     assert.match(zoneProblem([{ rate: 100, available: true }]) ?? '', /location name/)
+})
+
+test('the cart waits for a location only when one can be chosen', () => {
+    assert.equal(cartNeedsZone([{ id: 'a', available: true }, { id: 'b', available: true }], null), true)
+    assert.equal(cartNeedsZone([{ id: 'a', available: true }, { id: 'b', available: true }], 'a'), false)
+    assert.equal(cartNeedsZone([{ id: 'a', available: false }, { id: 'b', available: false }], null), false)
+    assert.equal(cartNeedsZone([], null), false)
 })
