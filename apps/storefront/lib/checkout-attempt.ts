@@ -1,7 +1,7 @@
 // One idempotency key per checkout attempt (SPI-10). The checkout route returns the same order for
 // the same key, so a double tap, a retry after a timed-out payment poll, or a resend after a lost
 // response all land on one order. A new key is made only when what is being ordered changes: the
-// lines, the contact details, the payment method or the delivery location. Pure; the checkout page
+// lines, the contact numbers, the payment method or the delivery location. Pure; the checkout page
 // keeps the current attempt in a ref (not in storage, so a later identical cart in a new visit gets
 // a new order instead of the one already paid).
 
@@ -12,7 +12,7 @@ export interface CheckoutAttempt {
 
 export interface AttemptShape {
     lines: { productId: string; variantId?: string | null; quantity: number }[]
-    guest: { mpesaPhone?: string; email?: string; whatsapp?: string }
+    contact: { mpesaPhone?: string; whatsapp?: string }
     paymentMethod: 'mpesa' | 'paypal'
     deliveryZoneId: string | null
 }
@@ -23,9 +23,8 @@ export function checkoutFingerprint(a: AttemptShape): string {
         .sort()
     return JSON.stringify([
         lines,
-        (a.guest.mpesaPhone ?? '').trim(),
-        (a.guest.email ?? '').trim().toLowerCase(),
-        (a.guest.whatsapp ?? '').trim(),
+        (a.contact.mpesaPhone ?? '').trim(),
+        (a.contact.whatsapp ?? '').trim(),
         a.paymentMethod,
         a.deliveryZoneId ?? '',
     ])

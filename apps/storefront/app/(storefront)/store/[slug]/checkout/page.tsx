@@ -11,6 +11,8 @@ import { STORE_API, webApi } from '@/lib/api-base'
 import { useStoreHref } from '@/contexts/StoreContext'
 import { trackCheckout, trackOrderPlaced } from '../lib/analytics'
 import { submitMpesaCode, triggerDarajaStkPush, triggerPaypalOrder } from '@/lib/payment-trigger'
+import { useCustomerAuth } from '@/contexts/CustomerAuthContext'
+import { ShopperSignIn } from '@/components/store/ShopperSignIn'
 import { checkoutFingerprint, nextAttempt, type CheckoutAttempt } from '@/lib/checkout-attempt'
 
 const THEME_COMPONENTS: Record<string, React.ComponentType<any>> = {
@@ -22,6 +24,7 @@ export default function CheckoutPageContainer() {
     const router = useRouter()
     const { themeId, contact, currency } = useStoreInfo(storeSlug)
     const href = useStoreHref()
+    const { user, refresh } = useCustomerAuth()
 
     const [mpesaConfig, setMpesaConfig] = useState<MpesaConfig | null>(null)
     const [deliveryZones, setDeliveryZones] = useState<DeliveryZone[]>([])
@@ -92,15 +95,14 @@ export default function CheckoutPageContainer() {
             variantId: item.variantId !== item.productId ? item.variantId : null,
             quantity: item.quantity,
         }))
-        const guestContact = {
+        const contactDetails = {
             mpesaPhone: guest.mpesaPhone.trim(),
-            email: guest.email.trim(),
             whatsapp: guest.whatsapp.trim(),
         }
         const previous = attemptRef.current
         const attempt = nextAttempt(
             previous,
-            checkoutFingerprint({ lines, guest: guestContact, paymentMethod, deliveryZoneId }),
+            checkoutFingerprint({ lines, contact: contactDetails, paymentMethod, deliveryZoneId }),
             () => crypto.randomUUID(),
         )
         attemptRef.current = attempt
@@ -112,17 +114,27 @@ export default function CheckoutPageContainer() {
         // same attempt is not a new one.
         if (storeSlug && attempt !== previous) trackCheckout(storeSlug)
 
-        const res = await fetch(`/api/store/${storeSlug}/checkout`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                lines,
-                guest: guestContact,
-                paymentMethod,
-                idempotencyKey: attempt.key,
-                deliveryZoneId,
-            }),
-        })
+        const post = () =>
+            fetch(`/api/store/${storeSlug}/checkout`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    lines,
+                    contact: contactDetails,
+                    paymentMethod,
+                    idempotencyKey: attempt.key,
+                    deliveryZoneId,
+                }),
+            })
+        let res = await post()
+        // The session token rotates when it is refreshed, so two requests refreshing at once can make
+        // one of them a spurious 401. Send the same request once more (same idempotency key): it
+        // carries the cookie the winner set. Only a second 401 means the shopper is signed out.
+        if (res.status === 401) res = await post()
+        if (res.status === 401) {
+            await refresh()
+            throw new Error('Sign in to place your order.')
+        }
         const data = (await res.json().catch(() => ({}))) as { orderNumber?: string; total?: number; error?: string }
         if (!res.ok || !data.orderNumber) {
             // Surfaces the route's 409 ("Delivery is not available…") the same
@@ -165,7 +177,7 @@ export default function CheckoutPageContainer() {
 
             if (!validItems.length) throw new Error('No valid items in cart')
 
-            const guest: GuestDetails = { mpesaPhone: '', mpesaCode: '', whatsapp: '', email: '' }
+            const guest: GuestDetails = { mpesaPhone: '', mpesaCode: '', whatsapp: '' }
             const { orderNumber, total } = await createOrder(guest, 'paypal', deliveryZoneId)
 
             // Use the server-computed total (subtotal + delivery), not the
@@ -180,7 +192,7 @@ export default function CheckoutPageContainer() {
     const handleDarajaCheckout = async (phone: string, amount: number, deliveryZoneId: string | null) => {
         setIsProcessing(true)
         try {
-            const guest: GuestDetails = { mpesaPhone: phone, mpesaCode: '', whatsapp: '', email: '' }
+            const guest: GuestDetails = { mpesaPhone: phone, mpesaCode: '', whatsapp: '' }
             const { orderNumber, total } = await createOrder(guest, 'mpesa', deliveryZoneId)
             // `total` is the server-authorized amount; prefer it over the
             // caller-supplied `amount` so the STK push always matches the order.
@@ -201,6 +213,8 @@ export default function CheckoutPageContainer() {
             currency={currency}
             loading={loading}
             mpesaConfig={mpesaConfig}
+            shopperEmail={user?.email ?? null}
+            signInPanel={<ShopperSignIn />}
             apiBaseUrl={webApi()}
             onMpesaCheckout={handleMpesaCheckout}
             onDarajaCheckout={handleDarajaCheckout}

@@ -318,7 +318,6 @@ export interface GuestDetails {
     mpesaPhone: string
     mpesaCode: string
     whatsapp: string
-    email: string
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -409,6 +408,10 @@ export interface CheckoutPageProps {
     /** The store's own public contact points, for "don't see your area?". Either may be absent. */
     contact?: { email?: string | null; whatsapp?: string | null }
     mpesaConfig: MpesaConfig | null
+    /** The signed-in shopper's verified email, or null while nobody is signed in. */
+    shopperEmail: string | null
+    /** Shown in place of the contact and payment form while `shopperEmail` is null. */
+    signInPanel?: React.ReactNode
     onMpesaCheckout: (guest: GuestDetails, deliveryZoneId: string | null) => Promise<void>
     onDarajaCheckout: (
         phone: string,

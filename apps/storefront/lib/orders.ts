@@ -10,6 +10,8 @@
 // and reads its rate from the DB) — never a client-sent shipping number.
 import { createClient } from '@mcloud/db/server'
 import type { Json } from '@mcloud/db/types'
+import type { StoreCustomer } from '@/lib/customer-auth'
+import { contactBackfill, type CheckoutContact } from '@/lib/checkout-customer-logic'
 
 export interface OrderLineInput {
   product_id: string | null
@@ -19,20 +21,6 @@ export interface OrderLineInput {
   title: string
   variant_title?: string | null
   image_url?: string | null
-}
-
-/**
- * Which existing store customer a guest checkout attaches to: by phone when there is one, else by
- * email, else none (a new row). Never by a null phone: that matched whichever row happened to
- * have none, including signed-up shoppers.
- */
-export function guestCustomerMatch(
-  phoneKey: string | null,
-  emailKey: string | null,
-): { column: 'mpesa_phone' | 'email'; value: string } | null {
-  if (phoneKey) return { column: 'mpesa_phone', value: phoneKey }
-  if (emailKey) return { column: 'email', value: emailKey }
-  return null
 }
 
 /** Postgres unique_violation: here, the orders (store_id, idempotency_key) index (SPI-10). */
@@ -49,7 +37,9 @@ export interface DeliveryInput {
 
 export interface CreateOrderInput {
   storeId: string
-  guest: { mpesaPhone?: string; email?: string; whatsapp?: string }
+  /** The signed-in shopper (getStoreCustomer): the order belongs to this customer row. */
+  customer: StoreCustomer
+  contact: CheckoutContact
   lines: OrderLineInput[]
   paymentMethod: 'mpesa' | 'paypal'
   idempotencyKey: string
@@ -75,7 +65,7 @@ export function buildLineTotals(
 }
 
 export async function createOrderWithPayment(input: CreateOrderInput): Promise<CreateOrderResult> {
-  const { storeId, guest, paymentMethod, idempotencyKey, source, extraOrderMetadata, delivery } = input
+  const { storeId, customer, contact, paymentMethod, idempotencyKey, source, extraOrderMetadata, delivery } = input
   const method = paymentMethod === 'paypal' ? 'paypal' : 'mpesa'
   const admin = await createClient()
 
@@ -98,43 +88,33 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
   const shipping = delivery?.rate ?? 0
   const total = subtotal + shipping // tax/discount are 0 today, matching checkout
 
-  // ── Guest customer (matched within the store; see guestCustomerMatch). ──
-  const phoneKey = guest.mpesaPhone?.trim() || null
-  const emailKey = guest.email?.trim() || null
-  const whatsapp = guest.whatsapp?.trim() || phoneKey
-
-  let customerId: string
-  const match = guestCustomerMatch(phoneKey, emailKey)
-  const { data: existing } = match
-    ? await admin
-        .from('customers')
-        .select('id')
-        .eq('store_id', storeId)
-        .eq(match.column, match.value)
-        .limit(1)
-        .maybeSingle()
-    : { data: null }
-
-  // A matched customer is reused as is. Checkout never changes an existing customer's email or
-  // contact numbers: whoever knows a shopper's phone could otherwise take over their account
-  // (email) or redirect the merchant's messages to them (WhatsApp).
-  if (existing) {
-    customerId = existing.id
-  } else {
-    const { data: created, error: ce } = await admin
+  // ── The shopper's customer row (store-scoped, made by getStoreCustomer). Checkout never changes
+  // its email, and fills a phone or WhatsApp number only where the row has none: whoever knows a
+  // shopper's phone must not be able to redirect the merchant's messages. Each fill is its own
+  // conditional update, so a number saved by another request in the meantime is never overwritten. ──
+  const { data: row } = await admin
+    .from('customers')
+    .select('mpesa_phone, whatsapp_number')
+    .eq('id', customer.id)
+    .eq('store_id', storeId)
+    .maybeSingle()
+  if (!row) return { error: 'Could not start checkout', status: 500 }
+  const fill = contactBackfill(row, contact)
+  if (fill.mpesa_phone) {
+    await admin
       .from('customers')
-      .insert({
-        store_id: storeId,
-        mpesa_phone: phoneKey,
-        email: emailKey,
-        whatsapp_number: whatsapp,
-        first_name: 'Guest',
-        last_name: '',
-      })
-      .select('id')
-      .single()
-    if (ce || !created) return { error: 'Could not start checkout', status: 500 }
-    customerId = created.id
+      .update({ mpesa_phone: fill.mpesa_phone })
+      .eq('id', customer.id)
+      .eq('store_id', storeId)
+      .or('mpesa_phone.is.null,mpesa_phone.eq.')
+  }
+  if (fill.whatsapp_number) {
+    await admin
+      .from('customers')
+      .update({ whatsapp_number: fill.whatsapp_number })
+      .eq('id', customer.id)
+      .eq('store_id', storeId)
+      .or('whatsapp_number.is.null,whatsapp_number.eq.')
   }
 
   // Prices are in the store's currency, so the order is too; payments convert it for M-Pesa.
@@ -151,7 +131,7 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
     .from('orders')
     .insert({
       store_id: storeId,
-      customer_id: customerId,
+      customer_id: customer.id,
       order_number: orderNumber,
       status: 'pending',
       fulfillment_status: 'unfulfilled',
@@ -161,8 +141,8 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
       discount: 0,
       total,
       currency: storeCurrency,
-      customer_email: emailKey,
-      customer_phone: phoneKey,
+      customer_email: customer.email,
+      customer_phone: contact.mpesaPhone,
       source,
       delivery_zone_id: delivery?.zoneId ?? null,
       delivery_option_id: delivery?.optionId ?? null,
@@ -170,8 +150,8 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
         idempotency_key: idempotencyKey,
         payment_method: method === 'mpesa' ? 'MPESA' : 'PayPal',
         payment_status: 'pending',
-        mpesa_phone: phoneKey,
-        whatsapp_number: whatsapp,
+        mpesa_phone: contact.mpesaPhone,
+        whatsapp_number: contact.whatsapp,
         ...(delivery ? { delivery_location: delivery.locationName, delivery_rate: delivery.rate } : {}),
         ...(extraOrderMetadata ?? {}),
       } as unknown as Json,

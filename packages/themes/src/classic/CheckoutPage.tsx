@@ -4,7 +4,7 @@ import { useState, useRef, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
-    Loader2, Shield, Info, AlertCircle, Phone, Mail, MessageCircle,
+    Loader2, Shield, Info, AlertCircle, Phone, MessageCircle,
     CheckCircle2, XCircle, ChevronLeft,
 } from 'lucide-react'
 import { formatKES, formatMoney, formatUSD, inKes, inUsd } from '../../../../apps/storefront/lib/currency'
@@ -16,7 +16,7 @@ import { Label } from '@mcloud/ui/label'
 import { CopyButton } from '../../../../apps/storefront/components/animate-ui/components/buttons/copy'
 import type { CheckoutPageProps, GuestDetails } from '../types'
 
-const EMPTY_GUEST: GuestDetails = { mpesaPhone: '', mpesaCode: '', whatsapp: '', email: '' }
+const EMPTY_GUEST: GuestDetails = { mpesaPhone: '', mpesaCode: '', whatsapp: '' }
 
 type DarajaState =
     | { phase: 'idle' }
@@ -38,6 +38,8 @@ export default function ClassicCheckoutPage({
     apiBaseUrl,
     isProcessing,
     currency = 'KES',
+    shopperEmail,
+    signInPanel,
 }: CheckoutPageProps) {
     const router = useRouter()
     const [paymentMethod, setPaymentMethod] = useState<'paypal' | 'mpesa'>('mpesa')
@@ -114,8 +116,6 @@ export default function ClassicCheckoutPage({
                     return 'Invalid M-PESA transaction code format'
             }
         }
-        if (guest.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guest.email))
-            return 'Enter a valid email address'
         return null
     }
 
@@ -234,7 +234,13 @@ export default function ClassicCheckoutPage({
                     )}
                 </div>
 
+                {!shopperEmail ? (
+                <div className="mt-4">{signInPanel}</div>
+                ) : (
                 <div className="mt-4 space-y-4">
+                    <p className="text-xs" style={{ color: 'var(--sf-foreground-subtle)' }}>
+                        Signed in as <span className="font-medium" style={{ color: 'var(--sf-foreground)' }}>{shopperEmail}</span>
+                    </p>
                     {/* Payment toggle */}
                     <div className="space-y-2">
                         <p className="text-xs uppercase tracking-wider" style={{ color: 'var(--sf-foreground-subtle)' }}>
@@ -407,13 +413,6 @@ export default function ClassicCheckoutPage({
                                         </Label>
                                         <Input id="whatsapp" value={guest.whatsapp} onChange={setField('whatsapp')} placeholder="0712 345 678" inputMode="tel" disabled={isProcessing} />
                                     </div>
-                                    <div className="space-y-1.5">
-                                        <Label htmlFor="email" className="text-xs flex items-center gap-1.5" style={{ color: 'var(--sf-foreground-subtle)' }}>
-                                            <Mail className="w-3 h-3" />
-                                            Email <span style={{ opacity: 0.55 }}>(for receipt)</span>
-                                        </Label>
-                                        <Input id="email" value={guest.email} onChange={setField('email')} placeholder="you@example.com" type="email" disabled={isProcessing} />
-                                    </div>
                                 </>
                             )}
                         </div>
@@ -472,6 +471,7 @@ export default function ClassicCheckoutPage({
                         <Link href="https://spiritb.uk/privacy" className="underline underline-offset-2" style={{ color: 'var(--sf-foreground)' }}>Privacy Policy</Link>
                     </p>
                 </div>
+                )}
             </div>
         </div>
     )
