@@ -51,3 +51,13 @@ test('getStoreCustomer re-reads the row when a concurrent insert wins the unique
     assert.match(fn.slice(unique), /return lookup\(\)/, 'the lookup (a select) must run again after the unique violation')
     assert.match(fn.slice(0, insert), /const lookup = async[\s\S]*\.select\(/, 'lookup is the select')
 })
+
+for (const route of ['code', 'verify', 'signout']) {
+    test(`auth/${route} rejects non-JSON posts with 415 before any other work`, () => {
+        const body = handler(read(`app/api/store/[slug]/auth/${route}/route.ts`), 'POST')
+        const guard = body.indexOf("isJsonRequest(req.headers.get('content-type'))")
+        assert.ok(guard !== -1, 'isJsonRequest guard missing')
+        assert.match(body.slice(guard), /status: 415/)
+        assert.ok(guard < body.indexOf('await params'), 'guard must come first')
+    })
+}

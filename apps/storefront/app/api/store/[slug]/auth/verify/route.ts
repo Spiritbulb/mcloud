@@ -7,11 +7,16 @@ import { NextRequest, NextResponse } from 'next/server'
 import { ShopperAuthNotConfigured, setShopperCookie, verifyShopperCode } from '@mcloud/auth/shopper'
 import { normalizeShopperEmail } from '@mcloud/auth/shopper-logic'
 import { getActiveStoreId } from '@/lib/customer-auth'
+import { isJsonRequest } from '@/lib/signup-logic'
 import { recordShopperVerifyMiss, shopperVerifyBlocked } from '../../../_route-ratelimit'
 
 const headers = { 'Cache-Control': 'no-store' }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+    // JSON only: a cross-site form post (text/plain, urlencoded) is how login CSRF gets in.
+    if (!isJsonRequest(req.headers.get('content-type'))) {
+        return NextResponse.json({ error: 'Send JSON' }, { status: 415, headers })
+    }
     const { slug } = await params
     if (!(await getActiveStoreId(slug))) {
         return NextResponse.json({ error: 'Store not found' }, { status: 404, headers })
