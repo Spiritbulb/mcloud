@@ -14,6 +14,8 @@ interface StoreContextValue {
     basePath: string
     /** True when the storefront is served from the merchant's own domain. */
     isCustomDomain: boolean
+    /** The store's display name ('' when the layout did not pass one). */
+    name: string
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null)
@@ -25,13 +27,13 @@ const readHost = () => window.location.host
 // reading headers() there would make every store page dynamic instead of cacheable.
 const platformHost = () => ''
 
-export function StoreProvider({ children, slug }: { children: ReactNode; slug: string }) {
+export function StoreProvider({ children, slug, name = '' }: { children: ReactNode; slug: string; name?: string }) {
     const host = useSyncExternalStore(subscribeToNothing, readHost, platformHost)
     const value = useMemo(() => {
         // '' (server snapshot) is not a platform host name, so test it explicitly.
         const isCustomDomain = host !== '' && isCustomDomainHost(host)
-        return { slug, basePath: host === '' ? `/store/${slug}` : storeBasePath(host, slug), isCustomDomain }
-    }, [host, slug])
+        return { slug, name, basePath: host === '' ? `/store/${slug}` : storeBasePath(host, slug), isCustomDomain }
+    }, [host, slug, name])
     return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }
 

@@ -115,7 +115,7 @@ export default async function StoreLayout({
             {/* Click a section here -> the Editor opens it; select one there -> this
                 outlines it. Same containment as PreviewListener. */}
             <EditorBridge />
-            <StoreProvider slug={slug}>
+            <StoreProvider slug={slug} name={store?.name ?? ''}>
                 {/* WishlistProvider resolves the store + customer server-side via the slug. */}
                 <WishlistProvider storeSlug={slug}>
                     <CartProvider storeSlug={slug}>

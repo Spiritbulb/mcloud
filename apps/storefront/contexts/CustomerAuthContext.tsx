@@ -3,16 +3,21 @@
 
 import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react'
 import { STORE_API } from '@/lib/api-base'
+import { authStateFromMe } from '@/lib/shopper-auth-state-logic'
 
 // The shopper's session is a host-only httpOnly cookie, so the browser learns who is signed in only by
 // asking the store's auth routes. Nothing here touches the database.
+// `user` is set only once the shopper has accepted the Reach terms. Before that a signed-in shopper
+// has `pendingTerms` instead, and the sign-in panel shows the consent step (`acceptTerms`).
 interface CustomerAuthContextType {
     user: { email: string } | null
+    pendingTerms: { email: string } | null
     loading: boolean
     refresh: () => Promise<void>
     sendCode: (email: string) => Promise<{ error: string | null }>
     verifyCode: (email: string, code: string) => Promise<{ error: string | null }>
     signOut: () => Promise<void>
+    acceptTerms: () => Promise<{ error: string | null }>
 }
 
 const CustomerAuthContext = createContext<CustomerAuthContextType | null>(null)
@@ -21,16 +26,20 @@ const GENERIC_ERROR = 'Something went wrong. Try again.'
 
 export function CustomerAuthProvider({ storeSlug, children }: { storeSlug: string; children: React.ReactNode }) {
     const [user, setUser] = useState<{ email: string } | null>(null)
+    const [pendingTerms, setPendingTerms] = useState<{ email: string } | null>(null)
     const [loading, setLoading] = useState(true)
     const base = `${STORE_API}/store/${encodeURIComponent(storeSlug)}/auth`
 
     const refresh = useCallback(async () => {
         try {
             const res = await fetch(`${base}/me`, { credentials: 'include', cache: 'no-store' })
-            const body = res.ok ? ((await res.json()) as { email: string | null }) : null
-            setUser(body?.email ? { email: body.email } : null)
+            const body = res.ok ? ((await res.json()) as { email: string | null; needsTerms?: boolean }) : null
+            const state = authStateFromMe(body)
+            setUser(state.user)
+            setPendingTerms(state.pendingTerms)
         } catch {
             setUser(null)
+            setPendingTerms(null)
         }
         setLoading(false)
     }, [base])
@@ -72,9 +81,15 @@ export function CustomerAuthProvider({ storeSlug, children }: { storeSlug: strin
         await refresh()
     }, [post, refresh])
 
+    const acceptTerms = useCallback(async () => {
+        const { error } = await post('terms', { accepted: true })
+        if (!error) await refresh()
+        return { error }
+    }, [post, refresh])
+
     const value = useMemo(
-        () => ({ user, loading, refresh, sendCode, verifyCode, signOut }),
-        [user, loading, refresh, sendCode, verifyCode, signOut],
+        () => ({ user, pendingTerms, loading, refresh, sendCode, verifyCode, signOut, acceptTerms }),
+        [user, pendingTerms, loading, refresh, sendCode, verifyCode, signOut, acceptTerms],
     )
 
     return <CustomerAuthContext.Provider value={value}>{children}</CustomerAuthContext.Provider>
