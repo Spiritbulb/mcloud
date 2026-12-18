@@ -21,6 +21,8 @@ add it here.
 | `WORKOS_COOKIE_DOMAIN` | `.mcloud.co.ke`, so the session is shared across subdomains |
 | `WORKOS_COOKIE_NAME` | Optional, default `wos-session`. Staging web and the staging storefront set the same other name (e.g. `wos-session-staging`): both share `.mcloud.co.ke` with production, so the default would make a staging sign-in replace the live one |
 | `NEXT_PUBLIC_WORKOS_REDIRECT_URI` | WorkOS AuthKit redirect target, `<origin>/callback` for each app's own origin |
+| `SHOPPER_WORKOS_API_KEY`, `SHOPPER_WORKOS_CLIENT_ID` | Storefront only: the separate WorkOS environment for shoppers (Reach accounts), never the merchant one |
+| `SHOPPER_WORKOS_COOKIE_PASSWORD` | Storefront only, 32+ chars: seals the host-only `mc-shopper` cookie and signs the Google sign-in state. Not the same value as `WORKOS_COOKIE_PASSWORD` |
 | `NEXT_PUBLIC_SITE_ORIGIN` | Display/canonical origin for stores, e.g. `https://app.mcloud.co.ke` |
 | `PREVIEW_SECRET` | Signs Editor preview tokens. **Must match in both apps.** |
 | `REVALIDATE_SECRET` | Authorises web's calls to the storefront's `/api/revalidate` (cache purge). **Must match in both apps.** Without it web's edits show on public pages only at the next hourly refresh. |
