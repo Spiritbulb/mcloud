@@ -96,8 +96,11 @@ go through `webUrl()` (storefront → web) and `storeSettingsUrl()` (web → sto
   Shoppers see this as their **Reach account**. Before first use each identity accepts Spiritbulb's terms and Reach
   managing the account across the marketplace, once (`shopper_terms_acceptances`, keyed by WorkOS user id, with
   `SHOPPER_TERMS_VERSION` in `lib/shopper-terms-logic.ts`; bump it to ask everyone again). Until then
-  `getStoreCustomer` returns null, `/auth/me` reports `needsTerms`, and the sign-in panel shows the consent step,
-  which posts to `/auth/terms`.
+  `getStoreCustomer` returns null and `/auth/me` reports `needsTerms`. The tick sits under the sign-in form and is
+  required for Google and the email code; once sign-in completes the panel posts `/auth/terms` itself (Google
+  carries the tick in sessionStorage). Only a session from before the tick sees a compact fallback.
+  Shoppers pick a delivery location on the cart (remembered per store in localStorage, `zoneStorageKey`), and
+  checkout shows it as one line; the checkout route still reads the zone's rate from the database.
   Checkout needs a session (no guest checkout). Read sessions in route handlers and server actions only (refresh
   rewrites the cookie); public store pages learn who is signed in from `/auth/me`, so they stay ISR.
 - **Reach shoppers** still use Supabase Auth, sent as a bearer token

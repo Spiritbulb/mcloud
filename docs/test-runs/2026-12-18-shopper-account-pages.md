@@ -25,3 +25,18 @@ Screenshots (kept locally, not committed) showed:
   state, and the Details tab as two cards.
 
 Not covered here: Google sign-in and a real emailed code. Test those on staging after deploy.
+
+## Follow-up: inline terms tick, checkout heading, delivery on the cart
+
+Same setup. The delivery locations API was answered by the test browser (Nairobi CBD 150, Westlands
+250, Mombasa switched off), since spiritb has no zones; nothing was written to the store.
+
+| Check | Result |
+| --- | --- |
+| Google or "Email me a code" without the tick | blocked, tick line turns red |
+| Signed-in pending session with the tick remembered (the Google return) | acceptance saved, lands on the account page |
+| Pending session without the tick | compact fallback; ticking alone saves nothing; Continue saves |
+| Cart with several locations, none picked | "Choose a delivery location", checkout button disabled |
+| Cart with Westlands picked | delivery KSh 250, total KSh 750, Proceed enabled |
+| Checkout after picking | "Delivery to Westlands · KSh 250.00 · Change"; heading "You'll need to sign in to check out" |
+| Checkout with nothing picked | full location list as before |
