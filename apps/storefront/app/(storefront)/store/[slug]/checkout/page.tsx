@@ -5,8 +5,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useCart } from '@/contexts/CartContext'
 import { useRouter } from 'next/navigation'
 import ClassicCheckoutPage from '@mcloud/themes/classic/CheckoutPage'
-import type { MpesaConfig, GuestDetails, DeliveryZone } from '@mcloud/themes/types'
+import type { MpesaConfig, GuestDetails } from '@mcloud/themes/types'
 import { useStoreInfo } from '@/hooks/useStoreInfo'
+import { useDeliveryZones } from '@/hooks/useDeliveryZones'
+import { useDeliveryChoice } from '@/hooks/useDeliveryChoice'
 import { STORE_API, webApi } from '@/lib/api-base'
 import { useStoreHref } from '@/contexts/StoreContext'
 import { trackCheckout, trackOrderPlaced } from '../lib/analytics'
@@ -27,7 +29,9 @@ export default function CheckoutPageContainer() {
     const { user, loading: authLoading, refresh } = useCustomerAuth()
 
     const [mpesaConfig, setMpesaConfig] = useState<MpesaConfig | null>(null)
-    const [deliveryZones, setDeliveryZones] = useState<DeliveryZone[]>([])
+    // Locations are picked on the cart; checkout shows the remembered one as a line (falls back to the list).
+    const { zones: deliveryZones } = useDeliveryZones(storeSlug)
+    const { zoneId: chosenZoneId } = useDeliveryChoice(storeSlug, deliveryZones)
     const [isProcessing, setIsProcessing] = useState(false)
     // The current checkout attempt's idempotency key (lib/checkout-attempt.ts). Pressing Pay again
     // for the same cart reuses it, so the route hands back the same order instead of a second one.
@@ -66,19 +70,6 @@ export default function CheckoutPageContainer() {
                 })
             })
             .catch(err => console.error('Failed to load integrations', err))
-    }, [storeSlug])
-
-    // Delivery zones — same store-scoped fetch pattern as integrations above.
-    // A failed/empty fetch just means no zone picker is shown; checkout still
-    // works with deliveryZoneId: null (matches how the route treats it).
-    useEffect(() => {
-        if (!storeSlug) return
-        fetch(`${STORE_API}/store/${storeSlug}/delivery-zones`, {
-            credentials: 'include',
-        })
-            .then(res => res.json())
-            .then(data => setDeliveryZones(Array.isArray(data.zones) ? data.zones : []))
-            .catch(err => console.error('Failed to load delivery zones', err))
     }, [storeSlug])
 
     const subtotalKES = safeCartItems.reduce((s, i) => s + i.price * i.quantity, 0)
@@ -209,6 +200,7 @@ export default function CheckoutPageContainer() {
             storeSlug={storeSlug ?? ''}
             cartItems={safeCartItems}
             deliveryZones={deliveryZones}
+            chosenZoneId={chosenZoneId}
             contact={contact}
             currency={currency}
             loading={loading}

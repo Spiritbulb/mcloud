@@ -27,6 +27,7 @@ type DarajaState =
 export default function ClassicCheckoutPage({
     storeSlug,
     deliveryZones = [],
+    chosenZoneId = null,
     contact,
     cartItems,
     loading,
@@ -49,9 +50,13 @@ export default function ClassicCheckoutPage({
     const [darajaState, setDarajaState] = useState<DarajaState>({ phase: 'idle' })
     const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
     const href = useStoreHref()
-    // Nothing is preselected when there is a choice: defaulting to the first zone quietly charged
-    // shoppers for an area they never picked. The one-zone case has nothing to choose between.
-    const [deliveryZoneId, setDeliveryZoneId] = useState<string | null>(() => initialZoneId(deliveryZones))
+    // The location comes from the cart (chosenZoneId, still valid). Without one, the list below is the
+    // fallback. Nothing is preselected when there is a choice: defaulting to the first zone quietly
+    // charged shoppers for an area they never picked. Derived, not stored once, because the zones load
+    // after the first render.
+    const [pickedZoneId, setDeliveryZoneId] = useState<string | null>(null)
+    const deliveryZoneId = pickedZoneId ?? chosenZoneId ?? initialZoneId(deliveryZones)
+    const fromCart = !pickedZoneId && !!chosenZoneId
 
     const selectedZone = deliveryZones.find((z) => z.id === deliveryZoneId) ?? null
     const shipping = selectedZone?.rate ?? 0
@@ -182,8 +187,20 @@ export default function ClassicCheckoutPage({
                 </div>
 
                 <div className="space-y-4">
-                    {/* Delivery zone — only shown when the store actually has zones. */}
-                    {deliveryZones.length > 0 && (
+                    {/* Delivery: the location picked on the cart as one line; Change goes back there. */}
+                    {fromCart && selectedZone && (
+                        <div className="flex items-center justify-between gap-3 border px-3 py-2.5 text-sm" style={{ borderColor: 'var(--sf-border)' }}>
+                            <span>
+                                Delivery to <span className="font-medium">{selectedZone.location_name}</span>
+                                <span style={{ color: 'var(--sf-foreground-subtle)' }}> · {formatMoney(selectedZone.rate, currency)}</span>
+                            </span>
+                            <Link href={href('/cart')} className="underline underline-offset-4 shrink-0" style={{ color: 'var(--sf-foreground-subtle)' }}>
+                                Change
+                            </Link>
+                        </div>
+                    )}
+                    {/* Fallback list, when nothing valid was picked on the cart (an old tab, a direct link). */}
+                    {deliveryZones.length > 0 && !(fromCart && selectedZone) && (
                         <div className="space-y-2">
                             <p className="text-xs uppercase tracking-wider" style={{ color: 'var(--sf-foreground-subtle)' }}>
                                 Delivery location
