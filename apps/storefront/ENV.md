@@ -48,6 +48,11 @@ B2_APPLICATION_KEY=
 B2_PUBLIC_URL=                       # leave unset while the bucket is private; set once it is public
 # R2_WORKER_URL / R2_AUTH_SECRET are no longer read and can be deleted.
 
+# --- Shopper sign-in (separate WorkOS environment; read at request time only, never the merchant WORKOS_* vars) ---
+SHOPPER_WORKOS_API_KEY=
+SHOPPER_WORKOS_CLIENT_ID=
+SHOPPER_WORKOS_COOKIE_PASSWORD=      # 32+ chars; seals the mc-shopper cookie and signs the Google sign-in state
+
 # --- Possibly needed (confirm during Phase 3) ---
 # HANDOFF_ENC_KEY (only if settings code paths touch the SSO handoff). No AUTH0_* vars (Auth0 is gone).
 ```
