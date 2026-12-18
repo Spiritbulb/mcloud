@@ -1,5 +1,4 @@
-// Verify a shopper's Supabase access token sent as a bearer header (the Reach mobile app), the
-// way customer-server.ts does with storefront cookies. The publishable-key client asks Supabase
+// Verify a shopper's Supabase access token sent as a bearer header (the Reach mobile app). The publishable-key client asks Supabase
 // Auth to check the token, so a forged or expired one comes back as null.
 import { createClient } from '@supabase/supabase-js'
 import { createTokenCache, peekJwt } from './token-cache'

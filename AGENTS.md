@@ -27,7 +27,7 @@ npm workspaces + Turborepo: `apps/web`, `apps/storefront`, `apps/nuru`, `package
 | `apps/storefront`    | `app.mcloud.co.ke` and merchants' custom domains. Public stores (`app/(storefront)/store/[slug]/*`) and the signed-in **store settings** (`app/(merchant)/org/[orgSlug]/[storeSlug]/settings/*`) plus the `/api/store/*` routes they call.   |
 | `apps/nuru`          | Nuru web + API, `nuru.spiritb.uk`. Own Neon DB and B2; shares only WorkOS identity via `@mcloud/auth/standalone`. Migrations in `apps/nuru/migrations/`.                                                                                     |
 | `packages/auth`      | Provider-agnostic auth API (`getSession`, etc.). The only provider is WorkOS AuthKit (`providers/workos.ts`).                                                                                                                                |
-| `packages/db`        | Supabase clients: `server` (**service-role**), `client`, `customer-*` (storefront shoppers). `database.types.ts` is generated (`npm run sb-typegen -w @mcloud/web`).                                                                         |
+| `packages/db`        | Supabase clients: `server` (**service-role**), `client`, `customer-token` (Reach shopper bearer tokens). `database.types.ts` is generated (`npm run sb-typegen -w @mcloud/web`).                                                                         |
 | `packages/merchant`  | Shared merchant logic: plans, stores, store-data, logistics-data, org context, `storefront-url`, seed pages.                                                                                                                                 |
 | `packages/liquid`    | Liquid engine + theme templates (`themes/classic/sections/*.liquid`) that render store pages.                                                                                                                                                |
 | `packages/themes`    | React theme components. **Imports from `apps/storefront` via relative paths** (see Known traps).                                                                                                                                             |
@@ -108,8 +108,10 @@ See `docs/api.md`. Use `requireAdmin()`(web) and`requireStoreAccess[ById]()`+`ca
   `@mcloud/auth`) **and** a membership/ownership check for the store/org in question. A
   session alone is not authorization.
 - **`supabase.auth.getUser()` always returns no user** with the service-role client (identity is
-  WorkOS, not Supabase Auth). Never gate on it. Customer (shopper) auth in the storefront is a
-  separate Supabase project path (`customer-client`/`customer-server`) and is the exception.
+  WorkOS, not Supabase Auth). Never gate on it. Storefront shoppers are a separate WorkOS environment
+  (`@mcloud/auth/shopper`, `SHOPPER_WORKOS_*`, host-only `mc-shopper` cookie; `getStoreCustomer()` reads it, in route
+  handlers and server actions only). Reach (`apps/web`) still verifies Supabase shopper tokens via
+  `@mcloud/db/customer-token` until phase 2 (`docs/CLEANUP.md`).
 - Webhooks and callbacks (Daraja, PalPluss, PayPal) are unauthenticated by nature. **Never trust
   the body**: re-fetch status and amount from the provider (see `webhooks/palpluss`,
   `reach/payments.ts`) or match against a stored identifier before changing money state.

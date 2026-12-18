@@ -46,7 +46,7 @@ async function workos(path, init = {}) {
 
 async function fetchSupabaseUsers() {
     // Only Auth0-era MERCHANT users (id like 'auth0|...'). UUID-id rows are
-    // storefront CUSTOMERS (separate Supabase auth, see lib/customer-server.ts) —
+    // storefront CUSTOMERS (separate shopper auth) —
     // they don't use WorkOS and some share an email with a merchant row, so they
     // must be excluded from this migration.
     const res = await fetch(

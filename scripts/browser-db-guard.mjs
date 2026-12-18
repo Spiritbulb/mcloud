@@ -1,11 +1,11 @@
-// All database access is server-side. The browser Supabase clients (`@mcloud/db/client`,
-// `@mcloud/db/customer-client`) exist only for Supabase *Auth* calls, never tables. This lists
-// every file that imports one so a test can pin the allowed set; a new import must be reviewed.
+// All database access is server-side. The browser Supabase client (`@mcloud/db/client`)
+// exists only for Supabase *Auth* calls, never tables. This lists every file that imports it
+// so a test can pin the allowed set; a new import must be reviewed.
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 const SKIP = new Set(['node_modules', '.next', 'dist', '.turbo'])
-const BROWSER = /@mcloud\/db\/(client|customer-client)['"]/
+const BROWSER = /@mcloud\/db\/client['"]/
 
 export function filesImportingBrowserDb(root) {
     const out = []

@@ -115,6 +115,12 @@ import `MdxContent`, `WishlistButton`, `CopyButton`, `CartContext`, `CustomerAut
 `apps/storefront` by relative path. A package depending on an app inverts the layering. Move those modules into
 `packages/themes` (or a new shared package) and import them normally.
 
+### 2.9b Reach shoppers move to the WorkOS shopper environment (phase 2)
+The storefront left Supabase shopper auth (phase 1). Reach (`apps/web`: `customer-token`, `requireReachShopper`,
+`reach_shoppers`) still verifies Supabase tokens. Move it to the shopper WorkOS environment, then switch off Supabase
+shopper auth and delete `packages/db/src/customer-token.ts`. Link existing Supabase shoppers by confirmed email
+(as `decideLegacyLink` does for old buyers).
+
 ### 2.10 Reach WorkOS buyer path
 Reach shoppers sign in with Supabase and use `/api/mobile/reach/shop/*`. The WorkOS buyer routes
 (`reach/confirm-buyer`, `reach/orders`, `reach/orders/[orderId]`) and the WorkOS branch of

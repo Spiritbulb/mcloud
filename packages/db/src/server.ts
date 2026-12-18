@@ -10,8 +10,8 @@ import type { Database } from './database.types'
  * never hands those cookies to Supabase. It used to (an `@supabase/ssr` cookie client): a request
  * carrying a shopper's Supabase Auth cookie then sent the shopper's JWT instead of the service
  * key, so every "service-role" query ran as `authenticated` under RLS and failed or came back
- * short (seen as `permission denied for table users`). Shopper sessions belong to
- * `@mcloud/db/customer-server`.
+ * short (seen as `permission denied for table users`). Storefront shopper sessions are WorkOS ones
+ * (`@mcloud/auth/shopper`).
  */
 export async function createClient() {
   await cookies()

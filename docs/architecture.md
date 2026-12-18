@@ -84,11 +84,20 @@ go through `webUrl()` (storefront → web) and `storeSettingsUrl()` (web → sto
   (`auth_handoff_tickets`) that web redeems into a cookie session.
 - **Partner sites** (spiritb.uk) call `/api/partner/*` server-to-server with
   `x-partner-secret`.
-- **Shoppers** (customers of a store) are a separate Supabase Auth path
-  (`@mcloud/db` `customer-client`/`customer-server`), scoped per store. This is the only
+- **Storefront shoppers** sign in on a separate WorkOS environment (`SHOPPER_WORKOS_*`;
+  `@mcloud/auth/shopper`, pure parts in `shopper-logic`), never the merchant one. Cookie `mc-shopper`,
+  host-only. Sign-in is an emailed 6-digit code (`/api/store/[slug]/auth/{code,verify,signout,me}`) or Google
+  (`/api/shopper/{google,callback,ticket}` on the platform host). On the platform host the cookie holds the WorkOS
+  sealed session (works across path-based stores); on a merchant's custom domain it holds a store-scoped HMAC token
+  (`s1.`, 30 days, that store only), so a custom domain never receives the global session. Google from a custom domain
+  returns through a 60 s single-use ticket (`shopper_handoff_tickets`: user id, email, store id; bound to the minting
+  origin; never a session). Staging never hands off. Identity is the verified email, lowercased;
+  `getStoreCustomer(storeId)` maps it to the store's `customers` row (unique on `(store_id, lower(email))`).
+  Checkout needs a session (no guest checkout). Read sessions in route handlers and server actions only (refresh
+  rewrites the cookie); public store pages learn who is signed in from `/auth/me`, so they stay ISR.
+- **Reach shoppers** still use Supabase Auth, sent as a bearer token
+  (`@mcloud/db/customer-token`, `requireReachShopper`); this is the only
   place `supabase.auth.getUser()` is meaningful.
-- **Reach shoppers** use that same Supabase account, sent as a bearer token
-  (`@mcloud/db/customer-token`, `requireReachShopper`).
   - Shoppers are not in `users`; each has a `reach_shoppers` row.
   - On first sign-in, an old WorkOS Reach buyer with the same *confirmed* email is linked
     (`legacy_user_id`), so their profile and orders carry over (`lib/reach/shop-logic.ts`
