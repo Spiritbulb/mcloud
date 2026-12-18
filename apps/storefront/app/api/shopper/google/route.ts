@@ -9,35 +9,24 @@ import { randomBytes } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { googleAuthorizationUrl, shopperStateSecret } from '@mcloud/auth/shopper'
 import { SHOPPER_STATE_COOKIE, shopperCookieOptions, signState } from '@mcloud/auth/shopper-logic'
-import { createClient } from '@mcloud/db/server'
 import { isStaging } from '@mcloud/merchant/deploy-env'
-import { isPlatformHost, platformOrigin } from '@/lib/host'
+import { getActiveStoreOnDomain } from '@/lib/customer-auth'
+import { platformOrigin } from '@/lib/host'
 import { decideReturn, parseReturn } from '@/lib/shopper-return-logic'
 
 const headers = { 'Cache-Control': 'no-store' }
 const TEN_MINUTES = 10 * 60
 
-async function activeStoreSlugOnDomain(host: string): Promise<string | null> {
-    const admin = await createClient()
-    const { data } = await admin
-        .from('stores')
-        .select('slug')
-        .eq('custom_domain', host)
-        .eq('is_active', true)
-        .limit(1)
-        .maybeSingle()
-    return data?.slug ?? null
-}
-
 export async function GET(req: NextRequest) {
     const host = req.headers.get('host') ?? ''
     const origin = platformOrigin()
-    if (!isPlatformHost(host)) {
+    // Exactly the callback's host: the nonce cookie set below must come back with the callback.
+    if (host !== new URL(origin).host) {
         return NextResponse.redirect(`${origin}${req.nextUrl.pathname}${req.nextUrl.search}`, { status: 307, headers })
     }
 
     const url = parseReturn(req.nextUrl.searchParams.get('return'))
-    const domainSlug = url && url.origin !== origin ? await activeStoreSlugOnDomain(url.host) : null
+    const domainSlug = url && url.origin !== origin ? (await getActiveStoreOnDomain(url.host))?.slug ?? null : null
     const decided = decideReturn(url, {
         platformOrigin: origin,
         domainSlug,

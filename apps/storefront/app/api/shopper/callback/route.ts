@@ -2,12 +2,15 @@
 // app/api/shopper/callback/route.ts
 //
 // Google (via WorkOS) returns here, on the platform host only. A platform-host return gets the
-// cookie directly; a custom-domain return gets a 60-second single-use ticket redeemed on that host
-// by /api/shopper/ticket, so the session never travels in a URL.
+// WorkOS session cookie directly. A custom-domain return gets a 60-second single-use ticket, redeemed
+// on that host by /api/shopper/ticket for a session good only in that domain's store: the merchant
+// controls the domain, so the WorkOS session is never handed to it. Staging never hands off.
 
 import { NextRequest, NextResponse } from 'next/server'
 import { exchangeGoogleCode, setShopperCookie, shopperStateSecret } from '@mcloud/auth/shopper'
 import { SHOPPER_STATE_COOKIE, readState, shopperCookieOptions } from '@mcloud/auth/shopper-logic'
+import { isStaging } from '@mcloud/merchant/deploy-env'
+import { getActiveStoreOnDomain } from '@/lib/customer-auth'
 import { platformOrigin } from '@/lib/host'
 import { createTicket } from '@/lib/shopper-ticket'
 
@@ -53,13 +56,15 @@ export async function GET(req: NextRequest) {
         const result = await exchangeGoogleCode(code)
         if (!result) return redirect(returnTo, host)
 
-        const target = handoffHost(returnTo, origin)
+        const target = isStaging(process.env.NEXT_PUBLIC_DEPLOY_ENV) ? null : handoffHost(returnTo, origin)
         if (!target) {
             const res = redirect(returnTo, host)
             setShopperCookie(res, result.sealedSession, host)
             return res
         }
-        const ticket = await createTicket(result.sealedSession, returnTo, origin)
+        const store = await getActiveStoreOnDomain(target)
+        if (!store) return redirect(returnTo, host)
+        const ticket = await createTicket({ userId: result.userId, email: result.email, storeId: store.id }, returnTo, origin)
         return redirect(`https://${target}/api/shopper/ticket?t=${encodeURIComponent(ticket)}`, host)
     } catch (e) {
         console.error('shopper google callback failed', e)

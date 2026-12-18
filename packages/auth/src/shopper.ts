@@ -6,13 +6,21 @@ import { cookies, headers } from 'next/headers'
 import type { NextResponse } from 'next/server'
 import { WorkOS } from '@workos-inc/node'
 import {
+    SCOPED_SESSION_PREFIX,
+    SCOPED_SESSION_TTL_MS,
     SHOPPER_COOKIE,
     normalizeShopperEmail,
+    readScopedSession,
     sessionOutcome,
     shopperCookieOptions,
+    signScopedSession,
 } from './shopper-logic'
 
-export type ShopperSession = { userId: string; email: string }
+/** `storeId` is null for the global WorkOS session (platform host), else the one store a scoped session is good for. */
+export type ShopperSession = { userId: string; email: string; storeId: string | null }
+
+/** A verified sign-in: the sealed WorkOS session plus who it is (email lowercased). */
+export type ShopperSignIn = { sealedSession: string; userId: string; email: string }
 
 /** Thrown when any SHOPPER_WORKOS_* variable is missing; routes map it to 503. */
 export class ShopperAuthNotConfigured extends Error {
@@ -45,18 +53,25 @@ export function shopperStateSecret(): string {
     return config().cookiePassword
 }
 
+/** A session cookie value good only for `storeId`, for custom domains (never the sealed WorkOS session). */
+export function scopedSessionToken(p: { userId: string; email: string; storeId: string }): string {
+    return signScopedSession({ ...p, exp: Date.now() + SCOPED_SESSION_TTL_MS }, config().cookiePassword)
+}
+
 export async function sendShopperCode(email: string): Promise<void> {
     const c = config()
     await workos(c).userManagement.createMagicAuth({ email })
 }
 
-type Authed = { user: { emailVerified: boolean }; sealedSession?: string }
+type Authed = { user: { id: string; email: string; emailVerified: boolean }; sealedSession?: string }
 
-function sealed(r: Authed): { sealedSession: string } | null {
-    return r.user.emailVerified && r.sealedSession ? { sealedSession: r.sealedSession } : null
+function sealed(r: Authed): ShopperSignIn | null {
+    if (!r.user.emailVerified || !r.sealedSession) return null
+    const email = normalizeShopperEmail(r.user.email)
+    return email ? { sealedSession: r.sealedSession, userId: r.user.id, email } : null
 }
 
-export async function verifyShopperCode(email: string, code: string): Promise<{ sealedSession: string } | null> {
+export async function verifyShopperCode(email: string, code: string): Promise<ShopperSignIn | null> {
     const c = config()
     try {
         const r = await workos(c).userManagement.authenticateWithMagicAuth({
@@ -81,7 +96,7 @@ export function googleAuthorizationUrl(o: { redirectUri: string; state: string }
     })
 }
 
-export async function exchangeGoogleCode(code: string): Promise<{ sealedSession: string } | null> {
+export async function exchangeGoogleCode(code: string): Promise<ShopperSignIn | null> {
     const c = config()
     try {
         const r = await workos(c).userManagement.authenticateWithCode({
@@ -98,15 +113,21 @@ export async function exchangeGoogleCode(code: string): Promise<{ sealedSession:
 function toSession(user: { id: string; email: string; emailVerified: boolean }): ShopperSession | null {
     if (!user.emailVerified) return null
     const email = normalizeShopperEmail(user.email)
-    return email ? { userId: user.id, email } : null
+    return email ? { userId: user.id, email, storeId: null } : null
 }
 
-/** Current shopper, or null. Call only from a route handler or server action: a token refresh must write the cookie back. */
+/**
+ * Current shopper, or null. A store-scoped (`s1.`) cookie is read as is and never refreshed; the WorkOS
+ * session may refresh, so call this only from a route handler or server action: the cookie must be written back.
+ */
 export async function getShopperSession(): Promise<ShopperSession | null> {
     const store = await cookies()
     const sessionData = store.get(SHOPPER_COOKIE)?.value
     if (!sessionData) return null
     const c = config()
+    if (sessionData.startsWith(SCOPED_SESSION_PREFIX)) {
+        return readScopedSession(sessionData, c.cookiePassword, Date.now())
+    }
     try {
         const session = workos(c).userManagement.loadSealedSession({ sessionData, cookiePassword: c.cookiePassword })
         const auth = await session.authenticate()

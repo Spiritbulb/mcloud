@@ -61,3 +61,10 @@ for (const route of ['code', 'verify', 'signout']) {
         assert.ok(guard < body.indexOf('await params'), 'guard must come first')
     })
 }
+
+test('getStoreCustomer refuses a session scoped to another store', () => {
+    const src = read('lib/customer-auth.ts')
+    const fn = src.slice(src.indexOf('export async function getStoreCustomer'), src.indexOf('export async function getActiveStoreId'))
+    const guard = fn.search(/if \(session\.storeId !== null && session\.storeId !== storeId\) return null/)
+    assert.ok(guard !== -1 && guard < fn.indexOf('createClient('), 'store scope must be checked before any lookup')
+})

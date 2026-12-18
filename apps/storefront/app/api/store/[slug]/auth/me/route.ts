@@ -12,12 +12,15 @@ const headers = { 'Cache-Control': 'no-store' }
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
     const { slug } = await params
-    if (!(await getActiveStoreId(slug))) {
+    const storeId = await getActiveStoreId(slug)
+    if (!storeId) {
         return NextResponse.json({ error: 'Store not found' }, { status: 404, headers })
     }
     try {
         const session = await getShopperSession()
-        return NextResponse.json({ email: session?.email ?? null }, { headers })
+        // A custom-domain session is good only for the store it was made for.
+        const signedIn = session && (session.storeId === null || session.storeId === storeId)
+        return NextResponse.json({ email: signedIn ? session.email : null }, { headers })
     } catch (e) {
         if (e instanceof ShopperAuthNotConfigured) {
             return NextResponse.json({ error: 'Sign-in is not available right now.' }, { status: 503, headers })

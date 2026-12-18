@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { normalizeShopperEmail, readState, sessionOutcome, shopperCookieOptions, signState } from './shopper-logic'
+import {
+    SCOPED_SESSION_TTL_MS,
+    normalizeShopperEmail,
+    readScopedSession,
+    readState,
+    sessionOutcome,
+    shopperCookieOptions,
+    signScopedSession,
+    signState,
+} from './shopper-logic'
 
 test('cookie options: host-only, secure except on localhost', () => {
     const local = shopperCookieOptions('localhost:3001')
@@ -39,4 +48,32 @@ test('sessionOutcome', () => {
     assert.equal(sessionOutcome({ authenticated: true }), 'ok')
     assert.equal(sessionOutcome({ authenticated: false, reason: 'invalid_jwt' }), 'refresh')
     assert.equal(sessionOutcome({ authenticated: false, reason: 'no_session_cookie_provided' }), 'signed-out')
+})
+
+const scoped = { userId: 'user_1', email: 'jane@x.co', storeId: 'store-a', exp: 2_000_000 }
+
+test('scoped session round-trips', () => {
+    const token = signScopedSession(scoped, 's')
+    assert.ok(token.startsWith('s1.'))
+    assert.deepEqual(readScopedSession(token, 's', scoped.exp - 1), { userId: 'user_1', email: 'jane@x.co', storeId: 'store-a' })
+    assert.equal(SCOPED_SESSION_TTL_MS, 30 * 24 * 60 * 60 * 1000)
+})
+
+test('scoped session rejects a wrong secret, expiry and tampering', () => {
+    const token = signScopedSession(scoped, 's')
+    assert.equal(readScopedSession(token, 't', scoped.exp - 1), null)
+    assert.equal(readScopedSession(token, 's', scoped.exp), null)
+    const [payload, sig] = token.slice(3).split('.')
+    const other = Buffer.from(JSON.stringify({ ...scoped, storeId: 'store-b' })).toString('base64url')
+    assert.equal(readScopedSession(`s1.${other}.${sig}`, 's', scoped.exp - 1), null)
+    assert.equal(readScopedSession(`${payload}.${sig}`, 's', scoped.exp - 1), null)
+    assert.equal(readScopedSession('s1.garbage', 's', scoped.exp - 1), null)
+})
+
+test('a state never verifies as a scoped session, nor a scoped session as a state', () => {
+    const state = signState({ returnTo: 'https://x.co/', nonce: 'n', exp: scoped.exp }, 's')
+    assert.equal(readScopedSession(`s1.${state}`, 's', scoped.exp - 1), null)
+    const token = signScopedSession(scoped, 's')
+    assert.equal(readState(token.slice(3), 's', scoped.exp - 1), null)
+    assert.equal(readState(token, 's', scoped.exp - 1), null)
 })

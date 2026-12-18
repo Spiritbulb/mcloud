@@ -1,12 +1,16 @@
 // @route-kind: public — shopper sign-in: checks a code with WorkOS, rate-limited
 // app/api/store/[slug]/auth/verify/route.ts
 //
-// Exchanges the emailed code for a shopper session and sets the host-only cookie.
+// Exchanges the emailed code for a shopper session and sets the host-only cookie. On the platform host
+// that is the WorkOS sealed session; on a custom domain, a session scoped to that domain's store
+// (lib/shopper-scope-logic.ts), since the merchant controls the domain.
 
 import { NextRequest, NextResponse } from 'next/server'
-import { ShopperAuthNotConfigured, setShopperCookie, verifyShopperCode } from '@mcloud/auth/shopper'
+import { ShopperAuthNotConfigured, scopedSessionToken, setShopperCookie, verifyShopperCode } from '@mcloud/auth/shopper'
 import { normalizeShopperEmail } from '@mcloud/auth/shopper-logic'
-import { getActiveStoreId } from '@/lib/customer-auth'
+import { getActiveStoreId, getActiveStoreOnDomain } from '@/lib/customer-auth'
+import { isPlatformHost } from '@/lib/host'
+import { sessionScopeFor } from '@/lib/shopper-scope-logic'
 import { isJsonRequest } from '@/lib/signup-logic'
 import { recordShopperVerifyMiss, shopperVerifyBlocked } from '../../../_route-ratelimit'
 
@@ -21,6 +25,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
     if (!(await getActiveStoreId(slug))) {
         return NextResponse.json({ error: 'Store not found' }, { status: 404, headers })
     }
+    const host = req.headers.get('host') ?? ''
+    const isPlatform = isPlatformHost(host)
+    const scope = sessionScopeFor({
+        isPlatform,
+        domainStore: isPlatform ? null : await getActiveStoreOnDomain(host),
+        slug,
+    })
+    if (!scope) return NextResponse.json({ error: 'Store not found' }, { status: 404, headers })
 
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown'
     if (shopperVerifyBlocked(ip)) {
@@ -41,7 +53,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
         const result = await verifyShopperCode(email, code)
         if (!result) return wrong()
         const res = NextResponse.json({ email }, { status: 200, headers })
-        setShopperCookie(res, result.sealedSession, req.headers.get('host') ?? '')
+        const cookie = scope.storeId === null
+            ? result.sealedSession
+            : scopedSessionToken({ userId: result.userId, email: result.email, storeId: scope.storeId })
+        setShopperCookie(res, cookie, host)
         return res
     } catch (e) {
         if (e instanceof ShopperAuthNotConfigured) {

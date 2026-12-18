@@ -26,7 +26,8 @@ export interface StoreCustomer {
  * `{ create: false }` from reads that run on every store page: the shopper's session is shared by
  * every store on the platform host, so creating there would add them to the Customers list of every
  * shop they merely looked at.
- * Returns null when there is no valid session, or no row and `create` is false.
+ * Returns null when there is no valid session, the session is scoped to another store, or no row
+ * and `create` is false.
  *
  * `getShopperSession` may refresh and rewrite the cookie, so call this only from route handlers or
  * server actions, never from a server component.
@@ -37,6 +38,8 @@ export async function getStoreCustomer(
 ): Promise<StoreCustomer | null> {
     const session = await getShopperSession()
     if (!session) return null
+    // A custom-domain session is good only for the store it was made for.
+    if (session.storeId !== null && session.storeId !== storeId) return null
     const email = session.email.toLowerCase()
 
     const admin = await createClient()
@@ -80,4 +83,18 @@ export async function getActiveStoreId(slug: string): Promise<string | null> {
         .eq('is_active', true)
         .single()
     return store?.id ?? null
+}
+
+/** The active store whose custom domain is `host`, or null. */
+export async function getActiveStoreOnDomain(host: string): Promise<{ id: string; slug: string } | null> {
+    if (!host) return null
+    const admin = await createClient()
+    const { data } = await admin
+        .from('stores')
+        .select('id, slug')
+        .eq('custom_domain', host.toLowerCase())
+        .eq('is_active', true)
+        .limit(1)
+        .maybeSingle()
+    return data ? { id: data.id, slug: data.slug } : null
 }
