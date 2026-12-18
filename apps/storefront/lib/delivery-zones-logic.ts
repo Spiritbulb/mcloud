@@ -15,12 +15,28 @@ export function initialZoneId(zones: readonly ZoneLike[]): string | null {
 }
 
 /**
- * What the cart's shipping row says. The cart cannot know the cost (the zone is chosen at
- * checkout), so for a store with zones it must not claim "Free". With no zones nothing is
- * charged, which is the one case where "Free" is true.
+ * What the cart's shipping row says. The shopper picks the location on the cart: once picked,
+ * its rate (formatted by the caller). Until then a store with zones must not claim "Free". With
+ * no zones nothing is charged, which is the one case where "Free" is true.
  */
-export function cartShippingLabel(hasDeliveryZones: boolean | undefined): string {
-    return hasDeliveryZones ? 'Calculated at checkout' : 'Free'
+export function cartShippingLabel(hasDeliveryZones: boolean | undefined, rateLabel?: string | null): string {
+    if (rateLabel) return rateLabel
+    return hasDeliveryZones ? 'Choose a location' : 'Free'
+}
+
+/** Where the cart remembers the chosen location, per store, next to the cart itself. */
+export function zoneStorageKey(slug: string): string {
+    return `sf-delivery-zone:${slug}`
+}
+
+/**
+ * The location to use: the remembered one while it is still an available zone, else the
+ * preselection rule. A zone switched off or deleted since it was picked is never used.
+ */
+export function chosenZoneId(zones: readonly ZoneLike[], storedId: string | null): string | null {
+    const available = zones.filter((z) => z.available)
+    if (available.length === 1) return available[0].id
+    return storedId && available.some((z) => z.id === storedId) ? storedId : initialZoneId(zones)
 }
 
 /** A merchant's zone as submitted: untrusted, so every field is `unknown`. */

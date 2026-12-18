@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cartShippingLabel, initialZoneId, zoneProblem } from './delivery-zones-logic'
+import { cartShippingLabel, chosenZoneId, initialZoneId, zoneProblem, zoneStorageKey } from './delivery-zones-logic'
 
 test('initialZoneId preselects only when there is nothing to choose between', () => {
     assert.equal(initialZoneId([]), null)
@@ -12,9 +12,33 @@ test('initialZoneId preselects only when there is nothing to choose between', ()
 })
 
 test('the cart only says Free when the store has no delivery zones', () => {
-    assert.equal(cartShippingLabel(true), 'Calculated at checkout')
+    assert.equal(cartShippingLabel(true), 'Choose a location')
     assert.equal(cartShippingLabel(false), 'Free')
     assert.equal(cartShippingLabel(undefined), 'Free')
+})
+
+test('once a location is chosen the cart shows its rate', () => {
+    assert.equal(cartShippingLabel(true, 'KSh 150.00'), 'KSh 150.00')
+})
+
+test('the remembered location is per store', () => {
+    assert.equal(zoneStorageKey('spiritb'), 'sf-delivery-zone:spiritb')
+})
+
+const zones = [{ id: 'a', available: true }, { id: 'b', available: true }, { id: 'c', available: false }]
+
+test('a remembered location that is still available is kept', () => {
+    assert.equal(chosenZoneId(zones, 'b'), 'b')
+})
+
+test('a remembered location that was switched off or removed is dropped', () => {
+    assert.equal(chosenZoneId(zones, 'c'), null)
+    assert.equal(chosenZoneId(zones, 'gone'), null)
+    assert.equal(chosenZoneId(zones, null), null)
+})
+
+test('a store with one available location has it chosen, whatever was remembered', () => {
+    assert.equal(chosenZoneId([{ id: 'a', available: true }, { id: 'c', available: false }], 'c'), 'a')
 })
 
 test('a blank or invalid rate is rejected, an explicit 0 is free on purpose', () => {
