@@ -5,6 +5,7 @@
 // theme). Service-role read, exposing only non-sensitive presentation fields.
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@mcloud/db/server'
+import { guestCheckoutAllowed } from '@/lib/guest-checkout-logic'
 
 export async function GET(
     _req: NextRequest,
@@ -47,6 +48,8 @@ export async function GET(
             currency: store.currency || 'KES',
             hasDeliveryZones: (zoneCount ?? 0) > 0,
             contact: { email: str(settings.contact?.email), whatsapp: str(settings.socialLinks?.whatsapp) },
+            // Whether checkout offers a guest form next to sign-in (the checkout route enforces it).
+            guestCheckout: guestCheckoutAllowed(store.settings),
         },
         { headers: { 'Cache-Control': 'no-store' } },
     )

@@ -12,6 +12,7 @@ import { createClient } from '@mcloud/db/server'
 import type { Json } from '@mcloud/db/types'
 import type { StoreCustomer } from '@/lib/customer-auth'
 import { contactBackfill, type CheckoutContact } from '@/lib/checkout-customer-logic'
+import { exactIlike } from '@/lib/customer-auth-logic'
 
 export interface OrderLineInput {
   product_id: string | null
@@ -37,8 +38,12 @@ export interface DeliveryInput {
 
 export interface CreateOrderInput {
   storeId: string
-  /** The signed-in shopper (getStoreCustomer): the order belongs to this customer row. */
-  customer: StoreCustomer
+  /**
+   * Who is ordering. A signed-in shopper (getStoreCustomer): the order belongs to their row. A guest
+   * (only where the store allows guest checkout): an email, already checked by parseGuestEmail, that
+   * the receipt and later messages go to.
+   */
+  buyer: { customer: StoreCustomer } | { guestEmail: string }
   contact: CheckoutContact
   lines: OrderLineInput[]
   paymentMethod: 'mpesa' | 'paypal'
@@ -65,7 +70,7 @@ export function buildLineTotals(
 }
 
 export async function createOrderWithPayment(input: CreateOrderInput): Promise<CreateOrderResult> {
-  const { storeId, customer, contact, paymentMethod, idempotencyKey, source, extraOrderMetadata, delivery } = input
+  const { storeId, buyer, contact, paymentMethod, idempotencyKey, source, extraOrderMetadata, delivery } = input
   const method = paymentMethod === 'paypal' ? 'paypal' : 'mpesa'
   const admin = await createClient()
 
@@ -88,33 +93,41 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
   const shipping = delivery?.rate ?? 0
   const total = subtotal + shipping // tax/discount are 0 today, matching checkout
 
-  // ── The shopper's customer row (store-scoped, made by getStoreCustomer). Checkout never changes
-  // its email, and fills a phone or WhatsApp number only where the row has none: whoever knows a
-  // shopper's phone must not be able to redirect the merchant's messages. Each fill is its own
-  // conditional update, so a number saved by another request in the meantime is never overwritten. ──
-  const { data: row } = await admin
-    .from('customers')
-    .select('mpesa_phone, whatsapp_number')
-    .eq('id', customer.id)
-    .eq('store_id', storeId)
-    .maybeSingle()
-  if (!row) return { error: 'Could not start checkout', status: 500 }
-  const fill = contactBackfill(row, contact)
-  if (fill.mpesa_phone) {
-    await admin
+  let customer: StoreCustomer
+  if ('customer' in buyer) {
+    customer = buyer.customer
+    // ── The shopper's customer row (store-scoped, made by getStoreCustomer). Checkout never changes
+    // its email, and fills a phone or WhatsApp number only where the row has none: whoever knows a
+    // shopper's phone must not be able to redirect the merchant's messages. Each fill is its own
+    // conditional update, so a number saved by another request in the meantime is never overwritten. ──
+    const { data: row } = await admin
       .from('customers')
-      .update({ mpesa_phone: fill.mpesa_phone })
+      .select('mpesa_phone, whatsapp_number')
       .eq('id', customer.id)
       .eq('store_id', storeId)
-      .or('mpesa_phone.is.null,mpesa_phone.eq.')
-  }
-  if (fill.whatsapp_number) {
-    await admin
-      .from('customers')
-      .update({ whatsapp_number: fill.whatsapp_number })
-      .eq('id', customer.id)
-      .eq('store_id', storeId)
-      .or('whatsapp_number.is.null,whatsapp_number.eq.')
+      .maybeSingle()
+    if (!row) return { error: 'Could not start checkout', status: 500 }
+    const fill = contactBackfill(row, contact)
+    if (fill.mpesa_phone) {
+      await admin
+        .from('customers')
+        .update({ mpesa_phone: fill.mpesa_phone })
+        .eq('id', customer.id)
+        .eq('store_id', storeId)
+        .or('mpesa_phone.is.null,mpesa_phone.eq.')
+    }
+    if (fill.whatsapp_number) {
+      await admin
+        .from('customers')
+        .update({ whatsapp_number: fill.whatsapp_number })
+        .eq('id', customer.id)
+        .eq('store_id', storeId)
+        .or('whatsapp_number.is.null,whatsapp_number.eq.')
+    }
+  } else {
+    const guest = await guestCustomer(admin, storeId, buyer.guestEmail, contact)
+    if (!guest) return { error: 'Could not start checkout', status: 500 }
+    customer = guest
   }
 
   // Prices are in the store's currency, so the order is too; payments convert it for M-Pesa.
@@ -152,6 +165,7 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
         payment_status: 'pending',
         mpesa_phone: contact.mpesaPhone,
         whatsapp_number: contact.whatsapp,
+        ...('guestEmail' in buyer ? { guest_checkout: true } : {}),
         ...(delivery ? { delivery_location: delivery.locationName, delivery_rate: delivery.rate } : {}),
         ...(extraOrderMetadata ?? {}),
       } as unknown as Json,
@@ -183,4 +197,49 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
   if (itemsError) return { error: 'Could not create order items', status: 500 }
 
   return { error: null, orderNumber: order.order_number, total }
+}
+type Admin = Awaited<ReturnType<typeof createClient>>
+
+/**
+ * The store's customer row for a guest's email: the one that already has it, or a new one. The email
+ * is not verified, so an existing row is used exactly as it is: a guest who types someone else's
+ * address must not change that customer's phone or WhatsApp number (which would redirect the
+ * merchant's messages) or anything else. The order joins that customer's history, which is where it
+ * belongs if the address is really theirs; the guest gains no access to the account.
+ */
+async function guestCustomer(
+  admin: Admin,
+  storeId: string,
+  email: string,
+  contact: CheckoutContact,
+): Promise<StoreCustomer | null> {
+  const lookup = async () => {
+    const { data } = await admin
+      .from('customers')
+      .select('id')
+      .eq('store_id', storeId)
+      .ilike('email', exactIlike(email))
+      .limit(1)
+      .maybeSingle()
+    return data ? { id: data.id, email } : null
+  }
+  const found = await lookup()
+  if (found) return found
+
+  const { data: created, error } = await admin
+    .from('customers')
+    .insert({
+      store_id: storeId,
+      email,
+      mpesa_phone: contact.mpesaPhone,
+      whatsapp_number: contact.whatsapp,
+      first_name: '',
+      last_name: '',
+    })
+    .select('id')
+    .single()
+  if (created) return { id: created.id, email }
+  // Two checkouts with the same new email at once: the (store_id, lower(email)) index let the other win.
+  if (isUniqueViolation(error)) return lookup()
+  return null
 }

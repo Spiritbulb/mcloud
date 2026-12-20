@@ -4,11 +4,12 @@ import { useState, useRef, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
-    Loader2, Shield, Info, AlertCircle, Phone, MessageCircle,
+    Loader2, Shield, Info, AlertCircle, Phone, Mail, MessageCircle,
     CheckCircle2, XCircle, ChevronLeft,
 } from 'lucide-react'
 import { formatKES, formatMoney, formatUSD, inKes, inUsd } from '../../../../apps/storefront/lib/currency'
 import { initialZoneId } from '../../../../apps/storefront/lib/delivery-zones-logic'
+import { parseGuestEmail } from '../../../../apps/storefront/lib/guest-checkout-logic'
 import { useStoreHref } from '../../../../apps/storefront/contexts/StoreContext'
 import { Button } from '@mcloud/ui/button'
 import { Input } from '@mcloud/ui/input'
@@ -16,7 +17,7 @@ import { Label } from '@mcloud/ui/label'
 import { CopyButton } from '../../../../apps/storefront/components/animate-ui/components/buttons/copy'
 import type { CheckoutPageProps, GuestDetails } from '../types'
 
-const EMPTY_GUEST: GuestDetails = { mpesaPhone: '', mpesaCode: '', whatsapp: '' }
+const EMPTY_GUEST: GuestDetails = { mpesaPhone: '', mpesaCode: '', whatsapp: '', email: '' }
 
 type DarajaState =
     | { phase: 'idle' }
@@ -42,12 +43,17 @@ export default function ClassicCheckoutPage({
     shopperEmail,
     signInPanel,
     authLoading = false,
+    guestCheckout = true,
 }: CheckoutPageProps) {
     const router = useRouter()
     const [paymentMethod, setPaymentMethod] = useState<'paypal' | 'mpesa'>('mpesa')
     const [guest, setGuest] = useState<GuestDetails>(EMPTY_GUEST)
     const [error, setError] = useState('')
     const [darajaState, setDarajaState] = useState<DarajaState>({ phase: 'idle' })
+    // A shopper who is not signed in checks out as a guest where the store allows it, unless they
+    // chose to sign in instead. A guest gives an email for the receipt and order updates.
+    const [wantsSignIn, setWantsSignIn] = useState(false)
+    const asGuest = !shopperEmail && guestCheckout && !wantsSignIn
     const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
     const href = useStoreHref()
     // The location comes from the cart (chosenZoneId, still valid). Without one, the list below is the
@@ -112,6 +118,9 @@ export default function ClassicCheckoutPage({
         if (deliveryZones.length > 0 && !deliveryZoneId) {
             return 'Select a delivery location'
         }
+        if (asGuest && !parseGuestEmail(guest.email)) {
+            return guest.email.trim() ? 'Enter a valid email address' : 'Email is required for your receipt'
+        }
         if (paymentMethod === 'mpesa') {
             if (!guest.mpesaPhone.trim()) return 'M-PESA phone number is required'
             if (!/^(?:\+?254|0)[17]\d{8}$/.test(guest.mpesaPhone.trim()))
@@ -130,15 +139,16 @@ export default function ClassicCheckoutPage({
         const err = validate()
         if (err) { setError(err); return }
         setError('')
+        const guestEmail = asGuest ? parseGuestEmail(guest.email) : null
         try {
             if (paymentMethod === 'mpesa' && isDaraja) {
-                const result = await onDarajaCheckout(guest.mpesaPhone.trim(), totalKES, deliveryZoneId)
+                const result = await onDarajaCheckout(guest.mpesaPhone.trim(), totalKES, deliveryZoneId, guestEmail)
                 setDarajaState({ phase: 'waiting', orderId: result.orderId, checkoutRequestId: result.checkoutRequestId })
                 startPolling(result.orderId)
             } else if (paymentMethod === 'mpesa') {
-                await onMpesaCheckout({ ...guest, mpesaCode: guest.mpesaCode.toUpperCase() }, deliveryZoneId)
+                await onMpesaCheckout({ ...guest, email: guestEmail ?? '', mpesaCode: guest.mpesaCode.toUpperCase() }, deliveryZoneId)
             } else if (paymentMethod === 'paypal') {
-                await onPaypalCheckout(deliveryZoneId)
+                await onPaypalCheckout(deliveryZoneId, guestEmail)
             }
         } catch (e: any) {
             setError(e.message || 'Checkout failed')
@@ -256,13 +266,56 @@ export default function ClassicCheckoutPage({
                 <div className="mt-4 flex justify-center py-8" role="status" aria-label="Loading">
                     <div className="h-7 w-7 rounded-full border-2 border-(--sf-foreground) border-t-transparent animate-spin" />
                 </div>
-                ) : !shopperEmail ? (
-                <div className="mt-4">{signInPanel}</div>
+                ) : !shopperEmail && !asGuest ? (
+                <div className="mt-4 space-y-3">
+                    {signInPanel}
+                    {guestCheckout && (
+                        <p className="text-center text-xs" style={{ color: 'var(--sf-foreground-subtle)' }}>
+                            <button type="button" className="underline underline-offset-4" onClick={() => setWantsSignIn(false)}>
+                                Check out as a guest instead
+                            </button>
+                        </p>
+                    )}
+                </div>
                 ) : (
                 <div className="mt-4 space-y-4">
-                    <p className="text-xs" style={{ color: 'var(--sf-foreground-subtle)' }}>
-                        Signed in as <span className="font-medium" style={{ color: 'var(--sf-foreground)' }}>{shopperEmail}</span>
-                    </p>
+                    {shopperEmail ? (
+                        <p className="text-xs" style={{ color: 'var(--sf-foreground-subtle)' }}>
+                            Signed in as <span className="font-medium" style={{ color: 'var(--sf-foreground)' }}>{shopperEmail}</span>
+                        </p>
+                    ) : (
+                        <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-3">
+                                <Label htmlFor="guest-email" className="text-xs uppercase tracking-wider flex items-center gap-1.5" style={{ color: 'var(--sf-foreground-subtle)' }}>
+                                    <Mail className="w-3 h-3" />
+                                    Email <span className="sf-required">*</span>
+                                </Label>
+                                <button
+                                    type="button"
+                                    className="text-xs underline underline-offset-4"
+                                    style={{ color: 'var(--sf-foreground-subtle)' }}
+                                    onClick={() => setWantsSignIn(true)}
+                                    disabled={isProcessing}
+                                >
+                                    Have an account? Sign in
+                                </button>
+                            </div>
+                            <Input
+                                id="guest-email"
+                                type="email"
+                                value={guest.email}
+                                onChange={setField('email')}
+                                placeholder="you@example.com"
+                                autoComplete="email"
+                                autoCapitalize="none"
+                                spellCheck={false}
+                                disabled={isProcessing}
+                            />
+                            <p className="text-xs" style={{ color: 'var(--sf-foreground-subtle)' }}>
+                                We&apos;ll send your receipt and order updates here.
+                            </p>
+                        </div>
+                    )}
                     {/* Payment toggle */}
                     <div className="space-y-2">
                         <p className="text-xs uppercase tracking-wider" style={{ color: 'var(--sf-foreground-subtle)' }}>

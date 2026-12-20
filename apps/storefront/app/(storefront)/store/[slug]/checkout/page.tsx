@@ -24,7 +24,7 @@ const THEME_COMPONENTS: Record<string, React.ComponentType<any>> = {
 export default function CheckoutPageContainer() {
     const { cartItems, loading, clearCart, storeSlug } = useCart()
     const router = useRouter()
-    const { themeId, contact, currency } = useStoreInfo(storeSlug)
+    const { themeId, contact, currency, guestCheckout } = useStoreInfo(storeSlug)
     const href = useStoreHref()
     const { user, loading: authLoading, refresh } = useCustomerAuth()
 
@@ -90,10 +90,12 @@ export default function CheckoutPageContainer() {
             mpesaPhone: guest.mpesaPhone.trim(),
             whatsapp: guest.whatsapp.trim(),
         }
+        // Sent only while nobody is signed in; the route ignores it for a signed-in shopper anyway.
+        const guestEmail = user ? null : guest.email.trim().toLowerCase() || null
         const previous = attemptRef.current
         const attempt = nextAttempt(
             previous,
-            checkoutFingerprint({ lines, contact: contactDetails, paymentMethod, deliveryZoneId }),
+            checkoutFingerprint({ lines, contact: contactDetails, guestEmail, paymentMethod, deliveryZoneId }),
             () => crypto.randomUUID(),
         )
         attemptRef.current = attempt
@@ -112,6 +114,7 @@ export default function CheckoutPageContainer() {
                 body: JSON.stringify({
                     lines,
                     contact: contactDetails,
+                    ...(guestEmail ? { guestEmail } : {}),
                     paymentMethod,
                     idempotencyKey: attempt.key,
                     deliveryZoneId,
@@ -154,7 +157,7 @@ export default function CheckoutPageContainer() {
         }
     }
 
-    const handlePaypalCheckout = async (deliveryZoneId: string | null) => {
+    const handlePaypalCheckout = async (deliveryZoneId: string | null, guestEmail: string | null) => {
         setIsProcessing(true)
         try {
             const validItems = safeCartItems
@@ -168,7 +171,7 @@ export default function CheckoutPageContainer() {
 
             if (!validItems.length) throw new Error('No valid items in cart')
 
-            const guest: GuestDetails = { mpesaPhone: '', mpesaCode: '', whatsapp: '' }
+            const guest: GuestDetails = { mpesaPhone: '', mpesaCode: '', whatsapp: '', email: guestEmail ?? '' }
             const { orderNumber, total } = await createOrder(guest, 'paypal', deliveryZoneId)
 
             // Use the server-computed total (subtotal + delivery), not the
@@ -180,10 +183,10 @@ export default function CheckoutPageContainer() {
         }
     }
 
-    const handleDarajaCheckout = async (phone: string, amount: number, deliveryZoneId: string | null) => {
+    const handleDarajaCheckout = async (phone: string, amount: number, deliveryZoneId: string | null, guestEmail: string | null) => {
         setIsProcessing(true)
         try {
-            const guest: GuestDetails = { mpesaPhone: phone, mpesaCode: '', whatsapp: '' }
+            const guest: GuestDetails = { mpesaPhone: phone, mpesaCode: '', whatsapp: '', email: guestEmail ?? '' }
             const { orderNumber, total } = await createOrder(guest, 'mpesa', deliveryZoneId)
             // `total` is the server-authorized amount; prefer it over the
             // caller-supplied `amount` so the STK push always matches the order.
@@ -207,6 +210,7 @@ export default function CheckoutPageContainer() {
             mpesaConfig={mpesaConfig}
             shopperEmail={user?.email ?? null}
             authLoading={authLoading}
+            guestCheckout={guestCheckout}
             signInPanel={authLoading ? null : <ShopperSignIn variant="checkout" />}
             apiBaseUrl={webApi()}
             onMpesaCheckout={handleMpesaCheckout}

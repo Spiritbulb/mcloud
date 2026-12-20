@@ -1,4 +1,5 @@
-// Checkout needs a signed-in shopper: every order belongs to a customer row of this store.
+// Who an order belongs to. A signed-in shopper orders as themselves. Without a session, the store must
+// allow guest checkout and the guest must give an email; a guest's email never changes an existing row.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -7,31 +8,38 @@ import path from 'node:path'
 const route = readFileSync(path.join(import.meta.dirname, '..', 'app', 'api', 'store', '[slug]', 'checkout', 'route.ts'), 'utf8')
 const orders = readFileSync(path.join(import.meta.dirname, 'orders.ts'), 'utf8')
 
-test('the route is a customer route', () => {
-    assert.equal(route.split('\n')[0], '// @route-kind: customer')
-})
-
-test('no session, no order: 401 before any order is created', () => {
-    const gate = route.indexOf('getStoreCustomer(storeId)')
-    assert.ok(gate > 0, 'calls getStoreCustomer(storeId)')
-    const unauthorized = route.indexOf('status: 401', gate)
-    assert.ok(unauthorized > gate, 'returns 401 after the session check')
-    assert.ok(unauthorized < route.indexOf('createOrderWithPayment('), '401 comes before createOrderWithPayment(')
-})
-
-test('the shopper is not taken from the body', () => {
-    assert.doesNotMatch(route, /\bguest\b/)
-    assert.doesNotMatch(route, /\.email\b/)
+test('the route is public with a reason, and same-origin only', () => {
+    assert.match(route.split('\n')[0], /^\/\/ @route-kind: public — .*guest checkout/)
     assert.doesNotMatch(route, /Access-Control-Allow-Origin/)
     assert.doesNotMatch(route, /export async function OPTIONS/)
 })
 
-test('orders.ts has no guest path', () => {
-    assert.doesNotMatch(orders, /guestCustomerMatch/)
-    assert.doesNotMatch(orders, /\.from\('customers'\)\s*\.insert\(/)
+test('the session is checked first, and a guest needs the store setting and an email, before any order', () => {
+    const gate = route.indexOf('getStoreCustomer(storeId)')
+    assert.ok(gate > 0, 'calls getStoreCustomer(storeId)')
+    const allowed = route.indexOf('guestCheckoutAllowed(', gate)
+    const unauthorized = route.indexOf('status: 401', gate)
+    const email = route.indexOf('parseGuestEmail(', gate)
+    const create = route.indexOf('createOrderWithPayment(')
+    assert.ok(allowed > gate && unauthorized > allowed, '401 when the store does not allow guests')
+    assert.ok(email > unauthorized, 'the guest email is checked')
+    assert.ok(create > email, 'all before createOrderWithPayment(')
 })
 
-test('the contact backfill only fills empty fields of this store\'s row', () => {
+test('a signed-in shopper is never taken from the body', () => {
+    // The only identity the body can carry is the guest email, read only when there is no session.
+    assert.match(route, /if \(customer\) \{\s*buyer = \{ customer \}/)
+    assert.doesNotMatch(route, /body\.customer|customerId/)
+})
+
+test('a guest is matched by email only and an existing row is used as it is', () => {
+    const guest = orders.slice(orders.indexOf('async function guestCustomer('))
+    assert.match(guest, /\.ilike\('email', exactIlike\(email\)\)/)
+    assert.doesNotMatch(guest, /mpesa_phone'?, /, 'no lookup by phone')
+    assert.doesNotMatch(guest, /\.update\(/, 'never updates an existing row')
+})
+
+test('the contact backfill only fills empty fields of the signed-in shopper\'s row', () => {
     const updates = orders.split('.update(').slice(1)
     assert.equal(updates.length, 2, 'one conditional update per field')
     for (const u of updates) {

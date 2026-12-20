@@ -7,9 +7,11 @@ export interface StoreInfo {
     /** Whether the store has delivery zones, so the cart does not claim shipping is free. */
     hasDeliveryZones: boolean
     contact: { email: string | null; whatsapp: string | null }
+    /** Whether shoppers may check out without signing in (with an email for the receipt). */
+    guestCheckout: boolean
 }
 
-const DEFAULTS: StoreInfo = { themeId: 'classic', currency: 'KES', hasDeliveryZones: false, contact: { email: null, whatsapp: null } }
+const DEFAULTS: StoreInfo = { themeId: 'classic', currency: 'KES', hasDeliveryZones: false, contact: { email: null, whatsapp: null }, guestCheckout: true }
 
 /** Public presentation info for the cart and checkout, from one request. */
 export function useStoreInfo(storeSlug: string | undefined): StoreInfo {
@@ -29,6 +31,7 @@ export function useStoreInfo(storeSlug: string | undefined): StoreInfo {
                         email: data.contact?.email ?? null,
                         whatsapp: data.contact?.whatsapp ?? null,
                     },
+                    guestCheckout: data.guestCheckout !== false,
                 })
             })
             .catch((err) => console.error('Failed to load store info', err))

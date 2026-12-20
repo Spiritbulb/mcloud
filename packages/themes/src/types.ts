@@ -318,6 +318,8 @@ export interface GuestDetails {
     mpesaPhone: string
     mpesaCode: string
     whatsapp: string
+    /** A guest's email for the receipt; ignored when the shopper is signed in. */
+    email: string
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -416,17 +418,21 @@ export interface CheckoutPageProps {
     mpesaConfig: MpesaConfig | null
     /** The signed-in shopper's verified email, or null while nobody is signed in. */
     shopperEmail: string | null
-    /** Shown in place of the contact and payment form while `shopperEmail` is null. */
+    /** Shown in place of the contact and payment form while `shopperEmail` is null (and the shopper chose to sign in). */
     signInPanel?: React.ReactNode
+    /** The store takes orders from shoppers who are not signed in; they give an email instead. Default true. */
+    guestCheckout?: boolean
     /** True until the session check answers: show neither the sign-in panel nor the form yet. */
     authLoading?: boolean
     onMpesaCheckout: (guest: GuestDetails, deliveryZoneId: string | null) => Promise<void>
+    /** `guestEmail` is null for a signed-in shopper. */
     onDarajaCheckout: (
         phone: string,
         amount: number,
         deliveryZoneId: string | null,
+        guestEmail: string | null,
     ) => Promise<{ orderId: string; checkoutRequestId: string }>
-    onPaypalCheckout: (deliveryZoneId: string | null) => Promise<void>
+    onPaypalCheckout: (deliveryZoneId: string | null, guestEmail: string | null) => Promise<void>
     /** The STK payment was confirmed: the container empties the cart before the order page opens. */
     onDarajaPaid?: () => void
     isProcessing: boolean

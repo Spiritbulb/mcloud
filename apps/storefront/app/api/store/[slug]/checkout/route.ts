@@ -1,4 +1,4 @@
-// @route-kind: customer
+// @route-kind: public — checkout; a shopper session decides the customer, else guest checkout where the store allows it; server re-prices, scoped to the store
 // app/api/store/[slug]/checkout/route.ts
 // Server-authoritative checkout. Replaces the browser creating customers/orders/
 // order_items directly with the anon key — which let a client set ANY price/total
@@ -15,14 +15,17 @@
 //     a deliveryZoneId, never a rate, and an unavailable/unknown zone 409s so
 //     checkout is blocked (client is told to use the contact page instead).
 //
-// Only a signed-in shopper can order: the shopper must be signed in (getStoreCustomer). The order belongs to their
-// customer row and carries their verified email; the body never says who is ordering.
+// Who is ordering: a signed-in shopper (getStoreCustomer) orders as themselves, and the body's guest
+// email is ignored; the order belongs to their customer row and carries their verified email.
+// Without a session, the store must allow guest checkout (on unless the owner turned it off) and the
+// body must carry the guest's email, so the receipt and later messages reach them; otherwise 401.
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@mcloud/db/server'
 import { getActiveStoreId, getStoreCustomer } from '@/lib/customer-auth'
 import { createOrderWithPayment, type OrderLineInput, type DeliveryInput } from '@/lib/orders'
 import { MAX_LINE_QUANTITY, lineQuantity, stockShortfall } from '@/lib/checkout-stock'
 import { normalizeContact } from '@/lib/checkout-customer-logic'
+import { guestCheckoutAllowed, parseGuestEmail } from '@/lib/guest-checkout-logic'
 import { countTaken, UNCOUNTED_ORDER_STATUSES } from '@/lib/seats'
 
 
@@ -36,6 +39,8 @@ interface LineInput {
 interface CheckoutBody {
     lines: LineInput[]
     contact?: { mpesaPhone?: unknown; whatsapp?: unknown }
+    /** Only for a shopper who is not signed in, where the store allows guest checkout. */
+    guestEmail?: unknown
     paymentMethod: 'mpesa' | 'paypal'
     idempotencyKey: string
     deliveryZoneId?: string | null
@@ -54,7 +59,7 @@ export async function POST(
         return NextResponse.json({ error: 'Invalid body' }, { status: 400, headers: noStore })
     }
 
-    const { lines, contact, paymentMethod, idempotencyKey, deliveryZoneId } = body
+    const { lines, contact, guestEmail, paymentMethod, idempotencyKey, deliveryZoneId } = body
     if (!Array.isArray(lines) || lines.length === 0) {
         return NextResponse.json({ error: 'Cart is empty' }, { status: 400, headers: noStore })
     }
@@ -66,13 +71,27 @@ export async function POST(
     const storeId = await getActiveStoreId(slug)
     if (!storeId) return NextResponse.json({ error: 'Store not found' }, { status: 404, headers: noStore })
 
-    // Signed-in shoppers only, checked before any pricing work.
-    const customer = await getStoreCustomer(storeId)
-    if (!customer) {
-        return NextResponse.json({ error: 'Sign in to place your order.' }, { status: 401, headers: noStore })
-    }
-
     const admin = await createClient()
+
+    // Who is ordering, settled before any pricing work.
+    const customer = await getStoreCustomer(storeId)
+    let buyer: { customer: NonNullable<typeof customer> } | { guestEmail: string }
+    if (customer) {
+        buyer = { customer }
+    } else {
+        const { data: store } = await admin.from('stores').select('settings').eq('id', storeId).maybeSingle()
+        if (!store || !guestCheckoutAllowed(store.settings)) {
+            return NextResponse.json({ error: 'Sign in to place your order.' }, { status: 401, headers: noStore })
+        }
+        const email = parseGuestEmail(guestEmail)
+        if (!email) {
+            return NextResponse.json(
+                { error: 'Enter a valid email address for your receipt.' },
+                { status: 400, headers: noStore },
+            )
+        }
+        buyer = { guestEmail: email }
+    }
 
     // ── Delivery zone: resolved and rate-authorized server-side. A missing,
     // unavailable, or foreign-store zone blocks checkout — the storefront UI
@@ -230,7 +249,7 @@ export async function POST(
 
     const result = await createOrderWithPayment({
         storeId,
-        customer,
+        buyer,
         contact: normalizeContact(contact),
         lines: orderLines,
         paymentMethod: method,

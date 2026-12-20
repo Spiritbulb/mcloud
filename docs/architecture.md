@@ -101,7 +101,10 @@ go through `webUrl()` (storefront → web) and `storeSettingsUrl()` (web → sto
   carries the tick in sessionStorage). Only a session from before the tick sees a compact fallback.
   Shoppers pick a delivery location on the cart (remembered per store in localStorage, `zoneStorageKey`), and
   checkout shows it as one line; the checkout route still reads the zone's rate from the database.
-  Checkout needs a session (no guest checkout). Read sessions in route handlers and server actions only (refresh
+  Guest checkout is a store setting (`settings.checkout.guestCheckout`, General settings; on unless the owner turns it
+  off, `lib/guest-checkout-logic.ts`). A guest gives an email, which gets the receipt and order emails; the order joins
+  the store's `customers` row for that email (made if missing) and never changes an existing row, since the email is
+  unverified. With guest checkout off, checkout needs a session. A signed-in shopper always orders as themselves. Read sessions in route handlers and server actions only (refresh
   rewrites the cookie); public store pages learn who is signed in from `/auth/me`, so they stay ISR.
 - **Reach shoppers** still use Supabase Auth, sent as a bearer token
   (`@mcloud/db/customer-token`, `requireReachShopper`); this is the only
