@@ -231,7 +231,7 @@ function ResendCode({ slug, orderNumber, canResend, onSent }: { slug: string; or
                         placeholder="M-Pesa code"
                         className="flex-1 min-w-0 border px-3 py-2 text-base uppercase tracking-wider bg-transparent"
                     />
-                    <button type="submit" disabled={sending || !code.trim()} className="border px-4 py-2 text-sm font-medium disabled:opacity-50">
+                    <button type="submit" disabled={sending || !code.trim()} className="sf-btn-primary border px-4 py-2 text-sm font-medium disabled:opacity-50">
                         {sending ? 'Sending…' : 'Send'}
                     </button>
                 </form>

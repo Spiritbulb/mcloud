@@ -48,7 +48,11 @@
 [data-sf-tone="light"] { color-scheme: light; }
 
 /* The root is at least viewport-tall, so a short page never shows the canvas under the footer. */
-.storefront-root { min-height: 100dvh; }
+/* A flex column: the page area (.sf-page) grows, so a short page (a spinner, a not-found message)
+   keeps the footer at the bottom of the screen instead of pulling it up under the header. */
+.storefront-root { min-height: 100dvh; display: flex; flex-direction: column; }
+.storefront-root > .sf-page { flex: 1 0 auto; display: flex; flex-direction: column; }
+.storefront-root > .sf-page > * { flex-shrink: 0; }
 html:has(.storefront-root[data-sf-tone="dark"]) { color-scheme: dark; }
 
 /* Optional dark logo: the header renders both and shows the one that suits its scheme. */
@@ -91,22 +95,17 @@ html:has(.storefront-root[data-sf-tone="dark"]) { color-scheme: dark; }
     border-color: transparent;
 }
 
-/* Buttons. A @mcloud/ui Button says its variant in data-variant; match that, never its class
-   list: every Button carries Tailwind's `outline-none`, so `[class*="outline"]` turned every
-   primary Button (cart "Proceed to Checkout", "Confirm M-PESA Payment") into a transparent
-   outline one. The class-substring rules are kept only for plain <button>s with no variant.
-   Pills (.sf-pill: delivery zones, payment methods, variant options) style themselves with
-   .sf-pill-active / .sf-pill-inactive; the plain-button rule used to paint them all primary, so
-   the chosen one looked like the others.
-   .sf-plain opts a plain <button> out entirely: icon buttons (cart quantity, remove) and text links
-   (checkout's "Sign in") keep their own transparent look instead of a primary-coloured box. */
-.storefront-root[data-sf-css] button:not([data-variant]):not(.sf-pill):not(.sf-plain):not([class*="ghost"]):not([class*="outline"]):not([class*="secondary"]),
+/* Buttons. Only a @mcloud/ui Button (data-variant="default") is painted primary here; a plain
+   <button> keeps the transparent look Tailwind gives it unless its own classes say otherwise
+   (.sf-btn-primary, .sf-pill-active, a bg-* utility). The old rule painted EVERY plain button
+   primary, which put a coloured box behind icon buttons (cart quantity, remove, gallery arrows),
+   text links (checkout's "Sign in") and dots, on every store. Match data-variant, never the class
+   list: every Button carries Tailwind's `outline-none`, so `[class*="outline"]` would catch it. */
 .storefront-root[data-sf-css] button[data-variant="default"] {
     background-color: var(--sf-primary);
     color: var(--sf-on-primary);
 }
 
-.storefront-root[data-sf-css] button:not([data-variant]):not(.sf-pill):not(.sf-plain):not([class*="ghost"]):not([class*="outline"]):not([class*="secondary"]):hover,
 .storefront-root[data-sf-css] button[data-variant="default"]:hover {
     background-color: var(--sf-primary);
     opacity: 0.9;

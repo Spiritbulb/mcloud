@@ -20,7 +20,7 @@ type Address = { line1?: string; city?: string; country?: string; label?: string
 
 type Tab = 'orders' | 'wishlist' | 'details'
 
-// The store theme paints every plain <button> in its primary colour; these style themselves.
+// Plain buttons style themselves (storefront.css paints only @mcloud/ui Buttons primary).
 const PLAIN = { 'data-variant': 'link' } as const
 
 const CARD = 'rounded-(--sf-border-radius) border border-(--sf-border) bg-(--sf-background)'

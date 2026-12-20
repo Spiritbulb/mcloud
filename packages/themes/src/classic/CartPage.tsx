@@ -131,7 +131,7 @@ export default function ClassicCartPage({
                                                         type="button"
                                                         onClick={() => onRemoveItem(item.variantId)}
                                                         disabled={busy}
-                                                        className="sf-plain flex-shrink-0 p-1 transition-opacity hover:opacity-100 disabled:opacity-30"
+                                                        className="flex-shrink-0 p-1 transition-opacity hover:opacity-100 disabled:opacity-30"
                                                         aria-label={`Remove ${name}`}
                                                         style={{ color: 'var(--sf-foreground)', opacity: 0.45 }}
                                                     >
@@ -148,7 +148,7 @@ export default function ClassicCartPage({
                                                         {/* At one, minus removes the line (Baymard): no greyed-out dead end. */}
                                                         <button
                                                             type="button"
-                                                            className="sf-plain w-9 h-9 flex items-center justify-center disabled:opacity-30"
+                                                            className="w-9 h-9 flex items-center justify-center disabled:opacity-30"
                                                             style={{ color: 'var(--sf-foreground)' }}
                                                             onClick={() => (item.quantity <= 1 ? onRemoveItem(item.variantId) : onUpdateQuantity(item.variantId, item.quantity - 1))}
                                                             disabled={busy}
@@ -161,7 +161,7 @@ export default function ClassicCartPage({
                                                         </span>
                                                         <button
                                                             type="button"
-                                                            className="sf-plain w-9 h-9 flex items-center justify-center disabled:opacity-30"
+                                                            className="w-9 h-9 flex items-center justify-center disabled:opacity-30"
                                                             style={{ color: 'var(--sf-foreground)' }}
                                                             onClick={() => onUpdateQuantity(item.variantId, item.quantity + 1)}
                                                             disabled={busy}

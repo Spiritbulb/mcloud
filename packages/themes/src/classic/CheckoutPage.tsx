@@ -269,7 +269,7 @@ export default function ClassicCheckoutPage({
             <div className="lg:hidden border-b" style={{ borderColor: 'var(--sf-border)', backgroundColor: 'color-mix(in srgb, var(--sf-muted) 50%, var(--sf-background))' }}>
                 <button
                     type="button"
-                    className="sf-plain flex w-full items-center justify-between gap-3 px-4 py-3.5 text-sm"
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-sm"
                     aria-expanded={summaryOpen}
                     aria-controls="checkout-summary"
                     onClick={() => setSummaryOpen((o) => !o)}
@@ -303,7 +303,7 @@ export default function ClassicCheckoutPage({
                                 {signInPanel}
                                 {guestCheckout && (
                                     <p className="text-center text-xs" style={SUBTLE}>
-                                        <button type="button" className="sf-plain underline underline-offset-4" onClick={() => setWantsSignIn(false)}>
+                                        <button type="button" className="underline underline-offset-4" onClick={() => setWantsSignIn(false)}>
                                             Check out as a guest instead
                                         </button>
                                     </p>
@@ -318,7 +318,7 @@ export default function ClassicCheckoutPage({
                                         {asGuest && (
                                             <button
                                                 type="button"
-                                                className="sf-plain text-xs underline underline-offset-4"
+                                                className="text-xs underline underline-offset-4"
                                                 style={SUBTLE}
                                                 onClick={() => setWantsSignIn(true)}
                                                 disabled={isProcessing}
@@ -484,7 +484,7 @@ export default function ClassicCheckoutPage({
                                                     </div>
                                                     <button
                                                         type="button"
-                                                        className="sf-plain text-xs underline underline-offset-2"
+                                                        className="text-xs underline underline-offset-2"
                                                         style={SUBTLE}
                                                         onClick={() => { stopPolling(); setDarajaState({ phase: 'idle' }) }}
                                                     >
