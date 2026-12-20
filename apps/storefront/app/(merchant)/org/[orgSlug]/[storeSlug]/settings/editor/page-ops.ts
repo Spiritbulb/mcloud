@@ -117,3 +117,28 @@ export function editorPagesFrom(rows: PageRowForEditor[], homeDefaults: Section[
     if (home.sections.length === 0) home.sections = homeDefaults
     return pages
 }
+
+/**
+ * A new page from a page template: a draft, out of the menu, its address made from the title.
+ * Each section starts from `seed` (its schema defaults) with the template's copy laid on top.
+ */
+export function pageFromTemplate(
+    template: { title: string; sections: { type: string; settings?: Record<string, unknown> }[] },
+    title: string,
+    taken: readonly string[],
+    id: string,
+    seed: (type: string) => Section,
+): EditorPage {
+    const name = title.trim() || template.title
+    return {
+        id,
+        title: name,
+        slug: uniqueSlug(slugFromTitle(name), taken),
+        isPublished: false,
+        showInNav: false,
+        sections: template.sections.map((t) => {
+            const base = seed(t.type)
+            return { type: t.type, settings: { ...base.settings, ...t.settings } }
+        }),
+    }
+}

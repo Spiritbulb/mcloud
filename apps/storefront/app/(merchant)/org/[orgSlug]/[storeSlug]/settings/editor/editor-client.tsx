@@ -24,7 +24,9 @@ import {
     remapIndex, sameValue, sectionsOf, settingsPatch, themePatch,
     type EditorAction, type EditorDoc, type EditorState, type Section,
 } from './editor-state'
-import { currentPageAfter, type EditorPage } from './page-ops'
+import { STORE_WIDE_SECTIONS, currentPageAfter, pageFromTemplate, type EditorPage, type PageOp } from './page-ops'
+import PagesPanel from './pages-panel'
+import AddPageDialog from './add-page-dialog'
 import type { SectionOp } from './section-ops'
 import type { ItemOp } from './item-ops'
 import { seedSection } from './section-seeds-registry'
@@ -108,7 +110,8 @@ export default function EditorClient({
     const doc = state.present
     const dirty = isDocDirty(state)
 
-    const [tab, setTab] = useState<'sections' | 'theme'>('sections')
+    const [tab, setTab] = useState<'pages' | 'sections' | 'theme'>('sections')
+    const [addingPage, setAddingPage] = useState(false)
     /** The page being edited. View state: switching pages is not an edit and never needs a save. */
     const [currentPage, setCurrentPage] = useState(initialPages[0]?.id ?? '')
     const [openSection, setOpenSection] = useState<number | null>(null)
@@ -275,6 +278,14 @@ export default function EditorClient({
         }
     }, [dispatch, stateRef, currentPage])
 
+    const pageOp = useCallback((op: PageOp) => {
+        const before = stateRef.current.present.pages.find((p) => 'id' in op && p.id === op.id)
+        dispatch({ type: 'page-op', op })
+        if (op.op === 'delete' && before) {
+            setToast({ label: `${before.title} deleted.`, undoAt: stateRef.current.version })
+        }
+    }, [dispatch, stateRef])
+
     const itemOp = useCallback((list: string, op: ItemOp) => {
         const before = listFor(list, stateRef.current.present.settings).length
         dispatch({ type: 'item-op', list, op })
@@ -437,7 +448,9 @@ export default function EditorClient({
     const addable = ADDABLE.map((type) => ({
         type,
         label: sectionDef(type)?.label ?? type,
-        description: sectionDef(type)?.description,
+        description: STORE_WIDE_SECTIONS.includes(type)
+            ? `${sectionDef(type)?.description ?? ''} Same on every page.`.trim()
+            : sectionDef(type)?.description,
         // Paid sections are offered to everyone (try before you buy), marked with the plan they need.
         plan: (() => {
             const need = sectionDef(type)?.plan
@@ -497,6 +510,16 @@ export default function EditorClient({
                             </button>
                         ))}
                     </div>
+                    {page && !page.isPublished && (
+                        <Button
+                            variant="ghost"
+                            title="Publish this page when you save"
+                            onClick={() => pageOp({ op: 'publish', id: page.id, published: true })}
+                        >
+                            <Icon name="publish" size={15} />
+                            Publish
+                        </Button>
+                    )}
                     <IconAction icon="undo" label="Undo (Ctrl+Z)" onClick={undo} disabled={state.past.length === 0} className="h-8 w-8" />
                     <IconAction icon="redo" label="Redo (Ctrl+Shift+Z)" onClick={redo} disabled={state.future.length === 0} className="h-8 w-8" />
                     <span className="mx-2 hidden text-[0.8125rem] text-muted-foreground lg:inline" role="status">
@@ -544,7 +567,7 @@ export default function EditorClient({
                     {open === null ? (
                         <>
                             <div role="tablist" className="flex shrink-0 gap-1 border-b border-border px-3">
-                                {(['sections', 'theme'] as const).map((t) => (
+                                {(['pages', 'sections', 'theme'] as const).map((t) => (
                                     <button
                                         key={t}
                                         role="tab"
@@ -556,12 +579,22 @@ export default function EditorClient({
                                             tab === t ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
                                         )}
                                     >
-                                        {t === 'sections' ? 'Sections' : 'Theme'}
+                                        {t === 'pages' ? 'Pages' : t === 'sections' ? 'Sections' : 'Theme'}
                                     </button>
                                 ))}
                             </div>
                             <div className="min-h-0 flex-1 overflow-y-auto p-3">
-                                {tab === 'sections' ? (
+                                {tab === 'pages' ? (
+                                    <PagesPanel
+                                        pages={doc.pages}
+                                        saved={state.saved.pages}
+                                        current={pageId}
+                                        plan={plan}
+                                        onOpen={(id) => { switchPage(id); setTab('sections') }}
+                                        onOp={pageOp}
+                                        onAdd={() => setAddingPage(true)}
+                                    />
+                                ) : tab === 'sections' ? (
                                     <SectionList
                                         sections={sections}
                                         onOpen={openSectionPanel}
@@ -657,6 +690,19 @@ export default function EditorClient({
                 </main>
             </div>
 
+            {addingPage && (
+                <AddPageDialog
+                    taken={doc.pages.map((p) => p.slug)}
+                    sectionLabel={(type) => sectionDef(type)?.label ?? type}
+                    onClose={() => setAddingPage(false)}
+                    onCreate={(template, title) => {
+                        const created = pageFromTemplate(template, title, doc.pages.map((p) => p.slug), crypto.randomUUID(), seedSection)
+                        setAddingPage(false)
+                        pageOp({ op: 'add', page: created })
+                        switchPage(created.id)
+                    }}
+                />
+            )}
             <AddSectionDialog
                 open={addAt !== null}
                 choices={addable}
@@ -811,6 +857,11 @@ function SectionPanel({
                 <IconAction icon="content_copy" label="Duplicate section" onClick={() => onOp({ op: 'duplicate', index })} />
             </div>
             <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
+                {STORE_WIDE_SECTIONS.includes(section.type) && (
+                    <Notice tone="info">
+                        {section.type === 'hero' ? 'These slides' : 'These photos'} are the same on every page. Editing them here changes them everywhere.
+                    </Notice>
+                )}
                 {!def && (
                     <Notice tone="warning">This section type is no longer available. It still shows on your site; you can remove it.</Notice>
                 )}

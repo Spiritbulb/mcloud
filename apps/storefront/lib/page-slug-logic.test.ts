@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { isValidPageSlug, slugFromTitle, uniqueSlug } from './page-slug-logic'
+import { addressError, isValidPageSlug, slugFromTitle, uniqueSlug } from './page-slug-logic'
 
 test('slugFromTitle makes a lowercase hyphenated address', () => {
   assert.equal(slugFromTitle('About us'), 'about-us')
@@ -19,4 +19,11 @@ test('isValidPageSlug', () => {
 test('uniqueSlug adds the first free number', () => {
   assert.equal(uniqueSlug('about', []), 'about')
   assert.equal(uniqueSlug('about', ['about', 'about-2']), 'about-3')
+})
+
+test('addressError explains a bad or taken address, null when fine', () => {
+  assert.equal(addressError('our-story', ['about']), null)
+  assert.equal(addressError('Our Story', []), 'Use lowercase letters, numbers and single hyphens, up to 60 characters.')
+  assert.equal(addressError('', []), 'Use lowercase letters, numbers and single hyphens, up to 60 characters.')
+  assert.equal(addressError('about', ['about']), 'Another page already uses this address.')
 })

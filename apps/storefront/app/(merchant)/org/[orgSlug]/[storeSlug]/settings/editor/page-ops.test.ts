@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { applyPageOp, currentPageAfter, editorPagesFrom, type EditorPage } from './page-ops.ts'
+import { applyPageOp, currentPageAfter, editorPagesFrom, pageFromTemplate, type EditorPage } from './page-ops.ts'
 
 const p = (id: string, slug: string, over: Partial<EditorPage> = {}): EditorPage => ({
     id, slug, title: slug ? slug[0].toUpperCase() + slug.slice(1) : 'Home',
@@ -103,4 +103,26 @@ test('editorPagesFrom fills an empty Home from the defaults', () => {
 
 test('editorPagesFrom treats non-array sections as empty', () => {
     assert.deepEqual(editorPagesFrom([row('h', '', 0), row('a', 'about', 1, null)], [], () => 'n')[1].sections, [])
+})
+
+const seed = (type: string) => ({ type, settings: { heading: `Default ${type}`, eyebrow: 'E' } })
+
+test('pageFromTemplate: a draft out of the menu, address from the title, template copy over the defaults', () => {
+    const page = pageFromTemplate(
+        { title: 'About us', sections: [{ type: 'story' }, { type: 'columns', settings: { heading: 'Different' } }] },
+        '  Our Story ', ['about', 'our-story'], 'new-id', seed,
+    )
+    assert.equal(page.id, 'new-id')
+    assert.equal(page.title, 'Our Story')
+    assert.equal(page.slug, 'our-story-2')
+    assert.equal(page.isPublished, false)
+    assert.equal(page.showInNav, false)
+    assert.deepEqual(page.sections, [
+        { type: 'story', settings: { heading: 'Default story', eyebrow: 'E' } },
+        { type: 'columns', settings: { heading: 'Different', eyebrow: 'E' } },
+    ])
+})
+
+test('pageFromTemplate falls back to the template title when the title is blank', () => {
+    assert.equal(pageFromTemplate({ title: 'FAQ', sections: [{ type: 'faq' }] }, '   ', [], 'n', seed).title, 'FAQ')
 })

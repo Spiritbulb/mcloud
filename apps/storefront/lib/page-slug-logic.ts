@@ -31,3 +31,10 @@ export function uniqueSlug(base: string, taken: readonly string[]): string {
         if (!used.has(candidate)) return candidate
     }
 }
+
+/** Why `slug` cannot be a page's address (`taken`: the other pages' addresses), or null. */
+export function addressError(slug: string, taken: readonly string[]): string | null {
+    if (!isValidPageSlug(slug)) return 'Use lowercase letters, numbers and single hyphens, up to 60 characters.'
+    if (taken.includes(slug)) return 'Another page already uses this address.'
+    return null
+}
