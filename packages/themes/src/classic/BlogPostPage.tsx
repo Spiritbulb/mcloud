@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { ArrowLeft, Clock, Calendar, ArrowRight } from 'lucide-react'
 import type { BlogPostPageProps } from '../types'
+import { useStoreHref } from '../../../../apps/storefront/contexts/StoreContext'
 
 function formatDate(iso: string | null) {
     if (!iso) return null
@@ -10,6 +11,7 @@ function formatDate(iso: string | null) {
 }
 
 export default function ClassicBlogPostPage({ storeSlug, post, relatedPosts, contentHtml }: BlogPostPageProps) {
+    const href = useStoreHref()
     const date = formatDate(post.published_at)
 
     return (
@@ -33,7 +35,7 @@ export default function ClassicBlogPostPage({ storeSlug, post, relatedPosts, con
             )}
 
             <div className="max-w-3xl mx-auto px-6 md:px-8 py-12">
-                <Link href={`/store/${storeSlug}/blog`} className="inline-flex items-center gap-1.5 text-sm mb-8 group" style={{ color: 'var(--sf-foreground-subtle)' }}>
+                <Link href={href(`/blog`)} className="inline-flex items-center gap-1.5 text-sm mb-8 group" style={{ color: 'var(--sf-foreground-subtle)' }}>
                     <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" />
                     Back to Journal
                 </Link>
@@ -98,7 +100,7 @@ export default function ClassicBlogPostPage({ storeSlug, post, relatedPosts, con
                     </div>
                     <div className="grid gap-8 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                         {relatedPosts.map(r => (
-                            <Link key={r.id} href={`/store/${storeSlug}/blog/${r.slug}`} className="group block">
+                            <Link key={r.id} href={href(`/blog/${r.slug}`)} className="group block">
                                 <div className="sf-card overflow-hidden hover:shadow-lg transition-shadow">
                                     {r.cover_image && (
                                         <div className="aspect-[16/9] overflow-hidden sf-bg-muted">

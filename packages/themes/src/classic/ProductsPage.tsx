@@ -11,9 +11,11 @@ import { cn } from '@mcloud/ui/utils'
 import type { ProductsPageProps, ProductItem, ServiceItem } from '../types'
 import { isInStock } from '../stock-logic'
 import { firstImage } from '../image-logic'
+import { useStoreHref } from '../../../../apps/storefront/contexts/StoreContext'
 
 // ─── Product Card ─────────────────────────────────────────────────────────────
 function ProductCard({ product }: { product: ProductItem }) {
+    const href = useStoreHref()
     const { addToCart, storeSlug } = useCart()
     const [isLoading, setIsLoading] = useState(false)
 
@@ -44,7 +46,7 @@ function ProductCard({ product }: { product: ProductItem }) {
 
     return (
         <div className="sf-tile group flex flex-col h-full">
-            <Link href={`/store/${storeSlug}/${product.slug}`} className="block relative overflow-hidden aspect-[4/5] sf-bg-muted">
+            <Link href={href(`/${product.slug}`)} className="block relative overflow-hidden aspect-[4/5] sf-bg-muted">
                 {imageUrl ? (
                     <img
                         src={imageUrl}
@@ -77,7 +79,7 @@ function ProductCard({ product }: { product: ProductItem }) {
                             <span>{product.rating!.toFixed(1)} ({product.review_count})</span>
                         </div>
                     ) : null}
-                    <Link href={`/store/${storeSlug}/${product.slug}`} className="block">
+                    <Link href={href(`/${product.slug}`)} className="block">
                         <h3 className="sf-heading text-base font-normal leading-tight line-clamp-2 sf-tile-name">
                             {product.name}
                         </h3>
@@ -118,6 +120,7 @@ function ProductCard({ product }: { product: ProductItem }) {
 
 // ─── Service Card ─────────────────────────────────────────────────────────────
 function ServiceCard({ service }: { service: ServiceItem }) {
+    const href = useStoreHref()
     const thumb = service.metadata?.media?.find((m) => m.type === 'image')?.url
     const availability = service.metadata?.availability ?? 'available'
     const packages = service.metadata?.packages ?? []
@@ -139,7 +142,7 @@ function ServiceCard({ service }: { service: ServiceItem }) {
 
     return (
         <div className="sf-tile group flex flex-col h-full">
-            <Link href={`/store/${storeSlug}/services/${service.slug}`} className="block relative overflow-hidden aspect-[4/3] sf-bg-muted">
+            <Link href={href(`/services/${service.slug}`)} className="block relative overflow-hidden aspect-[4/3] sf-bg-muted">
                 {thumb ? (
                     <img
                         src={thumb}
@@ -173,7 +176,7 @@ function ServiceCard({ service }: { service: ServiceItem }) {
                             </span>
                         </div>
                     )}
-                    <Link href={`/store/${storeSlug}/services/${service.slug}`} className="block">
+                    <Link href={href(`/services/${service.slug}`)} className="block">
                         <h3 className="sf-heading text-base font-normal leading-tight line-clamp-2 sf-tile-name">
                             {service.name}
                         </h3>
@@ -208,7 +211,7 @@ function ServiceCard({ service }: { service: ServiceItem }) {
                             KSh {minPrice.toLocaleString()}
                         </span>
                     </div>
-                    <Link href={`/store/${storeSlug}/services/${service.slug}`}>
+                    <Link href={href(`/services/${service.slug}`)}>
                         <Button
                             size="sm"
                             className="sf-btn-primary shrink-0"

@@ -6,6 +6,7 @@ import { Search, X, Loader2, BookOpen, Clock, ArrowRight, Tag } from 'lucide-rea
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@mcloud/ui/card'
 import { Input } from '@mcloud/ui/input'
 import type { BlogListPageProps, BlogPost } from '../types'
+import { useStoreHref } from '../../../../apps/storefront/contexts/StoreContext'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -19,10 +20,11 @@ function formatDate(iso: string | null) {
 // ─── Featured post (hero card) ────────────────────────────────────────────────
 
 function FeaturedPost({ post, storeSlug }: { post: BlogPost; storeSlug: string }) {
+    const href = useStoreHref()
     const date = formatDate(post.published_at)
 
     return (
-        <Link href={`/store/${storeSlug}/blog/${post.slug}`} className="group block mb-14">
+        <Link href={href(`/blog/${post.slug}`)} className="group block mb-14">
             <div className="sf-card overflow-hidden grid md:grid-cols-2 hover:shadow-2xl transition-all duration-500">
                 {/* Image */}
                 <div className="relative aspect-[4/3] md:aspect-auto overflow-hidden sf-bg-muted">
@@ -88,10 +90,11 @@ function FeaturedPost({ post, storeSlug }: { post: BlogPost; storeSlug: string }
 // ─── Post card ────────────────────────────────────────────────────────────────
 
 function PostCard({ post, storeSlug }: { post: BlogPost; storeSlug: string }) {
+    const href = useStoreHref()
     const date = formatDate(post.published_at)
 
     return (
-        <Link href={`/store/${storeSlug}/blog/${post.slug}`} className="group block h-full">
+        <Link href={href(`/blog/${post.slug}`)} className="group block h-full">
             <Card className="sf-card h-full flex flex-col overflow-hidden hover:shadow-xl transition-all duration-300 py-0">
                 {/* Cover */}
                 <div className="relative aspect-[16/9] overflow-hidden sf-bg-muted">

@@ -14,6 +14,7 @@ import type { ProductDetailPageProps } from '../types'
 import { isInStock as hasStock, maxOrderQuantity, showsStockCount } from '../stock-logic'
 import { WishlistButton } from '../../../../apps/storefront/components/store/WishlistButton'
 import { ReviewsSection } from './ReviewsSection'
+import { useStoreHref } from '../../../../apps/storefront/contexts/StoreContext'
 
 export default function ClassicProductDetailPage({
     product,
@@ -31,6 +32,7 @@ export default function ClassicProductDetailPage({
     isAddingToCart,
     onReviewSubmitted
 }: ProductDetailPageProps) {
+    const href = useStoreHref()
     const formatPrice = (price: number) =>
         new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES' }).format(price)
 
@@ -68,7 +70,7 @@ export default function ClassicProductDetailPage({
         <div className="min-h-screen pt-4">
             <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8">
                 <Link
-                    href={`/store/${storeSlug}/products`}
+                    href={href(`/products`)}
                     className="sf-pill sf-pill-inactive border inline-flex items-center gap-2 px-3 py-1.5 text-sm mb-8"
                 >
                     <ArrowLeft className="h-4 w-4" />
