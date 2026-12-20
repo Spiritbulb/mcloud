@@ -48,3 +48,10 @@ test('the contact backfill only fills empty fields of the signed-in shopper\'s r
         assert.match(chain, /\.or\('[a-z_]+\.is\.null,/)
     }
 })
+
+test('guest orders are rate limited per IP, counting only new ones', () => {
+    const blocked = route.indexOf('guestOrderBlocked(ip)')
+    assert.ok(blocked > route.indexOf('parseGuestEmail('), 'checked for guests')
+    assert.ok(blocked < route.indexOf('createOrderWithPayment('), 'before the order is created')
+    assert.match(route, /if \('guestEmail' in buyer && result\.created\) recordGuestOrder\(ip\)/)
+})

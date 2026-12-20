@@ -55,7 +55,8 @@ export interface CreateOrderInput {
 
 export type CreateOrderResult =
   | { error: string; status: number; orderNumber?: undefined }
-  | { error: null; orderNumber: string; total: number }
+  /** `created` is false when an earlier order for the same idempotency key was handed back. */
+  | { error: null; orderNumber: string; total: number; created: boolean }
 
 /** Floor each quantity to an integer >= 1 and compute per-line + subtotal. Pure. */
 export function buildLineTotals(
@@ -86,7 +87,7 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
   }
   const prior = await findPrior()
   if (prior) {
-    return { error: null, orderNumber: prior.order_number, total: Number(prior.total) }
+    return { error: null, orderNumber: prior.order_number, total: Number(prior.total), created: false }
   }
 
   const { items, subtotal } = buildLineTotals(input.lines)
@@ -177,7 +178,7 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
     // the first was still running). The unique index on (store_id, idempotency_key) stopped the
     // second order; hand back the first one.
     const winner = await findPrior()
-    if (winner) return { error: null, orderNumber: winner.order_number, total: Number(winner.total) }
+    if (winner) return { error: null, orderNumber: winner.order_number, total: Number(winner.total), created: false }
   }
   if (orderError || !order) return { error: 'Could not create order', status: 500 }
 
@@ -196,7 +197,7 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
   )
   if (itemsError) return { error: 'Could not create order items', status: 500 }
 
-  return { error: null, orderNumber: order.order_number, total }
+  return { error: null, orderNumber: order.order_number, total, created: true }
 }
 type Admin = Awaited<ReturnType<typeof createClient>>
 

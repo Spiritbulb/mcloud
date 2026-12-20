@@ -27,6 +27,7 @@ import { MAX_LINE_QUANTITY, lineQuantity, stockShortfall } from '@/lib/checkout-
 import { normalizeContact } from '@/lib/checkout-customer-logic'
 import { guestCheckoutAllowed, parseGuestEmail } from '@/lib/guest-checkout-logic'
 import { countTaken, UNCOUNTED_ORDER_STATUSES } from '@/lib/seats'
+import { guestOrderBlocked, recordGuestOrder } from '../../_route-ratelimit'
 
 
 const noStore = { 'Cache-Control': 'no-store' }
@@ -72,6 +73,7 @@ export async function POST(
     if (!storeId) return NextResponse.json({ error: 'Store not found' }, { status: 404, headers: noStore })
 
     const admin = await createClient()
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown'
 
     // Who is ordering, settled before any pricing work.
     const customer = await getStoreCustomer(storeId)
@@ -91,6 +93,14 @@ export async function POST(
             )
         }
         buyer = { guestEmail: email }
+        // A cap on guest orders per IP, since unpaid ones hold stock. Only newly created orders count,
+        // so double taps and retries do not use it up.
+        if (guestOrderBlocked(ip)) {
+            return NextResponse.json(
+                { error: 'Too many orders from your network. Sign in to order, or try again later.' },
+                { status: 429, headers: noStore },
+            )
+        }
     }
 
     // ── Delivery zone: resolved and rate-authorized server-side. A missing,
@@ -260,6 +270,7 @@ export async function POST(
     if (result.error !== null) {
         return NextResponse.json({ error: result.error }, { status: result.status, headers: noStore })
     }
+    if ('guestEmail' in buyer && result.created) recordGuestOrder(ip)
     return NextResponse.json(
         { orderNumber: result.orderNumber, total: result.total },
         { status: 201, headers: noStore },

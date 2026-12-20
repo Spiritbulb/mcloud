@@ -1,7 +1,7 @@
 // apps/storefront/app/api/store/_route-ratelimit.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { orderLookupBlocked, recordOrderLookupMiss, allowCredentialTest, allowShopperCode, shopperVerifyBlocked, recordShopperVerifyMiss } from './_route-ratelimit.ts'
+import { orderLookupBlocked, recordOrderLookupMiss, allowCredentialTest, allowShopperCode, shopperVerifyBlocked, recordShopperVerifyMiss, guestOrderBlocked, recordGuestOrder } from './_route-ratelimit.ts'
 
 test('order lookups are open until an IP has missed 30 times', () => {
   const ip = `10.0.0.${Date.now() % 250}-a`
@@ -53,4 +53,14 @@ test('shopper verify is blocked after 30 misses from an IP', () => {
   }
   assert.equal(shopperVerifyBlocked(ip), true)
   assert.equal(shopperVerifyBlocked(`${ip}-other`), false)
+})
+
+test('guest checkout is blocked after 20 new guest orders from an IP', () => {
+  const ip = `10.1.3.${Date.now() % 250}-g`
+  for (let i = 0; i < 20; i++) {
+    assert.equal(guestOrderBlocked(ip), false)
+    recordGuestOrder(ip)
+  }
+  assert.equal(guestOrderBlocked(ip), true)
+  assert.equal(guestOrderBlocked(`${ip}-other`), false)
 })

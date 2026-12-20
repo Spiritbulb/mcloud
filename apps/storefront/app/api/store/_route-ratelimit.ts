@@ -9,6 +9,11 @@
 // Shopper sign-in codes count every send, per email and per IP, so the route cannot be used to mail
 // strangers. Code checks count only wrong codes per IP, like order lookups.
 //
+// Guest checkout (POST /api/store/[slug]/checkout without a session) counts only NEW guest orders
+// per IP: a retry that hands back the same order does not count, and signed-in shoppers are never
+// limited. Unpaid orders hold stock for 24 hours, so this stops one source tying up a shop's stock
+// with throwaway guest orders. The cap is generous because many buyers share a carrier IP.
+//
 // Credential tests (POST .../payments/mpesa/test-credentials) are capped per user and store, so
 // a signed-in manager cannot use the route to hammer Safaricom's token endpoint.
 
@@ -25,6 +30,8 @@ const CODE_MAX_PER_EMAIL = 5
 const CODE_MAX_PER_IP = 20
 const VERIFY_MISS_WINDOW_MS = 15 * MINUTE
 const VERIFY_MISS_MAX = 30
+const GUEST_ORDER_WINDOW_MS = 60 * MINUTE
+const GUEST_ORDER_MAX = 20
 
 function sweep(now: number) {
   if (buckets.size < 5000) return
@@ -78,4 +85,14 @@ export function shopperVerifyBlocked(ip: string): boolean {
 /** Count a wrong or expired sign-in code. */
 export function recordShopperVerifyMiss(ip: string): void {
   add(`shopper-verify-miss:${ip}`, VERIFY_MISS_WINDOW_MS, Date.now())
+}
+
+/** True once this IP has placed 20 new guest orders in an hour. Check before the order is created. */
+export function guestOrderBlocked(ip: string): boolean {
+  return (current(`guest-order:${ip}`, Date.now())?.count ?? 0) >= GUEST_ORDER_MAX
+}
+
+/** Count a guest order that was newly created (not a retry handed the same order back). */
+export function recordGuestOrder(ip: string): void {
+  add(`guest-order:${ip}`, GUEST_ORDER_WINDOW_MS, Date.now())
 }

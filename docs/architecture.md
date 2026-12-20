@@ -104,7 +104,7 @@ go through `webUrl()` (storefront → web) and `storeSettingsUrl()` (web → sto
   Guest checkout is a store setting (`settings.checkout.guestCheckout`, General settings; on unless the owner turns it
   off, `lib/guest-checkout-logic.ts`). A guest gives an email, which gets the receipt and order emails; the order joins
   the store's `customers` row for that email (made if missing) and never changes an existing row, since the email is
-  unverified. With guest checkout off, checkout needs a session. A signed-in shopper always orders as themselves. Read sessions in route handlers and server actions only (refresh
+  unverified. New guest orders are capped at 20 per IP an hour (`_route-ratelimit.ts`, per instance). With guest checkout off, checkout needs a session. A signed-in shopper always orders as themselves. Read sessions in route handlers and server actions only (refresh
   rewrites the cookie); public store pages learn who is signed in from `/auth/me`, so they stay ISR.
 - **Reach shoppers** still use Supabase Auth, sent as a bearer token
   (`@mcloud/db/customer-token`, `requireReachShopper`); this is the only
