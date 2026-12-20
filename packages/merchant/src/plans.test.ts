@@ -204,3 +204,9 @@ test('planEndMessage gives the Nairobi day and never uses dashes', () => {
   assert.match(nextYear, /2 Jan 2027/)
   for (const m of [ending, ended, nextYear]) assert.doesNotMatch(m, /[-–—]/)
 })
+
+test('page limits count Home: Free 3, Hobby 10, Pro unlimited', () => {
+  assert.equal(PLAN_LIMITS.free.pages, 3)
+  assert.equal(PLAN_LIMITS.hobby.pages, 10)
+  assert.equal(PLAN_LIMITS.pro.pages, Infinity)
+})
