@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-    editorReducer, initEditor, isDocDirty, listFor, pagesChanges, remapIndex, sectionsOf, settingsPatch, themePatch,
+    editorReducer, initEditor, isDocDirty, listFor, openSectionIndex, pagesChanges, remapIndex, sectionsOf, settingsPatch, themePatch,
     type EditorDoc,
 } from './editor-state'
 import type { EditorPage } from './page-ops'
@@ -311,4 +311,11 @@ test('a save with pages: false keeps the pages dirty', () => {
     s = editorReducer(s, { type: 'page-op', op: { op: 'rename', id: ABOUT, title: 'Us' } })
     s = editorReducer(s, { type: 'saved', snapshot: s.present, theme: true, pages: false, settingsPatch: null })
     assert.equal(isDocDirty(s), true)
+})
+
+test('openSectionIndex closes the panel when the open page fell back, or the index is stale', () => {
+    assert.equal(openSectionIndex(1, 3, 'a', 'a'), 1)
+    assert.equal(openSectionIndex(1, 3, 'home', 'a'), null, 'the open page is gone: never edit Home by its index')
+    assert.equal(openSectionIndex(3, 3, 'a', 'a'), null)
+    assert.equal(openSectionIndex(null, 3, 'a', 'a'), null)
 })

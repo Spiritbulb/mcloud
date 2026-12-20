@@ -20,7 +20,7 @@ import { reachLinks } from '@/lib/reach-links'
 import { PLAN_NAMES } from '@/lib/section-plans'
 import { planAllowsRequired } from '@mcloud/merchant/plans'
 import {
-    editorReducer, initEditor, isDocDirty, listFor, pagesChanges,
+    editorReducer, initEditor, isDocDirty, listFor, openSectionIndex, pagesChanges,
     remapIndex, sameValue, sectionsOf, settingsPatch, themePatch,
     type EditorAction, type EditorDoc, type EditorState, type Section,
 } from './editor-state'
@@ -141,8 +141,8 @@ export default function EditorClient({
     const page = doc.pages.find((p) => p.id === pageId)
     const sections = sectionsOf(doc, pageId)
 
-    // An index can go stale under undo/redo; treat it as closed rather than crash.
-    const open = openSection !== null && openSection < sections.length ? openSection : null
+    // An index can go stale under undo/redo, or its page can vanish: treat it as closed.
+    const open = openSectionIndex(openSection, sections.length, pageId, currentPage)
 
     const pickImage: PickImage = useCallback((value, apply) => setPicker({ value, apply }), [])
 

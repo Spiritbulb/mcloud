@@ -44,10 +44,21 @@ export default async function EditorPage({
     // what the merchant sees in the list is what the preview shows, and the first save writes the row.
     const supabase = await createClient()
     const plan = await getStorePlan(store.id)
-    const { data: rows } = await supabase
+    const { data: rows, error: pagesError } = await supabase
         .from('pages')
         .select('id, slug, title, position, is_published, show_in_nav, sections')
         .eq('store_id', store.id)
+    // Never fall back to defaults on a failed read: the merchant would see a Home that is not theirs.
+    if (pagesError) {
+        console.error('[storefront] Editor pages read failed:', pagesError.message)
+        return (
+            <div className="grid h-full place-items-center p-6">
+                <p className="max-w-sm text-center text-[0.875rem] text-muted-foreground">
+                    Your pages could not be loaded right now. Reload the page to try again.
+                </p>
+            </div>
+        )
+    }
     const pages = editorPagesFrom(rows ?? [], defaultHomeSections(), () => crypto.randomUUID())
 
     // The preview iframe loads the merchant's REAL site with UNSAVED values, so

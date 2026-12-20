@@ -31,13 +31,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const TITLE_MAX = 80
 
 export function planPagesSave({
-    stored, changes, plan, registry, knownTypes,
+    stored, changes, plan, registry, knownTypes, foreignIds = [],
 }: {
     stored: StoredPage[]
     changes: PagesChanges
     plan: Plan
     registry: PlanRegistry
     knownTypes: readonly string[]
+    /** Ids of new pages that already exist as rows of ANOTHER store (the action looks them up). */
+    foreignIds?: readonly string[]
 }): SavePlan {
     const byId = new Map(stored.map((p) => [p.id, p]))
     const storedHome = stored.find((p) => p.slug === '')
@@ -48,7 +50,12 @@ export function planPagesSave({
 
     const upserts = new Map<string, PageWrite>()
     for (const p of changes.upserts) {
-        if (typeof p?.id !== 'string' || !UUID.test(p.id)) return { error: 'That page could not be saved. Reload and try again.' }
+        if (typeof p?.id !== 'string' || !UUID.test(p.id) || foreignIds.includes(p.id)) {
+            return { error: 'That page could not be saved. Reload and try again.' }
+        }
+        if (typeof p.isPublished !== 'boolean' || typeof p.showInNav !== 'boolean' || !Number.isInteger(p.position) || p.position < 0) {
+            return { error: 'That page could not be saved. Reload and try again.' }
+        }
         if (deletes.includes(p.id)) return { error: 'That page was removed. Reload and try again.' }
         upserts.set(p.id, p)
     }
@@ -65,18 +72,23 @@ export function planPagesSave({
     const home = homes[0]
     if (storedHome && home.id !== storedHome.id) return { error: 'The home page address cannot change.' }
     if (!home.isPublished || !home.showInNav) return { error: 'The home page is always published and in the menu.' }
-    if (next.some((p) => p !== home && p.position <= home.position)) return { error: 'The home page always comes first.' }
 
+    // Whole-site rules over every page; per-page rules only over the pages this save writes,
+    // so an odd row the merchant is not touching (an old address, say) never blocks a save.
     const slugs = new Set<string>()
     for (const p of next) {
+        if (slugs.has(p.slug)) return { error: `Two pages have the address /p/${p.slug}.` }
+        slugs.add(p.slug)
+    }
+    for (const p of next) {
+        if (!upserts.has(p.id)) continue
+        if (p === home ? p.position !== 0 : p.position < 1) return { error: 'The home page always comes first.' }
         if (typeof p.title !== 'string' || !p.title.trim() || p.title.length > TITLE_MAX) {
             return { error: 'Every page needs a title of up to 80 characters.' }
         }
         if (p !== home && !isValidPageSlug(p.slug)) {
             return { error: `"${p.slug}" cannot be a page address. Use lowercase letters, numbers and hyphens.` }
         }
-        if (slugs.has(p.slug)) return { error: `Two pages have the address /p/${p.slug}.` }
-        slugs.add(p.slug)
         if (!Array.isArray(p.sections) || p.sections.length === 0) return { error: 'A page needs at least one section.' }
         if (!validateSectionTypes(p.sections, byId.get(p.id)?.sections ?? [], knownTypes)) {
             return { error: 'That section type is not allowed. Reload and try again.' }

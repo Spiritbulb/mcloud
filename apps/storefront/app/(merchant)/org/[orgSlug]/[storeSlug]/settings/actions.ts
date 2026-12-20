@@ -332,8 +332,20 @@ export async function savePages(slug: string, changes: PagesChanges): Promise<Ac
         .eq('store_id', access.storeId)
     if (readError) return { error: 'Could not read your pages. Try again.' }
 
+    // A new page's id must be new everywhere: one taken by another store's row would fail the
+    // insert only after the other writes, so it is refused up front.
+    const storedIds = new Set((rows ?? []).map((r) => r.id))
+    const newIds = changes.upserts.map((p) => p?.id).filter((id): id is string => typeof id === 'string' && !storedIds.has(id))
+    let foreignIds: string[] = []
+    if (newIds.length) {
+        const { data: clash, error } = await supabase.from('pages').select('id').in('id', newIds)
+        if (error) return { error: 'Could not read your pages. Try again.' }
+        foreignIds = (clash ?? []).map((r) => r.id)
+    }
+
     const plan = planPagesSave({
         stored: (rows ?? []).map(toPageWrite),
+        foreignIds,
         changes,
         plan: await getStorePlan(access.storeId),
         registry: SECTION_REGISTRY,
@@ -341,12 +353,18 @@ export async function savePages(slug: string, changes: PagesChanges): Promise<Ac
     })
     if (plan.error !== null) return plan
 
+    // Each write is its own statement, so a failure can leave part of the save applied; the
+    // Editor keeps the draft, and saving again finishes it. The database's own text is logged, not shown.
+    const failed = (error: { message: string }) => {
+        console.error('[storefront] savePages write failed:', error.message)
+        return { error: 'Some page changes could not be saved. Save again to finish.' }
+    }
     let wrote = false
     try {
         if (plan.deletes.length) {
             const { error } = await supabase.from('pages').delete()
                 .in('id', plan.deletes).eq('store_id', access.storeId).neq('slug', '')
-            if (error) return { error: error.message }
+            if (error) return failed(error)
             wrote = true
         }
         const now = new Date().toISOString()
@@ -354,13 +372,13 @@ export async function savePages(slug: string, changes: PagesChanges): Promise<Ac
             const { error } = await supabase.from('pages')
                 .update({ ...toRow(p), updated_at: now })
                 .eq('id', p.id).eq('store_id', access.storeId)
-            if (error) return { error: error.message }
+            if (error) return failed(error)
             wrote = true
         }
         if (plan.inserts.length) {
             const { error } = await supabase.from('pages')
                 .insert(plan.inserts.map((p) => ({ id: p.id, store_id: access.storeId, ...toRow(p) })))
-            if (error) return { error: error.message }
+            if (error) return failed(error)
             wrote = true
         }
     } finally {

@@ -161,3 +161,27 @@ test('duplicating a page that holds a paid section is new', () => {
 test('refuses a blank title', () => {
   assert.ok(run([home, about], { upserts: [{ ...about, title: '   ' }], deletes: [] }).error)
 })
+
+// ── Final review fixes ──
+
+test('refuses non-boolean flags and a bad position', () => {
+  assert.ok(run([home, about], { upserts: [{ ...about, isPublished: 'yes' as unknown as boolean }], deletes: [] }).error)
+  assert.ok(run([home, about], { upserts: [{ ...about, showInNav: 1 as unknown as boolean }], deletes: [] }).error)
+  assert.ok(run([home, about], { upserts: [{ ...about, position: 1.5 }], deletes: [] }).error)
+  assert.ok(run([home, about], { upserts: [{ ...about, position: -1 }], deletes: [] }).error)
+})
+
+test('refuses a new page whose id already belongs to another store', () => {
+  const r = planPagesSave({ stored: [home], changes: { upserts: [page(NEW_ID, 'faq', 1)], deletes: [] }, plan: 'hobby', registry, knownTypes, foreignIds: [NEW_ID] })
+  assert.ok(r.error)
+})
+
+test('an odd stored page the save does not touch does not block the save', () => {
+  const legacy = page('00000000-0000-4000-8000-000000000009', 'Old_Page', 0, { sections: [] })
+  ok(run([home, legacy], { upserts: [{ ...home, title: 'Start' }], deletes: [] }))
+})
+
+test('a page the save does touch still follows every rule', () => {
+  const legacy = page('00000000-0000-4000-8000-000000000009', 'Old_Page', 0, { sections: [] })
+  assert.ok(run([home, legacy], { upserts: [{ ...legacy, title: 'Renamed' }], deletes: [] }).error)
+})

@@ -53,11 +53,12 @@ function planLines(id: 'free' | 'hobby' | 'pro'): string[] {
         `${fmt(p.products)} products`,
         `${fmt(p.monthlyOrders)} orders a month`,
         `${p.members} team ${p.members === 1 ? 'member' : 'members'}`,
+        Number.isFinite(p.pages) ? `${fmt(p.pages)} pages` : 'Unlimited pages',
         // Automatic (STK) M-PESA is gated on the Hobby plan; see payment-settings.tsx.
         id === 'free' ? 'M-PESA by till or paybill code' : 'Automatic M-PESA (STK prompt)',
         ...(p.features.customDomain ? ['Your own domain'] : []),
         ...(p.features.advancedAnalytics ? ['Analytics'] : []),
-        ...(p.features.blogPages ? ['Blog and content pages'] : []),
+        ...(p.features.blogPages ? ['Blog'] : []),
         ...(p.features.removeBranding ? ['No MCloud branding'] : ['MCloud branding on your site']),
         ...(p.features.prioritySupport ? ['Priority support'] : []),
     ]

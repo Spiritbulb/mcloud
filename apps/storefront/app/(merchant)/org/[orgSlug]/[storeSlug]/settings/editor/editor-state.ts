@@ -228,6 +228,16 @@ function markSaved(
     return { ...state, saved, present, lastKey: null, version: state.version + 1 }
 }
 
+/**
+ * The section panel to show: `open` while it is still on the page the merchant opened.
+ * When that page vanished (undo of an add, a delete) the Editor falls back to Home, and the
+ * panel closes rather than edit Home's section at the same index.
+ */
+export function openSectionIndex(open: number | null, count: number, pageId: string, currentPage: string): number | null {
+    if (open === null || pageId !== currentPage || open >= count) return null
+    return open
+}
+
 /** The sections of page `pageId`, or [] for a page that does not exist (any more). */
 export function sectionsOf(doc: EditorDoc, pageId: string): Section[] {
     return doc.pages.find((p) => p.id === pageId)?.sections ?? []
