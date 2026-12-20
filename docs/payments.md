@@ -3,6 +3,10 @@
 Rails: **M-PESA** (Daraja STK push per merchant, or a manually entered M-PESA code),
 **PayPal** (platform account, USD), **PalPluss** (platform wallet top-ups and Reach orders).
 
+Daraja is only ever the merchant's: each store saves its own Daraja app's keys, and money goes to its own
+till or paybill. The platform has no Daraja app or keys. Its own income (store plans, servers) is charged to
+the org wallet, and the wallet is topped up only through PalPluss.
+
 Shared decision logic is in [`packages/merchant/src/payments.ts`](../packages/merchant/src/payments.ts)
 (with tests); the routes do the I/O.
 

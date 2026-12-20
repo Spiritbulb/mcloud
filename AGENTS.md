@@ -27,7 +27,7 @@ npm workspaces + Turborepo: `apps/web`, `apps/storefront`, `apps/nuru`, `package
 | `apps/storefront`    | `app.mcloud.co.ke` and merchants' custom domains. Public stores (`app/(storefront)/store/[slug]/*`) and the signed-in **store settings** (`app/(merchant)/org/[orgSlug]/[storeSlug]/settings/*`) plus the `/api/store/*` routes they call.   |
 | `apps/nuru`          | Nuru web + API, `nuru.spiritb.uk`. Own Neon DB and B2; shares only WorkOS identity via `@mcloud/auth/standalone`. Migrations in `apps/nuru/migrations/`.                                                                                     |
 | `packages/auth`      | Provider-agnostic auth API (`getSession`, etc.). The only provider is WorkOS AuthKit (`providers/workos.ts`).                                                                                                                                |
-| `packages/db`        | Supabase clients: `server` (**service-role**), `client`, `customer-token` (Reach shopper bearer tokens). `database.types.ts` is generated (`npm run sb-typegen -w @mcloud/web`).                                                                         |
+| `packages/db`        | Supabase clients: `server` (**service-role**), `client`, `customer-token` (Reach shopper bearer tokens). `database.types.ts` is generated (`npm run sb-typegen -w @mcloud/web`). **Moving to Neon** (`docs/neon-move.md`): add no new Supabase-only features.                                                                         |
 | `packages/merchant`  | Shared merchant logic: plans, stores, store-data, logistics-data, org context, `storefront-url`, seed pages.                                                                                                                                 |
 | `packages/liquid`    | Liquid engine + theme templates (`themes/classic/sections/*.liquid`) that render store pages.                                                                                                                                                |
 | `packages/themes`    | React theme components. **Imports from `apps/storefront` via relative paths** (see Known traps).                                                                                                                                             |
@@ -88,7 +88,7 @@ turbo docs (see the managed block above) before changing `turbo.json`.
   from `apps/*` inside `packages/*`**, and never import one app from the other.
 - **Pure logic goes in its own `*-logic.ts` / `*-ops.ts` file with a sibling `.test.ts`**
   (see `editor/section-ops.ts`, `setup-checklist-logic.ts`). Route handlers and components stay thin.
-- Money is KES unless a store sets another currency; Daraja (M-Pesa), PalPluss and PayPal are the payment rails.
+- Money is KES unless a store sets another currency. Shoppers pay merchants by M-PESA (the merchant's **own** Daraja app, or a manual code) or PayPal. The platform's own income (plans, servers) is charged to the org wallet, which is topped up only through PalPluss: **the platform has no Daraja app or keys of its own**.
 - **Don't add dependencies to an app that a package already declares** (e.g. Radix, `clsx`, `cva`, `liquidjs`): declare each dep in the workspace that imports it.
 
 ## Security rules (read before touching API routes)

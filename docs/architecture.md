@@ -21,7 +21,7 @@
  │ custom domains             │  rewritten onto /store/{slug}
  └────────────────────────────┘
         │
-        ▼ Backblaze B2 (uploads), Safaricom Daraja, PayPal, PalPluss
+        ▼ Backblaze B2 (uploads), PayPal, PalPluss, Safaricom Daraja (merchants' own apps)
 ```
 
 Two Next.js apps, one database (Supabase), shared packages (plus `apps/nuru`, which is isolated; see

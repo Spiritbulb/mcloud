@@ -11,6 +11,7 @@
 | [nuru.md](nuru.md) | You are touching `apps/nuru`: the study feed, PDF uploads and notes, or its isolated database and session. |
 | [caching.md](caching.md) | You are touching public store pages, or adding a write that visitors should see. |
 | [environment.md](environment.md) | You are setting up a machine or a Vercel project. |
+| [neon-move.md](neon-move.md) | You are touching `@mcloud/db`, a migration, a cron job or anything Supabase-specific: the platform database is moving to Neon. |
 | [storefront-domain-move.md](storefront-domain-move.md) | You are changing storefront sign-in, hosts or cookies, or planning the move to its own domain. |
 | [CLEANUP.md](CLEANUP.md) | You want the known debt, or are about to refactor something. |
 | [ROADMAP.md](ROADMAP.md) | You are choosing what to build next (Now / Next / Later). |
