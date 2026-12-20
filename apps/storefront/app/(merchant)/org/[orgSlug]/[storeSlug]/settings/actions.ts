@@ -14,6 +14,7 @@ import { THEME_SCHEMA, isValidThemeValue } from '@/lib/theme-schema'
 import { parseColorSystem } from '@/lib/color-logic'
 import { SECTION_REGISTRY } from '@/lib/sections'
 import { validateSectionTypes } from './section-validate'
+import { planPagesSave, type PageWrite, type PagesChanges } from './pages-save-logic'
 import { parseContactEmail, withContactEmail } from './general/contact-email-logic'
 import { withGuestCheckout } from '@/lib/guest-checkout-logic'
 import { newOverPlan, refusalMessage } from '@/lib/section-plans'
@@ -382,4 +383,77 @@ export async function updatePageSections(
     return { error: error ? error.message : null }
 }
 
+/** A pages row as the Editor and planPagesSave see it. */
+function toPageWrite(r: { id: string; slug: string; title: string; position: number; is_published: boolean; show_in_nav: boolean; sections: unknown }): PageWrite {
+    return {
+        id: r.id, slug: r.slug, title: r.title, position: r.position,
+        isPublished: r.is_published, showInNav: r.show_in_nav,
+        sections: Array.isArray(r.sections) ? (r.sections as PageWrite['sections']) : [],
+    }
+}
 
+function toRow(p: PageWrite) {
+    return {
+        slug: p.slug, title: p.title.trim(), position: p.position,
+        is_published: p.isPublished, show_in_nav: p.showInNav,
+        sections: p.sections as unknown as Json,
+    }
+}
+
+/**
+ * Save the Editor's pages: new, changed and removed pages in one call. The whole next state
+ * is validated first (planPagesSave: Home rules, addresses, section types, the page limit and
+ * paid sections), so a refused save writes nothing. The writes themselves are separate
+ * statements; the first failure stops the rest and is returned.
+ */
+export async function savePages(slug: string, changes: PagesChanges): Promise<ActionResult & { needsPlan?: boolean }> {
+    const session = await getSession()
+    if (!session?.user) return { error: 'Not signed in' }
+    const access = await requireStoreAccess(slug, session.user.id)
+    if (access.error) return { error: 'Site not found' }
+    if (!canManage(access.role)) return { error: 'Not authorized' }
+    if (!changes || !Array.isArray(changes.upserts) || !Array.isArray(changes.deletes)) return { error: 'Nothing to save' }
+
+    const supabase = await createClient()
+    const { data: rows, error: readError } = await supabase
+        .from('pages')
+        .select('id, slug, title, position, is_published, show_in_nav, sections')
+        .eq('store_id', access.storeId)
+    if (readError) return { error: 'Could not read your pages. Try again.' }
+
+    const plan = planPagesSave({
+        stored: (rows ?? []).map(toPageWrite),
+        changes,
+        plan: await getStorePlan(access.storeId),
+        registry: SECTION_REGISTRY,
+        knownTypes: Object.keys(SECTION_REGISTRY),
+    })
+    if (plan.error !== null) return plan
+
+    let wrote = false
+    try {
+        if (plan.deletes.length) {
+            const { error } = await supabase.from('pages').delete()
+                .in('id', plan.deletes).eq('store_id', access.storeId).neq('slug', '')
+            if (error) return { error: error.message }
+            wrote = true
+        }
+        const now = new Date().toISOString()
+        for (const p of plan.updates) {
+            const { error } = await supabase.from('pages')
+                .update({ ...toRow(p), updated_at: now })
+                .eq('id', p.id).eq('store_id', access.storeId)
+            if (error) return { error: error.message }
+            wrote = true
+        }
+        if (plan.inserts.length) {
+            const { error } = await supabase.from('pages')
+                .insert(plan.inserts.map((p) => ({ id: p.id, store_id: access.storeId, ...toRow(p) })))
+            if (error) return { error: error.message }
+            wrote = true
+        }
+    } finally {
+        if (wrote) revalidateStore(slug)
+    }
+    return { error: null }
+}
