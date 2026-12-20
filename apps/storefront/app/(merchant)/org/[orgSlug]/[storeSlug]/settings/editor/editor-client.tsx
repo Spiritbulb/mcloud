@@ -15,15 +15,16 @@ import { THEME_PRESETS, activePreset, type ThemePreset } from '@/lib/theme-prese
 import { STORE_THEMES, resolveThemeId, type StoreThemeId } from '@/lib/store-themes'
 import { COLORS_MESSAGE, LAYOUT_MESSAGE } from '@/lib/layout-message'
 import { draftSchemesParam, type ColorSystem } from '@/lib/color-logic'
-import { checkSectionsPlan, patchStoreSettings, updatePageSections, updateStoreColors, updateStoreTheme } from '../actions'
+import { patchStoreSettings, savePages, updateStoreColors, updateStoreTheme } from '../actions'
 import { reachLinks } from '@/lib/reach-links'
 import { PLAN_NAMES } from '@/lib/section-plans'
 import { planAllowsRequired } from '@mcloud/merchant/plans'
 import {
-    editorReducer, initEditor, isDocDirty, listFor,
-    remapIndex, sameValue, settingsPatch, themePatch,
+    editorReducer, initEditor, isDocDirty, listFor, pagesChanges,
+    remapIndex, sameValue, sectionsOf, settingsPatch, themePatch,
     type EditorAction, type EditorDoc, type EditorState, type Section,
 } from './editor-state'
+import { currentPageAfter, type EditorPage } from './page-ops'
 import type { SectionOp } from './section-ops'
 import type { ItemOp } from './item-ops'
 import { seedSection } from './section-seeds-registry'
@@ -84,7 +85,7 @@ function useEditorState(initial: EditorDoc) {
 }
 
 export default function EditorClient({
-    slug, storeId, theme, sections: initialSections, previewToken, storefrontOrigin,
+    slug, storeId, theme, pages: initialPages, previewToken, storefrontOrigin,
     storeSettings, liveUrl, startTheme, plan, orgSlug,
 }: {
     /** The store's plan: paid sections and layouts above it are marked, and Save refuses new ones. */
@@ -93,7 +94,8 @@ export default function EditorClient({
     slug: string
     storeId: string
     theme: Record<string, unknown>
-    sections: Section[]
+    /** Every page of the store, Home first. */
+    pages: EditorPage[]
     previewToken: string
     storefrontOrigin: string
     /** stores.settings: hero slides, gallery photos ... */
@@ -102,11 +104,13 @@ export default function EditorClient({
     /** From the dashboard's Preview button: open with this layout as an unsaved edit. */
     startTheme?: StoreThemeId
 }) {
-    const [state, dispatch, stateRef] = useEditorState({ theme, sections: initialSections, settings: storeSettings })
+    const [state, dispatch, stateRef] = useEditorState({ theme, pages: initialPages, settings: storeSettings })
     const doc = state.present
     const dirty = isDocDirty(state)
 
     const [tab, setTab] = useState<'sections' | 'theme'>('sections')
+    /** The page being edited. View state: switching pages is not an edit and never needs a save. */
+    const [currentPage, setCurrentPage] = useState(initialPages[0]?.id ?? '')
     const [openSection, setOpenSection] = useState<number | null>(null)
     const [device, setDevice] = useState<Device>('desktop')
     const [mobilePane, setMobilePane] = useState<'edit' | 'preview'>('edit')
@@ -129,8 +133,13 @@ export default function EditorClient({
     /** A section just added: the next preview scrolls to it instead of restoring the old position. */
     const revealSection = useRef<number | null>(null)
 
+    // The open page can vanish under undo (an added page) or delete: fall back to Home.
+    const pageId = currentPageAfter(doc.pages, currentPage)
+    const page = doc.pages.find((p) => p.id === pageId)
+    const sections = sectionsOf(doc, pageId)
+
     // An index can go stale under undo/redo; treat it as closed rather than crash.
-    const open = openSection !== null && openSection < doc.sections.length ? openSection : null
+    const open = openSection !== null && openSection < sections.length ? openSection : null
 
     const pickImage: PickImage = useCallback((value, apply) => setPicker({ value, apply }), [])
 
@@ -138,14 +147,21 @@ export default function EditorClient({
 
     const buildSrc = useCallback((st: EditorState) => {
         const params = new URLSearchParams({ token: previewToken })
-        if (!sameValue(st.saved.sections, st.present.sections)) params.set('preview', toBase64Url(JSON.stringify(st.present.sections)))
+        const id = currentPageAfter(st.present.pages, currentPage)
+        const now = st.present.pages.find((p) => p.id === id)
+        const was = st.saved.pages.find((p) => p.id === id)
+        if (now?.slug) params.set('page', now.slug)
+        // Unsaved sections, and any page the storefront cannot find by its address yet (new or re-addressed).
+        if (now && (!was || was.slug !== now.slug || !sameValue(was.sections, now.sections))) {
+            params.set('preview', toBase64Url(JSON.stringify(now.sections)))
+        }
         const patch = settingsPatch(st.saved.settings, st.present.settings)
         if (Object.keys(patch).length) params.set('settings', toBase64Url(JSON.stringify(patch)))
         // Colours are posted live; only a new page scheme or new scheme ids change what is rendered.
         const schemes = draftSchemesParam(colorsOf(st.saved.theme), colorsOf(st.present.theme))
         if (schemes) params.set('schemes', toBase64Url(JSON.stringify(schemes)))
         return `${storefrontOrigin}/store/${slug}/-preview?${params.toString()}`
-    }, [previewToken, storefrontOrigin, slug])
+    }, [previewToken, storefrontOrigin, slug, currentPage])
 
     const src = useMemo(() => buildSrc(state), [buildSrc, state])
     const [load, setLoad] = useState({ src, version: 0 })
@@ -218,6 +234,16 @@ export default function EditorClient({
         postSelect(index, true)
     }
 
+    /** Open another page: its sections in the rail and in the preview. Not an edit. */
+    function switchPage(id: string) {
+        if (id === pageId) return
+        setCurrentPage(id)
+        setOpenSection(null)
+        setTab('sections')
+        scrollY.current = 0
+        activeSlide.current = null
+    }
+
     function closeSectionPanel() {
         setOpenSection(null)
         postSelect(null, false)
@@ -232,21 +258,22 @@ export default function EditorClient({
     // ── Edits that touch structure ──────────────────────────────────────────────
 
     const sectionOp = useCallback((op: SectionOp) => {
-        const before = stateRef.current.present.sections
+        const id = currentPageAfter(stateRef.current.present.pages, currentPage)
+        const before = sectionsOf(stateRef.current.present, id)
         if (op.op === 'delete' && before.length <= 1) {
             setToast({ label: 'A page needs at least one section.', undoAt: null })
             return
         }
         const action: EditorAction = op.op === 'add'
-            ? { type: 'section-op', op, section: seedSection(op.sectionType) }
-            : { type: 'section-op', op }
+            ? { type: 'section-op', page: id, op, section: seedSection(op.sectionType) }
+            : { type: 'section-op', page: id, op }
         dispatch(action)
         setOpenSection((i) => (i === null ? null : remapIndex(i, op)))
         if (op.op === 'delete') {
             const label = sectionDef(before[op.index]?.type)?.label ?? 'Section'
             setToast({ label: `${label} removed.`, undoAt: stateRef.current.version })
         }
-    }, [dispatch, stateRef])
+    }, [dispatch, stateRef, currentPage])
 
     const itemOp = useCallback((list: string, op: ItemOp) => {
         const before = listFor(list, stateRef.current.present.settings).length
@@ -280,40 +307,40 @@ export default function EditorClient({
         const ok = { error: null as string | null }
         const theme = themePatch(base.theme, snapshot.theme, THEME_SCHEMA)
         const settings = settingsPatch(base.settings, snapshot.settings)
-        const sectionsChanged = !sameValue(base.sections, snapshot.sections)
+        const changes = pagesChanges(base.pages, snapshot.pages)
+        const pagesChanged = changes.upserts.length > 0 || changes.deletes.length > 0
         const colorsChanged = !sameValue(base.theme.colors, snapshot.theme.colors)
         setNeedsPlan(false)
 
-        // A page that adds something above the plan is refused BEFORE any write, so a refused
-        // Save changes nothing (theme, colours, sections and settings alike).
-        if (sectionsChanged) {
-            const check = await checkSectionsPlan(slug, '', snapshot.sections)
+        // Pages first, alone: they are checked as a whole (addresses, the page limit, paid
+        // sections), and a refused save must change nothing, theme and settings included.
+        if (pagesChanged) {
+            const res = await savePages(slug, changes)
                 .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'Could not reach the server.', needsPlan: false }))
-            if (check.error) {
+            if (res.error) {
                 inFlight.current = false
                 setSaving(false)
-                setErrors([check.error])
-                setNeedsPlan(!!check.needsPlan)
+                setErrors([res.error])
+                setNeedsPlan(!!res.needsPlan)
                 return
             }
         }
 
-        const [a, b, c, d] = await Promise.all([
+        const [a, c, d] = await Promise.all([
             Object.keys(theme).length ? updateStoreTheme(slug, theme) : ok,
-            sectionsChanged ? updatePageSections(slug, '', snapshot.sections) : ok,
             Object.keys(settings).length ? patchStoreSettings(slug, settings) : ok,
             colorsChanged ? updateStoreColors(slug, snapshot.theme.colors) : ok,
         ]).catch((e: unknown) => {
             const failed = { error: e instanceof Error ? e.message : 'Could not reach the server.' }
-            return [failed, failed, failed, failed]
+            return [failed, failed, failed]
         })
 
         // Each part is marked saved only if its write succeeded; the draft is kept
         // on failure, so the merchant never loses what they typed.
-        dispatch({ type: 'saved', snapshot, theme: !a.error, colors: !d.error, sections: !b.error, settingsPatch: c.error ? null : settings })
+        dispatch({ type: 'saved', snapshot, theme: !a.error, colors: !d.error, pages: true, settingsPatch: c.error ? null : settings })
         inFlight.current = false
         setSaving(false)
-        const failed = [...new Set([a.error, b.error, c.error, d.error].filter((e): e is string => !!e))]
+        const failed = [...new Set([a.error, c.error, d.error].filter((e): e is string => !!e))]
         if (failed.length) setErrors(failed)
         else {
             setJustSaved(true)
@@ -340,7 +367,7 @@ export default function EditorClient({
                 return
             case 'mcloud:section-click': {
                 const index = data.index
-                if (!Number.isInteger(index) || (index as number) < 0 || (index as number) >= stateRef.current.present.sections.length) return
+                if (!Number.isInteger(index) || (index as number) < 0 || (index as number) >= sectionsOf(stateRef.current.present, currentPageAfter(stateRef.current.present.pages, currentPage)).length) return
                 setTab('sections')
                 setOpenSection(index as number)
                 setMobilePane('edit')
@@ -423,10 +450,20 @@ export default function EditorClient({
         <div className="flex h-full min-h-0 flex-col bg-background">
             {/* ── Toolbar ── */}
             <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
-                <div className="flex min-w-0 items-center gap-2">
-                    <Icon name="home" size={16} className="text-muted-foreground" />
-                    <span className="truncate text-[0.875rem] font-medium">Home page</span>
-                </div>
+                <label className="relative flex min-w-0 items-center">
+                    <span className="sr-only">Page</span>
+                    <Icon name={page?.slug ? 'description' : 'home'} size={16} className="pointer-events-none absolute left-2 text-muted-foreground" />
+                    <select
+                        value={pageId}
+                        onChange={(e) => switchPage(e.target.value)}
+                        className="h-8 max-w-[14rem] appearance-none truncate rounded-md border border-transparent bg-transparent pl-8 pr-7 text-[0.875rem] font-medium hover:border-border focus-visible:border-border focus-visible:outline-none"
+                    >
+                        {doc.pages.map((p) => (
+                            <option key={p.id} value={p.id}>{p.title}{p.isPublished ? '' : ' (Draft)'}</option>
+                        ))}
+                    </select>
+                    <Icon name="expand_more" size={16} className="pointer-events-none absolute right-1.5 text-muted-foreground" />
+                </label>
 
                 <div className="mx-auto hidden items-center rounded-md border border-border bg-muted/40 p-0.5 md:flex" role="group" aria-label="Preview size">
                     {(['desktop', 'tablet', 'mobile'] as const).map((d) => (
@@ -526,10 +563,10 @@ export default function EditorClient({
                             <div className="min-h-0 flex-1 overflow-y-auto p-3">
                                 {tab === 'sections' ? (
                                     <SectionList
-                                        sections={doc.sections}
+                                        sections={sections}
                                         onOpen={openSectionPanel}
                                         onOp={(op) => sectionOp(op)}
-                                        onAdd={() => setAddAt(doc.sections.length)}
+                                        onAdd={() => setAddAt(sections.length)}
                                     />
                                 ) : (
                                     <div className="space-y-6">
@@ -564,8 +601,9 @@ export default function EditorClient({
                         <SectionPanel
                             key={open}
                             index={open}
-                            section={doc.sections[open]}
-                            count={doc.sections.length}
+                            page={pageId}
+                            section={sections[open]}
+                            count={sections.length}
                             settings={doc.settings}
                             colors={colors}
                             pickImage={pickImage}
@@ -624,7 +662,7 @@ export default function EditorClient({
                 choices={addable}
                 onClose={() => setAddAt(null)}
                 onPick={(type) => {
-                    const at = addAt ?? doc.sections.length
+                    const at = addAt ?? sections.length
                     setAddAt(null)
                     sectionOp({ op: 'add', index: at, sectionType: type })
                     setTab('sections')
@@ -741,9 +779,11 @@ function SectionList({
 // ── Sidebar: one section's settings ─────────────────────────────────────────────
 
 function SectionPanel({
-    index, section, count, settings, colors, pickImage, storeId, plan, dispatch, onShowRecord, onBack, onOp,
+    page, index, section, count, settings, colors, pickImage, storeId, plan, dispatch, onShowRecord, onBack, onOp,
 }: {
     plan: Plan
+    /** The id of the page this section is on. */
+    page: string
     index: number
     section: Section
     count: number
@@ -780,7 +820,7 @@ function SectionPanel({
                     colors={colors}
                     defaultScheme={defaultSchemeFor(section.type, colors, section.settings)}
                     pickImage={pickImage}
-                    onChange={(field, value) => dispatch({ type: 'section-field', index, field, value })}
+                    onChange={(field, value) => dispatch({ type: 'section-field', page, index, field, value })}
                 />
                 {schema.length > 0 && (
                     <SettingsFields
@@ -789,7 +829,7 @@ function SectionPanel({
                         pickImage={pickImage}
                         storeId={storeId}
                         plan={plan}
-                        onChange={(field, value, key) => dispatch({ type: 'section-field', index, field, value, key })}
+                        onChange={(field, value, key) => dispatch({ type: 'section-field', page, index, field, value, key })}
                     />
                 )}
                 {content && (

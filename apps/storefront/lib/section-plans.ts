@@ -1,5 +1,5 @@
 // Which sections and layouts need a paid plan, and what follows from it. Pure and client-safe:
-// the Editor marks and checks with it, updatePageSections refuses with it, renderPage draws the
+// the Editor marks and checks with it, savePages refuses with it, renderPage draws the
 // free form for visitors with it. The marks themselves live in the registry (lib/sections.ts):
 // a section's `plan`, and a select option's `plan` and `fallback`.
 //
