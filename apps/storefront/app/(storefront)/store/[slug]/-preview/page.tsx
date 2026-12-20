@@ -11,11 +11,12 @@ export const metadata: Metadata = { robots: { index: false, follow: false } }
 
 interface Props {
     params: Promise<{ slug: string }>
-    searchParams: Promise<{ preview?: string; token?: string; settings?: string; schemes?: string }>
+    searchParams: Promise<{ page?: string; preview?: string; token?: string; settings?: string; schemes?: string }>
 }
 
 export default async function StorePreviewPage({ params, searchParams }: Props) {
     const { slug } = await params
-    const { preview, token, settings, schemes } = await searchParams
-    return <StoreHome slug={slug} preview={preview} token={token} settings={settings} schemes={schemes} />
+    const { page, preview, token, settings, schemes } = await searchParams
+    // `page`: which page to show, a page slug; absent is Home.
+    return <StoreHome slug={slug} pageSlug={typeof page === 'string' ? page : ''} preview={preview} token={token} settings={settings} schemes={schemes} />
 }

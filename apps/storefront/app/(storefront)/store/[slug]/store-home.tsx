@@ -4,18 +4,21 @@ import { notFound } from 'next/navigation'
 import { castStore, castProducts, castCollections, castServices } from '@/lib/db-cast'
 import { getReviewAggregates, withReviewAggregates } from '@/lib/reviews'
 import { buildHomeContext } from '@/lib/liquid-context'
-import { getPublishedPage } from '@/lib/pages'
+import { getPage } from '@/lib/pages'
+import { pageSections } from '@/lib/page-sections-logic'
 import { getStoreRow } from '@/lib/store-queries'
 import { storeColors } from '@/lib/store-colors'
 import { withDraftSchemes } from '@/lib/color-logic'
 import { renderPage } from '@/lib/render-page'
 import { testimonialsFor } from '@/lib/testimonial-reviews'
 import { getStorePlan } from '@mcloud/merchant/plans-server'
-import { defaultHomeSections } from '@/lib/sections'
+import { defaultHomeSections, type PageSection } from '@/lib/sections'
 import { verifyPreview } from '@/lib/preview'
 
 export interface HomeProps {
     slug: string
+    /** The page to render: '' (Home, the default) or a page's slug, served at /p/<slug>. */
+    pageSlug?: string
     preview?: string
     token?: string
     settings?: string
@@ -24,11 +27,12 @@ export interface HomeProps {
 }
 
 /**
- * The store's home. `preview`/`token`/`settings`/`schemes` are the Editor's unsaved-copy handshake
- * and only ever arrive from the dynamic `-preview` route: the public route passes none,
+ * A store page: Home, or any page the merchant made (/p/<slug>). Every page gets the same
+ * products, collections and services, so product sections work on any page.
+ * `preview`/`token`/`settings`/`schemes` are the Editor's unsaved-copy handshake and only ever arrive from the dynamic `-preview` route: the public route passes none,
  * so it never reads the request and can be cached.
  */
-export async function StoreHome({ slug, preview, token, settings, schemes }: HomeProps) {
+export async function StoreHome({ slug, pageSlug = '', preview, token, settings, schemes }: HomeProps) {
     const supabase = createPublicClient()
 
     // Shared with the layout and generateMetadata (one query per request).
@@ -41,6 +45,24 @@ export async function StoreHome({ slug, preview, token, settings, schemes }: Hom
         !!process.env.PREVIEW_SECRET &&
         verifyPreview(token, rawStore.id, process.env.PREVIEW_SECRET)
     if (!rawStore || (!rawStore.is_active && !previewing)) notFound()
+
+    // The Editor previews UNSAVED copy. Honoured only with that same token:
+    // otherwise a crafted URL would let anyone serve a merchant's customers a
+    // re-worded version of their own site.
+    let draft: PageSection[] | null = null
+    if (previewing && preview) {
+        try {
+            const parsed = JSON.parse(Buffer.from(preview, 'base64url').toString('utf-8'))
+            if (Array.isArray(parsed)) draft = parsed
+        } catch {
+            // A malformed payload renders the saved page.
+        }
+    }
+    // Drafts (unpublished pages) are shown only to the verified preview. Decided before the
+    // product reads, and outside the render's try/catch, which would swallow notFound().
+    const row = await getPage(rawStore.id, pageSlug, { drafts: previewing })
+    const sections = pageSections({ pageSlug, stored: row?.sections ?? null, draft, homeDefaults: defaultHomeSections() })
+    if (!sections) notFound()
 
     const [
         { data: rawProducts },
@@ -105,26 +127,8 @@ export async function StoreHome({ slug, preview, token, settings, schemes }: Hom
     const products = withReviewAggregates(baseProducts, aggregates)
     const featured = withReviewAggregates(baseFeatured, aggregates)
 
-    // Render the home via Liquid. A render error shows a short message (see the catch).
+    // Render the page via Liquid. A render error shows a short message (see the catch).
     try {
-        const homePage = await getPublishedPage(store.id, '')
-        let sections = homePage?.sections?.length
-            ? homePage.sections
-            : defaultHomeSections()
-
-        // The page itself renders the same in the preview: it only displays, all editing is in the Editor.
-        // The Editor previews UNSAVED copy. Honoured only with that same token:
-        // otherwise a crafted URL would let anyone serve a merchant's customers a
-        // re-worded version of their own site.
-        if (previewing && preview) {
-            try {
-                const parsed = JSON.parse(Buffer.from(preview, 'base64url').toString('utf-8'))
-                if (Array.isArray(parsed)) sections = parsed
-            } catch {
-                // A malformed preview payload falls through to the real page.
-            }
-        }
-
         // The Editor also previews UNSAVED record edits (hero slides, gallery photos), which live in the Editor's draft and are never
         // persisted until Save. Same token gate as `preview` above: honoured only for
         // a verified preview, merged over saved settings
@@ -171,7 +175,7 @@ export async function StoreHome({ slug, preview, token, settings, schemes }: Hom
         return <div data-liquid suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
     } catch (err) {
         // No second renderer to fall back to (owner's decision, 2026-12-04): log it and say so plainly.
-        console.error('[storefront] Liquid home render failed:', err)
+        console.error('[storefront] Liquid page render failed:', err)
         return (
             <div className="mx-auto max-w-md px-6 py-24 text-center">
                 <h1 className="text-xl font-semibold">This page can't be shown right now</h1>
