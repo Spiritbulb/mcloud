@@ -398,8 +398,7 @@ rules needs WAF edit permission on those zones.
 
 ## Other repos
 
-- **spiritbulb:** three tests in `lib/auth/mcloud-client.test.ts` expect `MCLOUD_AUTH_BASE` while the code reads
-  `MCLOUD_BASE`; reconcile. Confirm the login-loop breaker (`/handoff-failed`, web's `/auth/login?handoff=failed`) and
+- **spiritbulb:** confirm the login-loop breaker (`/handoff-failed`, web's `/auth/login?handoff=failed`) and
   its static pages are deployed together.
 - **mcloud-mobile:** run `npx tsc --noEmit` after the Google Play billing removal (not type checked when it was made).
   `src/lib/config.ts` comments still say web hosts "the deep-link targets"; settings now redirect.
@@ -411,6 +410,7 @@ rules needs WAF edit permission on those zones.
 - **Org creation** (§2.11, 17 Dec 2026): web's `org/actions.ts` and `api/mobile/orgs` call `createOrgForUser`.
 - **Shop contact email** (17 Dec 2026): General settings sets `settings.contact.email` (`updateContactEmail`, validated in `general/contact-email-logic.ts`), which the checkout links to.
 - **Root `eas.json`** left over from the mobile move, removed 17 Dec 2026.
+- **spiritbulb `MCLOUD_BASE`** (20 Dec 2026): the tests already used `MCLOUD_BASE`; `.env.example` still named `MCLOUD_AUTH_BASE` with a `/auth` suffix and now matches the code.
 
 One line each; git history has the details.
 
