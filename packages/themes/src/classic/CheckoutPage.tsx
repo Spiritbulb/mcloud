@@ -271,7 +271,7 @@ export default function ClassicCheckoutPage({
                     {signInPanel}
                     {guestCheckout && (
                         <p className="text-center text-xs" style={{ color: 'var(--sf-foreground-subtle)' }}>
-                            <button type="button" className="underline underline-offset-4" onClick={() => setWantsSignIn(false)}>
+                            <button type="button" className="sf-plain underline underline-offset-4" onClick={() => setWantsSignIn(false)}>
                                 Check out as a guest instead
                             </button>
                         </p>
@@ -292,7 +292,7 @@ export default function ClassicCheckoutPage({
                                 </Label>
                                 <button
                                     type="button"
-                                    className="text-xs underline underline-offset-4"
+                                    className="sf-plain text-xs underline underline-offset-4"
                                     style={{ color: 'var(--sf-foreground-subtle)' }}
                                     onClick={() => setWantsSignIn(true)}
                                     disabled={isProcessing}
@@ -370,7 +370,7 @@ export default function ClassicCheckoutPage({
                                         </p>
                                     </div>
                                     <button
-                                        className="text-xs underline underline-offset-2"
+                                        className="sf-plain text-xs underline underline-offset-2"
                                         style={{ color: 'var(--sf-foreground-subtle)' }}
                                         onClick={() => { stopPolling(); setDarajaState({ phase: 'idle' }) }}
                                     >
@@ -394,7 +394,7 @@ export default function ClassicCheckoutPage({
                                     <XCircle className="w-10 h-10" style={{ color: 'var(--sf-accent)' }} />
                                     <p className="text-xs leading-relaxed" style={{ color: 'var(--sf-foreground-subtle)' }}>{darajaState.reason}</p>
                                     <button
-                                        className="text-xs underline underline-offset-2"
+                                        className="sf-plain text-xs underline underline-offset-2"
                                         style={{ color: 'var(--sf-foreground)' }}
                                         onClick={() => setDarajaState({ phase: 'idle' })}
                                     >

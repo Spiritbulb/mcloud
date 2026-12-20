@@ -74,7 +74,7 @@ export default function ClassicCartPage({
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10">
 
                     {/* ── Cart items ── */}
-                    <div className="order-2 lg:col-span-7 xl:col-span-8 space-y-2">
+                    <div className="order-2 lg:order-1 lg:col-span-7 xl:col-span-8 space-y-2">
                         <div className="flex items-center justify-between mb-4">
                             <h1 className="sf-heading text-2xl font-light">
                                 Cart
@@ -120,7 +120,8 @@ export default function ClassicCartPage({
                                                 <button
                                                     onClick={() => onRemoveItem(item.variantId)}
                                                     disabled={itemLoadingStates[item.variantId]}
-                                                    className="flex-shrink-0 p-1 transition-opacity hover:opacity-100 disabled:opacity-30"
+                                                    className="sf-plain flex-shrink-0 p-1 transition-opacity hover:opacity-100 disabled:opacity-30"
+                                                    aria-label={`Remove ${item.name}`}
                                                     style={{ color: 'var(--sf-foreground)', opacity: 0.35 }}
                                                 >
                                                     {itemLoadingStates[item.variantId]
@@ -134,9 +135,10 @@ export default function ClassicCartPage({
                                             <div className="flex items-center justify-between pt-2 gap-4 flex-wrap">
                                                 <div className="inline-flex items-center" style={{ border: '1px solid var(--sf-border-strong)' }}>
                                                     <button
-                                                        className="w-8 h-8 flex items-center justify-center disabled:opacity-30"
+                                                        className="sf-plain w-8 h-8 flex items-center justify-center disabled:opacity-30"
                                                         style={{ color: 'var(--sf-foreground)' }}
                                                         onClick={() => onUpdateQuantity(item.variantId, item.quantity - 1)}
+                                                        aria-label="Decrease quantity"
                                                         disabled={itemLoadingStates[item.variantId] || item.quantity <= 1}
                                                     >
                                                         <Minus className="h-3 w-3" />
@@ -145,9 +147,10 @@ export default function ClassicCartPage({
                                                         {item.quantity}
                                                     </span>
                                                     <button
-                                                        className="w-8 h-8 flex items-center justify-center disabled:opacity-30"
+                                                        className="sf-plain w-8 h-8 flex items-center justify-center disabled:opacity-30"
                                                         style={{ color: 'var(--sf-foreground)' }}
                                                         onClick={() => onUpdateQuantity(item.variantId, item.quantity + 1)}
+                                                        aria-label="Increase quantity"
                                                         disabled={itemLoadingStates[item.variantId]}
                                                     >
                                                         {itemLoadingStates[item.variantId]
@@ -175,7 +178,7 @@ export default function ClassicCartPage({
                     </div>
 
                     {/* ── Order summary ── */}
-                    <div className="order-1 lg:col-span-5 xl:col-span-4">
+                    <div className="order-1 lg:order-2 lg:col-span-5 xl:col-span-4">
                         <div className="lg:sticky lg:top-24 space-y-4">
                             <Card className="sf-card">
                                 <CardHeader className="px-5 pb-3">

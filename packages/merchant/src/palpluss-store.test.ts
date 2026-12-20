@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  channelMatches, channelName, darajaReady, channelSpecFromMpesa, palplussOutcome, palplussStkEligible, palplussStorePaymentsOn, withPlatformStk,
+  channelMatches, channelName, darajaReady, channelSpecFromMpesa, palplussOutcome, palplussStkEligible, palplussStorePaymentsOn, reachStkNotice, withPlatformStk,
 } from './palpluss-store.ts'
 
 test('the switch is off unless exactly "1"', () => {
@@ -97,4 +97,15 @@ test('withPlatformStk: shoppers see STK on, managers keep real settings plus a f
 test('a channel the API names TILL_NUMBER still matches a till spec', () => {
   const till = { type: 'TILL', shortcode: '123456', accountNumber: null } as const
   assert.equal(channelMatches({ id: 'c', type: 'TILL_NUMBER', shortcode: '123456', accountNumber: null }, till), true)
+})
+
+test('reachStkNotice: active when Reach already pushes, upsell below Pro, nothing otherwise', () => {
+  const base = { plan: 'free' as const, switchOn: true, platformStk: false, manualEnabled: true, darajaEnabled: false }
+  assert.equal(reachStkNotice(base), 'upsell')
+  assert.equal(reachStkNotice({ ...base, plan: 'hobby' }), 'upsell')
+  assert.equal(reachStkNotice({ ...base, plan: 'pro', platformStk: true }), 'active')
+  assert.equal(reachStkNotice({ ...base, plan: 'pro' }), null)
+  assert.equal(reachStkNotice({ ...base, darajaEnabled: true }), null)
+  assert.equal(reachStkNotice({ ...base, switchOn: false }), null)
+  assert.equal(reachStkNotice({ ...base, manualEnabled: false }), null)
 })

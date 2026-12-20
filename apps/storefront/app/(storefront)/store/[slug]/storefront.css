@@ -97,14 +97,16 @@ html:has(.storefront-root[data-sf-tone="dark"]) { color-scheme: dark; }
    outline one. The class-substring rules are kept only for plain <button>s with no variant.
    Pills (.sf-pill: delivery zones, payment methods, variant options) style themselves with
    .sf-pill-active / .sf-pill-inactive; the plain-button rule used to paint them all primary, so
-   the chosen one looked like the others. */
-.storefront-root[data-sf-css] button:not([data-variant]):not(.sf-pill):not([class*="ghost"]):not([class*="outline"]):not([class*="secondary"]),
+   the chosen one looked like the others.
+   .sf-plain opts a plain <button> out entirely: icon buttons (cart quantity, remove) and text links
+   (checkout's "Sign in") keep their own transparent look instead of a primary-coloured box. */
+.storefront-root[data-sf-css] button:not([data-variant]):not(.sf-pill):not(.sf-plain):not([class*="ghost"]):not([class*="outline"]):not([class*="secondary"]),
 .storefront-root[data-sf-css] button[data-variant="default"] {
     background-color: var(--sf-primary);
     color: var(--sf-on-primary);
 }
 
-.storefront-root[data-sf-css] button:not([data-variant]):not(.sf-pill):not([class*="ghost"]):not([class*="outline"]):not([class*="secondary"]):hover,
+.storefront-root[data-sf-css] button:not([data-variant]):not(.sf-pill):not(.sf-plain):not([class*="ghost"]):not([class*="outline"]):not([class*="secondary"]):hover,
 .storefront-root[data-sf-css] button[data-variant="default"]:hover {
     background-color: var(--sf-primary);
     opacity: 0.9;
