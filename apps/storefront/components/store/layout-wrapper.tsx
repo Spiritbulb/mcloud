@@ -96,7 +96,7 @@ export default function LayoutWrapper({
             ) : (
                 <>
                     <StoreNav store={store} pages={pages} theme={theme} scheme={schemeAttrs(active, header)} />
-                    {children}
+                    <div className="sf-page">{children}</div>
                     <StoreFooter store={store} settings={settings} themeId={theme} scheme={schemeAttrs(active, footer)} />
                     <CartIsland />
                     <WishlistIsland />

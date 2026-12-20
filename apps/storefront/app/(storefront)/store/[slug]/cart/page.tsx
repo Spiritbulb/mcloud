@@ -4,12 +4,14 @@ import '@/app/(storefront)/store/[slug]/storefront.css'
 import { useEffect } from 'react'
 import { useCart } from '@/contexts/CartContext'
 import { useStoreInfo } from '@/hooks/useStoreInfo'
+import { useDeliveryZones } from '@/hooks/useDeliveryZones'
+import { useDeliveryChoice } from '@/hooks/useDeliveryChoice'
 import ClassicCartPage from '@mcloud/themes/classic/CartPage'
 import type { CartOnlyPageProps } from '@mcloud/themes/types'
 
-// The cart lists items and hands off to /checkout, which owns payment and delivery. It used to
-// carry a full copy of the checkout's payment handlers and an integrations fetch that the cart
-// theme never called; both were dead, and the fetch was a wasted request per cart view.
+// The cart lists items, lets the shopper pick a delivery location (so the total is known before they
+// are asked to sign in) and hands off to /checkout, which owns payment. The choice is remembered per
+// store (useDeliveryChoice) and checkout shows it as one line.
 const THEME_COMPONENTS: Record<string, React.ComponentType<CartOnlyPageProps>> = {
     classic: ClassicCartPage,
 }
@@ -20,6 +22,8 @@ export default function CartPageContainer() {
         refreshCart, itemLoadingStates, storeSlug,
     } = useCart()
     const { themeId, hasDeliveryZones, currency } = useStoreInfo(storeSlug)
+    const { zones } = useDeliveryZones(storeSlug)
+    const { zoneId, setZoneId } = useDeliveryChoice(storeSlug, zones)
 
     const safeCartItems = Array.isArray(cartItems) ? cartItems : []
 
@@ -40,6 +44,9 @@ export default function CartPageContainer() {
             onRemoveItem={removeFromCart}
             hasDeliveryZones={hasDeliveryZones}
             currency={currency}
+            deliveryZones={zones}
+            deliveryZoneId={zoneId}
+            onSelectZone={setZoneId}
         />
     )
 }

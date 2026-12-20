@@ -20,7 +20,7 @@ test('accepts hostnames and rejects everything else', () => {
 })
 
 test('finds the subdomain, including under two-level suffixes', () => {
-    assert.equal(subdomainOf('locdessence.com'), '')
+    assert.equal(subdomainOf('example.com'), '')
     assert.equal(subdomainOf('shop.example.com'), 'shop')
     assert.equal(subdomainOf('a.b.example.com'), 'a.b')
     assert.equal(subdomainOf('mystore.co.ke'), '')
@@ -28,7 +28,7 @@ test('finds the subdomain, including under two-level suffixes', () => {
 })
 
 test('apex domains get an A record, subdomains a CNAME', () => {
-    assert.deepEqual(dnsRecordFor('locdessence.com'), { type: 'A', name: '@', value: '76.76.21.21' })
-    assert.deepEqual(dnsRecordFor('www.locdessence.com'), { type: 'CNAME', name: 'www', value: 'cname.vercel-dns.com' })
+    assert.deepEqual(dnsRecordFor('example.com'), { type: 'A', name: '@', value: '76.76.21.21' })
+    assert.deepEqual(dnsRecordFor('www.example.com'), { type: 'CNAME', name: 'www', value: 'cname.vercel-dns.com' })
     assert.deepEqual(dnsRecordFor('shop.mystore.co.ke'), { type: 'CNAME', name: 'shop', value: 'cname.vercel-dns.com' })
 })

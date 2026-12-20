@@ -144,6 +144,36 @@ export function orderConfirmationEmail(order: OrderSummary & { orderUrl: string 
     }
 }
 
+/**
+ * To the shopper when the store could not match the M-Pesa code they sent. Their order page
+ * takes another code; the store's WhatsApp, when it has one, is the other way to reach them.
+ */
+export function codeRejectedEmail(input: {
+    storeName: string
+    orderNumber: string
+    total: number
+    currency: string
+    code: string
+    orderUrl: string
+    storeWhatsapp?: string | null
+}): Email {
+    const total = formatMoney(input.total, input.currency)
+    return {
+        subject: oneLine(`Your ${input.storeName} order ${input.orderNumber}: please check your M-Pesa code`),
+        ...render({
+            brand: input.storeName,
+            heading: "We couldn't match your M-Pesa code",
+            blocks: [
+                { p: `${input.storeName} could not find a payment for the code ${input.code} on order ${input.orderNumber} (${total}).` },
+                { p: 'Check the code in your M-Pesa message and send the right one from your order page. If you have not paid yet, pay first, then send the code.' },
+                ...(input.storeWhatsapp ? [{ p: `You can also message ${input.storeName} on WhatsApp: https://wa.me/${input.storeWhatsapp}` }] : []),
+            ],
+            cta: { label: 'Send the right code', url: input.orderUrl },
+            footnote: `${input.storeName} runs on Menengai Cloud. For questions about this order, contact the store through its website.`,
+        }),
+    }
+}
+
 // ── Billing ────────────────────────────────────────────────────────────
 
 export function walletTopupEmail(input: {

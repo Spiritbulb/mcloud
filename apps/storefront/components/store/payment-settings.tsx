@@ -12,7 +12,8 @@ import { Panel } from '@mcloud/ui/kit/panel'
 import { SaveStatus } from '@mcloud/ui/kit/save-bar'
 import { Spinner } from '@mcloud/ui/kit/skeleton'
 import { cn } from '@mcloud/ui/utils'
-import { ProGateInline } from '../pro'
+import { reachStkNotice } from '@mcloud/merchant/palpluss-store'
+import { ProGateInline, usePlansHref } from '../pro'
 
 interface PaymentSettingsProps {
     storeId: string
@@ -65,6 +66,10 @@ export default function PaymentSettings({ slug, plan, orgName }: PaymentSettings
     const [test, setTest] = useState<{ state: 'idle' | 'testing' | 'ok' | 'fail'; error?: string }>({ state: 'idle' })
 
     const darajaAllowed = planAllowsRequired(plan, 'hobby')
+    const plansHref = usePlansHref()
+    // Reach's STK push to the store's own till or paybill (PalPluss): on for Pro, an upgrade below it.
+    const [platformStk, setPlatformStk] = useState(false)
+    const [platformStkOffered, setPlatformStkOffered] = useState(false)
 
     useEffect(() => {
         let cancelled = false
@@ -84,6 +89,8 @@ export default function PaymentSettings({ slug, plan, orgName }: PaymentSettings
                 setShortcode(mpesa?.shortcode ?? '')
                 setStored({ consumerKey: !!mpesa?.hasConsumerKey, consumerSecret: !!mpesa?.hasConsumerSecret, passkey: !!mpesa?.hasPasskey })
                 setInherited(!!mpesa?.inheritedFromOrg)
+                setPlatformStk(!!mpesa?.platformStk)
+                setPlatformStkOffered(!!mpesa?.platformStkOffered)
                 setLoadFailed(false)
             })
             .catch((err) => {
@@ -218,6 +225,13 @@ export default function PaymentSettings({ slug, plan, orgName }: PaymentSettings
         manual.number.trim() !== savedManual.number ||
         (manual.type === 'paybill' && manual.account.trim() !== savedManual.account)
     const manualInvalid = manual.enabled && !manual.number.trim()
+    const stkNotice = reachStkNotice({
+        plan,
+        switchOn: platformStkOffered,
+        platformStk,
+        manualEnabled: savedManual.enabled,
+        darajaEnabled,
+    })
 
     const hasKeys = (stored.consumerKey || !!consumerKey.trim()) && (stored.consumerSecret || !!consumerSecret.trim())
     const hasPasskey = stored.passkey || !!passkey.trim()
@@ -243,6 +257,21 @@ export default function PaymentSettings({ slug, plan, orgName }: PaymentSettings
                     <Notice className="mb-4">
                         These are <strong>{orgName}</strong>&apos;s M-PESA details, shared by every store in the organization that has not set its own.
                         Saving here gives this store its own details; {orgName} and its other stores keep theirs.
+                    </Notice>
+                )}
+                {stkNotice === 'active' && (
+                    <Notice className="mb-4">
+                        <strong>STK push is on.</strong> Reach uses these details to send your customers an M-PESA prompt at
+                        checkout. The money goes straight to your {savedManual.type === 'paybill' ? 'paybill' : 'till'}, and
+                        paid orders are confirmed automatically, with no Daraja setup.
+                    </Notice>
+                )}
+                {stkNotice === 'upsell' && (
+                    <Notice className="mb-4">
+                        <strong>Get STK push without Daraja.</strong> On Pro, Reach uses these details to send your customers an
+                        M-PESA prompt at checkout. The money still goes straight to you, and paid orders are confirmed
+                        automatically.{' '}
+                        <a href={plansHref} className="font-medium text-foreground underline underline-offset-2">Upgrade to Pro</a>
                     </Notice>
                 )}
                 {manual.enabled ? (

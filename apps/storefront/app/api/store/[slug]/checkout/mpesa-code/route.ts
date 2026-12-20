@@ -9,7 +9,8 @@ import { createClient } from '@mcloud/db/server'
 import { getActiveStoreId } from '@/lib/customer-auth'
 import { getStoreManagerUserIds } from '@mcloud/merchant/store-managers'
 import { sendPushToUsers } from '@mcloud/merchant/send-push'
-import { mpesaCodeSubmission } from '@/lib/mpesa-code-logic'
+import { isRejectedCode, mpesaCodeSubmission } from '@/lib/mpesa-code-logic'
+import { withMetadataGuards } from '@mcloud/merchant/order-guards'
 
 
 const corsHeaders = {
@@ -62,7 +63,10 @@ export async function POST(
     }
 
     const prevMeta = (order.metadata && typeof order.metadata === 'object' ? order.metadata : {}) as Record<string, unknown>
-    await admin
+    if (isRejectedCode(prevMeta, code)) {
+        return NextResponse.json({ error: "The store couldn't find that code. Check it and send the right one." }, { status: 400, headers: noStore })
+    }
+    const update = admin
         .from('orders')
         .update({
             metadata: {
@@ -75,6 +79,11 @@ export async function POST(
         })
         .eq('id', order.id)
         .eq('status', 'pending')
+    // Compare-and-set on what was read: of several requests at once, only one lands (and only it pushes).
+    const { data: written } = await withMetadataGuards(update, prevMeta).select('id').maybeSingle()
+    if (!written) {
+        return NextResponse.json({ error: 'This order just changed. Reload the page and try again.' }, { status: 409, headers: noStore })
+    }
 
     if (!submission.notify) return NextResponse.json({ ok: true }, { headers: noStore })
 

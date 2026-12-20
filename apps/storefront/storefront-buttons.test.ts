@@ -22,13 +22,16 @@ for (const s of selectors) {
     assert.ok(s.includes(':not([data-variant])'), `class-substring button rule must skip variant Buttons: ${s}`)
 }
 
-// The plain-button "paint it primary" rule must leave pills alone, or a selected delivery zone,
-// payment method or variant option looks the same as the unselected ones.
-const paintPrimary = selectors.filter((s) => s.includes(':not([class*="ghost"])'))
-assert.ok(paintPrimary.length > 0, 'expected the plain-button default rule')
-for (const s of paintPrimary) {
-    assert.ok(s.includes(':not(.sf-pill)'), `plain-button default rule must skip .sf-pill: ${s}`)
-}
+// Only a @mcloud/ui Button (data-variant="default") is painted primary. A catch-all rule for plain
+// <button>s put a primary-coloured box behind every icon button, text link and gallery dot on every
+// store (cart quantity and remove, checkout's "Sign in"); plain buttons style themselves.
+const allButtonSelectors = [...css.matchAll(/([^{}]+)\{/g)]
+    .flatMap((m) => m[1].split(','))
+    .map((s) => s.trim())
+    .filter((s) => /\bbutton\b/.test(s))
+assert.ok(allButtonSelectors.some((s) => s.includes('button[data-variant="default"]')), 'expected the Button default rule')
+const catchAll = allButtonSelectors.filter((s) => /button:not\(\[data-variant\]\)(?!\[class\*=)/.test(s))
+assert.deepEqual(catchAll, [], 'no rule may style every plain <button>')
 
 // The cart's primary Button: its real class list must not hit the outline rule.
 const buttonClasses = readFileSync(path.join(here, '../../packages/ui/src/button.tsx'), 'utf8')

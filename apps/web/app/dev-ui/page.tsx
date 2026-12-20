@@ -27,7 +27,7 @@ function fixture(clear: boolean): DashboardData {
         revenueCapped: false,
         signups: summarizeSignups(Array.from({ length: 90 }, (_, i) => new Date(now - ((i * 0.61) % 58) * DAY).toISOString()), now),
         recentOrders: [
-            { id: "1", order_number: 1042, total: 4800, currency: "KES", status: "paid", created_at: ago(6), storeName: "Loc'd Essence" },
+            { id: "1", order_number: 1042, total: 4800, currency: "KES", status: "paid", created_at: ago(6), storeName: "Weird Candy" },
             { id: "2", order_number: 1041, total: 12500, currency: "KES", status: "pending", created_at: ago(48), storeName: "Techtunes" },
             { id: "3", order_number: 1040, total: 2300, currency: "KES", status: "paid", created_at: ago(190), storeName: "Southern Bypass" },
             { id: "4", order_number: 1039, total: 9100, currency: "KES", status: "refunded", created_at: ago(60 * 26), storeName: "Bhagavad Gita" },

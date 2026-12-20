@@ -34,7 +34,7 @@ export default async function DevAuditPage({ searchParams }: { searchParams: Pro
     return (
         <AdminShell user={{ name: "Preview Admin", email: "preview@example.com" }}>
             <div className="overflow-y-auto flex-1 px-6 md:px-10 py-8">
-                <AuditLogView rows={rows} total={rows.length ? 132 : 0} pages={totalPages(rows.length ? 132 : 0)} q={parseAuditQuery(sp)} storeNames={{ s1: "Loc'd Essence" }} error={null} />
+                <AuditLogView rows={rows} total={rows.length ? 132 : 0} pages={totalPages(rows.length ? 132 : 0)} q={parseAuditQuery(sp)} storeNames={{ s1: "Weird Candy" }} error={null} />
             </div>
         </AdminShell>
     )

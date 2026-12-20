@@ -113,3 +113,22 @@ export function withPlatformStk<T extends Record<string, unknown>>(view: T | nul
     if (!view || !platformStk) return view
     return manager ? { ...view, platformStk: true } : { ...view, darajaEnabled: true }
 }
+
+/**
+ * What the Payments screen says about Reach sending the STK push to the store's own till or paybill.
+ * `active`: it already does (platformStk from the integrations endpoint). `upsell`: the store is below
+ * Pro, so Pro would add it; shown only while the platform switch is on and the manual details are on,
+ * and not when the store's own Daraja keys already give it a prompt. Otherwise nothing.
+ */
+export function reachStkNotice(input: {
+    plan: Plan
+    switchOn: boolean
+    platformStk: boolean
+    manualEnabled: boolean
+    darajaEnabled: boolean
+}): 'active' | 'upsell' | null {
+    if (!input.switchOn || !input.manualEnabled) return null
+    if (input.platformStk) return 'active'
+    if (input.plan !== 'pro' && !input.darajaEnabled) return 'upsell'
+    return null
+}

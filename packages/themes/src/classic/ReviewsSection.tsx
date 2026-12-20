@@ -6,7 +6,8 @@ import { Star, BadgeCheck } from 'lucide-react'
 import { cn } from '@mcloud/ui/utils'
 import { Button } from '@mcloud/ui/button'
 import { useCustomerAuth } from '../../../../apps/storefront/contexts/CustomerAuthContext'
-import { useParams, useRouter } from 'next/navigation'
+import { useRouter } from 'next/navigation'
+import { useStoreHref } from '../../../../apps/storefront/contexts/StoreContext'
 
 interface Review {
     id: string
@@ -267,17 +268,17 @@ function ReviewForm({ storeSlug, productId, onSubmitted, onCancel, apiBaseUrl }:
 }
 
 export function ReviewsSection({ productId, storeSlug, onReviewSubmitted, apiBaseUrl }: { productId: string; storeSlug: string; onReviewSubmitted?: () => void; apiBaseUrl: string }) {
+    const href = useStoreHref()
     const [reviews, setReviews] = useState<Review[]>([])
     const [loading, setLoading] = useState(true)
     const [showForm, setShowForm] = useState(false)
     const [submitted, setSubmitted] = useState(false)
     const { user } = useCustomerAuth()
-    const params = useParams<{ slug: string }>()
     const router = useRouter()
 
     const handleWriteReview = () => {
         if (!user) {
-            router.push(`/store/${params.slug}/account/login?redirect=back`)
+            router.push(href(`/account/login?redirect=back`))
             return
         }
         setShowForm(true)

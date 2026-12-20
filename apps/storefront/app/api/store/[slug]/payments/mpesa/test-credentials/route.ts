@@ -4,6 +4,7 @@ import { getSession } from '@mcloud/auth/server'
 import { createClient } from '@mcloud/db/server'
 import { darajaBase } from '@mcloud/merchant/daraja'
 import { canManage, requireStoreAccess } from '@mcloud/merchant/stores'
+import { allowCredentialTest } from '../../../../_route-ratelimit'
 
 // Tests Daraja credentials by asking Safaricom for an access token, against the same environment
 // (live or sandbox, DARAJA_ENV) that real payments use. No payment is initiated. Keys left out of
@@ -21,6 +22,9 @@ export async function POST(
         if (access.error === 'not_found') return NextResponse.json({ success: false, error: 'Store not found' }, { status: 404 })
         if (access.error || !canManage(access.role)) {
             return NextResponse.json({ success: false, error: 'Only store owners and admins can test payment keys.' }, { status: 403 })
+        }
+        if (!allowCredentialTest(session.user.id, access.storeId)) {
+            return NextResponse.json({ success: false, error: 'Too many tests. Wait a few minutes and try again.' }, { status: 429 })
         }
 
         const body = await req.json().catch(() => ({}))

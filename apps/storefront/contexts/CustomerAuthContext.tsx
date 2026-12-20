@@ -1,94 +1,98 @@
 // contexts/CustomerAuthContext.tsx
 'use client'
 
-import { createContext, useContext, useEffect, useState, useCallback } from 'react'
-import type { User, Session } from '@supabase/supabase-js'
-import { createCustomerClient } from '@mcloud/db/customer-client'
+import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react'
+import { STORE_API } from '@/lib/api-base'
+import { authStateFromMe } from '@/lib/shopper-auth-state-logic'
 
-// Supabase's AuthError carries a machine-readable `code` (e.g. email_not_confirmed, otp_expired).
-type AuthResultError = (Error & { code?: string }) | null
-
+// The shopper's session is a host-only httpOnly cookie, so the browser learns who is signed in only by
+// asking the store's auth routes. Nothing here touches the database.
+// `user` is set only once the shopper has accepted the Reach terms. Before that a signed-in shopper
+// has `pendingTerms` instead, and the sign-in panel shows the consent step (`acceptTerms`).
 interface CustomerAuthContextType {
-    user: User | null
-    session: Session | null
+    user: { email: string } | null
+    pendingTerms: { email: string } | null
     loading: boolean
-    signUp: (email: string, password: string, redirectTo?: string) => Promise<{ error: AuthResultError }>
-    signIn: (email: string, password: string) => Promise<{ error: AuthResultError }>
-    verifySignupCode: (email: string, code: string) => Promise<{ error: AuthResultError }>
-    resendSignupCode: (email: string) => Promise<{ error: AuthResultError }>
+    refresh: () => Promise<void>
+    sendCode: (email: string) => Promise<{ error: string | null }>
+    verifyCode: (email: string, code: string) => Promise<{ error: string | null }>
     signOut: () => Promise<void>
-    refreshUser: () => Promise<void>
+    acceptTerms: () => Promise<{ error: string | null }>
 }
 
 const CustomerAuthContext = createContext<CustomerAuthContextType | null>(null)
 
-export function CustomerAuthProvider({ children }: { children: React.ReactNode }) {
-    const supabase = createCustomerClient()
-    const [user, setUser] = useState<User | null>(null)
-    const [session, setSession] = useState<Session | null>(null)
+const GENERIC_ERROR = 'Something went wrong. Try again.'
+
+export function CustomerAuthProvider({ storeSlug, children }: { storeSlug: string; children: React.ReactNode }) {
+    const [user, setUser] = useState<{ email: string } | null>(null)
+    const [pendingTerms, setPendingTerms] = useState<{ email: string } | null>(null)
     const [loading, setLoading] = useState(true)
+    const base = `${STORE_API}/store/${encodeURIComponent(storeSlug)}/auth`
+
+    const refresh = useCallback(async () => {
+        try {
+            const res = await fetch(`${base}/me`, { credentials: 'include', cache: 'no-store' })
+            const body = res.ok ? ((await res.json()) as { email: string | null; needsTerms?: boolean }) : null
+            const state = authStateFromMe(body)
+            setUser(state.user)
+            setPendingTerms(state.pendingTerms)
+        } catch {
+            setUser(null)
+            setPendingTerms(null)
+        }
+        setLoading(false)
+    }, [base])
 
     useEffect(() => {
-        supabase.auth.getSession().then(({ data: { session } }) => {
-            setSession(session)
-            setUser(session?.user ?? null)
-            setLoading(false)
-        })
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the session once on mount
+        void refresh()
+    }, [refresh])
 
-        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-            setSession(session)
-            setUser(session?.user ?? null)
-        })
+    const post = useCallback(async (path: string, payload: object) => {
+        try {
+            const res = await fetch(`${base}/${path}`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            })
+            if (res.ok) return { res, error: null }
+            const body = (await res.json().catch(() => null)) as { error?: string } | null
+            return { res, error: body?.error ?? GENERIC_ERROR }
+        } catch {
+            return { res: null, error: GENERIC_ERROR }
+        }
+    }, [base])
 
-        return () => subscription.unsubscribe()
-    }, [supabase.auth])
+    const sendCode = useCallback(async (email: string) => {
+        const { error } = await post('code', { email })
+        return { error }
+    }, [post])
 
-    const refreshUser = useCallback(async () => {
-        const { data: { user } } = await supabase.auth.getUser()
-        setUser(user)
-    }, [supabase.auth])
-
-    const signUp = useCallback(async (email: string, password: string, redirectTo?: string) => {
-        // Auth signup only. The customers row is provisioned lazily on the first
-        // authenticated load (getStoreCustomer), since email confirmation means
-        // there's no session here to authorize a write.
-        // The email carries a code ({{ .Token }}) that the page checks with verifySignupCode.
-        // redirectTo only matters to a template that still sends {{ .ConfirmationURL }}: it
-        // brings the shopper back to the store they signed up on, not the project's Site URL.
-        const { error } = await supabase.auth.signUp({
-            email,
-            password,
-            options: redirectTo ? { emailRedirectTo: redirectTo } : undefined,
-        })
-        if (error) return { error }
-        return { error: null }
-    }, [supabase.auth])
-
-    const signIn = useCallback(async (email: string, password: string) => {
-        const { error } = await supabase.auth.signInWithPassword({ email, password })
-        return { error: error ?? null }
-    }, [supabase.auth])
-
-    // A good code confirms the email and signs the shopper in; onAuthStateChange picks up the session.
-    const verifySignupCode = useCallback(async (email: string, code: string) => {
-        const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' })
-        return { error: error ?? null }
-    }, [supabase.auth])
-
-    const resendSignupCode = useCallback(async (email: string) => {
-        const { error } = await supabase.auth.resend({ type: 'signup', email })
-        return { error: error ?? null }
-    }, [supabase.auth])
+    const verifyCode = useCallback(async (email: string, code: string) => {
+        const { error } = await post('verify', { email, code })
+        if (!error) await refresh()
+        return { error }
+    }, [post, refresh])
 
     const signOut = useCallback(async () => {
-        await supabase.auth.signOut()
-    }, [supabase.auth])
+        await post('signout', {})
+        await refresh()
+    }, [post, refresh])
 
-    return (
-        <CustomerAuthContext.Provider value={{ user, session, loading, signUp, signIn, verifySignupCode, resendSignupCode, signOut, refreshUser }}>
-            {children}
-        </CustomerAuthContext.Provider>
+    const acceptTerms = useCallback(async () => {
+        const { error } = await post('terms', { accepted: true })
+        if (!error) await refresh()
+        return { error }
+    }, [post, refresh])
+
+    const value = useMemo(
+        () => ({ user, pendingTerms, loading, refresh, sendCode, verifyCode, signOut, acceptTerms }),
+        [user, pendingTerms, loading, refresh, sendCode, verifyCode, signOut, acceptTerms],
     )
+
+    return <CustomerAuthContext.Provider value={value}>{children}</CustomerAuthContext.Provider>
 }
 
 export function useCustomerAuth() {

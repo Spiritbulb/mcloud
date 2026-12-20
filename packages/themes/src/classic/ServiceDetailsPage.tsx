@@ -28,6 +28,7 @@ import { Card, CardContent } from '@mcloud/ui/card'
 import { cn } from '@mcloud/ui/utils'
 import type { ServiceDetailsPageProps, ServicePackage } from '../types'
 import { imageOrNull } from '../image-logic'
+import { useStoreHref } from '../../../../apps/storefront/contexts/StoreContext'
 
 // ─── Availability badge ───────────────────────────────────────────────────────
 function AvailabilityBadge({ status }: { status: 'available' | 'busy' | 'unavailable' }) {
@@ -236,6 +237,7 @@ export default function ClassicServiceDetailsPage({
     onBookService,
     isBooking,
 }: ServiceDetailsPageProps) {
+    const href = useStoreHref()
     const formatPrice = (price: number) =>
         new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES' }).format(price)
 
@@ -279,7 +281,7 @@ export default function ClassicServiceDetailsPage({
         <div className="min-h-[100dvh] pt-4">
             <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8">
                 <a
-                    href={`/store/${storeSlug}/services`}
+                    href={href(`/services`)}
                     className="sf-pill sf-pill-inactive border inline-flex items-center gap-2 px-3 py-1.5 text-sm mb-8"
                 >
                     <ArrowLeft className="h-4 w-4" />

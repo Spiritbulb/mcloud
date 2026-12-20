@@ -101,8 +101,8 @@ export default async function StoreLayout({
     const textScale = fontScalePercent(theme?.font_scale)
 
     return (
-        // CustomerAuthProvider has no server deps — sits at the top
-        <CustomerAuthProvider>
+        // CustomerAuthProvider asks /api/store/[slug]/auth/me from the browser, so the page stays cacheable
+        <CustomerAuthProvider storeSlug={slug}>
             {fontHref && (
                 <link rel="stylesheet" href={fontHref} />
             )}
@@ -115,7 +115,7 @@ export default async function StoreLayout({
             {/* Click a section here -> the Editor opens it; select one there -> this
                 outlines it. Same containment as PreviewListener. */}
             <EditorBridge />
-            <StoreProvider slug={slug}>
+            <StoreProvider slug={slug} name={store?.name ?? ''}>
                 {/* WishlistProvider resolves the store + customer server-side via the slug. */}
                 <WishlistProvider storeSlug={slug}>
                     <CartProvider storeSlug={slug}>

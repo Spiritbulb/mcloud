@@ -10,7 +10,7 @@ import { reachLinks } from '@/lib/reach-links'
 
 // Plans are bought from the org wallet in org Billing on the platform site; there is no app-store
 // or in-app purchase. Every upgrade prompt in store settings links there.
-function usePlansHref(): string {
+export function usePlansHref(): string {
     const { orgSlug, storeSlug } = useParams<{ orgSlug?: string; storeSlug?: string }>()
     if (!orgSlug) return webUrl('/org')
     return reachLinks(orgSlug, storeSlug).billing

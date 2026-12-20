@@ -8,6 +8,11 @@ import { channelSpecFromMpesa, darajaReady, palplussStkEligible, palplussStorePa
 import { publicIntegration } from '@/lib/integration-public'
 import { readOptionalSession } from '@/lib/optional-session'
 
+/** Managers also learn whether the platform offers Reach's STK push at all (for the Pro upsell). */
+function withManagerStkSwitch<T extends Record<string, unknown>>(view: T | null, manager: boolean): T | null {
+    return view && manager ? { ...view, platformStkOffered: palplussStorePaymentsOn() } : view
+}
+
 export async function GET(
     request: Request,
     { params }: { params: Promise<{ slug: string }> }
@@ -104,7 +109,7 @@ export async function GET(
         }
 
         return NextResponse.json({
-            mpesa: withPlatformStk(view(dataMap['mpesa']), platformStk, manager),
+            mpesa: withManagerStkSwitch(withPlatformStk(view(dataMap['mpesa']), platformStk, manager), manager),
             paypal: view(dataMap['paypal']),
         })
 

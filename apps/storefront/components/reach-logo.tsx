@@ -27,3 +27,18 @@ export function ReachLogo({ className = 'h-[30px] w-auto text-foreground' }: { c
         </svg>
     )
 }
+
+// The Reach app icon's mark (/brand/reach-mark-light.svg): an R between two gold bars. The R is
+// currentColor, so it follows the store's text colour on any colour scheme; the bars are brand gold.
+// Used where the wordmark would pull attention from the store (the shopper sign-in and account pages).
+export function ReachIcon({ className = 'h-6 w-6 text-foreground' }: { className?: string }) {
+    return (
+        <svg viewBox="307 310 410 410" role="img" aria-label="Reach" className={className}>
+            <g fill="#C0B243">
+                <rect x="311" y="325" width="402" height="81" />
+                <rect x="311" y="623" width="402" height="82" />
+            </g>
+            <path fill="currentColor" fillRule="evenodd" d="M383 355 H520 C607 355 660 402 660 471 C660 521 634 557 593 573 L666 675 H586 L525 586 H457 V675 H383 Z M457 414 H519 C563 414 586 436 586 471 C586 506 563 528 519 528 H457 Z" />
+        </svg>
+    )
+}
