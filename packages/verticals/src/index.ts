@@ -8,6 +8,8 @@ export type VerticalId = 'shop'
 /** Names a section type; mapped to a Liquid template by the storefront registry. */
 export interface SeedSection {
   type: string
+  /** Settings laid over the section's schema defaults (page templates use this). */
+  settings?: Record<string, unknown>
 }
 
 export interface SeedPage {
@@ -53,3 +55,5 @@ export type { NavSection, NavTab, NavSubTab, TabId } from './nav'
 
 export { defaultsFor } from './schema'
 export type { SettingField, SettingValues, SectionItem, ItemField, SelectOption, ShowIf, PaidPlan } from './schema'
+
+export { PAGE_TEMPLATES, type PageTemplate, type PageTemplateId } from './page-templates'
