@@ -15,6 +15,8 @@ export interface AttemptShape {
     contact: { mpesaPhone?: string; whatsapp?: string }
     /** A guest's email; null or absent for a signed-in shopper. */
     guestEmail?: string | null
+    /** Name and delivery details: they are stored on the order, so a change is a new attempt. */
+    details?: { name?: string; address?: string }
     paymentMethod: 'mpesa' | 'paypal'
     deliveryZoneId: string | null
 }
@@ -28,6 +30,8 @@ export function checkoutFingerprint(a: AttemptShape): string {
         (a.contact.mpesaPhone ?? '').trim(),
         (a.contact.whatsapp ?? '').trim(),
         (a.guestEmail ?? '').trim().toLowerCase(),
+        (a.details?.name ?? '').trim(),
+        (a.details?.address ?? '').trim(),
         a.paymentMethod,
         a.deliveryZoneId ?? '',
     ])

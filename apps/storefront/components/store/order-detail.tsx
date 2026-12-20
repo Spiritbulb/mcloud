@@ -12,6 +12,7 @@ import { ConfirmDialog } from '@mcloud/ui/kit/confirm-dialog'
 import { useState } from 'react'
 import { shopperCode } from '@/lib/order-payment-logic'
 import { awaitingNewCode, lastRejectedCode, orderWhatsappLink } from './order-whatsapp-logic'
+import { deliverTo } from '@/lib/checkout-details-logic'
 import { DELIVERY_CHOICES, PAYMENT_CHOICES, choiceChange, currentDelivery, formatMoney, type OrderChange } from './order-logic'
 
 export type OrderItem = {
@@ -43,6 +44,7 @@ export function OrderDetail({ order, store, items, saving, onChange, onConfirmPa
         { label: 'Shipping', value: order.shipping },
         { label: 'Discount', value: -order.discount },
     ].filter((r) => Number(r.value) !== 0)
+    const destination = deliverTo(order.shipping_address)
     const whatsapp = orderWhatsappLink(order, { name: store.name, orderUrl: `${store.ordersUrl}/${encodeURIComponent(order.order_number)}` })
 
     return (
@@ -55,7 +57,16 @@ export function OrderDetail({ order, store, items, saving, onChange, onConfirmPa
                         {order.customer_email && <a href={`mailto:${order.customer_email}`} className="inline-flex items-center gap-1.5 hover:text-foreground"><Icon name="mail" size={16} />{order.customer_email}</a>}
                     </div>
                 ) : (
-                    <p className="text-[0.875rem] text-muted-foreground">Guest checkout: no contact on file.</p>
+                    <p className="text-[0.875rem] text-muted-foreground">No contact on file.</p>
+                )}
+
+                {destination && (
+                    <div className="rounded-xl border border-border bg-card p-3 text-[0.875rem]">
+                        <p className="mb-1 text-[0.8125rem] font-semibold text-muted-foreground">Deliver to</p>
+                        {destination.name && <p className="text-foreground">{destination.name}</p>}
+                        {destination.area && <p className="text-muted-foreground">{destination.area}</p>}
+                        {destination.address && <p className="whitespace-pre-line text-muted-foreground">{destination.address}</p>}
+                    </div>
                 )}
 
                 {items === undefined ? (

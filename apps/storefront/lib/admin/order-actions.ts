@@ -23,7 +23,7 @@ const ORDER_STATUSES = PAYMENT_STATUSES
 
 
 const ORDER_COLUMNS =
-    'id, order_number, status, fulfillment_status, total, currency, customer_email, customer_phone, subtotal, tax, shipping, discount, notes, created_at, payment_status:metadata->>payment_status, amount_paid:metadata->>mpesa_amount_paid, mpesa_code:metadata->>mpesa_transaction_code, rejected_codes:metadata->mpesa_rejected_codes'
+    'id, order_number, status, fulfillment_status, total, currency, customer_email, customer_phone, shipping_address, subtotal, tax, shipping, discount, notes, created_at, payment_status:metadata->>payment_status, amount_paid:metadata->>mpesa_amount_paid, mpesa_code:metadata->>mpesa_transaction_code, rejected_codes:metadata->mpesa_rejected_codes'
 
 export type OrderRow = {
     id: string
@@ -34,6 +34,8 @@ export type OrderRow = {
     currency: string
     customer_email: string | null
     customer_phone: string | null
+    /** { name, area, address } from checkout (or Reach); read with deliverTo(). */
+    shipping_address: unknown
     subtotal: number
     tax: number
     shipping: number

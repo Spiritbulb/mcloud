@@ -289,6 +289,8 @@ export interface CartItem {
     price: number
     image: string
     quantity: number
+    /** The product's page slug, when the line was added from somewhere that knows it. */
+    slug?: string
 }
 
 export interface MpesaConfig {
@@ -320,6 +322,10 @@ export interface GuestDetails {
     whatsapp: string
     /** A guest's email for the receipt; ignored when the shopper is signed in. */
     email: string
+    /** Full name, required by the checkout form. */
+    name: string
+    /** Optional delivery details: building, floor, landmark. */
+    address: string
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -425,14 +431,13 @@ export interface CheckoutPageProps {
     /** True until the session check answers: show neither the sign-in panel nor the form yet. */
     authLoading?: boolean
     onMpesaCheckout: (guest: GuestDetails, deliveryZoneId: string | null) => Promise<void>
-    /** `guestEmail` is null for a signed-in shopper. */
+    /** The form as typed; `email` is '' for a signed-in shopper (the container sends it only for guests). */
     onDarajaCheckout: (
-        phone: string,
+        form: GuestDetails,
         amount: number,
         deliveryZoneId: string | null,
-        guestEmail: string | null,
     ) => Promise<{ orderId: string; checkoutRequestId: string }>
-    onPaypalCheckout: (deliveryZoneId: string | null, guestEmail: string | null) => Promise<void>
+    onPaypalCheckout: (form: GuestDetails, deliveryZoneId: string | null) => Promise<void>
     /** The STK payment was confirmed: the container empties the cart before the order page opens. */
     onDarajaPaid?: () => void
     isProcessing: boolean

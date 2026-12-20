@@ -39,9 +39,9 @@ test('a guest is matched by email only and an existing row is used as it is', ()
     assert.doesNotMatch(guest, /\.update\(/, 'never updates an existing row')
 })
 
-test('the contact backfill only fills empty fields of the signed-in shopper\'s row', () => {
+test('the contact and name backfill only fills empty fields of the signed-in shopper\'s row', () => {
     const updates = orders.split('.update(').slice(1)
-    assert.equal(updates.length, 2, 'one conditional update per field')
+    assert.equal(updates.length, 3, 'one conditional update per field: phone, WhatsApp, name')
     for (const u of updates) {
         const chain = u.slice(0, 220)
         assert.match(chain, /\.eq\('store_id', storeId\)/)

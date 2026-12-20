@@ -32,6 +32,7 @@ function ProductCard({ product }: { product: ProductItem }) {
                 variantId: product.id,
                 productId: product.id,
                 name: product.name,
+                slug: product.slug,
                 price: product.price,
                 image: imageUrl ?? '',
                 quantity: 1,

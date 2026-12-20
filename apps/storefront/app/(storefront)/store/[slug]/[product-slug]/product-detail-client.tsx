@@ -1,5 +1,6 @@
 'use client'
 
+import { cartLineLabel } from '@/lib/checkout-details-logic'
 import { useState, useEffect } from 'react'
 import { useCart } from '@/contexts/CartContext'
 import type { ProductDetailData, ProductVariant } from '@mcloud/themes/types'
@@ -61,7 +62,8 @@ export default function ProductDetailClient({
         await addToCart({
             variantId: selectedVariant.id,
             productId: product.id,
-            name: `${product.name} - ${selectedVariant.name}`,
+            name: cartLineLabel(product.name, selectedVariant.name),
+            slug: product.slug,
             price: selectedVariant.price,
             image: product.images[0] || '',
             quantity,

@@ -92,10 +92,11 @@ export default function CheckoutPageContainer() {
         }
         // Sent only while nobody is signed in; the route ignores it for a signed-in shopper anyway.
         const guestEmail = user ? null : guest.email.trim().toLowerCase() || null
+        const details = { name: guest.name.trim(), address: guest.address.trim() }
         const previous = attemptRef.current
         const attempt = nextAttempt(
             previous,
-            checkoutFingerprint({ lines, contact: contactDetails, guestEmail, paymentMethod, deliveryZoneId }),
+            checkoutFingerprint({ lines, contact: contactDetails, guestEmail, details, paymentMethod, deliveryZoneId }),
             () => crypto.randomUUID(),
         )
         attemptRef.current = attempt
@@ -115,6 +116,7 @@ export default function CheckoutPageContainer() {
                     lines,
                     contact: contactDetails,
                     ...(guestEmail ? { guestEmail } : {}),
+                    details,
                     paymentMethod,
                     idempotencyKey: attempt.key,
                     deliveryZoneId,
@@ -157,7 +159,7 @@ export default function CheckoutPageContainer() {
         }
     }
 
-    const handlePaypalCheckout = async (deliveryZoneId: string | null, guestEmail: string | null) => {
+    const handlePaypalCheckout = async (form: GuestDetails, deliveryZoneId: string | null) => {
         setIsProcessing(true)
         try {
             const validItems = safeCartItems
@@ -171,8 +173,7 @@ export default function CheckoutPageContainer() {
 
             if (!validItems.length) throw new Error('No valid items in cart')
 
-            const guest: GuestDetails = { mpesaPhone: '', mpesaCode: '', whatsapp: '', email: guestEmail ?? '' }
-            const { orderNumber, total } = await createOrder(guest, 'paypal', deliveryZoneId)
+            const { orderNumber, total } = await createOrder({ ...form, mpesaPhone: '', mpesaCode: '', whatsapp: '' }, 'paypal', deliveryZoneId)
 
             // Use the server-computed total (subtotal + delivery), not the
             // client's subtotal-only figure, so PayPal charges the right amount.
@@ -183,11 +184,11 @@ export default function CheckoutPageContainer() {
         }
     }
 
-    const handleDarajaCheckout = async (phone: string, amount: number, deliveryZoneId: string | null, guestEmail: string | null) => {
+    const handleDarajaCheckout = async (form: GuestDetails, amount: number, deliveryZoneId: string | null) => {
+        const phone = form.mpesaPhone.trim()
         setIsProcessing(true)
         try {
-            const guest: GuestDetails = { mpesaPhone: phone, mpesaCode: '', whatsapp: '', email: guestEmail ?? '' }
-            const { orderNumber, total } = await createOrder(guest, 'mpesa', deliveryZoneId)
+            const { orderNumber, total } = await createOrder({ ...form, mpesaPhone: phone, mpesaCode: '' }, 'mpesa', deliveryZoneId)
             // `total` is the server-authorized amount; prefer it over the
             // caller-supplied `amount` so the STK push always matches the order.
             return await triggerDarajaStkPush(storeSlug ?? '', orderNumber, phone, total)

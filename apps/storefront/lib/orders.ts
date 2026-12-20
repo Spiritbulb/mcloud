@@ -13,6 +13,7 @@ import type { Json } from '@mcloud/db/types'
 import type { StoreCustomer } from '@/lib/customer-auth'
 import { contactBackfill, type CheckoutContact } from '@/lib/checkout-customer-logic'
 import { exactIlike } from '@/lib/customer-auth-logic'
+import { nameParts, shippingAddressFor, type CheckoutDetails } from '@/lib/checkout-details-logic'
 
 export interface OrderLineInput {
   product_id: string | null
@@ -45,6 +46,8 @@ export interface CreateOrderInput {
    */
   buyer: { customer: StoreCustomer } | { guestEmail: string }
   contact: CheckoutContact
+  /** Name and delivery details typed at checkout (both optional here; the checkout form asks for the name). */
+  details?: CheckoutDetails
   lines: OrderLineInput[]
   paymentMethod: 'mpesa' | 'paypal'
   idempotencyKey: string
@@ -71,7 +74,7 @@ export function buildLineTotals(
 }
 
 export async function createOrderWithPayment(input: CreateOrderInput): Promise<CreateOrderResult> {
-  const { storeId, buyer, contact, paymentMethod, idempotencyKey, source, extraOrderMetadata, delivery } = input
+  const { storeId, buyer, contact, details = { name: null, address: null }, paymentMethod, idempotencyKey, source, extraOrderMetadata, delivery } = input
   const method = paymentMethod === 'paypal' ? 'paypal' : 'mpesa'
   const admin = await createClient()
 
@@ -103,7 +106,7 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
     // conditional update, so a number saved by another request in the meantime is never overwritten. ──
     const { data: row } = await admin
       .from('customers')
-      .select('mpesa_phone, whatsapp_number')
+      .select('mpesa_phone, whatsapp_number, first_name')
       .eq('id', customer.id)
       .eq('store_id', storeId)
       .maybeSingle()
@@ -125,8 +128,17 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
         .eq('store_id', storeId)
         .or('whatsapp_number.is.null,whatsapp_number.eq.')
     }
+    // The name, like the numbers, only where the row has none.
+    if (details.name && !row.first_name?.trim()) {
+      await admin
+        .from('customers')
+        .update(nameParts(details.name))
+        .eq('id', customer.id)
+        .eq('store_id', storeId)
+        .or('first_name.is.null,first_name.eq.')
+    }
   } else {
-    const guest = await guestCustomer(admin, storeId, buyer.guestEmail, contact)
+    const guest = await guestCustomer(admin, storeId, buyer.guestEmail, contact, details.name)
     if (!guest) return { error: 'Could not start checkout', status: 500 }
     customer = guest
   }
@@ -157,6 +169,7 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
       currency: storeCurrency,
       customer_email: customer.email,
       customer_phone: contact.mpesaPhone,
+      shipping_address: shippingAddressFor(details, delivery?.locationName ?? null),
       source,
       delivery_zone_id: delivery?.zoneId ?? null,
       delivery_option_id: delivery?.optionId ?? null,
@@ -213,6 +226,7 @@ async function guestCustomer(
   storeId: string,
   email: string,
   contact: CheckoutContact,
+  name: string | null,
 ): Promise<StoreCustomer | null> {
   const lookup = async () => {
     const { data } = await admin
@@ -234,8 +248,7 @@ async function guestCustomer(
       email,
       mpesa_phone: contact.mpesaPhone,
       whatsapp_number: contact.whatsapp,
-      first_name: '',
-      last_name: '',
+      ...(name ? nameParts(name) : { first_name: '', last_name: '' }),
     })
     .select('id')
     .single()

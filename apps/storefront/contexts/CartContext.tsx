@@ -9,6 +9,8 @@ export interface CartItem {
     price: number;
     quantity: number;
     image: string;
+    /** The product's page slug, when the line was added from somewhere that knows it. */
+    slug?: string;
 }
 
 interface CartContextValue {

@@ -26,6 +26,7 @@ import { createOrderWithPayment, type OrderLineInput, type DeliveryInput } from 
 import { MAX_LINE_QUANTITY, lineQuantity, stockShortfall } from '@/lib/checkout-stock'
 import { normalizeContact } from '@/lib/checkout-customer-logic'
 import { guestCheckoutAllowed, parseGuestEmail } from '@/lib/guest-checkout-logic'
+import { parseCheckoutDetails } from '@/lib/checkout-details-logic'
 import { countTaken, UNCOUNTED_ORDER_STATUSES } from '@/lib/seats'
 import { guestOrderBlocked, recordGuestOrder } from '../../_route-ratelimit'
 
@@ -42,6 +43,8 @@ interface CheckoutBody {
     contact?: { mpesaPhone?: unknown; whatsapp?: unknown }
     /** Only for a shopper who is not signed in, where the store allows guest checkout. */
     guestEmail?: unknown
+    /** The shopper's full name and optional delivery details (building, landmark). */
+    details?: { name?: unknown; address?: unknown }
     paymentMethod: 'mpesa' | 'paypal'
     idempotencyKey: string
     deliveryZoneId?: string | null
@@ -60,7 +63,7 @@ export async function POST(
         return NextResponse.json({ error: 'Invalid body' }, { status: 400, headers: noStore })
     }
 
-    const { lines, contact, guestEmail, paymentMethod, idempotencyKey, deliveryZoneId } = body
+    const { lines, contact, guestEmail, details, paymentMethod, idempotencyKey, deliveryZoneId } = body
     if (!Array.isArray(lines) || lines.length === 0) {
         return NextResponse.json({ error: 'Cart is empty' }, { status: 400, headers: noStore })
     }
@@ -261,6 +264,7 @@ export async function POST(
         storeId,
         buyer,
         contact: normalizeContact(contact),
+        details: parseCheckoutDetails(details),
         lines: orderLines,
         paymentMethod: method,
         idempotencyKey,

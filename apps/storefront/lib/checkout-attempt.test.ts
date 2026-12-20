@@ -29,6 +29,8 @@ const changed: AttemptShape[] = [
     { ...shape, lines: [{ productId: 'p1', variantId: 'v1', quantity: 3 }, shape.lines[1]] },
     { ...shape, contact: { ...shape.contact, mpesaPhone: '0712345679' } },
     { ...shape, guestEmail: 'a@b.co' },
+    { ...shape, details: { name: 'Jane' } },
+    { ...shape, details: { address: 'Gate B' } },
     { ...shape, paymentMethod: 'paypal' },
     { ...shape, deliveryZoneId: 'z2' },
     { ...shape, deliveryZoneId: null },
