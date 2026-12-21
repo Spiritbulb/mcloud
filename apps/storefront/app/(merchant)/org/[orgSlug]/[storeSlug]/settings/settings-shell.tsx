@@ -1,6 +1,6 @@
 ﻿'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { AppShell, ContextSwitcher, ShellAccountLink, ShellLink } from '@mcloud/ui/kit/app-shell'
 import { EmptyState } from '@mcloud/ui/kit/empty-state'
@@ -125,17 +125,25 @@ export default function SettingsShell({
     )
 }
 
+/** A badge count this fresh is reused on navigation instead of asking the server again. */
+const TO_DELIVER_FRESH_MS = 60_000
+
 /**
- * Orders waiting to be delivered, for the Orders badge: fetched after the page shows (never holding it up), again on
- * each navigation, and when Orders saves a change.
+ * Orders waiting to be delivered, for the Orders badge: fetched after the page shows (never holding it up), on
+ * navigation when the last count is over a minute old, and at once when Orders saves a change.
  */
 function useToDeliver(storeId: string | undefined, pathname: string): number {
     const [count, setCount] = useState(0)
+    const loadedAt = useRef<{ storeId: string; at: number } | null>(null)
     useEffect(() => {
         if (!storeId) return
         let live = true
-        const load = () => countToDeliver(storeId).then((n) => { if (live) setCount(n) }, () => {})
-        load()
+        const load = () => {
+            loadedAt.current = { storeId, at: Date.now() }
+            countToDeliver(storeId).then((n) => { if (live) setCount(n) }, () => {})
+        }
+        const last = loadedAt.current
+        if (!last || last.storeId !== storeId || Date.now() - last.at > TO_DELIVER_FRESH_MS) load()
         window.addEventListener(ORDERS_CHANGED, load)
         return () => { live = false; window.removeEventListener(ORDERS_CHANGED, load) }
     }, [storeId, pathname])
