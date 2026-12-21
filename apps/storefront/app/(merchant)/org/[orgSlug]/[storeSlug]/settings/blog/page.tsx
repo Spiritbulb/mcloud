@@ -5,12 +5,14 @@ import { notFound } from 'next/navigation'
 import { BlogSettingsClient } from './blog-client'
 import type { BlogPost, BlogAuthor } from '@mcloud/themes/types'
 import { getStorePlan } from '@mcloud/merchant/plans-server'
+import { requireSettingsAccess } from '../settings-access'
 
 interface Props {
     params: Promise<{ orgSlug: string; storeSlug: string }>
 }
 
 export default async function BlogSettingsPage({ params }: Props) {
+    await requireSettingsAccess(params)
     const { storeSlug: slug } = await params
     const store = await getStore(slug)
     if (!store) notFound()

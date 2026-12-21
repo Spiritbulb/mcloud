@@ -7,6 +7,7 @@ import ProductDetailClient from './product-detail-client'
 import { getPublishedPage } from '@/lib/pages'
 import { renderPage } from '@/lib/render-page'
 import { testimonialsFor } from '@/lib/testimonial-reviews'
+import { getReviewAggregates } from '@/lib/reviews'
 import { getStorePlan } from '@mcloud/merchant/plans-server'
 import { castStore, castProducts, castCollections } from '@/lib/db-cast'
 import { dropRetiredImages } from '@mcloud/merchant/retired-images'
@@ -79,7 +80,7 @@ export default async function ProductDetailPage({ params }: Props) {
         return <LiquidHtml html={html} />
     }
 
-    const [{ data: variantsData }, { data: reviewStats }] = await Promise.all([
+    const [{ data: variantsData }, reviewAggregates] = await Promise.all([
         supabase
             .from('product_variants')
             .select('id, name, price, inventory_quantity, options, sku, image_url, is_active, position')
@@ -87,17 +88,13 @@ export default async function ProductDetailPage({ params }: Props) {
             .eq('is_active', true)
             .order('position', { ascending: true }),
 
-        supabase
-            .from('product_reviews')
-            .select('rating')
-            .eq('store_id', rawStore.id)
-            .eq('is_published', true),
+        // This product's published reviews only (it once counted the whole store's).
+        getReviewAggregates(supabase, rawStore.id, [productData.id]),
     ])
 
-    const reviewCount = reviewStats?.length ?? 0
-    const avgRating = reviewCount
-        ? reviewStats!.reduce((s: number, r: any) => s + r.rating, 0) / reviewCount
-        : null
+    const aggregate = reviewAggregates.get(productData.id)
+    const reviewCount = aggregate?.review_count ?? 0
+    const avgRating = aggregate ? aggregate.rating : null
 
     const product: ProductDetailData = {
         ...productData,

@@ -11,6 +11,7 @@ import { getStorePlan, getStorePlanState } from './plans-server'
 import { dailySeries } from './overview-series'
 import { loadReachSummary } from './reach-sales'
 import { weekSales } from './week-sales'
+import { requireStoreAccess } from './stores'
 
 export type StoreSettingsResult =
     | { error: 'forbidden' | 'not_found' | 'unknown'; data: null }
@@ -26,8 +27,10 @@ async function loadStoreSettingsData(
 ): Promise<StoreSettingsResult> {
     const supabase = await createClient()
 
-    // Logged-in user's own profile + all their store memberships, in parallel.
-    const [{ data: sessionUser }, { data: memberships }] = await Promise.all([
+    // The user's profile, their store memberships (for the store switcher) and their access to THIS
+    // store, in parallel. Access uses the same rule as every action and API route (requireStoreAccess:
+    // a store member, or a member of the store's org), so the screens and the actions never disagree.
+    const [{ data: sessionUser }, { data: memberships }, access] = await Promise.all([
         supabase
             .from('users')
             .select('id, name, email, avatar_url')
@@ -41,26 +44,11 @@ async function loadStoreSettingsData(
                 store:stores( id, name, slug, logo_url, icon_url, org:orgs(slug) )
             `)
             .eq('user_id', userId),
+        requireStoreAccess(slug, userId),
     ])
 
-    if (!memberships?.length) return { error: 'forbidden', data: null }
-
-    // Match by store slug first (the user's actual membership)…
-    const bySlug = memberships.find((m) => {
-        const s = Array.isArray(m.store) ? m.store[0] : m.store
-        return s?.slug === slug
-    })
-    if (!bySlug?.store_id) return { error: 'not_found', data: null }
-
-    // …then authorize the org in the URL. If the user is a member but the org
-    // slug is wrong, report the correct org so the caller can redirect them.
-    const matchedStore = Array.isArray(bySlug.store) ? bySlug.store[0] : bySlug.store
-    const matchedOrg = Array.isArray(matchedStore?.org) ? matchedStore.org[0] : matchedStore?.org
-    if (matchedOrg?.slug && matchedOrg.slug !== orgSlug) {
-        return { error: 'wrong_org', data: null, correctOrgSlug: matchedOrg.slug }
-    }
-
-    const currentMembership = bySlug
+    if (access.error === 'not_found') return { error: 'not_found', data: null }
+    if (access.error || !access.storeId) return { error: 'forbidden', data: null }
 
     // The store, its org and its plan are independent of each other, so they go out together
     // (the org rides along as an embed instead of a second round trip).
@@ -68,10 +56,10 @@ async function loadStoreSettingsData(
         supabase
             .from('stores')
             .select(`*, theme:store_themes(*), org:orgs(id, name, slug, logo_url, icon_url)`)
-            .eq('id', currentMembership.store_id)
+            .eq('id', access.storeId)
             .single(),
         // `stores.is_pro` is a legacy cache that drifts; the plan comes from the subscription rows.
-        getStorePlan(currentMembership.store_id),
+        getStorePlan(access.storeId),
     ])
 
     if (error) console.error('[store fetch]', error.code, error.message)
@@ -83,7 +71,12 @@ async function loadStoreSettingsData(
         | { id: string; name: string; slug: string; logo_url: string | null; icon_url: string | null }
         | null
 
-    const allStores = memberships.map((m) => {
+    // The user may see this store, but the org slug in the URL is wrong: say where it really lives.
+    if (org?.slug && org.slug !== orgSlug) {
+        return { error: 'wrong_org', data: null, correctOrgSlug: org.slug }
+    }
+
+    const allStores = (memberships ?? []).map((m) => {
         const memberStore = Array.isArray(m.store) ? m.store[0] : m.store
         const memberOrg = Array.isArray(memberStore?.org) ? memberStore.org[0] : memberStore?.org
         return {
@@ -109,7 +102,7 @@ async function loadStoreSettingsData(
                 email: '',
                 avatar_url: null,
             },
-            role: currentMembership.role,
+            role: access.role,
             allStores,
             org,
         },
@@ -175,26 +168,10 @@ async function loadStoreOverview(
 ): Promise<StoreSettingsResult> {
     const supabase = await createClient()
 
-    const { data: memberships } = await supabase
-        .from('store_members')
-        .select('store_id, role, store:stores(id, name, slug, logo_url, org:orgs(slug))')
-        .eq('user_id', userId)
-
-    if (!memberships?.length) return { error: 'forbidden', data: null }
-
-    const bySlug = memberships.find(m => (m.store as any)?.slug === slug)
-    if (!bySlug) return { error: 'not_found', data: null }
-
-    // Authorize the org; redirect-friendly wrong_org when the member's URL is off.
-    const matchedStore = bySlug.store as any
-    const matchedOrg = Array.isArray(matchedStore?.org) ? matchedStore.org[0] : matchedStore?.org
-    if (matchedOrg?.slug && matchedOrg.slug !== orgSlug) {
-        return { error: 'wrong_org', data: null, correctOrgSlug: matchedOrg.slug }
-    }
-
-    const currentMembership = bySlug
-
-    const storeId = currentMembership.store_id
+    // Access (and the wrong-org redirect) as the settings layout decided it, shared within the request.
+    const gate = await getStoreSettingsData(userId, slug, orgSlug)
+    if (gate.error !== null) return gate
+    const storeId: string = gate.data.id
 
     const since7d = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
     // 15 days back covers the 14 Nairobi days of the trend whatever the server's time zone.

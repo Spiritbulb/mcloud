@@ -145,10 +145,11 @@ id. Foreign keys in the database are keyed on that. Do **not** remove the `auth0
   diverged and were deleted, `docs/CLEANUP.md` §2.5). Orders carry their store's currency; charge through the
   rules in `packages/merchant/src/payments.ts`, which convert for M-Pesa and PayPal.
 - `apps/storefront/app/(merchant)/globals.css` is a copy of web's `globals.css`; token changes go in both. The store dashboard is Reach-branded: its differences live only in `reach-theme.css` next to it, loaded after `globals.css` (`reach-theme.test.ts` checks every token pair for WCAG AA).
-- **Store settings pages do not check access themselves**: most read the store with the service-role client and rely on
-  `settings/layout.tsx`, which renders the page only when the user can access the store. Keep it that way: the layout hands
-  the page to `SettingsShell`, a client component, and anything passed to a client component reaches the browser even when
-  it is not rendered (`settings-access.test.ts` pins this). A page that writes, or reads more than its store, still gates.
+- **Every store settings page checks access itself, first**: `await requireSettingsAccess(params)` (`settings/settings-access.ts`).
+  The layout checks too, but Next does not re-run a layout on client navigation between its pages, so a page never relies on it;
+  most pages read the store with the service-role client. The helper reuses the layout's memoised `getStoreSettingsData`, so it
+  costs nothing extra. The layout still drops the page when access failed, because anything passed to the client `SettingsShell`
+  reaches the browser even when it is not rendered. `settings-access.test.ts` pins both.
 - `packages/liquid/src/themes-manifest.ts` is **generated** from `themes/**/*.liquid`: after editing a template run
   `npm run gen:manifest -w @mcloud/liquid` (a test fails if you forget).
 - **Public store pages are cached** (ISR, `revalidate = 3600`, empty `generateStaticParams`). Nothing under

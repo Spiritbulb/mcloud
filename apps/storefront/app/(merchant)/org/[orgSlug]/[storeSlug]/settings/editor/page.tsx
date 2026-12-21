@@ -13,6 +13,7 @@ import { isStoreThemeId } from '@/lib/store-themes'
 import { effectiveColorSystem } from '@/lib/color-legacy-logic'
 import { getStorePlan } from '@mcloud/merchant/plans-server'
 import { settingsPath } from '../settings-nav-logic'
+import { requireSettingsAccess } from '../settings-access'
 
 /**
  * The Editor: one surface for the site's pages, their sections and content, and the
@@ -28,6 +29,7 @@ export default async function EditorPage({
     params: Promise<{ orgSlug: string; storeSlug: string }>
     searchParams: Promise<{ theme?: string }>
 }) {
+    await requireSettingsAccess(params)
     const { orgSlug, storeSlug } = await params
     // The dashboard's Preview button links here with ?theme=<id>. Only a known id is used.
     const { theme: requestedTheme } = await searchParams

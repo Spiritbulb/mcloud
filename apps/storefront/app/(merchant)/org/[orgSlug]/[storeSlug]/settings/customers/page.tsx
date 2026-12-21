@@ -2,8 +2,10 @@ import { getStore } from '@mcloud/db/server'
 import { notFound } from 'next/navigation'
 import CustomersPage from './client'
 import { getStorePlan } from '@mcloud/merchant/plans-server';
+import { requireSettingsAccess } from '../settings-access';
 
 export default async function Page({ params }: { params: Promise<{ orgSlug: string; storeSlug: string }> }) {
+    await requireSettingsAccess(params)
     const { storeSlug } = await params
 
     // The client only ever had the slug, so the store is loaded here for its id

@@ -78,3 +78,9 @@ test('the cached public store row leaves out owner, org and plan columns', () =>
     }
     assert.doesNotMatch(src, /from\('stores'\)\s*\.select\('\*'\)/)
 })
+
+test("a product page's rating counts only that product's reviews", () => {
+    const src = readFileSync(path.join(import.meta.dirname, 'app', '(storefront)', 'store', '[slug]', '[product-slug]', 'page.tsx'), 'utf8')
+    assert.match(src, /getReviewAggregates\(supabase, rawStore\.id, \[productData\.id\]\)/)
+    assert.doesNotMatch(src, /from\('product_reviews'\)/)
+})

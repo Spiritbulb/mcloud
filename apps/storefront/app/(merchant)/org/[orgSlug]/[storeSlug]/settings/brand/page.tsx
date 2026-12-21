@@ -5,6 +5,7 @@ import BrandSettingsPage from './brand-settings-page'
 import { draftFromStore } from './brand-logic'
 import { resolveThemeId } from '@/lib/store-themes'
 import ThemeUpgradePanel from '../theme-upgrade-panel'
+import { requireSettingsAccess } from '../settings-access'
 
 export const metadata: Metadata = {
     title: 'Look',
@@ -15,6 +16,7 @@ export default async function BrandPage({
 }: {
     params: Promise<{ orgSlug: string; storeSlug: string }>
 }) {
+    await requireSettingsAccess(params)
     const { orgSlug, storeSlug: slug } = await params
     const store = await getStore(slug)
     if (!store) notFound()
