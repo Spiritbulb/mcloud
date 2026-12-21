@@ -12,6 +12,7 @@ import { storefrontUrl } from '@mcloud/merchant/storefront-url'
 import { isStoreThemeId } from '@/lib/store-themes'
 import { effectiveColorSystem } from '@/lib/color-legacy-logic'
 import { getStorePlan } from '@mcloud/merchant/plans-server'
+import { settingsPath } from '../settings-nav-logic'
 
 /**
  * The Editor: one surface for the site's pages, their sections and content, and the
@@ -97,6 +98,9 @@ export default async function EditorPage({
             startTheme={startTheme}
             plan={plan}
             orgSlug={orgSlug}
+            storeName={store.name ?? storeSlug}
+            storeIcon={store.icon_url ?? store.logo_url ?? null}
+            backHref={settingsPath(orgSlug, storeSlug, 'store')}
         />
     )
 }

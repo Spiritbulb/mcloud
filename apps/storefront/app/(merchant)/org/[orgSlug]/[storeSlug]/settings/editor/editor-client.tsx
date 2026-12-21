@@ -25,7 +25,8 @@ import {
     type EditorAction, type EditorDoc, type EditorState, type Section,
 } from './editor-state'
 import { STORE_WIDE_SECTIONS, currentPageAfter, pageFromTemplate, type EditorPage, type PageOp } from './page-ops'
-import PagesPanel from './pages-panel'
+import PagePicker from './page-picker'
+import MenuPanel from './menu-panel'
 import AddPageDialog from './add-page-dialog'
 import type { SectionOp } from './section-ops'
 import type { ItemOp } from './item-ops'
@@ -88,8 +89,13 @@ function useEditorState(initial: EditorDoc) {
 
 export default function EditorClient({
     slug, storeId, theme, pages: initialPages, previewToken, storefrontOrigin,
-    storeSettings, liveUrl, startTheme, plan, orgSlug,
+    storeSettings, liveUrl, startTheme, plan, orgSlug, storeName, storeIcon, backHref,
 }: {
+    storeName: string
+    /** The store's icon or logo, beside its name in the top bar. */
+    storeIcon: string | null
+    /** Where the back arrow goes: the Store page. */
+    backHref: string
     /** The store's plan: paid sections and layouts above it are marked, and Save refuses new ones. */
     plan: Plan
     orgSlug: string
@@ -110,7 +116,8 @@ export default function EditorClient({
     const doc = state.present
     const dirty = isDocDirty(state)
 
-    const [tab, setTab] = useState<'pages' | 'sections' | 'theme'>('sections')
+    /** What the left panel shows when no section is open: the page's sections, the menu, or the theme. */
+    const [view, setView] = useState<'page' | 'menu' | 'theme'>('page')
     const [addingPage, setAddingPage] = useState(false)
     /** The page being edited. View state: switching pages is not an edit and never needs a save. */
     const [currentPage, setCurrentPage] = useState(initialPages[0]?.id ?? '')
@@ -232,7 +239,7 @@ export default function EditorClient({
     }, [])
 
     function openSectionPanel(index: number) {
-        setTab('sections')
+        setView('page')
         setOpenSection(index)
         postSelect(index, true)
     }
@@ -242,7 +249,7 @@ export default function EditorClient({
         if (id === pageId) return
         setCurrentPage(id)
         setOpenSection(null)
-        setTab('sections')
+        setView('page')
         scrollY.current = 0
         activeSlide.current = null
     }
@@ -379,7 +386,7 @@ export default function EditorClient({
             case 'mcloud:section-click': {
                 const index = data.index
                 if (!Number.isInteger(index) || (index as number) < 0 || (index as number) >= sectionsOf(stateRef.current.present, currentPageAfter(stateRef.current.present.pages, currentPage)).length) return
-                setTab('sections')
+                setView('page')
                 setOpenSection(index as number)
                 setMobilePane('edit')
                 return
@@ -461,22 +468,49 @@ export default function EditorClient({
 
     return (
         <div className="flex h-full min-h-0 flex-col bg-background">
-            {/* ── Toolbar ── */}
-            <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
-                <label className="relative flex min-w-0 items-center">
-                    <span className="sr-only">Page</span>
-                    <Icon name={page?.slug ? 'description' : 'home'} size={16} className="pointer-events-none absolute left-2 text-muted-foreground" />
-                    <select
-                        value={pageId}
-                        onChange={(e) => switchPage(e.target.value)}
-                        className="h-8 max-w-[14rem] appearance-none truncate rounded-md border border-transparent bg-transparent pl-8 pr-7 text-[0.875rem] font-medium hover:border-border focus-visible:border-border focus-visible:outline-none"
+            {/* ── Top bar ── */}
+            <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-card px-2 md:px-3">
+                <a
+                    href={backHref}
+                    aria-label="Back to Store"
+                    title="Back to Store"
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                    <Icon name="arrow_back" size={18} />
+                </a>
+                <div className="hidden min-w-0 items-center gap-2 pr-1 lg:flex">
+                    {storeIcon ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- a merchant upload on B2, not optimised by next/image
+                        <img src={storeIcon} alt="" className="h-7 w-7 shrink-0 rounded-md object-cover" />
+                    ) : (
+                        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-muted text-[0.75rem] font-semibold" aria-hidden>
+                            {storeName.slice(0, 1).toUpperCase()}
+                        </span>
+                    )}
+                    <span className="max-w-[10rem] truncate text-[0.875rem] font-semibold">{storeName}</span>
+                    <span className="text-muted-foreground/50" aria-hidden>/</span>
+                </div>
+                <PagePicker
+                    pages={doc.pages}
+                    saved={state.saved.pages}
+                    current={pageId}
+                    plan={plan}
+                    onOpen={switchPage}
+                    onOp={pageOp}
+                    onAdd={() => setAddingPage(true)}
+                    onArrange={() => { closeSectionPanel(); setView('menu'); setMobilePane('edit') }}
+                />
+                {page && !page.isPublished && (
+                    <Button
+                        variant="ghost"
+                        className="hidden sm:inline-flex"
+                        title="Publish this page when you save"
+                        onClick={() => pageOp({ op: 'publish', id: page.id, published: true })}
                     >
-                        {doc.pages.map((p) => (
-                            <option key={p.id} value={p.id}>{p.title}{p.isPublished ? '' : ' (Draft)'}</option>
-                        ))}
-                    </select>
-                    <Icon name="expand_more" size={16} className="pointer-events-none absolute right-1.5 text-muted-foreground" />
-                </label>
+                        <Icon name="publish" size={15} />
+                        Publish
+                    </Button>
+                )}
 
                 <div className="mx-auto hidden items-center rounded-md border border-border bg-muted/40 p-0.5 md:flex" role="group" aria-label="Preview size">
                     {(['desktop', 'tablet', 'mobile'] as const).map((d) => (
@@ -510,27 +544,33 @@ export default function EditorClient({
                             </button>
                         ))}
                     </div>
-                    {page && !page.isPublished && (
-                        <Button
-                            variant="ghost"
-                            title="Publish this page when you save"
-                            onClick={() => pageOp({ op: 'publish', id: page.id, published: true })}
-                        >
-                            <Icon name="publish" size={15} />
-                            Publish
-                        </Button>
-                    )}
-                    <IconAction icon="undo" label="Undo (Ctrl+Z)" onClick={undo} disabled={state.past.length === 0} className="h-8 w-8" />
-                    <IconAction icon="redo" label="Redo (Ctrl+Shift+Z)" onClick={redo} disabled={state.future.length === 0} className="h-8 w-8" />
-                    <span className="mx-2 hidden text-[0.8125rem] text-muted-foreground lg:inline" role="status">
+                    <span className="hidden sm:flex">
+                        <IconAction icon="undo" label="Undo (Ctrl+Z)" onClick={undo} disabled={state.past.length === 0} className="h-8 w-8" />
+                        <IconAction icon="redo" label="Redo (Ctrl+Shift+Z)" onClick={redo} disabled={state.future.length === 0} className="h-8 w-8" />
+                    </span>
+                    <span className="mx-2 hidden text-[0.8125rem] text-muted-foreground xl:inline" role="status">
                         {saving ? 'Saving…' : justSaved ? 'All changes saved' : dirty ? 'Unsaved changes' : ''}
                     </span>
-                    <a href={liveUrl} target="_blank" rel="noreferrer" className={cn(buttonClass('ghost'), 'hidden sm:inline-flex')}>
+                    <a href={liveUrl} target="_blank" rel="noreferrer" title="View site" className={cn(buttonClass('ghost'), 'hidden px-2.5 lg:inline-flex')}>
                         <Icon name="open_in_new" size={15} />
-                        View site
+                        <span className="hidden xl:inline">View site</span>
                     </a>
+                    <Button
+                        variant="ghost"
+                        aria-pressed={view === 'theme' && open === null}
+                        title="Theme: layout, colours and fonts"
+                        className={cn('px-2.5', view === 'theme' && open === null && 'bg-muted')}
+                        onClick={() => {
+                            closeSectionPanel()
+                            setView(view === 'theme' ? 'page' : 'theme')
+                            setMobilePane('edit')
+                        }}
+                    >
+                        <Icon name="palette" size={15} />
+                        <span className="hidden sm:inline">Theme</span>
+                    </Button>
                     {dirty && !saving && (
-                        <Button variant="ghost" onClick={() => setConfirmDiscard(true)}>Discard</Button>
+                        <Button variant="ghost" className="hidden sm:inline-flex" onClick={() => setConfirmDiscard(true)}>Discard</Button>
                     )}
                     <Button variant="primary" onClick={() => void save()} disabled={!dirty || saving} title="Save (Ctrl+S)">
                         {saving ? <Spinner size={13} /> : justSaved && !dirty ? <Icon name="check" size={15} /> : null}
@@ -556,81 +596,14 @@ export default function EditorClient({
             )}
 
             <div className="flex min-h-0 flex-1">
-                {/* ── Sidebar ── */}
+                {/* ── Left panel: the page's sections, one section, the menu, or the theme ── */}
                 <aside
                     className={cn(
-                        // On the right: the settings shell's own nav already sits on the left.
-                        'flex min-h-0 w-full shrink-0 flex-col border-l border-border bg-card md:order-last md:w-80',
+                        'flex min-h-0 w-full shrink-0 flex-col border-r border-border bg-card md:w-80',
                         mobilePane === 'preview' && 'hidden md:flex',
                     )}
                 >
-                    {open === null ? (
-                        <>
-                            <div role="tablist" className="flex shrink-0 gap-1 border-b border-border px-3">
-                                {(['pages', 'sections', 'theme'] as const).map((t) => (
-                                    <button
-                                        key={t}
-                                        role="tab"
-                                        type="button"
-                                        aria-selected={tab === t}
-                                        onClick={() => setTab(t)}
-                                        className={cn(
-                                            '-mb-px border-b-2 px-2 py-2.5 text-[0.875rem] font-medium transition-colors',
-                                            tab === t ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
-                                        )}
-                                    >
-                                        {t === 'pages' ? 'Pages' : t === 'sections' ? 'Sections' : 'Theme'}
-                                    </button>
-                                ))}
-                            </div>
-                            <div className="min-h-0 flex-1 overflow-y-auto p-3">
-                                {tab === 'pages' ? (
-                                    <PagesPanel
-                                        pages={doc.pages}
-                                        saved={state.saved.pages}
-                                        current={pageId}
-                                        plan={plan}
-                                        onOpen={(id) => { switchPage(id); setTab('sections') }}
-                                        onOp={pageOp}
-                                        onAdd={() => setAddingPage(true)}
-                                    />
-                                ) : tab === 'sections' ? (
-                                    <SectionList
-                                        sections={sections}
-                                        onOpen={openSectionPanel}
-                                        onOp={(op) => sectionOp(op)}
-                                        onAdd={() => setAddAt(sections.length)}
-                                    />
-                                ) : (
-                                    <div className="space-y-6">
-                                        <LayoutPicker current={themeId} onPick={(id) => dispatch({ type: 'setting', key: 'themeId', value: id })} />
-                                        <PresetPicker
-                                            theme={doc.theme}
-                                            onPick={(p) => dispatch({ type: 'theme-set', values: { ...p.values, colors: p.colors } })}
-                                        />
-                                        <ColorsPanel
-                                            system={colors}
-                                            themeId={themeId}
-                                            onChange={(system, key) => dispatch({ type: 'colors', system, key })}
-                                        />
-                                        {THEME_GROUPS.map((g) => (
-                                            <section key={g.title}>
-                                                <h3 className="mb-3 text-[0.75rem] font-semibold uppercase tracking-wider text-muted-foreground">{g.title}</h3>
-                                                {g.hint && <p className="-mt-1.5 mb-3 text-[0.8125rem] text-muted-foreground">{g.hint}</p>}
-                                                <SettingsFields
-                                                    schema={THEME_SCHEMA.filter((f) => g.match(f.id))}
-                                                    values={doc.theme}
-                                                    pickImage={pickImage}
-                                                    onChange={(id, value) => dispatch({ type: 'theme', id, value })}
-                                                />
-                                            </section>
-                                        ))}
-                                        <p className="text-[0.8125rem] text-muted-foreground">Clear a font to go back to the theme default.</p>
-                                    </div>
-                                )}
-                            </div>
-                        </>
-                    ) : (
+                    {open !== null ? (
                         <SectionPanel
                             key={open}
                             index={open}
@@ -650,11 +623,60 @@ export default function EditorClient({
                                 if (op.op === 'move') postSelect(op.to, true)
                             }}
                         />
+                    ) : view === 'menu' ? (
+                        <MenuPanel
+                            pages={doc.pages}
+                            saved={state.saved.pages}
+                            current={pageId}
+                            onOpen={switchPage}
+                            onOp={pageOp}
+                            onBack={() => setView('page')}
+                        />
+                    ) : view === 'theme' ? (
+                        <>
+                            <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border px-1.5">
+                                <IconAction icon="arrow_back" label="Back to sections" onClick={() => setView('page')} className="h-8 w-8" />
+                                <h2 className="min-w-0 flex-1 truncate pl-1 text-[0.875rem] font-semibold">Theme</h2>
+                            </div>
+                            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
+                                <LayoutPicker current={themeId} onPick={(id) => dispatch({ type: 'setting', key: 'themeId', value: id })} />
+                                <PresetPicker
+                                    theme={doc.theme}
+                                    onPick={(p) => dispatch({ type: 'theme-set', values: { ...p.values, colors: p.colors } })}
+                                />
+                                <ColorsPanel
+                                    system={colors}
+                                    themeId={themeId}
+                                    onChange={(system, key) => dispatch({ type: 'colors', system, key })}
+                                />
+                                {THEME_GROUPS.map((g) => (
+                                    <section key={g.title}>
+                                        <h3 className="mb-3 text-[0.75rem] font-semibold uppercase tracking-wider text-muted-foreground">{g.title}</h3>
+                                        {g.hint && <p className="-mt-1.5 mb-3 text-[0.8125rem] text-muted-foreground">{g.hint}</p>}
+                                        <SettingsFields
+                                            schema={THEME_SCHEMA.filter((f) => g.match(f.id))}
+                                            values={doc.theme}
+                                            pickImage={pickImage}
+                                            onChange={(id, value) => dispatch({ type: 'theme', id, value })}
+                                        />
+                                    </section>
+                                ))}
+                                <p className="text-[0.8125rem] text-muted-foreground">Clear a font to go back to the theme default.</p>
+                            </div>
+                        </>
+                    ) : (
+                        <SectionList
+                            sections={sections}
+                            onOpen={openSectionPanel}
+                            onOp={(op) => sectionOp(op)}
+                            onAdd={() => setAddAt(sections.length)}
+                            onMenu={() => setView('menu')}
+                        />
                     )}
                 </aside>
 
-                {/* ── Preview ── */}
-                <main className={cn('relative min-w-0 flex-1 bg-muted/50 p-2 md:p-3', mobilePane === 'edit' && 'hidden md:block')}>
+                {/* ── Preview: the page on a canvas ── */}
+                <main className={cn('relative min-w-0 flex-1 bg-muted p-2 md:p-6', mobilePane === 'edit' && 'hidden md:block')}>
                     {previewToken ? (
                         <PreviewFrame
                             ref={preview}
@@ -666,7 +688,7 @@ export default function EditorClient({
                             onReady={onPreviewReady}
                         />
                     ) : (
-                        <div className="grid h-full place-items-center rounded-md border border-dashed border-border">
+                        <div className="grid h-full place-items-center rounded-lg border border-dashed border-border bg-card/50">
                             <p className="max-w-xs text-center text-[0.875rem] text-muted-foreground">
                                 The preview is unavailable right now. Your changes still save normally.
                             </p>
@@ -674,7 +696,7 @@ export default function EditorClient({
                     )}
 
                     {toast && (
-                        <div role="status" className="absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-md bg-foreground py-1.5 pl-3.5 pr-1.5 text-[0.875rem] text-background shadow-lg">
+                        <div role="status" className="absolute bottom-8 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-md bg-foreground py-1.5 pl-3.5 pr-1.5 text-[0.875rem] text-background shadow-lg">
                             <span>{toast.label}</span>
                             {canUndoToast ? (
                                 <button type="button" onClick={() => { undo(); setToast(null) }} className="h-7 rounded px-2.5 font-semibold hover:bg-background/15">
@@ -689,7 +711,6 @@ export default function EditorClient({
                     )}
                 </main>
             </div>
-
             {addingPage && (
                 <AddPageDialog
                     taken={doc.pages.map((p) => p.slug)}
@@ -711,7 +732,7 @@ export default function EditorClient({
                     const at = addAt ?? sections.length
                     setAddAt(null)
                     sectionOp({ op: 'add', index: at, sectionType: type })
-                    setTab('sections')
+                    setView('page')
                     setOpenSection(at)
                     revealSection.current = at
                 }}
@@ -746,21 +767,41 @@ export default function EditorClient({
 // ── Sidebar: the section list ───────────────────────────────────────────────────
 
 function SectionList({
-    sections, onOpen, onOp, onAdd,
+    sections, onOpen, onOp, onAdd, onMenu,
 }: {
     sections: Section[]
     onOpen: (index: number) => void
     onOp: (op: SectionOp) => void
     onAdd: () => void
+    /** Opens the Menu view, from the Header row. */
+    onMenu: () => void
 }) {
     const [drag, setDrag] = useState<{ from: number; over: number | null } | null>(null)
 
     return (
-        <div>
-            <ol className="space-y-1">
+        <div className="min-h-0 flex-1 overflow-y-auto p-3">
+            <h3 className="mb-1.5 px-1 text-[0.75rem] font-semibold uppercase tracking-wider text-muted-foreground">Header</h3>
+            <button
+                type="button"
+                onClick={onMenu}
+                className="flex w-full items-center gap-2.5 rounded-md border border-border bg-muted/30 px-2.5 py-2 text-left transition-colors hover:bg-muted/60"
+            >
+                <Icon name="menu" size={16} className="text-muted-foreground" />
+                <span className="min-w-0 flex-1">
+                    <span className="block text-[0.875rem] font-medium">Menu</span>
+                    <span className="block text-[0.75rem] text-muted-foreground">The pages in your site&apos;s menu</span>
+                </span>
+                <Icon name="chevron_right" size={16} className="text-muted-foreground" />
+            </button>
+
+            <h3 className="mb-1.5 mt-5 px-1 text-[0.75rem] font-semibold uppercase tracking-wider text-muted-foreground">Sections</h3>
+            <ol className="space-y-0.5">
                 {sections.map((s, i) => {
                     const def = sectionDef(s.type)
-                    const heading = typeof s.settings?.heading === 'string' ? s.settings.heading : ''
+                    const label = def?.label ?? s.type
+                    const raw = typeof s.settings?.heading === 'string' ? s.settings.heading.trim() : ''
+                    // A heading that only repeats the section's name says nothing new.
+                    const heading = raw.toLowerCase() === label.toLowerCase() ? '' : raw
                     const isHidden = s.settings?.hidden === true
                     const dropHere = drag && drag.over === i && drag.from !== i
                     return (
@@ -776,7 +817,7 @@ function SectionList({
                             }}
                             onDragEnd={() => setDrag(null)}
                             className={cn(
-                                'group relative flex items-center gap-1 rounded-md border border-transparent bg-card pr-1 transition-colors hover:border-border hover:bg-muted/40',
+                                'group relative flex items-center gap-1 rounded-md border border-transparent pr-1 transition-colors hover:border-border hover:bg-muted/40',
                                 isHidden && 'opacity-60',
                                 drag?.from === i && 'opacity-40',
                                 dropHere && (drag!.from < i ? 'shadow-[0_2px_0_0_var(--color-primary)]' : 'shadow-[0_-2px_0_0_var(--color-primary)]'),
@@ -798,7 +839,7 @@ function SectionList({
                             >
                                 <Icon name={SECTION_ICONS[s.type] ?? 'view_agenda'} size={16} className="text-muted-foreground" />
                                 <span className="min-w-0">
-                                    <span className="block truncate text-[0.875rem] font-medium">{def?.label ?? s.type}</span>
+                                    <span className="block truncate text-[0.875rem] font-medium">{label}</span>
                                     {heading && <span className="block truncate text-[0.75rem] text-muted-foreground">{heading}</span>}
                                 </span>
                                 {isHidden && <Icon name="visibility_off" size={15} className="ml-auto text-muted-foreground" aria-label="Hidden" />}
@@ -811,13 +852,15 @@ function SectionList({
                     )
                 })}
             </ol>
-            <Button className="mt-3 w-full" onClick={onAdd}>
+            <button
+                type="button"
+                onClick={onAdd}
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-md border border-dashed border-border py-2.5 text-[0.875rem] font-medium text-muted-foreground transition-colors hover:border-primary hover:bg-primary/5 hover:text-foreground"
+            >
                 <Icon name="add" size={16} />
                 Add section
-            </Button>
-            <p className="mt-4 text-[0.8125rem] leading-relaxed text-muted-foreground">
-                Click a section in the preview to edit it. Drag sections here to reorder them.
-            </p>
+            </button>
+            <p className="mt-3 px-1 text-[0.75rem] text-muted-foreground">Tip: click any section in the preview to edit it.</p>
         </div>
     )
 }
@@ -848,7 +891,7 @@ function SectionPanel({
 
     return (
         <>
-            <div className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-1.5">
+            <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border px-1.5">
                 <IconAction icon="arrow_back" label="Back to sections" onClick={onBack} className="h-8 w-8" />
                 <Icon name={SECTION_ICONS[section.type] ?? 'view_agenda'} size={16} className="ml-1 text-muted-foreground" />
                 <h2 className="min-w-0 flex-1 truncate pl-1 text-[0.875rem] font-semibold">{def?.label ?? section.type}</h2>

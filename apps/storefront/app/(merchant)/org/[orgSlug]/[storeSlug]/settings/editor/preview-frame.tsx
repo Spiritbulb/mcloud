@@ -113,8 +113,8 @@ const PreviewFrame = forwardRef<PreviewHandle, {
                         setTimeout(() => promote(f.id), 1500)
                     }}
                     className={cn(
-                        'absolute inset-0 h-full w-full bg-background',
-                        device !== 'desktop' && 'rounded-md border border-border shadow-sm',
+                        // A page on a canvas: framed at every size, so it never reads as part of the Editor.
+                        'absolute inset-0 h-full w-full rounded-lg border border-border/70 bg-background shadow-[0_1px_3px_rgb(0_0_0/0.08),0_8px_24px_-8px_rgb(0_0_0/0.18)]',
                         f.id === activeId ? 'z-10' : 'pointer-events-none z-0 opacity-0',
                     )}
                 />

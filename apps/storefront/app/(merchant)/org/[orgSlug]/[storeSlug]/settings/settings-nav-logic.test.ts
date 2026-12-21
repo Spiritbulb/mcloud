@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { placesFor, storeSectionsFor } from '@mcloud/verticals'
 import { activeNavId, findNavItem } from '@mcloud/ui/kit/nav-logic'
-import { BARE_TABS, backLinkFor, placeOf, settingsPath, settingsSections, tabFromPath } from './settings-nav-logic.ts'
+import { FULL_SCREEN_TABS, backLinkFor, placeOf, settingsPath, settingsSections, tabFromPath } from './settings-nav-logic.ts'
 
 // The sidebar's places as one unlabelled group, then the Store page's sections: every page the dashboard links to.
 const shop = [{ id: 'places', tabs: placesFor() }, ...storeSectionsFor()]
@@ -59,9 +59,9 @@ test('plan badges name the plan that unlocks the tab, and only to stores below i
     assert.equal(badge(items('free'), 'orders'), undefined)
 })
 
-test('the Editor is full-bleed and listed', () => {
+test('the Editor is full screen and listed', () => {
     const sections = settingsSections(shop, 'a', 's', 'pro', OUT)
-    assert.ok(BARE_TABS.has('editor'))
+    assert.ok(FULL_SCREEN_TABS.has('editor'))
     assert.ok(findNavItem(sections, 'editor'), 'the editor is on the Store page')
 })
 
