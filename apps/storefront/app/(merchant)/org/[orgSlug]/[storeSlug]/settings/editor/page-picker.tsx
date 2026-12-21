@@ -68,7 +68,7 @@ export default function PagePicker({
             </button>
 
             {open && (
-                <div className="absolute left-0 top-10 z-40 w-[min(22rem,calc(100vw-1.5rem))] rounded-lg border border-border bg-card shadow-xl">
+                <div className="absolute left-0 top-10 z-50 w-[min(22rem,calc(100vw-1.5rem))] rounded-lg border border-border bg-card shadow-xl">
                     <p className="px-3 pb-1 pt-2.5 text-[0.75rem] font-semibold uppercase tracking-wider text-muted-foreground">Pages</p>
                     <ul className="max-h-[min(24rem,60vh)] overflow-y-auto px-1.5 pb-1.5">
                         {pages.map((p) => {

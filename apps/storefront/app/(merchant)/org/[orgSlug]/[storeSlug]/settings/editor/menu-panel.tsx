@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Icon } from '@mcloud/ui/kit/icon'
 import { cn } from '@mcloud/ui/utils'
-import type { EditorPage, PageOp } from './page-ops'
+import { menuMoveTo, type EditorPage, type PageOp } from './page-ops'
 import { usePageActions } from './page-actions'
 import { IconAction } from './section-content'
 
@@ -81,6 +81,13 @@ export default function MenuPanel({
                         <span className="ml-auto shrink-0 rounded-full bg-amber-500/15 px-1.5 py-px text-[0.6875rem] font-medium text-amber-700 dark:text-amber-300">Draft</span>
                     )}
                 </button>
+                {!home && (
+                    // Reordering by tap or keyboard, so the menu never depends on dragging (phones).
+                    <>
+                        <MoveButton pages={pages} page={p} dir={-1} onOp={onOp} />
+                        <MoveButton pages={pages} page={p} dir={1} onOp={onOp} />
+                    </>
+                )}
                 {trigger(p)}
             </li>
         )
@@ -119,5 +126,17 @@ export default function MenuPanel({
             </div>
             {dialogs}
         </>
+    )
+}
+
+function MoveButton({ pages, page, dir, onOp }: { pages: EditorPage[]; page: EditorPage; dir: -1 | 1; onOp: (op: PageOp) => void }) {
+    const to = menuMoveTo(pages, page.id, dir)
+    return (
+        <IconAction
+            icon={dir < 0 ? 'arrow_upward' : 'arrow_downward'}
+            label={`Move ${page.title} ${dir < 0 ? 'up' : 'down'}`}
+            disabled={to === null}
+            onClick={() => { if (to !== null) onOp({ op: 'move', id: page.id, to }) }}
+        />
     )
 }

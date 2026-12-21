@@ -83,6 +83,20 @@ export function applyPageOp(pages: EditorPage[], op: PageOp): EditorPage[] {
 }
 
 /** The page to keep open after a change: the same one if it still exists, else Home. */
+/**
+ * Where a `move` op must send page `id` to swap it with its neighbour (-1 above, +1 below)
+ * among the pages in the same menu group, as the Menu view lists them. Null when there is
+ * no such neighbour, or the move would pass Home, which is always first.
+ */
+export function menuMoveTo(pages: EditorPage[], id: string, dir: -1 | 1): number | null {
+    const page = pages.find((p) => p.id === id)
+    if (!page || isHome(page)) return null
+    const group = pages.filter((p) => p.showInNav === page.showInNav)
+    const neighbour = group[group.indexOf(page) + dir]
+    if (!neighbour || isHome(neighbour)) return null
+    return pages.indexOf(neighbour)
+}
+
 export function currentPageAfter(pages: EditorPage[], current: string): string {
     if (pages.some((p) => p.id === current)) return current
     return (pages.find(isHome) ?? pages[0])?.id ?? current

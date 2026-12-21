@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Button, buttonClass } from '@mcloud/ui/kit/button'
 import { ConfirmDialog } from '@mcloud/ui/kit/confirm-dialog'
 import { Icon } from '@mcloud/ui/kit/icon'
@@ -124,7 +124,9 @@ export default function EditorClient({
     const [currentPage, setCurrentPage] = useState(initialPages[0]?.id ?? '')
     const [openSection, setOpenSection] = useState<number | null>(null)
     const [device, setDevice] = useState<Device>('desktop')
-    const [mobilePane, setMobilePane] = useState<'edit' | 'preview'>('edit')
+    /** Phones: the panel is a bottom sheet over the preview, shown only while this is true. */
+    const [sheetOpen, setSheetOpen] = useState(false)
+    const tapHint = useTapHint()
     const [saving, setSaving] = useState(false)
     const [justSaved, setJustSaved] = useState(false)
     const [errors, setErrors] = useState<string[]>([])
@@ -403,7 +405,8 @@ export default function EditorClient({
                 if (!Number.isInteger(index) || (index as number) < 0 || (index as number) >= sectionsOf(stateRef.current.present, currentPageAfter(stateRef.current.present.pages, currentPage)).length) return
                 setView('page')
                 setOpenSection(index as number)
-                setMobilePane('edit')
+                setSheetOpen(true)
+                tapHint.dismiss()
                 return
             }
         }
@@ -516,7 +519,7 @@ export default function EditorClient({
                     onOpen={switchPage}
                     onOp={pageOp}
                     onAdd={() => setAddingPage(true)}
-                    onArrange={() => { closeSectionPanel(); setView('menu'); setMobilePane('edit') }}
+                    onArrange={() => { closeSectionPanel(); setView('menu'); setSheetOpen(true) }}
                 />
                 <div className="mx-auto hidden items-center rounded-md border border-border bg-muted/40 p-0.5 md:flex" role="group" aria-label="Preview size">
                     {(['desktop', 'tablet', 'mobile'] as const).map((d) => (
@@ -537,20 +540,7 @@ export default function EditorClient({
                 </div>
 
                 <div className="ml-auto flex items-center gap-1 md:ml-0">
-                    <div className="mr-1 flex rounded-md border border-border bg-muted/40 p-0.5 md:hidden" role="group" aria-label="Show">
-                        {(['edit', 'preview'] as const).map((p) => (
-                            <button
-                                key={p}
-                                type="button"
-                                aria-pressed={mobilePane === p}
-                                onClick={() => setMobilePane(p)}
-                                className={cn('h-7 rounded px-2.5 text-[0.8125rem] font-medium', mobilePane === p ? 'bg-card shadow-sm' : 'text-muted-foreground')}
-                            >
-                                {p === 'edit' ? 'Edit' : 'Preview'}
-                            </button>
-                        ))}
-                    </div>
-                    <span className="hidden sm:flex">
+                    <span className="flex">
                         <IconAction icon="undo" label="Undo (Ctrl+Z)" onClick={undo} disabled={state.past.length === 0} className="h-8 w-8" />
                         <IconAction icon="redo" label="Redo (Ctrl+Shift+Z)" onClick={redo} disabled={state.future.length === 0} className="h-8 w-8" />
                     </span>
@@ -565,32 +555,32 @@ export default function EditorClient({
                         variant="ghost"
                         aria-pressed={view === 'theme' && open === null}
                         title="Theme: layout, colours and fonts"
-                        className={cn('px-2.5', view === 'theme' && open === null && 'bg-muted')}
+                        className={cn('hidden px-2.5 md:inline-flex', view === 'theme' && open === null && 'bg-muted')}
                         onClick={() => {
                             closeSectionPanel()
                             setView(view === 'theme' ? 'page' : 'theme')
-                            setMobilePane('edit')
+                            setSheetOpen(true)
                         }}
                     >
                         <Icon name="palette" size={15} />
-                        <span className="hidden sm:inline">Theme</span>
+                        Theme
                     </Button>
                     {dirty && !saving && (
-                        <Button variant="ghost" className="hidden sm:inline-flex" onClick={() => setConfirmDiscard(true)}>Discard</Button>
+                        <Button variant="ghost" className="hidden md:inline-flex" onClick={() => setConfirmDiscard(true)}>Discard</Button>
                     )}
                     {isDraft ? (
                         <>
                             {/* A draft's main action is to publish it; saving it as a draft is the quiet one. */}
-                            <Button variant="ghost" className="hidden sm:inline-flex" onClick={() => void save()} disabled={!dirty || saving} title="Save draft (Ctrl+S)">
+                            <Button variant="ghost" className="hidden md:inline-flex" onClick={() => void save()} disabled={!dirty || saving} title="Save draft (Ctrl+S)">
                                 Save draft
                             </Button>
-                            <Button variant="primary" onClick={() => void publishPage(page.id)} disabled={saving} title="Publish this page and save">
+                            <Button variant="primary" className="hidden md:inline-flex" onClick={() => void publishPage(page.id)} disabled={saving} title="Publish this page and save">
                                 {saving ? <Spinner size={13} /> : <Icon name="publish" size={15} />}
                                 {saving ? 'Publishing…' : 'Publish'}
                             </Button>
                         </>
                     ) : (
-                        <Button variant="primary" onClick={() => void save()} disabled={!dirty || saving} title="Save (Ctrl+S)">
+                        <Button variant="primary" className="hidden md:inline-flex" onClick={() => void save()} disabled={!dirty || saving} title="Save (Ctrl+S)">
                             {saving ? <Spinner size={13} /> : justSaved && !dirty ? <Icon name="check" size={15} /> : null}
                             {saving ? 'Saving…' : justSaved && !dirty ? 'Saved' : 'Save'}
                         </Button>
@@ -631,11 +621,27 @@ export default function EditorClient({
             <div className="flex min-h-0 flex-1">
                 {/* ── Left panel: the page's sections, one section, the menu, or the theme ── */}
                 <aside
+                    aria-label="Edit"
                     className={cn(
-                        'flex min-h-0 w-full shrink-0 flex-col border-r border-border bg-card md:w-80',
-                        mobilePane === 'preview' && 'hidden md:flex',
+                        'flex min-h-0 flex-col bg-card',
+                        // Phones: a bottom sheet over the lower part of the page, so the change stays in sight.
+                        'fixed inset-x-0 bottom-0 z-40 h-[72dvh] rounded-t-2xl border-t border-border shadow-[0_-8px_30px_rgb(0_0_0/0.3)]',
+                        !sheetOpen && 'hidden',
+                        // Laptops: a column on the left.
+                        'md:static md:z-auto md:flex md:h-auto md:w-80 md:shrink-0 md:rounded-none md:border-r md:border-t-0 md:shadow-none',
                     )}
                 >
+                    <div className="relative flex h-6 shrink-0 items-start justify-center pt-2 md:hidden">
+                        <span className="h-1.5 w-10 rounded-full bg-muted-foreground/30" aria-hidden />
+                        <button
+                            type="button"
+                            aria-label="Close"
+                            onClick={() => { closeSectionPanel(); setSheetOpen(false) }}
+                            className="absolute right-1.5 top-0.5 grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+                        >
+                            <Icon name="close" size={18} />
+                        </button>
+                    </div>
                     {open !== null ? (
                         <SectionPanel
                             key={open}
@@ -709,7 +715,7 @@ export default function EditorClient({
                 </aside>
 
                 {/* ── Preview: the page on a canvas ── */}
-                <main className={cn('relative min-w-0 flex-1 bg-muted p-2 md:p-6', mobilePane === 'edit' && 'hidden md:block')}>
+                <main className="relative min-w-0 flex-1 bg-muted p-2 md:p-6">
                     {previewToken ? (
                         <PreviewFrame
                             ref={preview}
@@ -724,6 +730,18 @@ export default function EditorClient({
                         <div className="grid h-full place-items-center rounded-lg border border-dashed border-border bg-card/50">
                             <p className="max-w-xs text-center text-[0.875rem] text-muted-foreground">
                                 The preview is unavailable right now. Your changes still save normally.
+                            </p>
+                        </div>
+                    )}
+
+                    {tapHint.show && !sheetOpen && (
+                        <div className="absolute inset-x-0 bottom-4 z-20 flex justify-center px-4 md:hidden">
+                            <p className="flex items-center gap-2 rounded-full bg-foreground py-2 pl-4 pr-1.5 text-[0.875rem] font-medium text-background shadow-lg">
+                                <Icon name="touch_app" size={18} />
+                                Tap anything on your page to change it
+                                <button type="button" aria-label="Got it" onClick={tapHint.dismiss} className="grid h-7 w-7 place-items-center rounded-full hover:bg-background/15">
+                                    <Icon name="close" size={15} />
+                                </button>
                             </p>
                         </div>
                     )}
@@ -744,6 +762,35 @@ export default function EditorClient({
                     )}
                 </main>
             </div>
+
+            {/* ── Phones: the actions, within thumb reach ── */}
+            <nav aria-label="Editor" className="flex shrink-0 items-center gap-1 border-t border-border bg-card px-2 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] md:hidden">
+                <BarButton
+                    icon="view_agenda"
+                    label="Sections"
+                    active={sheetOpen && open === null && view === 'page'}
+                    onClick={() => { closeSectionPanel(); setView('page'); setSheetOpen(true) }}
+                />
+                <BarButton icon="add_box" label="Add" onClick={() => setAddAt(sections.length)} />
+                <BarButton
+                    icon="palette"
+                    label="Theme"
+                    active={sheetOpen && open === null && view === 'theme'}
+                    onClick={() => { closeSectionPanel(); setView('theme'); setSheetOpen(true) }}
+                />
+                <span className="ml-auto" />
+                {isDraft ? (
+                    <Button variant="primary" className="h-10 px-4" onClick={() => void publishPage(page.id)} disabled={saving}>
+                        {saving ? <Spinner size={13} /> : <Icon name="publish" size={16} />}
+                        {saving ? 'Publishing…' : 'Publish'}
+                    </Button>
+                ) : (
+                    <Button variant="primary" className="h-10 px-4" onClick={() => void save()} disabled={!dirty || saving}>
+                        {saving ? <Spinner size={13} /> : justSaved && !dirty ? <Icon name="check" size={16} /> : null}
+                        {saving ? 'Saving…' : justSaved && !dirty ? 'Saved' : 'Save'}
+                    </Button>
+                )}
+            </nav>
             {addingPage && (
                 <AddPageDialog
                     taken={doc.pages.map((p) => p.slug)}
@@ -796,6 +843,47 @@ export default function EditorClient({
         </div>
         </SketchColorsProvider>
     )
+}
+
+// ── Phones: the bottom bar and the first-visit hint ─────────────────────────────
+
+function BarButton({ icon, label, onClick, active }: { icon: string; label: string; onClick: () => void; active?: boolean }) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            aria-pressed={active}
+            className={cn(
+                'flex h-12 min-w-[3.75rem] flex-col items-center justify-center gap-0.5 rounded-lg px-2 text-[0.6875rem] font-medium transition-colors',
+                active ? 'bg-muted text-foreground' : 'text-muted-foreground active:bg-muted',
+            )}
+        >
+            <Icon name={icon} size={20} />
+            {label}
+        </button>
+    )
+}
+
+const TAP_HINT_KEY = 'mc-editor-tap-hint'
+const noSubscribe = () => () => {}
+
+/**
+ * "Tap anything on your page to change it", until the merchant dismisses it or taps a
+ * section. Remembered on the device. The server never shows it, so the page hydrates
+ * the same either way.
+ */
+function useTapHint() {
+    const seen = useSyncExternalStore(
+        noSubscribe,
+        () => { try { return localStorage.getItem(TAP_HINT_KEY) === '1' } catch { return true } },
+        () => true,
+    )
+    const [dismissed, setDismissed] = useState(false)
+    const dismiss = useCallback(() => {
+        setDismissed(true)
+        try { localStorage.setItem(TAP_HINT_KEY, '1') } catch { /* private mode: it shows again next visit */ }
+    }, [])
+    return { show: !seen && !dismissed, dismiss }
 }
 
 // ── Sidebar: the section list ───────────────────────────────────────────────────
@@ -851,13 +939,13 @@ function SectionList({
                             }}
                             onDragEnd={() => setDrag(null)}
                             className={cn(
-                                'group relative flex items-center gap-1 rounded-md border border-transparent pr-1 transition-colors hover:border-border hover:bg-muted/40',
+                                'group relative flex items-center gap-1 rounded-md border border-transparent pr-1 transition-colors hover:border-border hover:bg-muted/40 pointer-coarse:pl-2',
                                 isHidden && 'opacity-60',
                                 drag?.from === i && 'opacity-40',
                                 dropHere && (drag!.from < i ? 'shadow-[0_2px_0_0_var(--color-primary)]' : 'shadow-[0_-2px_0_0_var(--color-primary)]'),
                             )}
                         >
-                            <span className="grid h-9 w-5 cursor-grab place-items-center text-muted-foreground/60 active:cursor-grabbing" aria-hidden>
+                            <span className="grid h-9 w-5 cursor-grab place-items-center text-muted-foreground/60 active:cursor-grabbing pointer-coarse:hidden" aria-hidden>
                                 <Icon name="drag_indicator" size={16} />
                             </span>
                             <button
@@ -878,7 +966,11 @@ function SectionList({
                                 </span>
                                 {isHidden && <Icon name="visibility_off" size={15} className="ml-auto text-muted-foreground" aria-label="Hidden" />}
                             </button>
-                            <span className="flex opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                            {/* Shown on hover with a mouse; always shown on a touch screen, which has no hover. */}
+                            <span className="flex opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+                                {/* Reordering by tap, since dragging is unreliable on touch. */}
+                                <IconAction icon="arrow_upward" label="Move up" disabled={i === 0} onClick={() => onOp({ op: 'move', index: i, to: i - 1 })} className="hidden pointer-coarse:grid" />
+                                <IconAction icon="arrow_downward" label="Move down" disabled={i === sections.length - 1} onClick={() => onOp({ op: 'move', index: i, to: i + 1 })} className="hidden pointer-coarse:grid" />
                                 <IconAction icon="content_copy" label="Duplicate section" onClick={() => onOp({ op: 'duplicate', index: i })} />
                                 <IconAction icon="delete" label="Remove section" disabled={sections.length <= 1} onClick={() => onOp({ op: 'delete', index: i })} />
                             </span>

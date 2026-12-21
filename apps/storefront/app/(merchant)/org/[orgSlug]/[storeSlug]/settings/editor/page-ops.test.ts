@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { applyPageOp, currentPageAfter, editorPagesFrom, pageFromTemplate, type EditorPage } from './page-ops.ts'
+import { applyPageOp, currentPageAfter, editorPagesFrom, menuMoveTo, pageFromTemplate, type EditorPage } from './page-ops.ts'
 
 const p = (id: string, slug: string, over: Partial<EditorPage> = {}): EditorPage => ({
     id, slug, title: slug ? slug[0].toUpperCase() + slug.slice(1) : 'Home',
@@ -125,4 +125,20 @@ test('pageFromTemplate: a draft out of the menu, address from the title, templat
 
 test('pageFromTemplate falls back to the template title when the title is blank', () => {
     assert.equal(pageFromTemplate({ title: 'FAQ', sections: [{ type: 'faq' }] }, '   ', [], 'n', seed).title, 'FAQ')
+})
+
+test('menuMoveTo: up and down among the pages in the same menu group, never past Home', () => {
+    const pages: EditorPage[] = [
+        p('home', ''), p('a', 'a'), p('x', 'x', { showInNav: false }), p('b', 'b'), p('c', 'c'),
+    ]
+    // In the menu: home, a, b, c. Out of it: x.
+    assert.equal(menuMoveTo(pages, 'b', -1), 1, 'b goes before a')
+    assert.equal(menuMoveTo(pages, 'a', 1), 3, 'a goes after b, skipping x (not in the menu)')
+    assert.equal(menuMoveTo(pages, 'a', -1), null, 'nothing above a but Home')
+    assert.equal(menuMoveTo(pages, 'c', 1), null, 'c is last')
+    assert.equal(menuMoveTo(pages, 'home', 1), null, 'Home stays first')
+    assert.equal(menuMoveTo(pages, 'x', -1), null, 'x is alone in its group')
+    // Applying the move puts the page where the merchant asked.
+    const moved = applyPageOp(pages, { op: 'move', id: 'a', to: menuMoveTo(pages, 'a', 1)! })
+    assert.deepEqual(moved.filter((x) => x.showInNav).map((x) => x.id), ['home', 'b', 'a', 'c'])
 })
