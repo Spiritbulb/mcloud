@@ -14,7 +14,7 @@
       <h2 class="sf-heading text-3xl md:text-4xl font-light tracking-tight">{{ heading }}</h2>
       {%- if section.text and section.text != '' -%}<p class="sf-pre sf-story__text">{{ section.text }}</p>{%- endif -%}
     </div>
-    <form class="sf-signup__form" data-sf-signup data-kind="{{ kind }}" action="/api/store/{{ store.slug }}/signup" method="post" novalidate>
+    <form class="sf-signup__form" data-sf-signup data-kind="{{ kind }}" action="/api{{ store.base_path }}/signup" method="post" novalidate>
       <label class="sr-only" for="sf-signup-{{ kind }}">{% if kind == 'whatsapp' %}WhatsApp number{% else %}Email address{% endif %}</label>
       {%- if kind == 'whatsapp' -%}
         <input id="sf-signup-{{ kind }}" name="value" type="tel" inputmode="tel" autocomplete="tel" required placeholder="WhatsApp number, e.g. 0712 345 678" class="sf-signup__input">

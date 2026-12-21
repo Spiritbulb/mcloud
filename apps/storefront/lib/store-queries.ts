@@ -8,7 +8,10 @@
 import { cache } from 'react'
 import { unstable_cache } from 'next/cache'
 import { createPublicClient } from '@mcloud/db/server'
-import { getStorePlan } from '@mcloud/merchant/plans-server'
+import { getStoreSubscriptionRows } from '@mcloud/merchant/plans-server'
+import { resolvePlan } from '@mcloud/merchant/plans'
+import { customDomainServed } from '@mcloud/merchant/domain-grace'
+import { storeLinkBase } from './host'
 import { dropRetiredImages } from '@mcloud/merchant/retired-images'
 
 /** The store columns a public page may read. Not owner_id, org_id, views or the legacy is_pro/pro_* cache. */
@@ -68,4 +71,16 @@ export const getStoreTheme = cache(async (storeId: string) => {
 })
 
 /** The store's effective plan (best active, unexpired subscription), once per render. */
-export const getStorePlanCached = cache(async (storeId: string) => getStorePlan(storeId))
+export const getStorePlanCached = cache(async (storeId: string) => resolvePlan(await getStoreSubscriptionRows(storeId)))
+
+/**
+ * The prefix in-store links start with on this store's pages (storeLinkBase): '' when it is served on its
+ * own domain, '/store/<slug>' otherwise. Reads the subscription rows only for a store with a custom domain.
+ */
+const linkBaseFor = cache(async (storeId: string, slug: string, customDomain: string | null, preview: boolean) => {
+    const domainServed = customDomain ? customDomainServed(await getStoreSubscriptionRows(storeId)) : false
+    return storeLinkBase({ slug, customDomain, domainServed, preview })
+})
+export function getStoreLinkBase(store: { id: string; slug: string; custom_domain: string | null }, preview = false): Promise<string> {
+    return linkBaseFor(store.id, store.slug, store.custom_domain, preview)
+}

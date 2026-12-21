@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useContext, useCallback, useMemo, useSyncExternalStore, type ReactNode } from 'react'
-import { isCustomDomainHost, storeBasePath } from '@/lib/host'
+import { storeBasePath } from '@/lib/host'
 import { DEFAULT_STORE_INFO, type StoreInfo } from '@/lib/store-info-logic'
 
 interface StoreContextValue {
@@ -25,18 +25,26 @@ const StoreContext = createContext<StoreContextValue | null>(null)
 
 const subscribeToNothing = () => () => {}
 const readHost = () => window.location.host
-// Server render (and the cached HTML) assumes the platform host; a custom domain
-// corrects itself on hydration. The host is not read on the server on purpose:
-// reading headers() there would make every store page dynamic instead of cacheable.
-const platformHost = () => ''
+// The server render (and the cached HTML) uses the link prefix the layout worked out from the store
+// (getStoreLinkBase: bare on the store's own domain). In the browser the real host decides, which only
+// differs where the page is shown off its usual host (the Editor preview, a local build). The host is not
+// read on the server on purpose: reading headers() there would make every store page dynamic.
+const noHost = () => ''
 
-export function StoreProvider({ children, slug, name = '', info = DEFAULT_STORE_INFO }: { children: ReactNode; slug: string; name?: string; info?: StoreInfo }) {
-    const host = useSyncExternalStore(subscribeToNothing, readHost, platformHost)
+export function StoreProvider({ children, slug, basePath: serverBasePath, name = '', info = DEFAULT_STORE_INFO }: {
+    children: ReactNode
+    slug: string
+    /** The server's link prefix (getStoreLinkBase). Missing: the platform form, /store/<slug>. */
+    basePath?: string
+    name?: string
+    info?: StoreInfo
+}) {
+    const host = useSyncExternalStore(subscribeToNothing, readHost, noHost)
     const value = useMemo(() => {
-        // '' (server snapshot) is not a platform host name, so test it explicitly.
-        const isCustomDomain = host !== '' && isCustomDomainHost(host)
-        return { slug, name, info, basePath: host === '' ? `/store/${slug}` : storeBasePath(host, slug), isCustomDomain }
-    }, [host, slug, name, info])
+        // '' is the server snapshot: no host yet, so use the server's prefix.
+        const basePath = host === '' ? (serverBasePath ?? `/store/${slug}`) : storeBasePath(host, slug)
+        return { slug, name, info, basePath, isCustomDomain: basePath === '' }
+    }, [host, slug, serverBasePath, name, info])
     return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }
 

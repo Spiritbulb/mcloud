@@ -8,7 +8,7 @@ import { CustomerAuthProvider } from '@/contexts/CustomerAuthContext'
 import { StoreProvider } from '@/contexts/StoreContext'
 import { WishlistProvider } from '@/contexts/WishlistContext'
 import { planHasFeature } from '@mcloud/merchant/plans'
-import { getStorePlanCached, getStoreRow, getStoreTheme } from '@/lib/store-queries'
+import { getStoreLinkBase, getStorePlanCached, getStoreRow, getStoreTheme } from '@/lib/store-queries'
 import { fontScalePercent, googleFontsHref } from '@/lib/fonts'
 import { schemeCss } from '@/lib/color-logic'
 import { effectiveColorSystem } from '@/lib/color-legacy-logic'
@@ -70,11 +70,13 @@ export default async function StoreLayout({
 
     const store = await getStore(slug)
     // Theme and nav pages only need the store id, so they run together.
-    const [theme, navPages] = await Promise.all([
+    const [theme, navPages, linkBase] = await Promise.all([
         getStoreTheme(store.id),
         // The store's own published pages, linked from the nav. Without this an
         // authored page (About, Contact) is reachable only by typing its URL.
         getNavPages(store.id),
+        // Bare links on the store's own domain, decided from the store (a cached page cannot read the host).
+        getStoreLinkBase(store),
     ])
 
     // Colours are the store's colour schemes (lib/color-logic.ts): one stylesheet rule per
@@ -116,7 +118,7 @@ export default async function StoreLayout({
             {/* Click a section here -> the Editor opens it; select one there -> this
                 outlines it. Same containment as PreviewListener. */}
             <EditorBridge />
-            <StoreProvider slug={slug} name={store?.name ?? ''} info={storeInfoFrom(store, theme?.theme_id)}>
+            <StoreProvider slug={slug} basePath={linkBase} name={store?.name ?? ''} info={storeInfoFrom(store, theme?.theme_id)}>
                 {/* WishlistProvider resolves the store + customer server-side via the slug. */}
                 <WishlistProvider storeSlug={slug}>
                     <CartProvider storeSlug={slug}>

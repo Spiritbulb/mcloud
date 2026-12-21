@@ -9,7 +9,11 @@ import { schemeAttrs } from './color-logic'
 import { colorSystemFromLegacy } from './color-legacy-logic'
 import { forVisitors, planNote } from './section-plans'
 
-export async function renderPage(sections: PageSection[], ctx: PageRenderContext): Promise<string> {
+export async function renderPage(sections: PageSection[], input: PageRenderContext): Promise<string> {
+  // Templates build in-store links from store.base_path, never from the slug, so a store on its own
+  // domain links to /tic-tac instead of /store/<slug>/tic-tac (and a redirect).
+  const store = (input.store ?? {}) as { slug?: string }
+  const ctx: PageRenderContext = { ...input, store: { ...store, base_path: input.linkBase ?? `/store/${store.slug ?? ''}` } }
   // The store's theme picks the template folder. The Editor preview passes a store
   // whose settings carry the UNSAVED themeId, so switching themes previews for free.
   const theme = resolveThemeId((ctx.store as { settings?: unknown } | null)?.settings)

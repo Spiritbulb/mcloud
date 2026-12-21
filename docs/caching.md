@@ -95,3 +95,13 @@ VM list it already fetches; the list page fetches a row that was never checked b
 refreshes rows older than five minutes after it has answered (`after()`). The server panel, power actions
 and renames write what UpCloud just returned. Billing charges only servers cached as `started`, so this
 copy is what keeps it right.
+
+## Links on a custom domain
+
+A cached page cannot read the request's host, so the link prefix is decided from the store
+(`getStoreLinkBase`, `lib/host.ts` `storeLinkBase`): a store whose custom domain is still served (plan or
+grace, `customDomainServed`) is only ever shown there, so its pages render bare links (`/tic-tac`);
+every other store, and every staging or development build, renders `/store/<slug>/tic-tac`. React reads
+it through `StoreProvider` (and corrects it from the real host in the browser, for the Editor preview);
+Liquid templates read `store.base_path`, never `/store/{{ store.slug }}`. A plan change that starts or
+stops serving the domain should call `revalidateStore(slug)` so the cached links follow.
