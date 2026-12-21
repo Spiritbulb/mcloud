@@ -4,6 +4,7 @@ import { signPreview } from '@mcloud/verticals/preview'
 import { getStoreSettingsData } from '@mcloud/merchant/store-data'
 import { createClient } from '@mcloud/db/server'
 import EditorClient from './editor-client'
+import { editorPagesFrom } from './page-ops'
 import { webUrl } from '@/lib/host'
 import { loginUrlWithReturn } from '@mcloud/auth/routes'
 import { defaultHomeSections } from '@/lib/sections'
@@ -11,9 +12,10 @@ import { storefrontUrl } from '@mcloud/merchant/storefront-url'
 import { isStoreThemeId } from '@/lib/store-themes'
 import { effectiveColorSystem } from '@/lib/color-legacy-logic'
 import { getStorePlan } from '@mcloud/merchant/plans-server'
+import { settingsPath } from '../settings-nav-logic'
 
 /**
- * The Editor: one surface for the home page's sections, their content and the
+ * The Editor: one surface for the site's pages, their sections and content, and the
  * theme, with a live preview of the merchant's real site.
  *
  * Everything the rail edits is schema-declared (THEME_SCHEMA, SECTION_REGISTRY),
@@ -38,18 +40,27 @@ export default async function EditorPage({
     if (result.error || !result.data) redirect(`/org/${orgSlug}/${storeSlug}/settings`)
     const store = result.data
 
-    // The home page's section list is what the sidebar edits. A store with no page
-    // row (or an empty one) is rendered from the vertical's defaults, so the Editor
-    // starts from those same defaults: what the merchant sees in the list is what
-    // the preview shows, and the first save writes the row.
+    // Every page of the store, Home first. A store with no Home row (or an empty one) is
+    // rendered from the vertical's defaults, so the Editor starts from those same defaults:
+    // what the merchant sees in the list is what the preview shows, and the first save writes the row.
     const supabase = await createClient()
     const plan = await getStorePlan(store.id)
-    const { data: page } = await supabase
+    const { data: rows, error: pagesError } = await supabase
         .from('pages')
-        .select('sections')
+        .select('id, slug, title, position, is_published, show_in_nav, sections')
         .eq('store_id', store.id)
-        .eq('slug', '')
-        .maybeSingle()
+    // Never fall back to defaults on a failed read: the merchant would see a Home that is not theirs.
+    if (pagesError) {
+        console.error('[storefront] Editor pages read failed:', pagesError.message)
+        return (
+            <div className="grid h-full place-items-center p-6">
+                <p className="max-w-sm text-center text-[0.875rem] text-muted-foreground">
+                    Your pages could not be loaded right now. Reload the page to try again.
+                </p>
+            </div>
+        )
+    }
+    const pages = editorPagesFrom(rows ?? [], defaultHomeSections(), () => crypto.randomUUID())
 
     // The preview iframe loads the merchant's REAL site with UNSAVED values, so
     // it carries a token proving this session may preview THIS site. Without a
@@ -74,17 +85,12 @@ export default async function EditorPage({
     // exactly as the storefront renders them. Saving writes it only once it changes.
     const theme = { ...row, colors: effectiveColorSystem(row, typeof settings.colorMode === 'string' ? settings.colorMode : null) }
 
-    const stored = Array.isArray(page?.sections)
-        ? (page.sections as unknown as { type: string; settings?: Record<string, unknown> }[])
-        : []
-    const sections = stored.length ? stored : defaultHomeSections()
-
     return (
         <EditorClient
             slug={storeSlug}
             storeId={store.id}
             theme={theme}
-            sections={sections}
+            pages={pages}
             previewToken={token}
             storefrontOrigin={process.env.NEXT_PUBLIC_STOREFRONT_ORIGIN ?? 'http://localhost:3001'}
             storeSettings={settings}
@@ -92,6 +98,9 @@ export default async function EditorPage({
             startTheme={startTheme}
             plan={plan}
             orgSlug={orgSlug}
+            storeName={store.name ?? storeSlug}
+            storeIcon={store.icon_url ?? store.logo_url ?? null}
+            backHref={settingsPath(orgSlug, storeSlug, 'store')}
         />
     )
 }

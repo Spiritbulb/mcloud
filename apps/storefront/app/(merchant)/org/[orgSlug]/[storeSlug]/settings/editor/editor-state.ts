@@ -3,7 +3,7 @@
 //
 // One document holds everything the Editor changes:
 //   theme    -> store_themes columns; theme.colors is the colour system (store_themes.colors)
-//   sections -> pages.sections for the home page
+//   pages    -> every pages row of the store (Home first); the open page is view state
 //   settings -> stores.settings (hero slides, gallery photos ...)
 //
 // The sidebar and the image picker edit it through the same actions, and undo/redo
@@ -12,6 +12,8 @@
 import { authoredSlides } from '@/lib/hero'
 import { applySectionOp, type Section, type SectionOp } from './section-ops'
 import { applyItemOp, type ItemOp } from './item-ops'
+import { applyPageOp, type EditorPage, type PageOp } from './page-ops'
+import type { PagesChanges, PageWrite } from '../pages-save-logic'
 import { seedRecord } from './section-seeds'
 import type { ColorSystem } from '@/lib/color-logic'
 
@@ -20,7 +22,8 @@ export type Settings = Record<string, unknown>
 
 export type EditorDoc = {
     theme: Record<string, unknown>
-    sections: Section[]
+    /** Every page, in order. Home is first; a page's position is its index. */
+    pages: EditorPage[]
     settings: Settings
 }
 
@@ -46,9 +49,11 @@ export type EditorAction =
      * `key` overrides how edits group into undo steps: an item list sends `items:<i>:<field>` while
      * typing and null for add/move/delete, which are always their own step. Absent: one step per field.
      */
-    | { type: 'section-field'; index: number; field: string; value: unknown; key?: string | null }
+    | { type: 'section-field'; page: string; index: number; field: string; value: unknown; key?: string | null }
     /** `section` is the seeded section for an `add`; the reducer stays registry-free. */
-    | { type: 'section-op'; op: SectionOp; section?: Section }
+    | { type: 'section-op'; page: string; op: SectionOp; section?: Section }
+    /** Add, remove, reorder, rename, publish ... a page. Always its own undo step. */
+    | { type: 'page-op'; op: PageOp }
     | { type: 'setting'; key: string; value: unknown }
     | { type: 'item-edit'; list: string; index: number; key: string; value: unknown }
     | { type: 'item-op'; list: string; op: ItemOp }
@@ -56,7 +61,7 @@ export type EditorAction =
     | { type: 'redo' }
     | { type: 'discard' }
     /** A save finished. Each part is marked saved only if its write succeeded. */
-    | { type: 'saved'; snapshot: EditorDoc; theme: boolean; colors?: boolean; sections: boolean; settingsPatch: Settings | null }
+    | { type: 'saved'; snapshot: EditorDoc; theme: boolean; colors?: boolean; pages: boolean; settingsPatch: Settings | null }
 
 const HISTORY_LIMIT = 100
 
@@ -118,7 +123,9 @@ function keyOf(action: EditorAction): string | null {
         case 'colors': return action.key === null ? null : `colors:${action.key}`
         case 'section-field':
             if (action.key === null) return null
-            return action.key === undefined ? `section:${action.index}:${action.field}` : `section:${action.index}:${action.field}:${action.key}`
+            return action.key === undefined
+                ? `section:${action.page}:${action.index}:${action.field}`
+                : `section:${action.page}:${action.index}:${action.field}:${action.key}`
         case 'setting': return `setting:${action.key}`
         case 'item-edit': return `item:${action.list}:${action.index}:${action.key}`
         // Structural changes are always their own step.
@@ -144,18 +151,26 @@ function applyEdit(doc: EditorDoc, action: EditorAction): EditorDoc {
             return { ...doc, theme: { ...doc.theme, colors: action.system } }
 
         case 'section-field': {
-            const s = doc.sections[action.index]
+            const current = sectionsOf(doc, action.page)
+            const s = current[action.index]
             if (!s || s.settings?.[action.field] === action.value) return doc
-            const sections = [...doc.sections]
+            const sections = [...current]
             sections[action.index] = { ...s, settings: { ...s.settings, [action.field]: action.value } }
-            return { ...doc, sections }
+            return withSections(doc, action.page, sections)
         }
 
         case 'section-op': {
             if (action.op.op === 'add' && !action.section) return doc
             const section = action.section
-            const sections = applySectionOp(doc.sections, action.op, () => structuredClone(section!))
-            return sections === doc.sections ? doc : { ...doc, sections }
+            const current = sectionsOf(doc, action.page)
+            if (!doc.pages.some((p) => p.id === action.page)) return doc
+            const sections = applySectionOp(current, action.op, () => structuredClone(section!))
+            return sections === current ? doc : withSections(doc, action.page, sections)
+        }
+
+        case 'page-op': {
+            const pages = applyPageOp(doc.pages, action.op)
+            return pages === doc.pages ? doc : { ...doc, pages }
         }
 
         case 'setting':
@@ -187,7 +202,7 @@ function applyEdit(doc: EditorDoc, action: EditorAction): EditorDoc {
 
 function markSaved(
     state: EditorState,
-    { snapshot, theme, colors = theme, sections, settingsPatch }: Extract<EditorAction, { type: 'saved' }>,
+    { snapshot, theme, colors = theme, pages, settingsPatch }: Extract<EditorAction, { type: 'saved' }>,
 ): EditorState {
     // The colours are their own write (updateStoreColors), so each part is marked saved alone.
     const savedTheme = { ...(theme ? snapshot.theme : state.saved.theme) }
@@ -196,7 +211,7 @@ function markSaved(
     else savedTheme.colors = state.saved.theme.colors
     const saved: EditorDoc = {
         theme: savedTheme,
-        sections: sections ? snapshot.sections : state.saved.sections,
+        pages: pages ? snapshot.pages : state.saved.pages,
         settings: settingsPatch ? { ...state.saved.settings, ...settingsPatch } : state.saved.settings,
     }
     // The server stored the NORMALISED content (trimmed, numbers parsed). Adopt it in
@@ -211,6 +226,46 @@ function markSaved(
         present = { ...present, settings }
     }
     return { ...state, saved, present, lastKey: null, version: state.version + 1 }
+}
+
+/**
+ * The section panel to show: `open` while it is still on the page the merchant opened.
+ * When that page vanished (undo of an add, a delete) the Editor falls back to Home, and the
+ * panel closes rather than edit Home's section at the same index.
+ */
+export function openSectionIndex(open: number | null, count: number, pageId: string, currentPage: string): number | null {
+    if (open === null || pageId !== currentPage || open >= count) return null
+    return open
+}
+
+/** The sections of page `pageId`, or [] for a page that does not exist (any more). */
+export function sectionsOf(doc: EditorDoc, pageId: string): Section[] {
+    return doc.pages.find((p) => p.id === pageId)?.sections ?? []
+}
+
+function withSections(doc: EditorDoc, pageId: string, sections: Section[]): EditorDoc {
+    return { ...doc, pages: doc.pages.map((p) => (p.id === pageId ? { ...p, sections } : p)) }
+}
+
+function toWrite(p: EditorPage, position: number): PageWrite {
+    return { id: p.id, slug: p.slug, title: p.title, position, isPublished: p.isPublished, showInNav: p.showInNav, sections: p.sections }
+}
+
+/**
+ * What savePages must write to turn `saved` into `present`. Stored positions can have gaps
+ * (seeded rows), so when the order or the set of pages changed EVERY page is sent with its
+ * index as its position; otherwise only the pages whose content changed.
+ */
+export function pagesChanges(saved: EditorPage[], present: EditorPage[]): PagesChanges {
+    const ids = present.map((p) => p.id)
+    const deletes = saved.map((p) => p.id).filter((id) => !ids.includes(id))
+    const reordered = saved.length !== present.length || saved.some((p, i) => p.id !== ids[i])
+    const before = new Map(saved.map((p) => [p.id, p]))
+    const upserts = present
+        .map((p, i) => ({ p, i }))
+        .filter(({ p }) => reordered || !sameValue(before.get(p.id), p))
+        .map(({ p, i }) => toWrite(p, i))
+    return { upserts, deletes }
 }
 
 /**

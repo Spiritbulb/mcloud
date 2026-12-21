@@ -91,6 +91,31 @@ export default function EditorBridge() {
             e.preventDefault()
         }
 
+        // Landing where the merchant was. A page still loading (embeds, images) may be too short
+        // for that position yet: the browser clamps it, so it is re-applied as the page grows,
+        // until it holds, the merchant scrolls, or a few seconds pass.
+        let target: number | null = null
+        let giveUp = 0
+        const grow = new ResizeObserver(() => { if (target !== null) apply() })
+        function apply() {
+            if (target === null) return
+            window.scrollTo({ top: target, behavior: 'instant' as ScrollBehavior })
+            if (Math.abs(window.scrollY - target) < 2) stopRestoring()
+        }
+        function stopRestoring() {
+            target = null
+            grow.disconnect()
+            clearTimeout(giveUp)
+        }
+        function restore(y: number) {
+            stopRestoring()
+            target = y
+            apply()
+            if (target === null) return
+            grow.observe(document.documentElement)
+            giveUp = window.setTimeout(stopRestoring, 5000)
+        }
+
         function onMessage(e: MessageEvent) {
             if (e.origin !== origin || !e.data) return
             const data = e.data
@@ -100,7 +125,7 @@ export default function EditorBridge() {
                 const el = select(data.index)
                 if (data.scroll !== false) el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
             } else if (data.type === 'mcloud:scroll-to' && typeof data.y === 'number' && Number.isFinite(data.y)) {
-                window.scrollTo({ top: data.y, behavior: 'instant' as ScrollBehavior })
+                restore(data.y)
             } else if (data.type === 'mcloud:show-slide' && Number.isInteger(data.index)) {
                 document.querySelector<HTMLElement>(`.sf-hero__dot[data-index="${data.index}"]`)?.click()
             }
@@ -112,8 +137,23 @@ export default function EditorBridge() {
         window.addEventListener('scroll', onScroll, { passive: true })
         window.addEventListener('message', onMessage)
 
-        // `from: 'bridge'` tells the Editor this page can now take scroll and selection.
-        post({ type: 'mcloud:preview-ready', from: 'bridge' })
+        // The merchant taking over ends any restore in progress.
+        window.addEventListener('wheel', stopRestoring, { passive: true })
+        window.addEventListener('touchstart', stopRestoring, { passive: true })
+
+        // `from: 'bridge'` tells the Editor this page can now take scroll and selection, and the
+        // Editor shows it then. Firefox can run this effect before the page is even laid out
+        // (800px tall), so wait for the page to load; but not for every slow embed, so at most
+        // a few seconds. restore() covers a page that is still growing.
+        let announced = false
+        const announce = () => {
+            if (announced) return
+            announced = true
+            post({ type: 'mcloud:preview-ready', from: 'bridge' })
+        }
+        const latest = window.setTimeout(announce, 3000)
+        if (document.readyState === 'complete') announce()
+        else window.addEventListener('load', announce, { once: true })
 
         return () => {
             document.removeEventListener('click', onClick, true)
@@ -121,6 +161,11 @@ export default function EditorBridge() {
             document.removeEventListener('keydown', onShortcut, true)
             window.removeEventListener('scroll', onScroll)
             window.removeEventListener('message', onMessage)
+            window.removeEventListener('load', announce)
+            window.removeEventListener('wheel', stopRestoring)
+            window.removeEventListener('touchstart', stopRestoring)
+            clearTimeout(latest)
+            stopRestoring()
             if (scrollFrame) cancelAnimationFrame(scrollFrame)
         }
     }, [])

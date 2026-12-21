@@ -1275,6 +1275,7 @@ export type Database = {
           is_published: boolean
           position: number
           sections: Json
+          show_in_nav: boolean
           slug: string
           store_id: string
           title: string
@@ -1286,6 +1287,7 @@ export type Database = {
           is_published?: boolean
           position?: number
           sections?: Json
+          show_in_nav?: boolean
           slug: string
           store_id: string
           title: string
@@ -1297,6 +1299,7 @@ export type Database = {
           is_published?: boolean
           position?: number
           sections?: Json
+          show_in_nav?: boolean
           slug?: string
           store_id?: string
           title?: string

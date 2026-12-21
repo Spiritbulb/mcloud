@@ -9,14 +9,12 @@ import { getSession } from '@mcloud/auth/server'
 import { createClient } from '@mcloud/db/server'
 import type { Json, TablesUpdate } from '@mcloud/db/types'
 import { canManage, requireStoreAccess } from '@mcloud/merchant/stores'
-import { seedPageRows } from '@mcloud/merchant/seed-pages'
 import { THEME_SCHEMA, isValidThemeValue } from '@/lib/theme-schema'
 import { parseColorSystem } from '@/lib/color-logic'
 import { SECTION_REGISTRY } from '@/lib/sections'
-import { validateSectionTypes } from './section-validate'
+import { planPagesSave, type PageWrite, type PagesChanges } from './pages-save-logic'
 import { parseContactEmail, withContactEmail } from './general/contact-email-logic'
 import { withGuestCheckout } from '@mcloud/merchant/guest-checkout-logic'
-import { newOverPlan, refusalMessage } from '@/lib/section-plans'
 import { getStorePlan } from '@mcloud/merchant/plans-server'
 import { revalidateStore } from '@/lib/revalidate-store'
 import { adoptionWrites, isStoreThemeId, themeDef, themeRowForAdoption } from '@/lib/store-themes'
@@ -296,90 +294,95 @@ export async function adoptTheme(slug: string, themeId: string): Promise<ActionR
     return { error: null }
 }
 
-/** The page's stored sections, or [] when it has no row yet. */
-async function storedSections(supabase: Awaited<ReturnType<typeof createClient>>, storeId: string, pageSlug: string) {
-    const { data: page } = await supabase
+/** A pages row as the Editor and planPagesSave see it. */
+function toPageWrite(r: { id: string; slug: string; title: string; position: number; is_published: boolean; show_in_nav: boolean; sections: unknown }): PageWrite {
+    return {
+        id: r.id, slug: r.slug, title: r.title, position: r.position,
+        isPublished: r.is_published, showInNav: r.show_in_nav,
+        sections: Array.isArray(r.sections) ? (r.sections as PageWrite['sections']) : [],
+    }
+}
+
+function toRow(p: PageWrite) {
+    return {
+        slug: p.slug, title: p.title.trim(), position: p.position,
+        is_published: p.isPublished, show_in_nav: p.showInNav,
+        sections: p.sections as unknown as Json,
+    }
+}
+
+/**
+ * Save the Editor's pages: new, changed and removed pages in one call. The whole next state
+ * is validated first (planPagesSave: Home rules, addresses, section types, the page limit and
+ * paid sections), so a refused save writes nothing. The writes themselves are separate
+ * statements; the first failure stops the rest and is returned.
+ */
+export async function savePages(slug: string, changes: PagesChanges): Promise<ActionResult & { needsPlan?: boolean }> {
+    const session = await getSession()
+    if (!session?.user) return { error: 'Not signed in' }
+    const access = await requireStoreAccess(slug, session.user.id)
+    if (access.error) return { error: 'Site not found' }
+    if (!canManage(access.role)) return { error: 'Not authorized' }
+    if (!changes || !Array.isArray(changes.upserts) || !Array.isArray(changes.deletes)) return { error: 'Nothing to save' }
+
+    const supabase = await createClient()
+    const { data: rows, error: readError } = await supabase
         .from('pages')
-        .select('id, sections')
-        .eq('store_id', storeId)
-        .eq('slug', pageSlug)
-        .maybeSingle()
-    return { page, stored: (Array.isArray(page?.sections) ? page.sections : []) as { type: string; settings?: Record<string, unknown> }[] }
-}
+        .select('id, slug, title, position, is_published, show_in_nav, sections')
+        .eq('store_id', access.storeId)
+    if (readError) return { error: 'Could not read your pages. Try again.' }
 
-/**
- * Would saving these sections add something above the store's plan? The Editor asks before any
- * of Save's writes, so a refused Save writes nothing; updatePageSections enforces the same rule.
- */
-export async function checkSectionsPlan(
-    slug: string,
-    pageSlug: string,
-    sections: { type: string; settings?: Record<string, unknown> }[],
-): Promise<ActionResult & { needsPlan?: boolean }> {
-    const session = await getSession()
-    if (!session?.user) return { error: 'Not signed in' }
-    const access = await requireStoreAccess(slug, session.user.id)
-    if (access.error) return { error: 'Site not found' }
-    if (!canManage(access.role)) return { error: 'Not authorized' }
-    if (!Array.isArray(sections)) return { error: 'Nothing to save' }
+    // A new page's id must be new everywhere: one taken by another store's row would fail the
+    // insert only after the other writes, so it is refused up front.
+    const storedIds = new Set((rows ?? []).map((r) => r.id))
+    const newIds = changes.upserts.map((p) => p?.id).filter((id): id is string => typeof id === 'string' && !storedIds.has(id))
+    let foreignIds: string[] = []
+    if (newIds.length) {
+        const { data: clash, error } = await supabase.from('pages').select('id').in('id', newIds)
+        if (error) return { error: 'Could not read your pages. Try again.' }
+        foreignIds = (clash ?? []).map((r) => r.id)
+    }
 
-    const supabase = await createClient()
-    const { stored } = await storedSections(supabase, access.storeId, pageSlug)
-    const refused = newOverPlan(sections, stored, await getStorePlan(access.storeId), SECTION_REGISTRY)
-    return refused ? { error: refusalMessage(refused), needsPlan: true } : { error: null }
-}
+    const plan = planPagesSave({
+        stored: (rows ?? []).map(toPageWrite),
+        foreignIds,
+        changes,
+        plan: await getStorePlan(access.storeId),
+        registry: SECTION_REGISTRY,
+        knownTypes: Object.keys(SECTION_REGISTRY),
+    })
+    if (plan.error !== null) return plan
 
-/**
- * Replace a page's section list: the Editor's add, remove, reorder and section
- * copy. Section TYPES are checked against the registry (or the stored page, for a
- * retired type), so a stale or hostile tab cannot inject an arbitrary type.
- *
- * A store created before pages were seeded has no row yet (the storefront renders
- * the vertical's defaults), so the first save creates it.
- */
-export async function updatePageSections(
-    slug: string,
-    pageSlug: string,
-    sections: { type: string; settings?: Record<string, unknown> }[],
-): Promise<ActionResult> {
-    const session = await getSession()
-    if (!session?.user) return { error: 'Not signed in' }
-
-    const access = await requireStoreAccess(slug, session.user.id)
-    if (access.error) return { error: 'Site not found' }
-    if (!canManage(access.role)) return { error: 'Not authorized' }
-    if (!Array.isArray(sections)) return { error: 'Nothing to save' }
-
-    const supabase = await createClient()
-
-    const { page, stored } = await storedSections(supabase, access.storeId, pageSlug)
-    // Paid sections and layouts: only what is NEW above the plan is refused (lib/section-plans.ts).
-    const refused = newOverPlan(sections, stored, await getStorePlan(access.storeId), SECTION_REGISTRY)
-    if (refused) return { error: refusalMessage(refused) }
-
-    if (!page) {
-        if (!validateSectionTypes(sections, [], Object.keys(SECTION_REGISTRY))) {
-            return { error: 'That section type is not allowed. Reload and try again.' }
+    // Each write is its own statement, so a failure can leave part of the save applied; the
+    // Editor keeps the draft, and saving again finishes it. The database's own text is logged, not shown.
+    const failed = (error: { message: string }) => {
+        console.error('[storefront] savePages write failed:', error.message)
+        return { error: 'Some page changes could not be saved. Save again to finish.' }
+    }
+    let wrote = false
+    try {
+        if (plan.deletes.length) {
+            const { error } = await supabase.from('pages').delete()
+                .in('id', plan.deletes).eq('store_id', access.storeId).neq('slug', '')
+            if (error) return failed(error)
+            wrote = true
         }
-        const seed = seedPageRows(access.storeId).find((r) => r.slug === pageSlug)
-        if (!seed) return { error: 'Page not found' }
-        const { error } = await supabase
-            .from('pages')
-            .insert({ ...seed, sections: sections as never })
-        if (!error) revalidateStore(slug)
-        return { error: error ? error.message : null }
+        const now = new Date().toISOString()
+        for (const p of plan.updates) {
+            const { error } = await supabase.from('pages')
+                .update({ ...toRow(p), updated_at: now })
+                .eq('id', p.id).eq('store_id', access.storeId)
+            if (error) return failed(error)
+            wrote = true
+        }
+        if (plan.inserts.length) {
+            const { error } = await supabase.from('pages')
+                .insert(plan.inserts.map((p) => ({ id: p.id, store_id: access.storeId, ...toRow(p) })))
+            if (error) return failed(error)
+            wrote = true
+        }
+    } finally {
+        if (wrote) revalidateStore(slug)
     }
-
-    if (!validateSectionTypes(sections, stored, Object.keys(SECTION_REGISTRY))) {
-      return { error: 'That section type is not allowed. Reload and try again.' }
-    }
-
-    const { error } = await supabase
-        .from('pages')
-        .update({ sections: sections as never, updated_at: new Date().toISOString() })
-        .eq('id', page.id)
-    if (!error) revalidateStore(slug)
-    return { error: error ? error.message : null }
+    return { error: null }
 }
-
-

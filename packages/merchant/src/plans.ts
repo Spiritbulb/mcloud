@@ -19,6 +19,8 @@ export interface PlanLimits {
   products: number
   members: number
   monthlyOrders: number
+  /** Pages per site, Home included. */
+  pages: number
   features: PlanFeatures
 }
 
@@ -27,6 +29,7 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     products: 20,
     members: 1,
     monthlyOrders: 50,
+    pages: 3,
     features: {
       customDomain: false,
       advancedAnalytics: false,
@@ -39,6 +42,7 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     products: 200,
     members: 3,
     monthlyOrders: 500,
+    pages: 10,
     features: {
       customDomain: true,
       advancedAnalytics: true,
@@ -51,6 +55,7 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     products: Infinity,
     members: 10,
     monthlyOrders: Infinity,
+    pages: Infinity,
     features: {
       customDomain: true,
       advancedAnalytics: true,

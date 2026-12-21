@@ -12,7 +12,7 @@ import { reachLinks } from '@/lib/reach-links'
 import { ReachLogo } from '@/components/reach-logo'
 import { countToDeliver } from '@/lib/admin/order-actions'
 import { ORDERS_CHANGED } from '@/components/store/use-order-changes'
-import { BARE_TABS, backLinkFor, placeOf, settingsPath, settingsSections, tabFromPath } from './settings-nav-logic'
+import { FULL_SCREEN_TABS, backLinkFor, placeOf, settingsPath, settingsSections, tabFromPath } from './settings-nav-logic'
 
 // The nav model lives in @mcloud/verticals (it is data about the vertical, not about React).
 // Re-exported here so existing consumers keep their import.
@@ -69,6 +69,9 @@ export default function SettingsShell({
     })
     const items = places.items.map((i) => (i.id === 'orders' ? { ...i, count: toDeliver, countLabel: 'to deliver' } : i))
     const tab = tabFromPath(pathname)
+    // The Editor takes the whole window and draws its own way back. It is still a child of
+    // settings/layout.tsx, so it renders only for someone who can access the store.
+    if (FULL_SCREEN_TABS.has(tab)) return <div className="h-[100dvh] overflow-hidden bg-background">{children}</div>
     const activeId = placeOf(tab)
     const account = items.find((i) => i.id === 'account')!
 
@@ -114,7 +117,7 @@ export default function SettingsShell({
                     <ShellAccountLink user={user} href={account.href} active={activeId === 'account'} rail={rail} large />
                 </>
             )}
-            content={BARE_TABS.has(tab) ? 'bare' : 'page'}
+            content="page"
             size="large"
         >
             {children}

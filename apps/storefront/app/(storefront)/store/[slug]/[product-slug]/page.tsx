@@ -11,6 +11,7 @@ import { getStorePlan } from '@mcloud/merchant/plans-server'
 import { castStore, castProducts, castCollections } from '@/lib/db-cast'
 import { dropRetiredImages } from '@mcloud/merchant/retired-images'
 import { storeColors } from '@/lib/store-colors'
+import LiquidHtml from '@/components/store/liquid-html'
 
 // Served from the CDN; merchant edits call revalidateStore(), this is the backstop.
 export const revalidate = 3600
@@ -75,7 +76,7 @@ export default async function ProductDetailPage({ params }: Props) {
             plan: await getStorePlan(rawStore.id),
             reviews: await testimonialsFor(supabase, rawStore.id, page.sections),
         })
-        return <div data-liquid suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
+        return <LiquidHtml html={html} />
     }
 
     const [{ data: variantsData }, { data: reviewStats }] = await Promise.all([
