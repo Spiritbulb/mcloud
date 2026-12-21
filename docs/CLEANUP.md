@@ -311,14 +311,16 @@ prepared image enrol 41 seconds after create, and create, delete, heartbeat, rei
 (design: `docs/superpowers/specs/2026-12-02-server-agent-go-and-reliability-design.md`; run:
 `docs/test-runs/2026-12-02-go-agent-prepared-image`). All of it is on `staging`. Left, in the order it blocks real use:
 
-- **Switch billing to the web cron route** (`/api/cron/servers/bill`, `lib/server-billing.ts`) instead of deploying
-  the Edge Function. It has the lifecycle filter, window claims and atomic charging, bills only its own backend and
-  stops servers through `lib/upcloud.ts`. Steps and the double-charge warning are in `docs/neon-move.md`. Run it once
-  against a staging server before production; the deployed `bill-servers` (version 7) has none of these fixes.
-- **Billing trusts the cached `servers.state`.** The reconcile job now refreshes it every run, but production has no
-  reconcile job yet (below), so there it changes only on page visits and power actions.
-- **Reconciler secrets.** `SERVERS_CRON_SECRET` on staging and `SERVERS_CRON_SECRET_STAGING` in GitHub; until both
-  exist the 5-minute job skips. Production gets its own job and secret when this reaches main.
+- **Switch billing and reconcile to the cron Worker** (`tools/cron-worker`, README there). Billing now runs as
+  `/api/cron/servers/bill` (`lib/server-billing.ts`: lifecycle filter, window claims, atomic charging, own backend only)
+  instead of the `bill-servers` Edge Function, and the Worker replaces the GitHub Actions reconcile job, whose
+  5-minute schedule ran hours apart. Order: put `SERVERS_CRON_SECRET` in the Worker's staging environment (same value
+  as the staging deployment), deploy it, then apply `migrations/20261222b_retire_bill_servers_job.sql` so the old job
+  never runs beside it. Production: the same once the routes are on `main`, with its own secret in Vercel. Afterwards
+  delete the deployed Edge Function, `supabase/functions/bill-servers`, `check_bill_servers_token` and its Vault token.
+  No server had a billing row when this was written (2026-12-22), so nothing was charged either way in between.
+- **Billing trusts the cached `servers.state`.** Reconcile refreshes it every run, so it is right only where the
+  Worker runs reconcile; until production's Worker is deployed it changes there only on page visits and power actions.
 - **UpCloud prepared template** is written up (`tools/server-agent/images/upcloud-build-template.md`) but not built;
   first check whether private templates work across zones. Until then production servers take the slow stock install.
 - **Not yet run through the staging UI:** the Delete button, Reinstall agent, an update 0.3.0 → later and a forced

@@ -1,5 +1,5 @@
 // @route-kind: cron
-// Every 5 minutes (GitHub Actions, servers-reconcile.yml): finish deletes, attach VMs whose create
+// Every 5 minutes (the cron Worker, tools/cron-worker): finish deletes, attach VMs whose create
 // was interrupted, mark vanished servers gone, retry billing seeds, and refresh every server's cached
 // state (billing charges only servers cached as started). Acts only on this deployment's
 // backend (lib/server-reconcile.ts). Bearer SERVERS_CRON_SECRET.
