@@ -9,6 +9,8 @@ import SchemePicker from './scheme-picker'
 import FontPicker from './font-picker'
 import ItemsField from './items-field'
 import VideoField from './video-field'
+import LayoutTiles from './layout-tiles'
+import { LAYOUT_SKETCHES } from './sketch-data'
 import type { ColorSystem } from '@/lib/color-logic'
 import { planAllowsRequired, type Plan } from '@mcloud/merchant/plans'
 
@@ -31,6 +33,7 @@ export default function SettingsFields({
     colors,
     defaultScheme,
     plan,
+    sectionType,
 }: {
     schema: readonly SettingField[]
     values: SettingValues
@@ -44,13 +47,15 @@ export default function SettingsFields({
     defaultScheme?: string
     /** The store's plan: options above it are marked with the plan they need. */
     plan?: Plan
+    /** The section these fields belong to: its Layout field is shown as drawings. */
+    sectionType?: string
 }) {
     const shown = schema.filter((f) => visible(f, values))
     if (shown.length === 0) return null
     return (
         <div className="space-y-4">
             {shown.map((f) => (
-                <SettingControl key={f.id} field={f} raw={values[f.id]} values={values} onChange={(v, key) => onChange(f.id, v, key)} pickImage={pickImage} storeId={storeId} colors={colors} defaultScheme={defaultScheme} plan={plan} />
+                <SettingControl key={f.id} field={f} raw={values[f.id]} values={values} onChange={(v, key) => onChange(f.id, v, key)} pickImage={pickImage} storeId={storeId} colors={colors} defaultScheme={defaultScheme} plan={plan} sectionType={sectionType} />
             ))}
         </div>
     )
@@ -72,6 +77,7 @@ function SettingControl({
     colors,
     defaultScheme,
     plan,
+    sectionType,
 }: {
     field: SettingField
     raw: unknown
@@ -82,6 +88,7 @@ function SettingControl({
     colors?: ColorSystem
     defaultScheme?: string
     plan?: Plan
+    sectionType?: string
 }) {
     const id = useId()
     const str = typeof raw === 'string' ? raw : raw === undefined || raw === null ? '' : String(raw)
@@ -148,6 +155,22 @@ function SettingControl({
             )
         }
         case 'select':
+            // A section's Layout is chosen by picture. A stored value the options no longer list keeps the dropdown.
+            if (f.id === 'layout' && sectionType && LAYOUT_SKETCHES[sectionType] && (!str || f.options.some((o) => o.value === str))) {
+                return (
+                    <LayoutTiles
+                        label={f.label}
+                        type={sectionType}
+                        value={str || fallback}
+                        onChange={onChange}
+                        options={f.options.map((o) => ({
+                            value: o.value,
+                            label: o.label,
+                            badge: o.plan && !planAllowsRequired(plan ?? 'free', o.plan) ? PLAN_NAMES[o.plan] : undefined,
+                        }))}
+                    />
+                )
+            }
             return (
                 <Field label={f.label}>
                     <Select value={str || fallback} onChange={(e) => onChange(e.target.value)}>

@@ -14,7 +14,7 @@ import { THEME_SCHEMA } from '@/lib/theme-schema'
 import { THEME_PRESETS, activePreset, type ThemePreset } from '@/lib/theme-presets'
 import { STORE_THEMES, resolveThemeId, type StoreThemeId } from '@/lib/store-themes'
 import { COLORS_MESSAGE, LAYOUT_MESSAGE } from '@/lib/layout-message'
-import { draftSchemesParam, type ColorSystem } from '@/lib/color-logic'
+import { draftSchemesParam, resolveScheme, type ColorSystem } from '@/lib/color-logic'
 import { patchStoreSettings, savePages, updateStoreColors, updateStoreTheme } from '../actions'
 import { reachLinks } from '@/lib/reach-links'
 import { PLAN_NAMES } from '@/lib/section-plans'
@@ -39,6 +39,7 @@ import ImagePicker from './image-picker'
 import ColorsPanel from './colors-panel'
 import AddSectionDialog, { SECTION_ICONS } from './add-section-dialog'
 import PreviewFrame, { type Device, type PreviewHandle } from './preview-frame'
+import { SketchColorsProvider, type SketchColors } from './sketch'
 import type { PickImage } from './image-field'
 
 type SectionDef = { label: string; description?: string; schema?: readonly SettingField[]; plan?: 'hobby' | 'pro' }
@@ -208,6 +209,8 @@ export default function EditorClient({
         [stateRef],
     )
     const colors = colorsOf(doc.theme)
+    // The pickers' drawings wear the store's own (unsaved) page colours.
+    const sketchColors = useMemo<SketchColors>(() => resolveScheme(colors, colors.page).colors, [colors])
     useEffect(() => { preview.current?.post(colorsMessage()) }, [colors, colorsMessage])
 
     // The nav and footer are drawn from the saved store, so the unsaved layout is posted
@@ -467,6 +470,7 @@ export default function EditorClient({
     const canUndoToast = toast?.undoAt != null && toast.undoAt === state.version
 
     return (
+        <SketchColorsProvider value={sketchColors}>
         <div className="flex h-full min-h-0 flex-col bg-background">
             {/* ── Top bar ── */}
             <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-card px-2 md:px-3">
@@ -761,6 +765,7 @@ export default function EditorClient({
                 }}
             />
         </div>
+        </SketchColorsProvider>
     )
 }
 
@@ -923,6 +928,7 @@ function SectionPanel({
                         pickImage={pickImage}
                         storeId={storeId}
                         plan={plan}
+                        sectionType={section.type}
                         onChange={(field, value, key) => dispatch({ type: 'section-field', page, index, field, value, key })}
                     />
                 )}

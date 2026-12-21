@@ -7,6 +7,7 @@ import { Field, TextInput } from '@mcloud/ui/kit/form'
 import { cn } from '@mcloud/ui/utils'
 import { PAGE_TEMPLATES, type PageTemplate } from '@mcloud/verticals'
 import { slugFromTitle, uniqueSlug } from '@/lib/page-slug-logic'
+import { PageSketch } from './sketch'
 
 const TEMPLATE_ICONS: Record<PageTemplate['id'], string> = {
     blank: 'note_add',
@@ -52,7 +53,7 @@ export default function AddPageDialog({
             aria-labelledby="add-page-title"
             onCancel={(e) => { e.preventDefault(); onClose() }}
             onClick={(e) => { if (e.target === ref.current) onClose() }}
-            className="m-auto w-[min(40rem,calc(100vw-2rem))] rounded-lg border border-border bg-card p-0 text-foreground shadow-xl backdrop:bg-black/40"
+            className="m-auto w-[min(46rem,calc(100vw-2rem))] rounded-lg border border-border bg-card p-0 text-foreground shadow-xl backdrop:bg-black/40"
         >
             <header className="flex items-center justify-between border-b border-border px-5 py-3">
                 <h2 id="add-page-title" className="text-[1rem] font-semibold">Add a page</h2>
@@ -66,7 +67,7 @@ export default function AddPageDialog({
             >
                 <div className="max-h-[65vh] overflow-y-auto p-5">
                     <p className="mb-3 text-[0.8125rem] font-medium text-muted-foreground">Start from</p>
-                    <ul className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Page template">
+                    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Page template">
                         {PAGE_TEMPLATES.map((t) => {
                             const on = t.id === picked.id
                             return (
@@ -76,22 +77,19 @@ export default function AddPageDialog({
                                         role="radio"
                                         aria-checked={on}
                                         onClick={() => { setPicked(t); if (!typed) setTitle(t.title) }}
+                                        title={t.sections.map((s) => sectionLabel(s.type)).join(' · ')}
                                         className={cn(
-                                            'flex h-full w-full items-start gap-3 rounded-md border p-3 text-left transition-colors',
+                                            'flex h-full w-full flex-col rounded-lg border p-2 text-left transition-colors',
                                             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
-                                            on ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50',
+                                            on ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-foreground/40',
                                         )}
                                     >
-                                        <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-md', on ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}>
-                                            <Icon name={TEMPLATE_ICONS[t.id]} size={17} />
+                                        <PageSketch types={t.sections.map((s) => s.type)} className="rounded-md ring-1 ring-border/60" />
+                                        <span className="mt-2 flex items-center gap-1.5 px-0.5 text-[0.875rem] font-medium">
+                                            <Icon name={TEMPLATE_ICONS[t.id]} size={15} className={on ? 'text-primary' : 'text-muted-foreground'} />
+                                            {t.name}
                                         </span>
-                                        <span className="min-w-0">
-                                            <span className="block text-[0.875rem] font-medium">{t.name}</span>
-                                            <span className="block text-[0.8125rem] text-muted-foreground">{t.description}</span>
-                                            <span className="mt-1.5 block text-[0.75rem] text-muted-foreground/80">
-                                                {t.sections.map((s) => sectionLabel(s.type)).join(' · ')}
-                                            </span>
-                                        </span>
+                                        <span className="mt-0.5 px-0.5 text-[0.75rem] leading-snug text-muted-foreground">{t.description}</span>
                                     </button>
                                 </li>
                             )
