@@ -292,6 +292,9 @@ export default function ClassicProductsPage({
     const hasProducts = products.length > 0
     const hasServices = services.length > 0
     const showTabs = hasProducts && hasServices
+    // One list at a time: the tabs when the store has both, otherwise whichever it has. A store that sells
+    // only products never sees an empty services card (and the reverse); with neither, the products one.
+    const view: 'products' | 'services' = showTabs ? activeTab : hasServices && !hasProducts ? 'services' : 'products'
 
     return (
         <div className="min-h-screen">
@@ -347,7 +350,7 @@ export default function ClassicProductsPage({
                 )}
 
                 {/* Products grid */}
-                {(!showTabs || activeTab === 'products') && (
+                {view === 'products' && (
                     <>
                         {filteredProducts.length === 0 ? (
                             <div className="text-center py-20">
@@ -387,7 +390,7 @@ export default function ClassicProductsPage({
                 )}
 
                 {/* Services grid */}
-                {(!showTabs || activeTab === 'services') && (
+                {view === 'services' && (
                     <>
                         {filteredServices.length === 0 ? (
                             <div className="text-center py-20">
