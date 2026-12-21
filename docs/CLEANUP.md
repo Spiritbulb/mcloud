@@ -311,8 +311,11 @@ prepared image enrol 41 seconds after create, and create, delete, heartbeat, rei
 (design: `docs/superpowers/specs/2026-12-02-server-agent-go-and-reliability-design.md`; run:
 `docs/test-runs/2026-12-02-go-agent-prepared-image`). All of it is on `staging`. Left, in the order it blocks real use:
 
-- **Deploy `bill-servers` with the lifecycle filter.** The repo copy (`supabase/functions/bill-servers`) stops
-  charging once delete starts; the deployed version 7 does not have that yet. Deploying changes production billing.
+- **Deploy `bill-servers` with the lifecycle filter and atomic charging.** The repo copy (`supabase/functions/bill-servers`)
+  stops charging once delete starts, claims each billing window before charging it (overlapping runs cannot charge the same
+  hours twice) and charges through `adjust_org_wallet` (a top-up landing mid-charge is never lost). The deployed version 7
+  has none of that yet. Deploying changes production billing; the repo has no Deno toolchain or tests for it, so run it once
+  against a staging server before production.
 - **Reconciler secrets.** `SERVERS_CRON_SECRET` on staging and `SERVERS_CRON_SECRET_STAGING` in GitHub; until both
   exist the 5-minute job skips. Production gets its own job and secret when this reaches main.
 - **UpCloud prepared template** is written up (`tools/server-agent/images/upcloud-build-template.md`) but not built;

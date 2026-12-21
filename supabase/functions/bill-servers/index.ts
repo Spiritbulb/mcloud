@@ -89,74 +89,80 @@ Deno.serve(async (req: Request) => {
     const chargeCents = Math.round(row.hourly_rate_cents * elapsedHours);
     if (chargeCents <= 0) continue;
 
+    const nowIso = now.toISOString();
+    let claimed = false;
     try {
-      const { data: wallet, error: walletErr } = await supabase
+      // Claim this billing window before charging it: the update matches only while last_billed_at is
+      // still what we read, so an overlapping run (or a retry) never charges the same hours twice.
+      const { data: claim, error: claimErr } = await supabase
+        .from("server_billing")
+        .update({ last_billed_at: nowIso, updated_at: nowIso })
+        .eq("server_id", row.server_id)
+        .eq("last_billed_at", row.last_billed_at)
+        .is("suspended_at", null)
+        .select("server_id");
+      if (claimErr) throw new Error(claimErr.message);
+      if (!claim?.length) continue; // another run billed it
+      claimed = true;
+
+      // adjust_org_wallet locks the wallet row, refuses to go below zero (P0001) and writes the ledger
+      // entry in the same statement, so a top-up landing at the same moment is never lost.
+      const { error: chargeErr } = await supabase.rpc("adjust_org_wallet", {
+        p_org_id: row.org_id,
+        p_amount_cents: -chargeCents,
+        p_kind: "hourly_charge",
+        p_server_id: row.server_id,
+        p_metadata: { elapsedHours },
+      });
+
+      if (!chargeErr) {
+        results.push({ serverId: row.server_id, chargedCents: chargeCents, suspended: false });
+        continue;
+      }
+      if (chargeErr.code !== "P0001") throw new Error(chargeErr.message);
+      // From here the window is spent: a partial charge may land, and a failed stop is retried by
+      // the next run (which bills from now), so the window is never handed back.
+      claimed = false;
+
+      // Not enough to cover the hours: take what is left (atomically too), then stop the server.
+      const { data: wallet } = await supabase
         .from("org_wallets")
         .select("balance_cents")
         .eq("org_id", row.org_id)
-        .single();
-
-      if (walletErr) throw new Error(walletErr.message);
-      const balanceCents = wallet?.balance_cents ?? 0;
-
-      if (balanceCents < chargeCents) {
-        if (balanceCents > 0) {
-          const newBalance = 0;
-          const { error: updErr } = await supabase
-            .from("org_wallets")
-            .update({ balance_cents: newBalance, updated_at: now.toISOString() })
-            .eq("org_id", row.org_id);
-          if (updErr) throw new Error(updErr.message);
-
-          const { error: ledgerErr } = await supabase.from("wallet_ledger_entries").insert({
-            org_id: row.org_id,
-            amount_cents: -balanceCents,
-            balance_after_cents: newBalance,
-            kind: "hourly_charge",
-            server_id: row.server_id,
-            metadata: { partial: true, elapsedHours, fullChargeCents: chargeCents },
-          });
-          if (ledgerErr) throw new Error(ledgerErr.message);
-        }
-
-        await stopServer(supabase, server.upcloud_uuid);
-
-        await supabase.from("servers").update({ state: "stopped" }).eq("id", row.server_id);
-
-        await supabase
-          .from("server_billing")
-          .update({ suspended_at: now.toISOString(), updated_at: now.toISOString() })
-          .eq("server_id", row.server_id);
-
-        results.push({ serverId: row.server_id, chargedCents: balanceCents, suspended: true });
-        continue;
+        .maybeSingle();
+      const left = Number(wallet?.balance_cents ?? 0);
+      let taken = 0;
+      if (left > 0) {
+        const { error: partialErr } = await supabase.rpc("adjust_org_wallet", {
+          p_org_id: row.org_id,
+          p_amount_cents: -left,
+          p_kind: "hourly_charge",
+          p_server_id: row.server_id,
+          p_metadata: { partial: true, elapsedHours, fullChargeCents: chargeCents },
+        });
+        // The balance moved in between (another charge): take nothing rather than guess.
+        if (!partialErr) taken = left;
       }
 
-      const newBalance = balanceCents - chargeCents;
-      const { error: updErr } = await supabase
-        .from("org_wallets")
-        .update({ balance_cents: newBalance, updated_at: now.toISOString() })
-        .eq("org_id", row.org_id);
-      if (updErr) throw new Error(updErr.message);
+      await stopServer(supabase, server.upcloud_uuid);
 
-      const { error: ledgerErr } = await supabase.from("wallet_ledger_entries").insert({
-        org_id: row.org_id,
-        amount_cents: -chargeCents,
-        balance_after_cents: newBalance,
-        kind: "hourly_charge",
-        server_id: row.server_id,
-        metadata: { elapsedHours },
-      });
-      if (ledgerErr) throw new Error(ledgerErr.message);
+      await supabase.from("servers").update({ state: "stopped" }).eq("id", row.server_id);
 
-      const { error: billedErr } = await supabase
+      await supabase
         .from("server_billing")
-        .update({ last_billed_at: now.toISOString(), updated_at: now.toISOString() })
+        .update({ suspended_at: nowIso, updated_at: nowIso })
         .eq("server_id", row.server_id);
-      if (billedErr) throw new Error(billedErr.message);
 
-      results.push({ serverId: row.server_id, chargedCents: chargeCents, suspended: false });
+      results.push({ serverId: row.server_id, chargedCents: taken, suspended: true });
     } catch (e) {
+      // Nothing was charged for this window: hand it back so the next run bills these hours.
+      if (claimed) {
+        await supabase
+          .from("server_billing")
+          .update({ last_billed_at: row.last_billed_at })
+          .eq("server_id", row.server_id)
+          .eq("last_billed_at", nowIso);
+      }
       results.push({
         serverId: row.server_id,
         chargedCents: 0,
