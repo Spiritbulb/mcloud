@@ -14,6 +14,7 @@ import { testimonialsFor } from '@/lib/testimonial-reviews'
 import { getStorePlan } from '@mcloud/merchant/plans-server'
 import { defaultHomeSections, type PageSection } from '@/lib/sections'
 import { verifyPreview } from '@/lib/preview'
+import LiquidHtml from '@/components/store/liquid-html'
 
 export interface HomeProps {
     slug: string
@@ -128,6 +129,7 @@ export async function StoreHome({ slug, pageSlug = '', preview, token, settings,
     const featured = withReviewAggregates(baseFeatured, aggregates)
 
     // Render the page via Liquid. A render error shows a short message (see the catch).
+    let html: string
     try {
         // The Editor also previews UNSAVED record edits (hero slides, gallery photos), which live in the Editor's draft and are never
         // persisted until Save. Same token gate as `preview` above: honoured only for
@@ -168,11 +170,10 @@ export async function StoreHome({ slug, pageSlug = '', preview, token, settings,
             }
         }
         // The Editor preview notes sections with nothing to show; a visitor never gets the notes.
-        const html = await renderPage(sections, {
+        html = await renderPage(sections, {
             ...context, colors, placeholders: previewing, plan: await getStorePlan(rawStore.id),
             reviews: await testimonialsFor(supabase, rawStore.id, sections),
         })
-        return <div data-liquid suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
     } catch (err) {
         // No second renderer to fall back to (owner's decision, 2026-12-04): log it and say so plainly.
         console.error('[storefront] Liquid page render failed:', err)
@@ -183,4 +184,5 @@ export async function StoreHome({ slug, pageSlug = '', preview, token, settings,
             </div>
         )
     }
+    return <LiquidHtml html={html} />
 }

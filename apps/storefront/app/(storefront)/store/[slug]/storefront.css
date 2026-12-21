@@ -507,16 +507,20 @@ html:has(.storefront-root[data-sf-tone="dark"]) { color-scheme: dark; }
 
 /* ── Product Card Animations ─────────────────────────── */
 
-/* Fade-in on mount via scroll observer */
+/* Fade-in as cards scroll into view. LiquidHtml (components/store/liquid-html.tsx) arms it
+   with data-sf-reveal; until then, and if it never runs, cards are simply visible. */
 .sf-animate-fadein {
-    opacity: 0;
-    transform: translateY(16px);
     transition: opacity 0.4s ease, transform 0.4s ease;
 }
 
-.sf-animate-fadein.sf-visible {
-    opacity: 1;
-    transform: translateY(0);
+[data-sf-reveal] .sf-animate-fadein:not(.sf-visible) {
+    opacity: 0;
+    transform: translateY(16px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sf-animate-fadein { transition: none; }
+    [data-sf-reveal] .sf-animate-fadein:not(.sf-visible) { opacity: 1; transform: none; }
 }
 
 /* Image zoom on hover */
