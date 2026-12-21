@@ -15,7 +15,7 @@ import { Panel } from '@mcloud/ui/kit/panel'
 import { Row } from '@mcloud/ui/kit/reach/row'
 import { Section } from '@mcloud/ui/kit/reach/section'
 import { Sentence } from '@mcloud/ui/kit/reach/sentence'
-import { Skeleton } from '@mcloud/ui/kit/skeleton'
+import { Loading } from '@mcloud/ui/kit/loading'
 import { reachLinks } from '@/lib/reach-links'
 import { updateSetupChecklist } from '@/lib/admin/setup-checklist-actions'
 import { firstOrderBanner, greeting, hasSold, hourIn, todoRows, weekSentence, type HomeLinks } from './home-logic'
@@ -88,12 +88,7 @@ export default function SettingsHomeClient({ slug, orgSlug, initialData = null, 
     }
     if (!store) {
         return (
-            <div className="space-y-6">
-                <Skeleton className="h-9 w-72" />
-                <Skeleton className="h-4 w-48" />
-                <Skeleton className="h-16 w-full max-w-2xl" />
-                <Skeleton className="h-40 w-full" />
-            </div>
+            <Loading page label="Loading your store…" />
         )
     }
 

@@ -9,7 +9,7 @@ import { LoadError } from '@mcloud/ui/kit/load-error'
 import { PageHeader } from '@mcloud/ui/kit/page-header'
 import { helpFor } from '@/lib/help-links'
 import { Panel } from '@mcloud/ui/kit/panel'
-import { Skeleton } from '@mcloud/ui/kit/skeleton'
+import { Loading } from '@mcloud/ui/kit/loading'
 import { Stat, StatStrip } from '@mcloud/ui/kit/stat-strip'
 import { Tabs } from '@mcloud/ui/kit/tabs'
 import { cn } from '@mcloud/ui/utils'
@@ -311,7 +311,7 @@ export default function AnalyticsClient({ slug, storeName, plan, pendingOrdersHr
                             </div>
                         </>
                     ) : (
-                        <Skeleton className="h-[16.25rem] w-full rounded-lg" />
+                        <Loading label="Loading analytics…" className="h-[16.25rem] rounded-lg border border-border" />
                     )}
                 </>
             )}

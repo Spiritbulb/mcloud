@@ -2,8 +2,9 @@ import type { CSSProperties } from 'react'
 import { cn } from '../utils'
 import { skeletonWidth } from './ui-logic'
 
-// Loading placeholders. Screens fetch on the client, and the kit owns what "loading" looks like,
-// so a page passes `loading` (or renders these) instead of drawing its own grey boxes.
+// Placeholder shapes. For data a screen is loading, use <Loading> (./loading) instead: skeletons only help
+// when they copy the real layout exactly. Keep these for fixed-size pieces that always match (StatStrip tiles)
+// and for <Spinner>, the inline spinner for buttons and status text.
 
 export function Skeleton({ className, style }: { className?: string; style?: CSSProperties }) {
     return <span aria-hidden className={cn('block animate-pulse rounded bg-muted/70', className)} style={style} />

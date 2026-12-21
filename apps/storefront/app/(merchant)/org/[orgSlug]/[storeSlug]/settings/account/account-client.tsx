@@ -12,7 +12,8 @@ import { Section } from '@mcloud/ui/kit/reach/section'
 import type { ReachLinks } from '@/lib/reach-links'
 import { formatPlanPrice } from '@mcloud/merchant/plans'
 import { Panel } from '@mcloud/ui/kit/panel'
-import { SkeletonLines, Spinner } from '@mcloud/ui/kit/skeleton'
+import { Spinner } from '@mcloud/ui/kit/skeleton'
+import { Loading } from '@mcloud/ui/kit/loading'
 import { initials } from '@mcloud/ui/kit/ui-logic'
 import { deleteAccount, getSessions, updateAvatar, updateDisplayName } from './actions'
 
@@ -195,7 +196,7 @@ function ActivityPanel() {
                     }}
                 />
             ) : !sessions ? (
-                <div className="p-4"><SkeletonLines lines={2} /></div>
+                <Loading label="Loading sign-ins…" />
             ) : sessions.length === 0 ? (
                 <p className="px-4 py-4 text-[0.875rem] text-muted-foreground">No recent sign-ins found.</p>
             ) : (

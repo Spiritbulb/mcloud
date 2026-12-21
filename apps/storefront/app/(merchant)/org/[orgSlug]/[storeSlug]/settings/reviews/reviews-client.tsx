@@ -12,7 +12,7 @@ import { LoadError } from '@mcloud/ui/kit/load-error'
 import { Notice } from '@mcloud/ui/kit/notice'
 import { PageHeader } from '@mcloud/ui/kit/page-header'
 import { Panel } from '@mcloud/ui/kit/panel'
-import { Skeleton } from '@mcloud/ui/kit/skeleton'
+import { Loading } from '@mcloud/ui/kit/loading'
 import { Tabs } from '@mcloud/ui/kit/tabs'
 import AddReviewForm from './add-review-form'
 
@@ -116,7 +116,7 @@ export default function ReviewsClient({ storeId, storeSlug }: { storeId: string;
                 {loadError && !loading ? (
                     <LoadError message={loadError} onRetry={load} />
                 ) : loading && reviews.length === 0 ? (
-                    <ReviewsSkeleton />
+                    <Loading label="Loading reviews…" />
                 ) : reviews.length === 0 ? (
                     <EmptyState icon="reviews" title={EMPTY[filter].title} description={EMPTY[filter].description} />
                 ) : (
@@ -180,30 +180,5 @@ export default function ReviewsClient({ storeId, storeSlug }: { storeId: string;
                 onCancel={() => setDeleteTarget(null)}
             />
         </div>
-    )
-}
-
-/** Placeholder reviews with the same rows as the real list, so nothing moves when they arrive. */
-function ReviewsSkeleton() {
-    return (
-        <ul role="status" aria-busy className="divide-y divide-border">
-            {[0, 1, 2].map((i) => (
-                <li key={i} aria-hidden className="space-y-2 p-4">
-                    <div className="flex items-center gap-3">
-                        <Skeleton className="h-3.5 w-20" />
-                        <Skeleton className="h-5 w-16 rounded-full" />
-                    </div>
-                    <Skeleton className="h-3" style={{ width: `${[88, 64, 76][i]}%` }} />
-                    <div className="flex items-center justify-between gap-3">
-                        <Skeleton className="h-3 w-48 max-w-[50%]" />
-                        <div className="flex gap-2">
-                            <Skeleton className="h-8 w-24 rounded-md" />
-                            <Skeleton className="h-8 w-8 rounded-md" />
-                        </div>
-                    </div>
-                </li>
-            ))}
-            <li className="sr-only">Loading reviews…</li>
-        </ul>
     )
 }

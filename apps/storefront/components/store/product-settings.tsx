@@ -14,7 +14,8 @@ import { Notice } from '@mcloud/ui/kit/notice'
 import { PageHeader } from '@mcloud/ui/kit/page-header'
 import { helpFor } from '@/lib/help-links'
 import { Panel } from '@mcloud/ui/kit/panel'
-import { SkeletonRows, Spinner } from '@mcloud/ui/kit/skeleton'
+import { Spinner } from '@mcloud/ui/kit/skeleton'
+import { Loading } from '@mcloud/ui/kit/loading'
 import { Table, Td, Th, Tr } from '@mcloud/ui/kit/table'
 import ImageUpload from './image-upload'
 import { Product, Variant } from '@mcloud/themes/types'
@@ -429,7 +430,7 @@ export default function ProductSettings({
                         </thead>
                         <tbody>
                             {loading ? (
-                                <SkeletonRows columns={5} rows={3} />
+                                <tr><td colSpan={5}><Loading label="Loading products…" /></td></tr>
                             ) : (
                                 products.map((product) => (
                                     <Tr key={product.id}>
