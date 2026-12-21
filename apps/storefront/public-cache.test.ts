@@ -84,3 +84,18 @@ test("a product page's rating counts only that product's reviews", () => {
     assert.match(src, /getReviewAggregates\(supabase, rawStore\.id, \[productData\.id\]\)/)
     assert.doesNotMatch(src, /from\('product_reviews'\)/)
 })
+
+test('public store pages read the store through the cached row, not their own query', () => {
+    const base = path.join(import.meta.dirname, 'app', '(storefront)', 'store', '[slug]')
+    const offenders: string[] = []
+    const walk = (d: string) => {
+        for (const e of readdirSync(d, { withFileTypes: true })) {
+            const p = path.join(d, e.name)
+            if (e.isDirectory()) walk(p)
+            // The legacy settings redirect is a route handler, not a page.
+            else if (/\.tsx$/.test(e.name) && /from\('stores'\)/.test(readFileSync(p, 'utf8'))) offenders.push(path.relative(base, p))
+        }
+    }
+    walk(base)
+    assert.deepEqual(offenders, [], 'use getStoreRow / getActiveStoreRow (lib/store-queries.ts)')
+})

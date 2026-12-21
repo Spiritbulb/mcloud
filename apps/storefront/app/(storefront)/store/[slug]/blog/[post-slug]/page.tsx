@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { markdownToHtml } from '@/lib/md'
 import type { BlogPost } from '@mcloud/themes/types'
 import { resolveTheme } from '@mcloud/themes/resolver'
+import { getActiveStoreRow } from '@/lib/store-queries'
 
 export const revalidate = 3600
 
@@ -19,9 +20,7 @@ export async function generateMetadata({ params }: Props) {
     const { slug, 'post-slug': postSlug } = await params
     const supabase = createPublicClient()
 
-    const { data: store } = await supabase
-        .from('stores').select('id, name')
-        .eq('slug', slug).eq('is_active', true).single()
+    const store = await getActiveStoreRow(slug)
     if (!store) return { title: 'Store not found' }
 
     const { data: post } = await supabase
@@ -45,9 +44,7 @@ export default async function BlogPostRoute({ params }: Props) {
     const { slug, 'post-slug': postSlug } = await params
     const supabase = createPublicClient()
 
-    const { data: rawStore } = await supabase
-        .from('stores').select('*')
-        .eq('slug', slug).eq('is_active', true).single()
+    const rawStore = await getActiveStoreRow(slug)
     if (!rawStore) notFound()
 
     const { data: post } = await supabase

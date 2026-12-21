@@ -1,5 +1,5 @@
-import { createPublicClient } from '@mcloud/db/server'
 import type { Metadata } from 'next'
+import { getActiveStoreRow } from '@/lib/store-queries'
 
 interface Props {
     params: Promise<{ slug: string }>
@@ -7,11 +7,8 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const { slug } = await params
-    const supabase = createPublicClient()
 
-    const { data: store } = await supabase
-        .from('stores').select('name, description')
-        .eq('slug', slug).eq('is_active', true).single()
+    const store = await getActiveStoreRow(slug)
     if (!store) return { title: 'Services' }
 
     return {

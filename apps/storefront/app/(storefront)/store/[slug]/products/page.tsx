@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { castStore, castProductItems } from '@/lib/db-cast'
 import { getReviewAggregates, withReviewAggregates } from '@/lib/reviews'
 import { resolveTheme } from '@mcloud/themes/resolver'
+import { getActiveStoreRow } from '@/lib/store-queries'
 
 export const revalidate = 3600
 
@@ -13,10 +14,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props) {
     const { slug } = await params
-    const supabase = createPublicClient()
-    const { data: store } = await supabase
-        .from('stores').select('name, description')
-        .eq('slug', slug).eq('is_active', true).single()
+    const store = await getActiveStoreRow(slug)
     if (!store) return { title: 'Products' }
     return {
         title: `Products — ${store.name}`,
@@ -28,9 +26,7 @@ export default async function ProductsPage({ params }: Props) {
     const { slug } = await params
     const supabase = createPublicClient()
 
-    const { data: rawStore } = await supabase
-        .from('stores').select('*')
-        .eq('slug', slug).eq('is_active', true).single()
+    const rawStore = await getActiveStoreRow(slug)
     if (!rawStore) notFound()
 
     const [

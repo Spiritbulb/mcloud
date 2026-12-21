@@ -48,6 +48,12 @@ const loadStoreRow = (slug: string) =>
 
 export const getStoreRow = cache(loadStoreRow)
 
+/** The store row for a public page: the cached, tagged row above, or null when there is none or it is switched off. */
+export async function getActiveStoreRow(slug: string) {
+    const row = await getStoreRow(slug)
+    return row && row.is_active ? row : null
+}
+
 export const getStoreTheme = cache(async (storeId: string) => {
     const { data } = await createPublicClient()
         .from('store_themes')

@@ -13,6 +13,7 @@ import { castStore, castProducts, castCollections } from '@/lib/db-cast'
 import { dropRetiredImages } from '@mcloud/merchant/retired-images'
 import { storeColors } from '@/lib/store-colors'
 import LiquidHtml from '@/components/store/liquid-html'
+import { getActiveStoreRow } from '@/lib/store-queries'
 
 // Served from the CDN; merchant edits call revalidateStore(), this is the backstop.
 export const revalidate = 3600
@@ -29,12 +30,7 @@ export default async function ProductDetailPage({ params }: Props) {
     const { slug, 'product-slug': productSlug } = await params
     const supabase = createPublicClient()
 
-    const { data: rawStore } = await supabase
-        .from('stores')
-        .select('*, theme:store_themes(puck_pages)')
-        .eq('slug', slug)
-        .eq('is_active', true)
-        .single()
+    const rawStore = await getActiveStoreRow(slug)
     if (!rawStore) notFound()
 
     const { data: productData } = await supabase

@@ -2,8 +2,8 @@ import '@/app/(storefront)/store/[slug]/storefront.css'
 
 import { getPublishedPage } from '@/lib/pages'
 import { StoreHome } from '../../store-home'
-import { createPublicClient } from '@mcloud/db/server'
 import type { Metadata } from 'next'
+import { getActiveStoreRow } from '@/lib/store-queries'
 
 // A store's own pages (About, Contact, anything the merchant authors) live as
 // rows in `pages` with a section list, exactly like the home page. Home is
@@ -22,14 +22,9 @@ export function generateStaticParams() {
 
 type Params = Promise<{ slug: string; pageSlug: string }>
 
+/** The layout's cached, tagged store row: no second read. */
 async function loadStore(slug: string) {
-    const supabase = createPublicClient()
-    const { data } = await supabase
-        .from('stores')
-        .select('*')
-        .eq('slug', slug)
-        .single()
-    return data
+    return getActiveStoreRow(slug)
 }
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
