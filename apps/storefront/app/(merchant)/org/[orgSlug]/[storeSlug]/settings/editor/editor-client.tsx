@@ -369,6 +369,18 @@ export default function EditorClient({
         }
     }, [slug, dispatch, stateRef])
 
+    /**
+     * Publish the open draft page and save, in one step: what a merchant does when the page is
+     * ready. A refused save (the plan's page limit) keeps the page marked to publish, with the
+     * reason shown, so nothing they made is lost.
+     */
+    const publishPage = useCallback(async (id: string) => {
+        dispatch({ type: 'page-op', op: { op: 'publish', id, published: true } })
+        await save()
+        const live = stateRef.current.saved.pages.find((p) => p.id === id)
+        if (live?.isPublished) setToast({ label: `${live.title} is live on your site.`, undoAt: null })
+    }, [dispatch, save, stateRef])
+
     const undo = useCallback(() => dispatch({ type: 'undo' }), [dispatch])
     const redo = useCallback(() => dispatch({ type: 'redo' }), [dispatch])
 
@@ -468,6 +480,8 @@ export default function EditorClient({
         })(),
     }))
     const canUndoToast = toast?.undoAt != null && toast.undoAt === state.version
+    /** The open page is a draft: publishing it is the main action, everywhere it shows. */
+    const isDraft = !!page && !page.isPublished
 
     return (
         <SketchColorsProvider value={sketchColors}>
@@ -504,18 +518,6 @@ export default function EditorClient({
                     onAdd={() => setAddingPage(true)}
                     onArrange={() => { closeSectionPanel(); setView('menu'); setMobilePane('edit') }}
                 />
-                {page && !page.isPublished && (
-                    <Button
-                        variant="ghost"
-                        className="hidden sm:inline-flex"
-                        title="Publish this page when you save"
-                        onClick={() => pageOp({ op: 'publish', id: page.id, published: true })}
-                    >
-                        <Icon name="publish" size={15} />
-                        Publish
-                    </Button>
-                )}
-
                 <div className="mx-auto hidden items-center rounded-md border border-border bg-muted/40 p-0.5 md:flex" role="group" aria-label="Preview size">
                     {(['desktop', 'tablet', 'mobile'] as const).map((d) => (
                         <button
@@ -576,12 +578,39 @@ export default function EditorClient({
                     {dirty && !saving && (
                         <Button variant="ghost" className="hidden sm:inline-flex" onClick={() => setConfirmDiscard(true)}>Discard</Button>
                     )}
-                    <Button variant="primary" onClick={() => void save()} disabled={!dirty || saving} title="Save (Ctrl+S)">
-                        {saving ? <Spinner size={13} /> : justSaved && !dirty ? <Icon name="check" size={15} /> : null}
-                        {saving ? 'Saving…' : justSaved && !dirty ? 'Saved' : 'Save'}
-                    </Button>
+                    {isDraft ? (
+                        <>
+                            {/* A draft's main action is to publish it; saving it as a draft is the quiet one. */}
+                            <Button variant="ghost" className="hidden sm:inline-flex" onClick={() => void save()} disabled={!dirty || saving} title="Save draft (Ctrl+S)">
+                                Save draft
+                            </Button>
+                            <Button variant="primary" onClick={() => void publishPage(page.id)} disabled={saving} title="Publish this page and save">
+                                {saving ? <Spinner size={13} /> : <Icon name="publish" size={15} />}
+                                {saving ? 'Publishing…' : 'Publish'}
+                            </Button>
+                        </>
+                    ) : (
+                        <Button variant="primary" onClick={() => void save()} disabled={!dirty || saving} title="Save (Ctrl+S)">
+                            {saving ? <Spinner size={13} /> : justSaved && !dirty ? <Icon name="check" size={15} /> : null}
+                            {saving ? 'Saving…' : justSaved && !dirty ? 'Saved' : 'Save'}
+                        </Button>
+                    )}
                 </div>
             </header>
+
+            {isDraft && (
+                <div className="flex shrink-0 items-center gap-3 border-b border-amber-500/30 bg-amber-500/10 px-3 py-2 md:px-4">
+                    <Icon name="visibility_off" size={18} className="shrink-0 text-amber-700 dark:text-amber-300" />
+                    <p className="min-w-0 flex-1 text-[0.8125rem] leading-snug">
+                        <span className="font-semibold">{page.title} is a draft.</span>{' '}
+                        <span className="text-muted-foreground">Visitors can&apos;t see it until you publish it.</span>
+                    </p>
+                    <Button variant="primary" size="sm" className="shrink-0" onClick={() => void publishPage(page.id)} disabled={saving}>
+                        {saving ? <Spinner size={13} /> : <Icon name="publish" size={15} />}
+                        Publish page
+                    </Button>
+                </div>
+            )}
 
             {errors.length > 0 && (
                 <div className="shrink-0 border-b border-border px-3 py-2">
