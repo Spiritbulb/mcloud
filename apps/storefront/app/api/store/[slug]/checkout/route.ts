@@ -25,10 +25,11 @@ import { getActiveStoreId, getStoreCustomer } from '@/lib/customer-auth'
 import { createOrderWithPayment, type OrderLineInput, type DeliveryInput } from '@/lib/orders'
 import { MAX_LINE_QUANTITY, lineQuantity, stockShortfall } from '@/lib/checkout-stock'
 import { normalizeContact } from '@/lib/checkout-customer-logic'
-import { guestCheckoutAllowed, parseGuestEmail } from '@/lib/guest-checkout-logic'
-import { parseCheckoutDetails } from '@/lib/checkout-details-logic'
+import { guestCheckoutAllowed, parseGuestEmail } from '@mcloud/merchant/guest-checkout-logic'
+import { parseCheckoutDetails } from '@mcloud/merchant/checkout-details-logic'
 import { countTaken, UNCOUNTED_ORDER_STATUSES } from '@/lib/seats'
 import { guestOrderBlocked, recordGuestOrder } from '../../_route-ratelimit'
+import { clientIp } from '@mcloud/merchant/client-ip'
 
 
 const noStore = { 'Cache-Control': 'no-store' }
@@ -76,7 +77,7 @@ export async function POST(
     if (!storeId) return NextResponse.json({ error: 'Store not found' }, { status: 404, headers: noStore })
 
     const admin = await createClient()
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown'
+    const ip = clientIp(req.headers)
 
     // Who is ordering, settled before any pricing work.
     const customer = await getStoreCustomer(storeId)

@@ -11,6 +11,10 @@ import { createPublicClient } from '@mcloud/db/server'
 import { getStorePlan } from '@mcloud/merchant/plans-server'
 import { dropRetiredImages } from '@mcloud/merchant/retired-images'
 
+/** The store columns a public page may read. Not owner_id, org_id, views or the legacy is_pro/pro_* cache. */
+export const PUBLIC_STORE_COLUMNS =
+    'id, name, slug, description, logo_url, icon_url, currency, settings, is_active, custom_domain, timezone, type, created_at, updated_at'
+
 /** The cache tag every cached page of a store carries. One tag purges all of them. */
 export const storeTag = (slug: string) => `store:${slug}`
 
@@ -27,7 +31,9 @@ const loadStoreRow = (slug: string) =>
         async () => {
             const { data } = await createPublicClient()
                 .from('stores')
-                .select('*')
+                // Only what public pages render: this row is handed to client components, so owner,
+                // org and plan columns would reach every visitor's browser. Plans come from getStorePlan.
+                .select(PUBLIC_STORE_COLUMNS)
                 .eq('slug', slug)
                 .single()
             // Logo, icon and settings images on the retired R2 storage no longer load.

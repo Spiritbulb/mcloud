@@ -135,9 +135,11 @@ id. Foreign keys in the database are keyed on that. Do **not** remove the `auth0
 
 ## Known traps
 
-- `packages/themes/src/classic/*` imports `apps/storefront/{components,contexts,lib}` by relative path.
+- `packages/themes/src/classic/*` imports `apps/storefront/{components,contexts}` by relative path.
   Moving or deleting those storefront files breaks themes (`MdxContent`, `buttons/copy`, `WishlistButton`,
-  `CartContext`, `CustomerAuthContext`, `currency`). `tsc` in storefront catches it; treat it as the guard.
+  `CartContext`, `CustomerAuthContext`, `StoreContext`). `tsc` in storefront catches it; treat it as the guard.
+  The pure checkout logic it used (`currency`, `checkout-details-logic`, `delivery-zones-logic`, `guest-checkout-logic`)
+  now lives in `@mcloud/merchant`.
 - The payment routes live in **web** (`api/payments/*`): the Daraja callback and PayPal return URLs are registered
   externally and point there, and browsers call them via `webApi()`. Don't add storefront copies (the old ones
   diverged and were deleted, `docs/CLEANUP.md` §2.5). Orders carry their store's currency; charge through the

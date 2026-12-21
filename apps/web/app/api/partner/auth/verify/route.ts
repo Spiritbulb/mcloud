@@ -10,6 +10,7 @@ import { verifyMagicCode } from '@mcloud/auth/management'
 import { ensureUserRow } from '@mcloud/auth/callback'
 import { fail, requirePartnerSecret } from '../../_lib'
 import { allowMagicVerify } from '../../../_auth-ratelimit'
+import { clientIp } from '@mcloud/merchant/client-ip'
 
 export async function POST(req: NextRequest) {
     const denied = requirePartnerSecret(req)
@@ -27,9 +28,7 @@ export async function POST(req: NextRequest) {
     if (!email || !code) return fail(400, 'Email and code are required')
 
     const ip =
-        req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-        req.headers.get('x-real-ip') ||
-        'unknown'
+        clientIp(req.headers)
     if (!allowMagicVerify(email, ip)) {
         return fail(429, 'Too many attempts. Please wait a few minutes and try again.')
     }

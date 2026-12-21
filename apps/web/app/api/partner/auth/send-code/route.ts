@@ -8,6 +8,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { sendMagicCode } from '@mcloud/auth/management'
 import { fail, requirePartnerSecret } from '../../_lib'
 import { allowMagicSend } from '../../../_auth-ratelimit'
+import { clientIp } from '@mcloud/merchant/client-ip'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -26,9 +27,7 @@ export async function POST(req: NextRequest) {
     if (!EMAIL_RE.test(email)) return fail(400, 'Enter a valid email address')
 
     const ip =
-        req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-        req.headers.get('x-real-ip') ||
-        'unknown'
+        clientIp(req.headers)
 
     if (!allowMagicSend(email, ip)) {
         return fail(429, 'Too many attempts. Please wait a few minutes and try again.')

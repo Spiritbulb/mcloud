@@ -13,6 +13,7 @@ import { platformOrigin } from '@/lib/host'
 import { issuesGlobalSession, sessionScopeFor } from '@/lib/shopper-scope-logic'
 import { isJsonRequest } from '@/lib/signup-logic'
 import { recordShopperVerifyMiss, shopperVerifyBlocked } from '../../../_route-ratelimit'
+import { clientIp } from '@mcloud/merchant/client-ip'
 
 const headers = { 'Cache-Control': 'no-store' }
 
@@ -34,7 +35,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
     })
     if (!scope) return NextResponse.json({ error: 'Store not found' }, { status: 404, headers })
 
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown'
+    const ip = clientIp(req.headers)
     if (shopperVerifyBlocked(ip)) {
         return NextResponse.json({ error: 'Too many attempts. Try again later.' }, { status: 429, headers })
     }

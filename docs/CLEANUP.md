@@ -111,9 +111,11 @@ Delete `sonner.tsx` (and its `next-themes` and `lucide-react` use, if nothing el
 
 ### 2.9 `packages/themes` imports from `apps/storefront`
 `packages/themes/src/classic/{ProductDetailPage,CheckoutPage,ServiceDetailsPage,ProductsPage,ReviewsSection,CartPage}.tsx`
-import `MdxContent`, `WishlistButton`, `CopyButton`, `CartContext`, `CustomerAuthContext` and `lib/currency` from
+import `MdxContent`, `WishlistButton`, `CopyButton`, `CartContext`, `CustomerAuthContext` and `StoreContext` from
 `apps/storefront` by relative path. A package depending on an app inverts the layering. Move those modules into
-`packages/themes` (or a new shared package) and import them normally.
+`packages/themes` (or a new shared package) and import them normally. Done so far: the pure logic (`currency`,
+`checkout-details-logic`, `delivery-zones-logic`, `guest-checkout-logic`) moved to `@mcloud/merchant` (2026-12-21);
+the React components and contexts remain.
 
 ### 2.9b Reach shoppers move to the WorkOS shopper environment (phase 2)
 The storefront left Supabase shopper auth (phase 1). Reach (`apps/web`: `customer-token`, `requireReachShopper`,

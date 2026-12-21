@@ -82,9 +82,7 @@ export function buildAuditRow(e: AuditEntry): AuditRow {
 }
 
 /** First hop of x-forwarded-for, else x-real-ip. Informational only: never used for a decision. */
-export function clientIp(headers: { get(name: string): string | null }): string | null {
-    return headers.get('x-forwarded-for')?.split(',')[0]?.trim() || headers.get('x-real-ip') || null
-}
+export { forwardedIp as clientIp } from '@mcloud/merchant/client-ip'
 
 /**
  * The role someone falls back to when admin is taken away. `users.role` is 'admin' | 'client'

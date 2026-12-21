@@ -1,6 +1,6 @@
 'use client'
 
-import { cartLineLabel } from '@/lib/checkout-details-logic'
+import { cartLineLabel } from '@mcloud/merchant/checkout-details-logic'
 import { useState, useEffect } from 'react'
 import { useCart } from '@/contexts/CartContext'
 import type { ProductDetailData, ProductVariant } from '@mcloud/themes/types'

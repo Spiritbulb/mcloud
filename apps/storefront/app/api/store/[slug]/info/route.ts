@@ -5,7 +5,7 @@
 // theme). Service-role read, exposing only non-sensitive presentation fields.
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@mcloud/db/server'
-import { guestCheckoutAllowed } from '@/lib/guest-checkout-logic'
+import { guestCheckoutAllowed } from '@mcloud/merchant/guest-checkout-logic'
 
 export async function GET(
     _req: NextRequest,

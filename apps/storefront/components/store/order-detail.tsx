@@ -12,7 +12,7 @@ import { ConfirmDialog } from '@mcloud/ui/kit/confirm-dialog'
 import { useState } from 'react'
 import { shopperCode } from '@/lib/order-payment-logic'
 import { awaitingNewCode, lastRejectedCode, orderWhatsappLink } from './order-whatsapp-logic'
-import { deliverTo } from '@/lib/checkout-details-logic'
+import { deliverTo } from '@mcloud/merchant/checkout-details-logic'
 import { DELIVERY_CHOICES, PAYMENT_CHOICES, choiceChange, currentDelivery, formatMoney, type OrderChange } from './order-logic'
 
 export type OrderItem = {

@@ -14,7 +14,7 @@ import type { Json } from '@mcloud/db/types'
 import type { StoreCustomer } from '@/lib/customer-auth'
 import { contactBackfill, type CheckoutContact } from '@/lib/checkout-customer-logic'
 import { exactIlike } from '@/lib/customer-auth-logic'
-import { nameParts, shippingAddressFor, type CheckoutDetails } from '@/lib/checkout-details-logic'
+import { nameParts, shippingAddressFor, type CheckoutDetails } from '@mcloud/merchant/checkout-details-logic'
 
 export interface OrderLineInput {
   product_id: string | null

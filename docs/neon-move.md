@@ -37,3 +37,8 @@ plain Postgres through `DATABASE_URL`, and `ops.schema_migrations` moves with th
 6. Cut over during a quiet hour: freeze writes, final dump and restore, switch env vars, redeploy.
 7. Remove `@supabase/*`, the Supabase env vars, `supabase/`, `sb-typegen`, and update `AGENTS.md`, `architecture.md`
    and `environment.md`.
+
+Worth doing with the new query layer: storefront checkout (`apps/storefront/lib/orders.ts` and the stock check in
+`api/store/[slug]/checkout`) creates the order and then its lines in separate requests, after reading the stock held
+by other orders. Make it one transaction (a SQL function or a client transaction) that locks the tracked products,
+so two simultaneous checkouts cannot both take the last item and a failed line insert leaves nothing behind.

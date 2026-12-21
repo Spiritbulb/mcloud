@@ -9,14 +9,13 @@ import { fail } from '../../../_lib'
 import { redeemTicket } from '../../../../_handoff/tickets'
 import { verifierMatches } from '../../../../_handoff/pkce-logic'
 import { allowHandoffRedeem } from '../../../../_auth-ratelimit'
+import { clientIp } from '@mcloud/merchant/client-ip'
 
 const EXPIRED = 'That link has expired. Please try again.'
 
 export async function POST(req: NextRequest) {
     const ip =
-        req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-        req.headers.get('x-real-ip') ||
-        'unknown'
+        clientIp(req.headers)
     if (!allowHandoffRedeem(ip)) {
         return fail(429, 'Too many attempts. Please wait a few minutes and try again.')
     }

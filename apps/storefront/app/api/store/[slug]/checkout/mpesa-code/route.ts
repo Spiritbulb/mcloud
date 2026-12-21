@@ -13,17 +13,8 @@ import { isRejectedCode, mpesaCodeSubmission } from '@/lib/mpesa-code-logic'
 import { withMetadataGuards } from '@mcloud/merchant/order-guards'
 
 
-const corsHeaders = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
-}
-
-const noStore = { 'Cache-Control': 'no-store', ...corsHeaders }
-
-export async function OPTIONS() {
-    return new NextResponse(null, { status: 204, headers: corsHeaders })
-}
+// Called same-origin only (STORE_API), so no CORS headers.
+const noStore = { 'Cache-Control': 'no-store' }
 
 
 export async function POST(

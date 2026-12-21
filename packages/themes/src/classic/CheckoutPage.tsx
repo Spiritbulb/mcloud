@@ -7,10 +7,10 @@ import {
     Loader2, Info, AlertCircle, Phone, Mail, MessageCircle, MapPin, User,
     CheckCircle2, XCircle, ChevronLeft, ChevronDown, ShoppingBag,
 } from 'lucide-react'
-import { formatKES, formatMoney, formatUSD, inKes, inUsd } from '../../../../apps/storefront/lib/currency'
-import { initialZoneId } from '../../../../apps/storefront/lib/delivery-zones-logic'
-import { parseGuestEmail } from '../../../../apps/storefront/lib/guest-checkout-logic'
-import { cartLineName, checkoutDetailsError } from '../../../../apps/storefront/lib/checkout-details-logic'
+import { formatKES, formatMoney, formatUSD, inKes, inUsd } from '@mcloud/merchant/currency'
+import { initialZoneId } from '@mcloud/merchant/delivery-zones-logic'
+import { parseGuestEmail } from '@mcloud/merchant/guest-checkout-logic'
+import { cartLineName, checkoutDetailsError } from '@mcloud/merchant/checkout-details-logic'
 import { useStoreHref } from '../../../../apps/storefront/contexts/StoreContext'
 import { Button } from '@mcloud/ui/button'
 import { Input } from '@mcloud/ui/input'

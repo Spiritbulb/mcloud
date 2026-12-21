@@ -15,7 +15,7 @@ import { helpFor } from '@/lib/help-links'
 import { Panel } from '@mcloud/ui/kit/panel'
 import { SaveBar, SaveStatus } from '@mcloud/ui/kit/save-bar'
 import { isDirty } from '@mcloud/ui/kit/ui-logic'
-import { zoneProblem } from '@/lib/delivery-zones-logic'
+import { zoneProblem } from '@mcloud/merchant/delivery-zones-logic'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
