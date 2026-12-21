@@ -39,3 +39,18 @@ test('create-order sends cancels back to the store', () => {
     const create = readFileSync(path.join(import.meta.dirname, '..', 'app', 'api', 'payments', 'paypal', 'create-order', 'route.ts'), 'utf8')
     assert.match(create, /cancel_url:[^\n]*paypalCancelUrl\(/)
 })
+
+test('capture refuses an order that is not pending before taking money', () => {
+    assert.ok(capture.indexOf("order.status !== 'pending'") < capture.indexOf('await capturePayPalOrder('))
+})
+
+test('every order write in capture is guarded on a pending order', () => {
+    const updates = capture.split('.update(').length - 1
+    const guarded = capture.split(".eq('status', 'pending')").length - 1
+    assert.equal(updates, 2)
+    assert.equal(guarded, updates)
+})
+
+test('a failed order update is not reported to the shopper as success', () => {
+    assert.match(capture, /if \(error\) \{[\s\S]*?return fail\('record_failed'\)/)
+})

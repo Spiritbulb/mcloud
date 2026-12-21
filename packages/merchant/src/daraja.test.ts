@@ -43,11 +43,12 @@ test('queryStkPush: a network failure reads as pending, not an exception', async
   try { assert.equal(await queryStkPush(cfg, 'ws_1'), 'pending') } finally { globalThis.fetch = original }
 })
 
-test('settleDarajaOrder: only the call that flips the order reports true', async () => {
+test('settleDarajaOrder: only the call that flips a pending order reports true', async () => {
   const updates: any[] = []
+  const filters: Array<[string, string]> = []
   const fake = (rows: unknown[]) => ({
     from: () => ({
-      update: (v: unknown) => { updates.push(v); return { eq: () => ({ neq: () => ({ select: async () => ({ data: rows }) }) }) } },
+      update: (v: unknown) => { updates.push(v); return { eq: (_c: string, _v: string) => ({ eq: (c: string, v: string) => { filters.push([c, v]); return { select: async () => ({ data: rows }) } } }) } },
     }),
   }) as any
   const order = { id: 'o1', metadata: { payment_method: 'daraja' } }
@@ -56,4 +57,5 @@ test('settleDarajaOrder: only the call that flips the order reports true', async
   assert.equal(updates[0].status, 'paid')
   assert.equal(updates[0].metadata.mpesa_transaction_code, 'ABC')
   assert.equal(updates[0].metadata.payment_method, 'daraja') // existing metadata kept
+  assert.deepEqual(filters[0], ['status', 'pending']) // a cancelled or fulfilled order is never re-opened as paid
 })

@@ -82,6 +82,7 @@ export async function settlePalplussOrder(
     const txId = meta.palpluss_transaction_id
     if (typeof txId !== 'string' || !txId) return { outcome: 'pending', justSettled: false }
     if (order.status === 'paid') return { outcome: 'paid', justSettled: false }
+    if (order.status !== 'pending') return { outcome: 'pending', justSettled: false }
 
     const txn = await getTransaction(txId, 'store')
     const outcome = palplussOutcome(txn, order.total, order.currency)
@@ -95,9 +96,9 @@ export async function settlePalplussOrder(
     // A stale read must never overwrite an order another request already settled.
     if (outcome === 'underpaid') {
         console.error('PalPluss store payment: underpayment', { orderId: order.id, amount: txn.amount, total: order.total })
-        await supabase.from('orders').update({ metadata: { ...meta, payment_status: 'underpaid', mpesa_amount_paid: txn.amount } }).eq('id', order.id).neq('status', 'paid')
+        await supabase.from('orders').update({ metadata: { ...meta, payment_status: 'underpaid', mpesa_amount_paid: txn.amount } }).eq('id', order.id).eq('status', 'pending')
     } else if (outcome === 'failed') {
-        await supabase.from('orders').update({ metadata: { ...meta, payment_status: 'failed', palpluss_status: txn.status } }).eq('id', order.id).neq('status', 'paid')
+        await supabase.from('orders').update({ metadata: { ...meta, payment_status: 'failed', palpluss_status: txn.status } }).eq('id', order.id).eq('status', 'pending')
     }
     return { outcome, justSettled: false }
 }

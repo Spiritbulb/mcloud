@@ -5,6 +5,7 @@ import { createClient as createServerClient } from '@mcloud/db/server';
 import { paypalAmounts, paypalCaptureMatches } from '@mcloud/merchant/payments';
 import { notifyPaidOrder } from '@/lib/merchant/notify-paid-order';
 import { paypalReturnUrl } from '@/lib/paypal-return';
+import { WEB_ORIGIN } from '@/lib/web-origin';
 
 const PAYPAL_BASE = process.env.PAYPAL_MODE === 'live'
   ? 'https://api-m.paypal.com'
@@ -29,8 +30,7 @@ async function getAccessToken(): Promise<string> {
 }
 
 /** The PayPal order as it stands, before any capture: tells us which of our orders it is for. */
-async function getPayPalOrder(paypalOrderId: string) {
-  const accessToken = await getAccessToken();
+async function getPayPalOrder(accessToken: string, paypalOrderId: string) {
   const res = await fetch(`${PAYPAL_BASE}/v2/checkout/orders/${encodeURIComponent(paypalOrderId)}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
@@ -38,9 +38,7 @@ async function getPayPalOrder(paypalOrderId: string) {
   return res.json();
 }
 
-async function capturePayPalOrder(paypalOrderId: string) {
-  const accessToken = await getAccessToken();
-
+async function capturePayPalOrder(accessToken: string, paypalOrderId: string) {
   const res = await fetch(
     `${PAYPAL_BASE}/v2/checkout/orders/${encodeURIComponent(paypalOrderId)}/capture`,
     {
@@ -64,7 +62,7 @@ async function capturePayPalOrder(paypalOrderId: string) {
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const paypalOrderId = searchParams.get('token');
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
+  const appUrl = WEB_ORIGIN;
   // Every redirect goes to the buyer's store once we know it (web has no cart or order page for shoppers).
   let slug: string | null = null;
   const fail = (reason: string) => NextResponse.redirect(paypalReturnUrl(slug, { ok: false, reason }, appUrl));
@@ -74,7 +72,8 @@ export async function GET(req: NextRequest) {
   try {
     // Find our order and its store first, so a refresh after success lands on the order instead of
     // failing a second capture.
-    const paypalOrder = await getPayPalOrder(paypalOrderId);
+    const accessToken = await getAccessToken();
+    const paypalOrder = await getPayPalOrder(accessToken, paypalOrderId);
     const referenceId = paypalOrder?.purchase_units?.[0]?.reference_id as string | undefined;
     if (!referenceId) return fail('unknown_order');
 
@@ -91,8 +90,10 @@ export async function GET(req: NextRequest) {
 
     // Already settled (a refresh of this URL, or a retry): nothing to change.
     if (order.status === 'paid') return done();
+    // A cancelled, refunded or fulfilled order takes no money.
+    if (order.status !== 'pending') return fail('not_payable');
 
-    const captureData = await capturePayPalOrder(paypalOrderId);
+    const captureData = await capturePayPalOrder(accessToken, paypalOrderId);
     if (captureData?.status !== 'COMPLETED') return fail('not_completed');
     if (captureData?.purchase_units?.[0]?.reference_id !== referenceId) return fail('unknown_order');
     const captured = captureData?.purchase_units?.[0]?.payments?.captures?.[0]?.amount;
@@ -116,11 +117,11 @@ export async function GET(req: NextRequest) {
           paypal_order_id: paypalOrderId,
           paypal_captured_amount: captured ?? null,
         },
-      }).eq('id', order.id);
+      }).eq('id', order.id).eq('status', 'pending');
       return fail('amount_mismatch');
     }
 
-    const { error } = await supabase
+    const { data: settled, error } = await supabase
       .from('orders')
       .update({
         fulfillment_status: 'unfulfilled',
@@ -133,15 +134,26 @@ export async function GET(req: NextRequest) {
           captured_at: new Date().toISOString(),
         },
       })
-      .eq('id', order.id);
+      .eq('id', order.id)
+      // Only the request that flips a pending order settles it (and notifies the merchant once).
+      .eq('status', 'pending')
+      .select('id');
 
     if (error) {
-      console.error('DB update error:', error);
-    } else {
+      // PayPal holds the money but the order is not marked paid: never tell the shopper it went through.
+      console.error('PayPal captured but the order update failed', { referenceId, paypalOrderId, error });
+      return fail('record_failed');
+    }
+    if (settled?.length) {
       after(() => notifyPaidOrder(order));
+      return done();
     }
 
-    return done();
+    // Another request changed the order meanwhile: success only if that one settled it.
+    const { data: now } = await supabase.from('orders').select('status').eq('id', order.id).maybeSingle();
+    if (now?.status === 'paid') return done();
+    console.error('PayPal captured for an order that is no longer pending', { referenceId, paypalOrderId, status: now?.status });
+    return fail('not_payable');
   } catch (error) {
     console.error('GET capture-order error:', error);
     return fail('capture_failed');
