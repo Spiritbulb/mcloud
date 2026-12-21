@@ -199,7 +199,7 @@ async function loadStoreOverview(
         getStorePlanState(storeId),
         supabase
             .from('stores')
-            .select('id, name, slug, logo_url, is_active, currency, custom_domain, settings, is_pro, views')
+            .select('id, name, slug, logo_url, icon_url, is_active, currency, custom_domain, settings, is_pro, views')
             .eq('id', storeId)
             .single(),
         supabase
@@ -318,6 +318,8 @@ async function loadStoreOverview(
                 name: store.name,
                 slug: store.slug,
                 logo_url: store.logo_url,
+                // The square icon (Brand > Icon) where there is one: Home shows the store in a square.
+                icon_url: store.icon_url,
                 active: store.is_active ?? false,
                 product_count: productCount ?? 0,
                 order_count: orderCount,

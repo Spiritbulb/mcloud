@@ -28,6 +28,7 @@ type HomeStore = {
     name: string
     slug: string
     logo_url?: string
+    icon_url?: string | null
     active: boolean
     product_count: number
     order_count: number

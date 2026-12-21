@@ -15,7 +15,7 @@ import { cn } from '@mcloud/ui/utils'
 import { updateStoreSettings } from './actions'
 
 export function StoreCard({ store, area, onCopied }: {
-    store: { slug: string; name: string; logo_url?: string; active: boolean; custom_domain?: string | null }
+    store: { slug: string; name: string; logo_url?: string; icon_url?: string | null; active: boolean; custom_domain?: string | null }
     area?: string | null
     onCopied: () => void
 }) {
@@ -51,7 +51,7 @@ export function StoreCard({ store, area, onCopied }: {
     return (
         <section className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6">
             <div className="flex flex-wrap items-center gap-4">
-                <Avatar name={store.name} src={store.logo_url} className="h-14 w-14 rounded-xl text-lg sm:h-[4.5rem] sm:w-[4.5rem] sm:text-2xl" />
+                <Avatar name={store.name} src={store.icon_url || store.logo_url} className="h-14 w-14 rounded-xl text-lg sm:h-[4.5rem] sm:w-[4.5rem] sm:text-2xl" />
                 <div className="min-w-0 flex-1">
                     <p className="break-words text-[1.375rem] font-extrabold sm:text-[1.5rem] leading-tight text-foreground">{store.name}</p>
                     <p className="text-[0.9375rem] text-muted-foreground sm:text-[1rem]">
