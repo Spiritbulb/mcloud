@@ -1,12 +1,12 @@
 import { redirect, notFound } from 'next/navigation'
 import { getSession } from '@mcloud/auth/server'
 import { loginUrlWithReturn } from '@mcloud/auth/routes'
-import { createClient } from '@mcloud/db/server'
 import { Badge } from '@mcloud/ui/kit/badge'
 import { Button } from '@mcloud/ui/kit/button'
 import { Icon } from '@mcloud/ui/kit/icon'
 import { PageHeader } from '@mcloud/ui/kit/page-header'
 import { Panel } from '@mcloud/ui/kit/panel'
+import { loadMembership, loadOrg } from '../../load-org'
 
 // Placeholder: nothing here can be configured yet, so the page is not linked from the org nav.
 
@@ -74,21 +74,11 @@ export default async function Page({ params }: { params: Promise<{ orgSlug: stri
     const session = await getSession()
     if (!session?.user) redirect(loginUrlWithReturn(`/org/${orgSlug}/integrations`))
 
-    const supabase = await createClient()
-    const { data: org } = await supabase
-        .from('orgs')
-        .select('id')
-        .eq('slug', orgSlug)
-        .single()
-
+    // The same memoised lookups the org layout made: no second round trip.
+    const org = await loadOrg(orgSlug)
     if (!org) notFound()
 
-    const { data: membership } = await supabase
-        .from('org_members')
-        .select('role')
-        .eq('org_id', org.id)
-        .eq('user_id', session.user.id)
-        .maybeSingle()
+    const membership = await loadMembership(org.id, session.user.id)
 
     if (!membership) notFound()
 

@@ -2,7 +2,6 @@
 import { redirect, notFound } from 'next/navigation'
 import { getSession } from '@mcloud/auth/server'
 import { loginUrlWithReturn } from '@mcloud/auth/routes'
-import { createClient } from '@mcloud/db/server'
 import Link from 'next/link'
 import { buttonClass } from '@mcloud/ui/kit/button'
 import { EmptyState } from '@mcloud/ui/kit/empty-state'
@@ -10,12 +9,13 @@ import { Icon } from '@mcloud/ui/kit/icon'
 import { Notice } from '@mcloud/ui/kit/notice'
 import { PageHeader } from '@mcloud/ui/kit/page-header'
 import { Panel } from '@mcloud/ui/kit/panel'
-import { getOrgRole, listOrgOwnServers, listOrgServerUuids, syncServerCache } from '@/lib/servers-db'
+import { listOrgOwnServers, listOrgServerUuids, syncServerCache } from '@/lib/servers-db'
 import { listServers, getServerDetail } from '@/lib/upcloud'
 import { canAddOwnServer, ownServerDetail } from '@/lib/own-server-logic'
 import { cloudServersEnabled } from '@/lib/cloud-servers'
 import { isPlatformAdmin } from '@/lib/platform-admin'
 import ServersTable, { type ServerListRow } from './servers-table'
+import { loadMembership, loadOrg } from '../../load-org'
 
 export default async function ServersPage({
     params,
@@ -27,17 +27,12 @@ export default async function ServersPage({
     if (!session?.user) redirect(loginUrlWithReturn(`/org/${orgSlug}/servers`))
 
     const userId = session.user.id
-    const supabase = await createClient()
 
-    const { data: org } = await supabase
-        .from('orgs')
-        .select('id, name, slug')
-        .eq('slug', orgSlug)
-        .single()
-
+    // The same memoised lookups the org layout made: no second round trip.
+    const org = await loadOrg(orgSlug)
     if (!org) notFound()
 
-    const role = await getOrgRole(org.id, userId)
+    const role = (await loadMembership(org.id, userId))?.role ?? null
     if (!role) notFound()
 
     const canManage = role === 'owner' || role === 'admin'
