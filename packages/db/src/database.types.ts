@@ -3606,7 +3606,6 @@ export type Database = {
         }
         Returns: number
       }
-      check_bill_servers_token: { Args: { token: string }; Returns: boolean }
       close_org: { Args: { p_actor: string; p_org_id: string }; Returns: Json }
       delete_store_cascade: { Args: { p_store_id: string }; Returns: undefined }
       delete_user_account: { Args: { p_user_id: string }; Returns: Json }

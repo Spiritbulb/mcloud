@@ -1,7 +1,7 @@
 // @route-kind: cron
 // Charges this deployment's running cloud servers for the minutes since their last window
-// (lib/server-billing.ts). Replaces the bill-servers Edge Function; see docs/neon-move.md for the
-// switch-over. Bearer SERVERS_CRON_SECRET, like the reconcile job.
+// (lib/server-billing.ts), every 10 minutes from the cron Worker (tools/cron-worker). It replaced the
+// bill-servers Edge Function. Bearer SERVERS_CRON_SECRET, like the reconcile job.
 import { NextResponse, type NextRequest } from 'next/server'
 import { bearerMatches } from '@/lib/cron-auth'
 import { billServers } from '@/lib/server-billing'

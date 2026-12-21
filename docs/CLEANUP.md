@@ -49,8 +49,8 @@ Built and tested in code, never confirmed in production. Do these before trustin
   single-use, so whichever side refreshes second loses: a web session kept open past the access token's lifetime can
   sign the app out at its next refresh (or the app's refresh ends the web session, which is harmless). Merchant app
   and Reach both mint this way. Watch for "signed out after opening web" reports before redesigning.
-- [ ] **The UpCloud suspend path** of server billing (`bill-servers`), untested since no servers existed when it was
-  written.
+- [ ] **The UpCloud suspend path** of server billing (`lib/server-billing.ts`: an org that runs out stops its servers),
+  untested since no billed server has existed.
 
 ---
 
@@ -162,8 +162,9 @@ and saved as `https://app.mcloud.co.ke/api/media/<key>` (cached a year; keys are
   handling.
 
 ### 3.9 UpCloud key in two places
-`apps/web/lib/upcloud.ts` reads `UPCLOUD_API_TOKEN` from the Vercel env, while `bill-servers` reads the Vault secret
-`UPCLOUD_API_KEY` (`get_upcloud_api_key()`). Move web to one source so a rotation is one change.
+Billing now stops servers through `apps/web/lib/upcloud.ts` (`UPCLOUD_API_TOKEN`, Vercel env), so nothing reads the
+Vault copy `UPCLOUD_API_KEY` or `get_upcloud_api_key()` since the `bill-servers` function was deleted (2026-12-22).
+Left: drop both once you've confirmed the env token is the live key, so a rotation is one change.
 
 ---
 
@@ -311,16 +312,11 @@ prepared image enrol 41 seconds after create, and create, delete, heartbeat, rei
 (design: `docs/superpowers/specs/2026-12-02-server-agent-go-and-reliability-design.md`; run:
 `docs/test-runs/2026-12-02-go-agent-prepared-image`). All of it is on `staging`. Left, in the order it blocks real use:
 
-- **Switch billing and reconcile to the cron Worker** (`tools/cron-worker`, README there). Billing now runs as
-  `/api/cron/servers/bill` (`lib/server-billing.ts`: lifecycle filter, window claims, atomic charging, own backend only)
-  instead of the `bill-servers` Edge Function, and the Worker replaces the GitHub Actions reconcile job, whose
-  5-minute schedule ran hours apart. Order: put `SERVERS_CRON_SECRET` in the Worker's staging environment (same value
-  as the staging deployment), deploy it, then apply `migrations/20261222b_retire_bill_servers_job.sql` so the old job
-  never runs beside it. Production: the same once the routes are on `main`, with its own secret in Vercel. Afterwards
-  delete the deployed Edge Function, `supabase/functions/bill-servers`, `check_bill_servers_token` and its Vault token.
-  No server had a billing row when this was written (2026-12-22), so nothing was charged either way in between.
-- **Billing trusts the cached `servers.state`.** Reconcile refreshes it every run, so it is right only where the
-  Worker runs reconcile; until production's Worker is deployed it changes there only on page visits and power actions.
+- [x] **Billing and reconcile run on the cron Worker** (`tools/cron-worker`, 2026-12-21/22), staging and production.
+  Billing is `/api/cron/servers/bill` (`lib/server-billing.ts`); the `bill-servers` Edge Function, its pg_cron job,
+  `check_bill_servers_token` and its Vault token are deleted, as is the GitHub Actions reconcile job.
+- **Billing trusts the cached `servers.state`.** Reconcile refreshes it every 5 minutes, so a server started or
+  stopped outside mcloud is billed from the stale state for at most that long.
 - **UpCloud prepared template** is written up (`tools/server-agent/images/upcloud-build-template.md`) but not built;
   first check whether private templates work across zones. Until then production servers take the slow stock install.
 - **Not yet run through the staging UI:** the Delete button, Reinstall agent, an update 0.3.0 → later and a forced
@@ -428,7 +424,7 @@ One line each; git history has the details.
   policies or anon grants); every route declares a checked `@route-kind`; the only `auth.getUser()` calls left are the
   shopper (customer) paths, which is correct.
 - **Database lockdown** (2026-10-14, re-checked 2026-11-30): `anon` and `authenticated` hold no table grants; the
-  browser no longer queries the database; `bill-servers` reads its token and the UpCloud key from Vault.
+  browser no longer queries the database; `bill-servers` reads its token and the UpCloud key from Vault (since deleted, 2026-12-22).
 - **Migrations:** every file up to `20261128` is recorded in `ops.schema_migrations`; account deletion, close org,
   store delete (`delete_user_account`, `close_org`, `delete_store_cascade`) and the courier-key hardening are live;
   untracked functions and RLS policies captured (SPI-71).
