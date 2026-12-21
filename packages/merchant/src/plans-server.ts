@@ -1,6 +1,7 @@
 // apps/web/lib/plans-server.ts
 // DB-backed plan resolvers. The pure decision logic lives in ./plans.ts and is
 // unit-tested there; these wrappers just fetch the active subscription row.
+import { cache } from 'react'
 import { createPublicClient } from '@mcloud/db/server'
 import {
   planEndNotice,
@@ -12,10 +13,13 @@ import {
   type SubscriptionRow,
 } from './plans'
 
-/** The store's current tier: the best active, unexpired subscription (see resolvePlan). */
-export async function getStorePlan(storeId: string): Promise<Plan> {
+/**
+ * The store's current tier: the best active, unexpired subscription (see resolvePlan). Memoised per
+ * request, so a layout, its page and the gates under them read the subscription rows once.
+ */
+export const getStorePlan = cache(async (storeId: string): Promise<Plan> => {
   return (await getStorePlans([storeId])).get(storeId) ?? 'free'
-}
+})
 
 /** Tiers for many stores in one query. Stores with no subscription rows map to 'free'. */
 export async function getStorePlans(storeIds: readonly string[]): Promise<Map<string, Plan>> {

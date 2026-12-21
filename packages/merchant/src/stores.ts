@@ -4,6 +4,7 @@
 // touch Next-only APIs (no revalidatePath, no cookies) so they're reusable from
 // route handlers. Callers that need cache revalidation do it themselves.
 
+import { cache } from 'react'
 import { effectiveRole } from './role-logic'
 import { isPaidPlan } from './plans'
 import { getStorePlan, getStorePlans } from './plans-server'
@@ -64,7 +65,10 @@ export async function requireStoreAccessById(storeId: string, userId: string): P
     return resolveStoreAccess('id', storeId, userId)
 }
 
-async function resolveStoreAccess(by: 'slug' | 'id', value: string, userId: string): Promise<StoreAccess> {
+// Memoised per request: a page, the actions it runs and the gates under them ask the same question.
+const resolveStoreAccess = cache(loadStoreAccess)
+
+async function loadStoreAccess(by: 'slug' | 'id', value: string, userId: string): Promise<StoreAccess> {
     const supabase = await createClient()
 
     const { data: store } = await supabase
