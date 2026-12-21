@@ -7,6 +7,7 @@ import { BUYER_PRODUCT_COLS, toBuyerProduct, vendorForProduct } from '@/lib/reac
 import { reachDb } from '@/lib/reach/db'
 import { REACH_STORE_ID } from '@/lib/reach/store-config'
 import { fail, requireMobileUserOrShopper } from '../../_lib'
+import { readAllPages } from '@mcloud/merchant/read-all-pages'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -29,13 +30,19 @@ export async function GET(req: NextRequest) {
 
     // Every active product of a listed store, plus the marketplace store's own (legacy) products.
     const storeIds = [...index.byStore.keys(), REACH_STORE_ID]
-    const { data: products, error } = await db
+    // Paged: the marketplace has more products than one PostgREST read returns (1000).
+    const { data: products, error } = await readAllPages((from, to) => db
         .from('products')
         .select(BUYER_PRODUCT_COLS)
         .in('store_id', storeIds)
         .eq('is_active', true)
         .order('name')
-    if (error) return fail(500, error.message)
+        .order('id')
+        .range(from, to))
+    if (error) {
+        console.error('[reach products]', error)
+        return fail(500, 'Could not load products')
+    }
 
     const shaped = (products ?? [])
         .map((p: any) => ({ p, vendor: vendorForProduct(p, index) }))

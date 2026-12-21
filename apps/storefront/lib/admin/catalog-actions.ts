@@ -9,6 +9,7 @@ import { getStorePlan } from '@mcloud/merchant/plans-server'
 import { requireManagedStore, type ActionResult } from './access'
 import { revalidateStoreById } from '@/lib/revalidate-store'
 import { sanitizeOptions } from '@/components/store/variant-options'
+import { readAllPages } from '@mcloud/merchant/read-all-pages'
 
 const MAX_JSON_BYTES = 200_000
 
@@ -48,11 +49,14 @@ export async function listProducts(storeId: string) {
     const gate = await requireManagedStore(storeId)
     if (!gate.ok) return { ok: false as const, error: gate.error }
     const supabase = await createClient()
-    const { data, error } = await supabase
+    // Every product, paged: one PostgREST read stops at 1000.
+    const { data, error } = await readAllPages((from, to) => supabase
         .from('products')
         .select(PRODUCT_COLUMNS)
         .eq('store_id', gate.storeId)
         .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, to))
     if (error) return { ok: false as const, error: 'Could not load products' }
     return { ok: true as const, products: data ?? [] }
 }

@@ -1,6 +1,7 @@
 import { createClient } from "@mcloud/db/server"
 import type { Metadata } from "next"
 import SubscriptionsClient from "@/components/subscriptions-client"
+import { readAllPages } from "@mcloud/merchant/read-all-pages"
 
 export const metadata: Metadata = {
     title: "Subscriptions — Menengai Cloud Admin",
@@ -9,7 +10,8 @@ export const metadata: Metadata = {
 
 async function getSubscriptions() {
     const supabase = await createClient()
-    const { data } = await supabase
+    // Every subscription, paged (one PostgREST read stops at 1000).
+    const { data } = await readAllPages((from, to) => supabase
         .from("store_subscriptions")
         .select(`
             id,
@@ -27,6 +29,8 @@ async function getSubscriptions() {
             )
         `)
         .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to))
 
     return (data ?? []).map(row => ({
         ...row,
