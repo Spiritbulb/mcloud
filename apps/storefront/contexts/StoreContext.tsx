@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useCallback, useMemo, useSyncExternalStore, type ReactNode } from 'react'
 import { isCustomDomainHost, storeBasePath } from '@/lib/host'
+import { DEFAULT_STORE_INFO, type StoreInfo } from '@/lib/store-info-logic'
 
 interface StoreContextValue {
     /** The store's internal slug (e.g. "spiritb"). */
@@ -16,6 +17,8 @@ interface StoreContextValue {
     isCustomDomain: boolean
     /** The store's display name ('' when the layout did not pass one). */
     name: string
+    /** Theme, currency, contact and guest checkout, from the layout (no request of their own). */
+    info: StoreInfo
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null)
@@ -27,13 +30,13 @@ const readHost = () => window.location.host
 // reading headers() there would make every store page dynamic instead of cacheable.
 const platformHost = () => ''
 
-export function StoreProvider({ children, slug, name = '' }: { children: ReactNode; slug: string; name?: string }) {
+export function StoreProvider({ children, slug, name = '', info = DEFAULT_STORE_INFO }: { children: ReactNode; slug: string; name?: string; info?: StoreInfo }) {
     const host = useSyncExternalStore(subscribeToNothing, readHost, platformHost)
     const value = useMemo(() => {
         // '' (server snapshot) is not a platform host name, so test it explicitly.
         const isCustomDomain = host !== '' && isCustomDomainHost(host)
-        return { slug, name, basePath: host === '' ? `/store/${slug}` : storeBasePath(host, slug), isCustomDomain }
-    }, [host, slug, name])
+        return { slug, name, info, basePath: host === '' ? `/store/${slug}` : storeBasePath(host, slug), isCustomDomain }
+    }, [host, slug, name, info])
     return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }
 
