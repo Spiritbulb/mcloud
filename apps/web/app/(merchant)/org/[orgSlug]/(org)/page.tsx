@@ -81,7 +81,7 @@ async function loadMoney(supabase: Supabase, orgId: string, storeIds: string[]):
                     .select('store_id, plan, status, period_end')
                     .eq('status', 'active')
                     .in('store_id', storeIds),
-            // Same filter as listBillableServers(), scoped to this org.
+            // Same filter as billServers() (lib/server-billing.ts), scoped to this org.
             supabase
                 .from('server_billing')
                 .select('hourly_rate_cents, servers!inner(state)')

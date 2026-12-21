@@ -311,11 +311,12 @@ prepared image enrol 41 seconds after create, and create, delete, heartbeat, rei
 (design: `docs/superpowers/specs/2026-12-02-server-agent-go-and-reliability-design.md`; run:
 `docs/test-runs/2026-12-02-go-agent-prepared-image`). All of it is on `staging`. Left, in the order it blocks real use:
 
-- **Deploy `bill-servers` with the lifecycle filter and atomic charging.** The repo copy (`supabase/functions/bill-servers`)
-  stops charging once delete starts, claims each billing window before charging it (overlapping runs cannot charge the same
-  hours twice) and charges through `adjust_org_wallet` (a top-up landing mid-charge is never lost). The deployed version 7
-  has none of that yet. Deploying changes production billing; the repo has no Deno toolchain or tests for it, so run it once
-  against a staging server before production.
+- **Switch billing to the web cron route** (`/api/cron/servers/bill`, `lib/server-billing.ts`) instead of deploying
+  the Edge Function. It has the lifecycle filter, window claims and atomic charging, bills only its own backend and
+  stops servers through `lib/upcloud.ts`. Steps and the double-charge warning are in `docs/neon-move.md`. Run it once
+  against a staging server before production; the deployed `bill-servers` (version 7) has none of these fixes.
+- **Billing trusts the cached `servers.state`.** The reconcile job now refreshes it every run, but production has no
+  reconcile job yet (below), so there it changes only on page visits and power actions.
 - **Reconciler secrets.** `SERVERS_CRON_SECRET` on staging and `SERVERS_CRON_SECRET_STAGING` in GitHub; until both
   exist the 5-minute job skips. Production gets its own job and secret when this reaches main.
 - **UpCloud prepared template** is written up (`tools/server-agent/images/upcloud-build-template.md`) but not built;
