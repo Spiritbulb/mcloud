@@ -5,6 +5,7 @@ import { resolveTheme } from '@mcloud/themes/resolver'
 import type { ServiceItem } from '@mcloud/themes/types'
 import { dropRetiredImages } from '@mcloud/merchant/retired-images'
 import ServiceDetailClient from './service-detail-client'
+import { getActiveStoreRow } from '@/lib/store-queries'
 
 // Served from the CDN; merchant edits call revalidateStore(), this is the backstop.
 export const revalidate = 3600
@@ -21,12 +22,7 @@ export default async function ServiceDetailPage({ params }: Props) {
     const { slug, itemSlug } = await params
     const supabase = createPublicClient()
 
-    const { data: rawStore } = await supabase
-        .from('stores')
-        .select('*')
-        .eq('slug', slug)
-        .eq('is_active', true)
-        .single()
+    const rawStore = await getActiveStoreRow(slug)
     if (!rawStore) notFound()
 
     const { data: rawRow } = await (supabase as any)

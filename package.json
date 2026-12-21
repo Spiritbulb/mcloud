@@ -9,6 +9,7 @@
     "apps/nuru",
     "tools/reverb-upcloud",
     "tools/agent-relay",
+    "tools/cron-worker",
     "packages/*"
   ],
   "scripts": {

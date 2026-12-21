@@ -9,6 +9,8 @@ import {
     SCOPED_SESSION_PREFIX,
     SCOPED_SESSION_TTL_MS,
     SHOPPER_COOKIE,
+    SHOPPER_HINT_COOKIE,
+    shopperHintCookieOptions,
     normalizeShopperEmail,
     readScopedSession,
     sessionOutcome,
@@ -154,8 +156,19 @@ export async function getShopperSession(): Promise<ShopperSession | null> {
 
 export function setShopperCookie(res: NextResponse, sealedSession: string, host: string): void {
     res.cookies.set(SHOPPER_COOKIE, sealedSession, shopperCookieOptions(host))
+    setShopperHint(res, host)
 }
 
 export function clearShopperCookie(res: NextResponse, host: string): void {
     res.cookies.set(SHOPPER_COOKIE, '', { ...shopperCookieOptions(host), maxAge: 0 })
+    clearShopperHint(res, host)
+}
+
+/** The script-readable "may be signed in" hint (SHOPPER_HINT_COOKIE). */
+export function setShopperHint(res: NextResponse, host: string): void {
+    res.cookies.set(SHOPPER_HINT_COOKIE, '1', shopperHintCookieOptions(host))
+}
+
+export function clearShopperHint(res: NextResponse, host: string): void {
+    res.cookies.set(SHOPPER_HINT_COOKIE, '', { ...shopperHintCookieOptions(host), maxAge: 0 })
 }

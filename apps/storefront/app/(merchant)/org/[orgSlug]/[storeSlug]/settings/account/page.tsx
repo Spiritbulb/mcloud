@@ -6,12 +6,14 @@ import { webUrl } from '@/lib/host'
 import { getSession } from '@mcloud/auth/server'
 import { getStoreSettingsData } from '@mcloud/merchant/store-data'
 import { reachLinks } from '@/lib/reach-links'
+import { requireSettingsAccess } from '../settings-access'
 
 export default async function Page({
     params,
 }: {
     params: Promise<{ orgSlug: string; storeSlug: string }>
 }) {
+    await requireSettingsAccess(params)
     const { orgSlug, storeSlug } = await params
     const { user, error } = await getAccountData()
     if (error || !user) redirect(webUrl(loginUrlWithReturn(`/org/${orgSlug}/${storeSlug}/settings/account`)))

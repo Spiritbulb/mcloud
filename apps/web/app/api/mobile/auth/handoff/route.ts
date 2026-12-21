@@ -9,6 +9,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { fail, requireMobileUser } from '../../_lib'
 import { mintTicket } from '../../../_handoff/tickets'
 import { allowHandoffMint } from '../../../_auth-ratelimit'
+import { clientIp } from '@mcloud/merchant/client-ip'
 
 const MCLOUD_ORIGIN = process.env.NEXT_PUBLIC_ADMIN_ORIGIN ?? 'https://mcloud.co.ke'
 
@@ -29,9 +30,7 @@ export async function POST(req: NextRequest) {
     if (!accessToken || !refreshToken) return fail(400, 'Tokens are required')
 
     const ip =
-        req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-        req.headers.get('x-real-ip') ||
-        'unknown'
+        clientIp(req.headers)
     if (!allowHandoffMint(auth.user.id, ip)) {
         return fail(429, 'Too many attempts. Please wait a few minutes and try again.')
     }

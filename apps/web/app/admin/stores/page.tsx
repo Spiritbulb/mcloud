@@ -3,6 +3,7 @@ import { getStorePlans } from '@mcloud/merchant/plans-server'
 import { createClient } from "@mcloud/db/server"
 import type { Metadata } from "next"
 import StoresClient from "@/components/admin/stores-client"
+import { readAllPages } from "@mcloud/merchant/read-all-pages"
 
 export const metadata: Metadata = {
     title: "Stores — Menengai Cloud Admin",
@@ -11,7 +12,8 @@ export const metadata: Metadata = {
 
 async function getStores() {
     const supabase = await createClient()
-    const { data } = await supabase
+    // Every store, paged (one PostgREST read stops at 1000).
+    const { data } = await readAllPages((from, to) => supabase
         .from("stores")
         .select(`
             id, name, slug, logo_url, icon_url, is_pro, is_active,
@@ -19,6 +21,8 @@ async function getStores() {
             users!stores_owner_id_fkey ( name, email )
         `)
         .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to))
 
     // The flag can drift from the subscription rows; show what the app actually enforces.
     const plans = await getStorePlans((data ?? []).map((r) => r.id))

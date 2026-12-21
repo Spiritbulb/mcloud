@@ -4,7 +4,7 @@ import { getSession } from '@mcloud/auth/server'
 import { createClient } from '@mcloud/db/server'
 import { saveDeliveryOption, deleteDeliveryOption, saveDeliveryZone, deleteDeliveryZone } from '@mcloud/merchant/logistics-data'
 import { canManage, requireStoreAccess } from '@mcloud/merchant/stores'
-import { zoneProblem } from '@/lib/delivery-zones-logic'
+import { zoneProblem } from '@mcloud/merchant/delivery-zones-logic'
 
 // POST /api/store/[slug]/logistics
 // Body: { options: DeliveryOption[], zones: DeliveryZone[] }

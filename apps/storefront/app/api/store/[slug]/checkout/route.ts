@@ -21,14 +21,16 @@
 // body must carry the guest's email, so the receipt and later messages reach them; otherwise 401.
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@mcloud/db/server'
+import { readAllPages } from '@mcloud/merchant/read-all-pages'
 import { getActiveStoreId, getStoreCustomer } from '@/lib/customer-auth'
 import { createOrderWithPayment, type OrderLineInput, type DeliveryInput } from '@/lib/orders'
 import { MAX_LINE_QUANTITY, lineQuantity, stockShortfall } from '@/lib/checkout-stock'
 import { normalizeContact } from '@/lib/checkout-customer-logic'
-import { guestCheckoutAllowed, parseGuestEmail } from '@/lib/guest-checkout-logic'
-import { parseCheckoutDetails } from '@/lib/checkout-details-logic'
+import { guestCheckoutAllowed, parseGuestEmail } from '@mcloud/merchant/guest-checkout-logic'
+import { parseCheckoutDetails } from '@mcloud/merchant/checkout-details-logic'
 import { countTaken, UNCOUNTED_ORDER_STATUSES } from '@/lib/seats'
 import { guestOrderBlocked, recordGuestOrder } from '../../_route-ratelimit'
+import { clientIp } from '@mcloud/merchant/client-ip'
 
 
 const noStore = { 'Cache-Control': 'no-store' }
@@ -67,7 +69,7 @@ export async function POST(
     if (!Array.isArray(lines) || lines.length === 0) {
         return NextResponse.json({ error: 'Cart is empty' }, { status: 400, headers: noStore })
     }
-    if (!idempotencyKey || typeof idempotencyKey !== 'string') {
+    if (!idempotencyKey || typeof idempotencyKey !== 'string' || idempotencyKey.length > 128) {
         return NextResponse.json({ error: 'Missing idempotency key' }, { status: 400, headers: noStore })
     }
     const method = paymentMethod === 'paypal' ? 'paypal' : 'mpesa'
@@ -76,7 +78,7 @@ export async function POST(
     if (!storeId) return NextResponse.json({ error: 'Store not found' }, { status: 404, headers: noStore })
 
     const admin = await createClient()
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown'
+    const ip = clientIp(req.headers)
 
     // Who is ordering, settled before any pricing work.
     const customer = await getStoreCustomer(storeId)
@@ -223,18 +225,22 @@ export async function POST(
     const trackedIds = (products ?? []).filter((p) => p.track_inventory !== false).map((p) => p.id)
     const taken = new Map<string, number>()
     if (trackedIds.length) {
-        const { data: held, error: heldError } = await admin
+        // Paged: PostgREST returns at most 1,000 rows a request, and a busy product has more lines than
+        // that. Stopping at the first page would undercount what is taken and oversell.
+        const { data: held, error: heldError } = await readAllPages((from, to) => admin
             .from('order_items')
-            .select('product_id, quantity, orders!inner(status, source, created_at, store_id, metadata)')
+            .select('id, product_id, quantity, orders!inner(status, source, created_at, store_id, metadata)')
             .in('product_id', trackedIds)
             .eq('orders.store_id', storeId)
             .not('orders.status', 'in', `(${UNCOUNTED_ORDER_STATUSES.join(',')})`)
+            .order('id')
+            .range(from, to))
         if (heldError) {
             return NextResponse.json({ error: 'Could not check stock. Please try again.' }, { status: 503, headers: noStore })
         }
         const now = new Date()
         for (const id of trackedIds) {
-            const rows = (held ?? []).filter((h) => {
+            const rows = held.filter((h) => {
                 if (h.product_id !== id) return false
                 const meta = h.orders.metadata as Record<string, unknown> | null
                 return meta?.idempotency_key !== idempotencyKey

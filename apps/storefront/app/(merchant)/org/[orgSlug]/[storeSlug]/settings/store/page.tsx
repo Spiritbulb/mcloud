@@ -7,6 +7,7 @@ import { reachLinks } from '@/lib/reach-links'
 import { settingsSections } from '../settings-nav-logic'
 import { storeRows } from './store-page-logic'
 import StorePageClient from './store-client'
+import { requireSettingsAccess } from '../settings-access'
 
 export const metadata: Metadata = { title: 'Store' }
 
@@ -14,6 +15,7 @@ export const metadata: Metadata = { title: 'Store' }
 // settings/layout.tsx); this reads the same store row it loaded (memoised per request) and passes on only the
 // rows, the domain and the plan.
 export default async function StorePage({ params }: { params: Promise<{ orgSlug: string; storeSlug: string }> }) {
+    await requireSettingsAccess(params)
     const { orgSlug, storeSlug } = await params
     const session = await getSession()
     const result = session?.user ? await getStoreSettingsData(session.user.id, storeSlug, orgSlug) : null

@@ -8,6 +8,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@mcloud/db/server'
 import { allowSignup, isJsonRequest, isSignupKind, normaliseSignup } from '@/lib/signup-logic'
+import { clientIp } from '@mcloud/merchant/client-ip'
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
     const { slug } = await params
@@ -30,7 +31,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const { data: store } = await supabase.from('stores').select('id, is_active').eq('slug', slug).maybeSingle()
     if (!store || !store.is_active) return NextResponse.json({ error: 'Not Found' }, { status: 404 })
 
-    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || request.headers.get('x-real-ip') || 'unknown'
+    const ip = clientIp(request.headers)
     if (!allowSignup(store.id, ip)) return NextResponse.json({ error: 'Too many sign-ups. Try again in a few minutes.' }, { status: 429 })
 
     // store_signups is newer than the generated types.

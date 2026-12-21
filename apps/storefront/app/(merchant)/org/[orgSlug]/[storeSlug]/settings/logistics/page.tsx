@@ -3,6 +3,7 @@ import { getSession } from '@mcloud/auth/server'
 import { getStore } from '@mcloud/db/server'
 import { getDeliverySettings } from '@mcloud/merchant/logistics-data'
 import LogisticsSettingsClient from './logistics-settings-client'
+import { requireSettingsAccess } from '../settings-access'
 
 export const metadata: Metadata = {
     title: 'Logistics',
@@ -13,6 +14,7 @@ export default async function LogisticsSettingsPage({
 }: {
     params: Promise<{ orgSlug: string; storeSlug: string }>
 }) {
+    await requireSettingsAccess(params)
     const { orgSlug, storeSlug } = await params
 
     const session = await getSession()

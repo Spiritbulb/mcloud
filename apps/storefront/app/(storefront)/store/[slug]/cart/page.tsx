@@ -21,7 +21,7 @@ export default function CartPageContainer() {
         cartItems, loading, updateCartLine, removeFromCart,
         refreshCart, itemLoadingStates, storeSlug,
     } = useCart()
-    const { themeId, hasDeliveryZones, currency } = useStoreInfo(storeSlug)
+    const { themeId, currency } = useStoreInfo()
     const { zones } = useDeliveryZones(storeSlug)
     const { zoneId, setZoneId } = useDeliveryChoice(storeSlug, zones)
 
@@ -42,7 +42,6 @@ export default function CartPageContainer() {
             itemLoadingStates={itemLoadingStates}
             onUpdateQuantity={updateCartLine}
             onRemoveItem={removeFromCart}
-            hasDeliveryZones={hasDeliveryZones}
             currency={currency}
             deliveryZones={zones}
             deliveryZoneId={zoneId}

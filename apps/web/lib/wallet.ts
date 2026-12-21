@@ -175,18 +175,6 @@ export async function seedServerBilling(input: { serverId: string; orgId: string
   if (error) throw new Error(error.message)
 }
 
-export async function listBillableServers() {
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from('server_billing')
-    .select('server_id, org_id, hourly_rate_cents, last_billed_at, suspended_at, servers!inner(id, upcloud_uuid, state)')
-    .is('suspended_at', null)
-    .eq('servers.state', 'started')
-
-  if (error) throw new Error(error.message)
-  return data ?? []
-}
-
 /** One server's billing row, scoped to its org. Null when the server has none (created before billing existed). */
 export async function getServerBilling(orgId: string, upcloudUuid: string) {
   const supabase = await createClient()

@@ -4,6 +4,7 @@
 // touch Next-only APIs (no revalidatePath, no cookies) so they're reusable from
 // route handlers. Callers that need cache revalidation do it themselves.
 
+import { cache } from 'react'
 import { effectiveRole } from './role-logic'
 import { isPaidPlan } from './plans'
 import { getStorePlan, getStorePlans } from './plans-server'
@@ -64,7 +65,10 @@ export async function requireStoreAccessById(storeId: string, userId: string): P
     return resolveStoreAccess('id', storeId, userId)
 }
 
-async function resolveStoreAccess(by: 'slug' | 'id', value: string, userId: string): Promise<StoreAccess> {
+// Memoised per request: a page, the actions it runs and the gates under them ask the same question.
+const resolveStoreAccess = cache(loadStoreAccess)
+
+async function loadStoreAccess(by: 'slug' | 'id', value: string, userId: string): Promise<StoreAccess> {
     const supabase = await createClient()
 
     const { data: store } = await supabase
@@ -122,22 +126,23 @@ export type StoreHubResult =
  * Returns the store + the user's effective role.
  */
 export async function getStoreHub(slug: string, userId: string): Promise<StoreHubResult> {
+    // The same gate (and role rule) as every store-scoped route: the higher of store and org role.
+    const access = await requireStoreAccess(slug, userId)
+    if (access.error) return { error: access.error, store: null }
+
     const supabase = await createClient()
-
-    const { data: store } = await supabase
-        .from('stores')
-        .select('id, name, slug, logo_url, icon_url, is_pro, custom_domain, org_id, org:orgs(slug)')
-        .eq('slug', slug)
-        .single()
-
+    const [{ data: store }, plan] = await Promise.all([
+        supabase
+            .from('stores')
+            .select('id, name, slug, logo_url, icon_url, custom_domain, org:orgs(slug)')
+            .eq('id', access.storeId)
+            .single(),
+        getStorePlan(access.storeId),
+    ])
     if (!store) return { error: 'not_found', store: null }
 
-    // Effective role: prefer the store-member role; fall back to org role.
-    let role = await getStoreRole(store.id, userId)
-    if (!role && store.org_id) role = await getOrgRole(store.org_id, userId)
-    if (!role) return { error: 'forbidden', store: null }
-
     const org = Array.isArray(store.org) ? store.org[0] : store.org
+    const role = access.role
 
     return {
         error: null,
@@ -147,7 +152,7 @@ export async function getStoreHub(slug: string, userId: string): Promise<StoreHu
             slug: store.slug,
             logo_url: store.logo_url ?? null,
             icon_url: store.icon_url ?? null,
-            is_pro: isPaidPlan(await getStorePlan(store.id)),
+            is_pro: isPaidPlan(plan),
             custom_domain: store.custom_domain ?? null,
             orgSlug: org?.slug ?? null,
             role,

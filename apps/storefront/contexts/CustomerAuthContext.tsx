@@ -3,7 +3,8 @@
 
 import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react'
 import { STORE_API } from '@/lib/api-base'
-import { authStateFromMe } from '@/lib/shopper-auth-state-logic'
+import { ME_ASKED_KEY, authStateFromMe, shouldAskMe } from '@/lib/shopper-auth-state-logic'
+import { hasShopperHint } from '@mcloud/auth/shopper-hint'
 
 // The shopper's session is a host-only httpOnly cookie, so the browser learns who is signed in only by
 // asking the store's auth routes. Nothing here touches the database.
@@ -45,7 +46,16 @@ export function CustomerAuthProvider({ storeSlug, children }: { storeSlug: strin
     }, [base])
 
     useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the session once on mount
+        // Ask the server only when someone may be signed in (shouldAskMe): every other visit to a cached
+        // store page then makes no request at all.
+        let asked = false
+        try { asked = sessionStorage.getItem(ME_ASKED_KEY) === '1' } catch { /* storage blocked: ask */ }
+        if (!shouldAskMe(hasShopperHint(document.cookie), asked)) {
+            // eslint-disable-next-line react-hooks/set-state-in-effect -- settles the signed-out state once on mount
+            setLoading(false)
+            return
+        }
+        try { sessionStorage.setItem(ME_ASKED_KEY, '1') } catch { /* fine: asks again next page */ }
         void refresh()
     }, [refresh])
 

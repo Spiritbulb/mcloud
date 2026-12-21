@@ -68,3 +68,34 @@ test("the tagged store lookup is not cached for less time than the pages", () =>
     assert.ok(pages.length > 0, 'expected pages that declare revalidate')
     assert.ok(lookup >= Math.max(...pages), `lookup revalidate ${lookup} is shorter than a page's ${Math.max(...pages)}`)
 })
+
+test('the cached public store row leaves out owner, org and plan columns', () => {
+    const src = readFileSync(path.join(import.meta.dirname, 'lib', 'store-queries.ts'), 'utf8')
+    const cols = /PUBLIC_STORE_COLUMNS =\s*'([^']+)'/.exec(src)?.[1] ?? ''
+    assert.ok(cols, 'PUBLIC_STORE_COLUMNS is a string literal')
+    for (const c of ['owner_id', 'org_id', 'is_pro', 'pro_expires_at', 'pro_since', 'views']) {
+        assert.ok(!cols.split(/\s*,\s*/).includes(c), c)
+    }
+    assert.doesNotMatch(src, /from\('stores'\)\s*\.select\('\*'\)/)
+})
+
+test("a product page's rating counts only that product's reviews", () => {
+    const src = readFileSync(path.join(import.meta.dirname, 'app', '(storefront)', 'store', '[slug]', '[product-slug]', 'page.tsx'), 'utf8')
+    assert.match(src, /getReviewAggregates\(supabase, rawStore\.id, \[productData\.id\]\)/)
+    assert.doesNotMatch(src, /from\('product_reviews'\)/)
+})
+
+test('public store pages read the store through the cached row, not their own query', () => {
+    const base = path.join(import.meta.dirname, 'app', '(storefront)', 'store', '[slug]')
+    const offenders: string[] = []
+    const walk = (d: string) => {
+        for (const e of readdirSync(d, { withFileTypes: true })) {
+            const p = path.join(d, e.name)
+            if (e.isDirectory()) walk(p)
+            // The legacy settings redirect is a route handler, not a page.
+            else if (/\.tsx$/.test(e.name) && /from\('stores'\)/.test(readFileSync(p, 'utf8'))) offenders.push(path.relative(base, p))
+        }
+    }
+    walk(base)
+    assert.deepEqual(offenders, [], 'use getStoreRow / getActiveStoreRow (lib/store-queries.ts)')
+})

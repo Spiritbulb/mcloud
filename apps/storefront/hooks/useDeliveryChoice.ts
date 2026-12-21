@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { DeliveryZone } from '@mcloud/themes/types'
-import { chosenZoneId, zoneStorageKey } from '@/lib/delivery-zones-logic'
+import { chosenZoneId, zoneStorageKey } from '@mcloud/merchant/delivery-zones-logic'
 
 /**
  * The delivery location the shopper picked on the cart, remembered per store in localStorage like

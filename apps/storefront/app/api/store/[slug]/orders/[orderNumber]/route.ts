@@ -2,7 +2,7 @@
 // app/api/store/[slug]/orders/[orderNumber]/route.ts
 //
 // Backs the order page shoppers land on after paying. Anonymous callers get the basic view;
-// the signed-in owner (Supabase customer session, via getStoreCustomer) gets the full one.
+// the signed-in owner (shopper session, via getStoreCustomer) gets the full one.
 // What belongs to which tier is decided in lib/order-view.ts and pinned by its tests.
 
 import { NextRequest, NextResponse } from 'next/server'
@@ -10,6 +10,7 @@ import { createClient } from '@mcloud/db/server'
 import { getActiveStoreId, getStoreCustomer } from '@/lib/customer-auth'
 import { ownsOrder, viewOrder, type OrderRow } from '@/lib/order-view'
 import { orderLookupBlocked, recordOrderLookupMiss } from '../../../_route-ratelimit'
+import { clientIp } from '@mcloud/merchant/client-ip'
 
 // Never cache (it is per-order and per-viewer) and never index.
 const privateHeaders = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }
@@ -22,7 +23,7 @@ export async function GET(
     { params }: { params: Promise<{ slug: string; orderNumber: string }> },
 ) {
     // Only misses count (see _route-ratelimit.ts), so shoppers sharing a carrier IP stay open.
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown'
+    const ip = clientIp(req.headers)
     if (orderLookupBlocked(ip)) {
         return NextResponse.json({ error: 'Too many lookups. Try again later.' }, { status: 429, headers: privateHeaders })
     }

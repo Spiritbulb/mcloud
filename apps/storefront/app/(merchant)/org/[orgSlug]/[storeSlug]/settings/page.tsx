@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { getSession } from '@mcloud/auth/server'
 import { getStoreOverview, getStoreSettingsData } from '@mcloud/merchant/store-data'
 import SettingsHomeClient from './settings-home-client'
+import { requireSettingsAccess } from './settings-access'
 
 export const metadata: Metadata = {
     title: 'Home',
@@ -12,6 +13,7 @@ export default async function SettingsHomePage({
 }: {
     params: Promise<{ orgSlug: string; storeSlug: string }>
 }) {
+    await requireSettingsAccess(params)
     const { orgSlug, storeSlug } = await params
 
     // Fetch Home's data during the server render so it arrives with the page: no post-mount

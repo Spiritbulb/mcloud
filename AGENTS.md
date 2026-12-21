@@ -27,7 +27,7 @@ npm workspaces + Turborepo: `apps/web`, `apps/storefront`, `apps/nuru`, `package
 | `apps/storefront`    | `app.mcloud.co.ke` and merchants' custom domains. Public stores (`app/(storefront)/store/[slug]/*`) and the signed-in **store settings** (`app/(merchant)/org/[orgSlug]/[storeSlug]/settings/*`) plus the `/api/store/*` routes they call.   |
 | `apps/nuru`          | Nuru web + API, `nuru.spiritb.uk`. Own Neon DB and B2; shares only WorkOS identity via `@mcloud/auth/standalone`. Migrations in `apps/nuru/migrations/`.                                                                                     |
 | `packages/auth`      | Provider-agnostic auth API (`getSession`, etc.). The only provider is WorkOS AuthKit (`providers/workos.ts`).                                                                                                                                |
-| `packages/db`        | Supabase clients: `server` (**service-role**), `client`, `customer-token` (Reach shopper bearer tokens). `database.types.ts` is generated (`npm run sb-typegen -w @mcloud/web`).                                                                         |
+| `packages/db`        | Supabase clients: `server` (**service-role**), `client`, `customer-token` (Reach shopper bearer tokens). `database.types.ts` is generated (`npm run sb-typegen -w @mcloud/web`). **Moving to Neon** (`docs/neon-move.md`): add no new Supabase-only features.                                                                         |
 | `packages/merchant`  | Shared merchant logic: plans, stores, store-data, logistics-data, org context, `storefront-url`, seed pages.                                                                                                                                 |
 | `packages/liquid`    | Liquid engine + theme templates (`themes/classic/sections/*.liquid`) that render store pages.                                                                                                                                                |
 | `packages/themes`    | React theme components. **Imports from `apps/storefront` via relative paths** (see Known traps).                                                                                                                                             |
@@ -39,6 +39,7 @@ npm workspaces + Turborepo: `apps/web`, `apps/storefront`, `apps/nuru`, `package
 | `packages/config`    | Shared `tsconfig.base.json`.                                                                                                                                                                                                                 |
 | `tools/server-agent` | The agent that runs on each customer server (server panel). Build output `dist/` is gitignored. `docs/server-agent.md`. |
 | `tools/reverb-upcloud` | Scripts for Reverb test servers on UpCloud. |
+| `tools/cron-worker` | Cloudflare Worker that calls the web `/api/cron/*` jobs on a schedule (server reconcile, server billing). Vercel Cron is daily-only on our plan, so new scheduled jobs go here. |
 | `migrations/`        | Hand-written SQL migrations, dated `YYYYMMDD_name.sql`. Applied by `npm run db:migrate` (`scripts/migrate.mjs`), which records each file in `ops.schema_migrations`; `npm run db:status` lists pending ones. Needs `DATABASE_URL` in `.env`. |
 
 **Schema changes start as a file in `migrations/`**, even when you apply them with the Supabase MCP (`apply_migration`/`execute_sql`) or the dashboard: write the file first, apply that exact SQL, and commit it with the code that needs it. Never change functions, policies, constraints or triggers in the live database without a file; a hand-applied `get_store_analytics` once broke Analytics for four weeks (SPI-65). The live database is the truth, so to check for drift compare `pg_get_functiondef` with the latest file.
@@ -88,7 +89,7 @@ turbo docs (see the managed block above) before changing `turbo.json`.
   from `apps/*` inside `packages/*`**, and never import one app from the other.
 - **Pure logic goes in its own `*-logic.ts` / `*-ops.ts` file with a sibling `.test.ts`**
   (see `editor/section-ops.ts`, `setup-checklist-logic.ts`). Route handlers and components stay thin.
-- Money is KES unless a store sets another currency; Daraja (M-Pesa), PalPluss and PayPal are the payment rails.
+- Money is KES unless a store sets another currency. Shoppers pay merchants by M-PESA (the merchant's **own** Daraja app, or a manual code) or PayPal. The platform's own income (plans, servers) is charged to the org wallet, which is topped up only through PalPluss: **the platform has no Daraja app or keys of its own**.
 - **Don't add dependencies to an app that a package already declares** (e.g. Radix, `clsx`, `cva`, `liquidjs`): declare each dep in the workspace that imports it.
 
 ## Security rules (read before touching API routes)
@@ -135,18 +136,21 @@ id. Foreign keys in the database are keyed on that. Do **not** remove the `auth0
 
 ## Known traps
 
-- `packages/themes/src/classic/*` imports `apps/storefront/{components,contexts,lib}` by relative path.
+- `packages/themes/src/classic/*` imports `apps/storefront/{components,contexts}` by relative path.
   Moving or deleting those storefront files breaks themes (`MdxContent`, `buttons/copy`, `WishlistButton`,
-  `CartContext`, `CustomerAuthContext`, `currency`). `tsc` in storefront catches it; treat it as the guard.
+  `CartContext`, `CustomerAuthContext`, `StoreContext`). `tsc` in storefront catches it; treat it as the guard.
+  The pure checkout logic it used (`currency`, `checkout-details-logic`, `delivery-zones-logic`, `guest-checkout-logic`)
+  now lives in `@mcloud/merchant`.
 - The payment routes live in **web** (`api/payments/*`): the Daraja callback and PayPal return URLs are registered
   externally and point there, and browsers call them via `webApi()`. Don't add storefront copies (the old ones
   diverged and were deleted, `docs/CLEANUP.md` §2.5). Orders carry their store's currency; charge through the
   rules in `packages/merchant/src/payments.ts`, which convert for M-Pesa and PayPal.
 - `apps/storefront/app/(merchant)/globals.css` is a copy of web's `globals.css`; token changes go in both. The store dashboard is Reach-branded: its differences live only in `reach-theme.css` next to it, loaded after `globals.css` (`reach-theme.test.ts` checks every token pair for WCAG AA).
-- **Store settings pages do not check access themselves**: most read the store with the service-role client and rely on
-  `settings/layout.tsx`, which renders the page only when the user can access the store. Keep it that way: the layout hands
-  the page to `SettingsShell`, a client component, and anything passed to a client component reaches the browser even when
-  it is not rendered (`settings-access.test.ts` pins this). A page that writes, or reads more than its store, still gates.
+- **Every store settings page checks access itself, first**: `await requireSettingsAccess(params)` (`settings/settings-access.ts`).
+  The layout checks too, but Next does not re-run a layout on client navigation between its pages, so a page never relies on it;
+  most pages read the store with the service-role client. The helper reuses the layout's memoised `getStoreSettingsData`, so it
+  costs nothing extra. The layout still drops the page when access failed, because anything passed to the client `SettingsShell`
+  reaches the browser even when it is not rendered. `settings-access.test.ts` pins both.
 - `packages/liquid/src/themes-manifest.ts` is **generated** from `themes/**/*.liquid`: after editing a template run
   `npm run gen:manifest -w @mcloud/liquid` (a test fails if you forget).
 - **Public store pages are cached** (ISR, `revalidate = 3600`, empty `generateStaticParams`). Nothing under

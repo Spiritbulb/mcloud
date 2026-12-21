@@ -14,6 +14,7 @@ import { fail, requirePartnerSecret } from '../../_lib'
 import { mintTicket } from '../../../_handoff/tickets'
 import { isValidChallenge } from '../../../_handoff/pkce-logic'
 import { allowHandoffMint } from '../../../_auth-ratelimit'
+import { clientIp } from '@mcloud/merchant/client-ip'
 
 const MCLOUD_ORIGIN = process.env.NEXT_PUBLIC_ADMIN_ORIGIN ?? 'https://mcloud.co.ke'
 
@@ -41,9 +42,7 @@ export async function POST(req: NextRequest) {
     if (!accessToken || !refreshToken) return fail(400, 'Tokens are required')
 
     const ip =
-        req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-        req.headers.get('x-real-ip') ||
-        'unknown'
+        clientIp(req.headers)
 
     // The partner secret proves the caller; verifying the access token proves it is
     // a real, live session before we mint anything for that user.

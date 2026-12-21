@@ -11,6 +11,7 @@ import { verifyMagicCode, verifyPassword } from '@mcloud/auth/management'
 import { ensureUserRow } from '@mcloud/auth/callback'
 import { fail } from '../../_lib'
 import { allowMagicVerify } from '../../../_auth-ratelimit'
+import { clientIp } from '@mcloud/merchant/client-ip'
 
 // The ONE app-store review account may sign in with a password instead of a
 // magic code, because store reviewers cannot receive the emailed code. This is
@@ -45,9 +46,7 @@ export async function POST(req: NextRequest) {
     if (!email) return fail(400, 'Email is required')
 
     const ip =
-        req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-        req.headers.get('x-real-ip') ||
-        'unknown'
+        clientIp(req.headers)
     if (!allowMagicVerify(email, ip)) {
         return fail(429, 'Too many attempts. Please wait a few minutes and try again.')
     }

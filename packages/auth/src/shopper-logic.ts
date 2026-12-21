@@ -1,8 +1,13 @@
 // Pure helpers for shopper sign-in (no Next imports). shopper.ts wires them to WorkOS.
 import { createHmac, timingSafeEqual } from 'node:crypto'
+export { SHOPPER_HINT_COOKIE, hasShopperHint } from './shopper-hint'
 
 export const SHOPPER_COOKIE = 'mc-shopper'
 export const SHOPPER_STATE_COOKIE = 'mc-shopper-state'
+/** The hint's options: the session's, except script-readable. */
+export function shopperHintCookieOptions(host: string) {
+    return { ...shopperCookieOptions(host), httpOnly: false as const }
+}
 
 const THIRTY_DAYS = 60 * 60 * 24 * 30
 

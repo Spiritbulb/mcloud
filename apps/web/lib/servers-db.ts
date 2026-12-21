@@ -1,9 +1,9 @@
 // apps/web/lib/servers-db.ts
-// Org-scoping layer on top of the servers table. UpCloud stays the source of
-// truth for live state — this just tracks which UpCloud UUIDs belong to
-// which org, and caches basics for display.
+// Org-scoping layer on top of the servers table. UpCloud stays the source of truth for live state;
+// the table keeps a copy of each cloud server's title, zone, plan, state and IP (server-cache-logic.ts)
+// that pages read, the reconcile job keeps current, and billing relies on.
 import { createClient } from '@mcloud/db/server'
-import type { UpcloudServer } from './upcloud'
+import { cachePatch, type CachedServer, type ReportedServer } from './server-cache-logic'
 import { isReverbUpcloud } from './reverb-mode'
 import { ownServerOnline } from './own-server-logic'
 
@@ -139,6 +139,8 @@ export type ServerRow = {
   lifecycle: string
   created_at: string
   deleting_since: string | null
+  zone: string
+  state: string
 }
 
 /** `online`: its agent checked in within the liveness window. */
@@ -185,7 +187,7 @@ export async function getServerRow(upcloudUuid: string): Promise<ServerRow | nul
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('servers')
-    .select('id, org_id, title, plan, upcloud_uuid, backend, kind, lifecycle, created_at, deleting_since')
+    .select('id, org_id, title, plan, zone, state, upcloud_uuid, backend, kind, lifecycle, created_at, deleting_since')
     .eq('upcloud_uuid', upcloudUuid)
     .eq('backend', serverBackend())
     .maybeSingle()
@@ -226,7 +228,7 @@ export async function listRowsForReconcile(backend: ServerBackend): Promise<Serv
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('servers')
-    .select('id, org_id, title, plan, upcloud_uuid, backend, kind, lifecycle, created_at, deleting_since')
+    .select('id, org_id, title, plan, zone, state, upcloud_uuid, backend, kind, lifecycle, created_at, deleting_since')
     .eq('backend', backend)
     .eq('kind', 'cloud')
     .neq('lifecycle', 'gone')
@@ -234,20 +236,42 @@ export async function listRowsForReconcile(backend: ServerBackend): Promise<Serv
   return (data ?? []) as ServerRow[]
 }
 
-export async function syncServerCache(servers: UpcloudServer[]) {
+/** Writes what UpCloud just reported for these servers into their cached copy. */
+export async function syncServerCache(servers: ReportedServer[]) {
   if (servers.length === 0) return
   const supabase = await createClient()
-  // Fire-and-forget-ish: update cached columns for each server we just
-  // fetched live. Cheap upserts by upcloud_uuid, best-effort (list page
-  // shouldn't fail just because a cache write hiccups).
+  const nowIso = new Date().toISOString()
   await Promise.all(
-    servers.map((s) =>
-      supabase
-        .from('servers')
-        .update({ title: s.title, zone: s.zone, plan: s.plan, state: s.state, updated_at: new Date().toISOString() })
-        .eq('upcloud_uuid', s.uuid),
-    ),
+    servers.map(async (s) => {
+      const { error } = await supabase.from('servers').update(cachePatch(s, nowIso)).eq('upcloud_uuid', s.uuid)
+      // Best effort: a page must not fail because its cache write did.
+      if (error) console.error('[servers] cache write failed', s.uuid, error.message)
+    }),
   )
+}
+
+/** Stamps these servers as checked against UpCloud now, without changing anything else. */
+export async function markServersSynced(uuids: string[]): Promise<void> {
+  if (uuids.length === 0) return
+  const supabase = await createClient()
+  const { error } = await supabase.from('servers').update({ synced_at: new Date().toISOString() }).in('upcloud_uuid', uuids)
+  if (error) throw new Error(error.message)
+}
+
+/** The org's cloud servers on this deployment's backend, from the cached copy: no UpCloud call. */
+export async function listOrgCloudServers(orgId: string): Promise<CachedServer[]> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('servers')
+    .select('upcloud_uuid, title, zone, plan, state, public_ipv4, synced_at')
+    .eq('org_id', orgId)
+    .eq('backend', serverBackend())
+    .eq('kind', 'cloud')
+    .in('lifecycle', ['active', 'deleting'])
+    .not('upcloud_uuid', 'is', null)
+    .order('title')
+  if (error) throw new Error(error.message)
+  return (data ?? []).flatMap((s) => (s.upcloud_uuid ? [{ ...s, upcloud_uuid: s.upcloud_uuid }] : []))
 }
 
 /** Ids of the given servers that have a server_billing row. */

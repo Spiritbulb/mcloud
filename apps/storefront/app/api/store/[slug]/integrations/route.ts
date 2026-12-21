@@ -1,11 +1,13 @@
 // @route-kind: public — GET exposes only an allowlist to shoppers (managers get the full non-secret view); POST requires the store owner
 import { NextResponse } from 'next/server'
 import { createClient } from '@mcloud/db/server'
+import type { Json } from '@mcloud/db/types'
 import { getSession } from '@mcloud/auth/server'
 import { canManage, requireStoreAccess, requireStoreAccessById } from '@mcloud/merchant/stores'
 import { getStorePlan } from '@mcloud/merchant/plans-server'
 import { channelSpecFromMpesa, darajaReady, palplussStkEligible, palplussStorePaymentsOn, withPlatformStk } from '@mcloud/merchant/palpluss-store'
 import { publicIntegration } from '@/lib/integration-public'
+import { isIntegrationProvider, parseIntegrationSave } from '@/lib/integration-config-logic'
 import { readOptionalSession } from '@/lib/optional-session'
 
 /** Managers also learn whether the platform offers Reach's STK push at all (for the Pro upsell). */
@@ -25,6 +27,7 @@ export async function GET(
             .from('stores')
             .select('id, org_id')
             .eq('slug', slug)
+            .eq('is_active', true)
             .single()
 
         if (storeError || !store) {
@@ -149,37 +152,38 @@ export async function POST(
             return NextResponse.json({ error: 'Invalid settings' }, { status: 400 })
         }
 
-        if (!['mpesa', 'paypal'].includes(provider)) {
+        if (!isIntegrationProvider(provider)) {
             return NextResponse.json({ error: 'Invalid provider' }, { status: 400 })
         }
+        const parsed = parseIntegrationSave(provider, data)
+        if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
 
         // Fetch existing config to merge (preserves secrets not re-submitted)
         const { data: existing } = await supabase
             .from('store_integrations')
-            .select('id, config')
+            .select('id, config, is_active')
             .eq('store_id', store.id)
             .eq('provider', provider)
             .maybeSingle()
 
-        const mergedConfig = {
-            ...(typeof existing?.config === 'object' && existing.config ? existing.config : {}),
-            ...data,
-        }
-        // Strip the enabled flag from config — it lives in is_active
-        const { enabled, ...configOnly } = mergedConfig
+        // Merged so secrets not re-submitted are kept. `enabled` lives in is_active, never in config.
+        const { enabled: _legacyEnabled, ...priorConfig } = (typeof existing?.config === 'object' && existing.config && !Array.isArray(existing.config) ? existing.config : {}) as Record<string, unknown>
+        const configOnly = { ...priorConfig, ...parsed.config }
+        // A save that does not mention the switch leaves it as it is (new settings start on).
+        const isActive = parsed.enabled ?? existing?.is_active ?? true
 
         const { error: saveError } = existing
             ? await supabase
                 .from('store_integrations')
-                .update({ config: configOnly, is_active: data.enabled ?? true, updated_at: new Date().toISOString() })
+                .update({ config: configOnly as Json, is_active: isActive, updated_at: new Date().toISOString() })
                 .eq('id', existing.id)
             : await supabase
                 .from('store_integrations')
                 .insert({
                     store_id: store.id,
                     provider,
-                    is_active: data.enabled ?? true,
-                    config: configOnly,
+                    is_active: isActive,
+                    config: configOnly as Json,
                 })
         if (saveError) {
             console.error('Error saving integration:', saveError.code, saveError.message)

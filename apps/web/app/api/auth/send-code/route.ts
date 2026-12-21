@@ -7,6 +7,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { sendMagicCode } from '@mcloud/auth/management'
 import { allowMagicSend } from '../../_auth-ratelimit'
+import { clientIp } from '@mcloud/merchant/client-ip'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -24,9 +25,7 @@ export async function POST(req: NextRequest) {
     }
 
     const ip =
-        req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-        req.headers.get('x-real-ip') ||
-        'unknown'
+        clientIp(req.headers)
 
     if (!allowMagicSend(email, ip)) {
         return NextResponse.json(

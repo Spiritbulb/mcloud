@@ -33,9 +33,18 @@ const VERIFY_MISS_MAX = 30
 const GUEST_ORDER_WINDOW_MS = 60 * MINUTE
 const GUEST_ORDER_MAX = 20
 
+const SWEEP_AT = 5000
+/** Hard cap per instance: a flood of distinct keys evicts the oldest buckets rather than growing memory. */
+const MAX_BUCKETS = 20000
+
 function sweep(now: number) {
-  if (buckets.size < 5000) return
+  if (buckets.size < SWEEP_AT) return
   for (const [k, b] of buckets) if (b.resetAt <= now) buckets.delete(k)
+  // Maps iterate in insertion order, so this drops the oldest windows first.
+  for (const k of buckets.keys()) {
+    if (buckets.size < MAX_BUCKETS) break
+    buckets.delete(k)
+  }
 }
 
 function current(key: string, now: number): Bucket | undefined {

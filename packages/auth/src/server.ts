@@ -1,13 +1,19 @@
 // The public auth API the app calls. Apps call these, never the WorkOS SDK directly.
 // The provider is WorkOS with legacy Auth0 linking (./index, AGENTS.md "Identity").
+import { cache } from 'react'
 import type { NextRequest } from 'next/server'
 import { bearerToken } from './bearer'
 import { provider } from './index'
 import type { AuthSession, AuthUser, MiddlewarePrep } from './types'
 
+// One cookie-session resolution per server render or server action: the layout, the page and the
+// helpers under them all ask, and the answer cannot change within a request. (Outside a React
+// request, e.g. in a route handler, cache() does not memoise; those pass `req` anyway.)
+const requestSession = cache(() => provider.getSession())
+
 /** Resolve the current session. Pass `req` from API routes / middleware. */
 export function getSession(req?: NextRequest): Promise<AuthSession | null> {
-    return provider.getSession(req)
+    return req ? provider.getSession(req) : requestSession()
 }
 
 /** Resolve a session from a raw provider access token (bearer / handoff verify). */
@@ -25,7 +31,7 @@ export function createSessionFromTokens(
 
 /** Current user, or null. Convenience over getSession(). */
 export async function getCurrentUser(req?: NextRequest): Promise<AuthUser | null> {
-    const session = await provider.getSession(req)
+    const session = await getSession(req)
     return session?.user ?? null
 }
 

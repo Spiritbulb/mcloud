@@ -1,0 +1,27 @@
+// The cron Worker: calls the platform's background jobs on a schedule (README.md). Deploy only with an
+// environment: `npm run deploy:staging` or `npm run deploy:production`. The top level is for `wrangler dev`.
+// SERVERS_CRON_SECRET is a secret (`wrangler secret put SERVERS_CRON_SECRET --env <env>`, `.dev.vars` locally)
+// and must equal the deployment's own SERVERS_CRON_SECRET. JOBS lists the jobs this environment runs.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "mcloud-cron",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-18",
+  "workers_dev": false,
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "vars": { "PLATFORM_ORIGIN": "http://localhost:3000", "JOBS": "reconcile,bill" },
+  "env": {
+    "staging": {
+      "name": "mcloud-cron-staging",
+      "workers_dev": false,
+      "triggers": { "crons": ["*/5 * * * *"] },
+      "vars": { "PLATFORM_ORIGIN": "https://staging.mcloud.co.ke", "JOBS": "reconcile,bill" }
+    },
+    "production": {
+      "name": "mcloud-cron-production",
+      "workers_dev": false,
+      "triggers": { "crons": ["*/5 * * * *"] },
+      "vars": { "PLATFORM_ORIGIN": "https://mcloud.co.ke", "JOBS": "reconcile,bill" }
+    }
+  }
+}

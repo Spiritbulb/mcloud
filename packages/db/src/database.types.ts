@@ -1275,6 +1275,7 @@ export type Database = {
           is_published: boolean
           position: number
           sections: Json
+          show_in_nav: boolean
           slug: string
           store_id: string
           title: string
@@ -1286,6 +1287,7 @@ export type Database = {
           is_published?: boolean
           position?: number
           sections?: Json
+          show_in_nav?: boolean
           slug: string
           store_id: string
           title: string
@@ -1297,6 +1299,7 @@ export type Database = {
           is_published?: boolean
           position?: number
           sections?: Json
+          show_in_nav?: boolean
           slug?: string
           store_id?: string
           title?: string
@@ -2247,7 +2250,9 @@ export type Database = {
           lifecycle: string
           lifecycle_error: string | null
           org_id: string
+          public_ipv4: string | null
           plan: string
+          synced_at: string | null
           state: string
           title: string
           upcloud_uuid: string | null
@@ -2268,7 +2273,9 @@ export type Database = {
           lifecycle?: string
           lifecycle_error?: string | null
           org_id: string
+          public_ipv4?: string | null
           plan: string
+          synced_at?: string | null
           state?: string
           title: string
           upcloud_uuid?: string | null
@@ -2289,7 +2296,9 @@ export type Database = {
           lifecycle?: string
           lifecycle_error?: string | null
           org_id?: string
+          public_ipv4?: string | null
           plan?: string
+          synced_at?: string | null
           state?: string
           title?: string
           upcloud_uuid?: string | null
@@ -3688,6 +3697,10 @@ export type Database = {
         Returns: boolean
       }
       store_overview_totals: {
+        Args: { p_since: string; p_store_id: string }
+        Returns: Json
+      }
+      store_top_product: {
         Args: { p_since: string; p_store_id: string }
         Returns: Json
       }

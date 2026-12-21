@@ -21,7 +21,7 @@
  │ custom domains             │  rewritten onto /store/{slug}
  └────────────────────────────┘
         │
-        ▼ Backblaze B2 (uploads), Safaricom Daraja, PayPal, PalPluss
+        ▼ Backblaze B2 (uploads), PayPal, PalPluss, Safaricom Daraja (merchants' own apps)
 ```
 
 Two Next.js apps, one database (Supabase), shared packages (plus `apps/nuru`, which is isolated; see
@@ -176,10 +176,14 @@ from that origin.
 The preview only displays: every edit is made in the sidebar. `EditorBridge` reports which
 section was clicked, outlines the selected one, and blocks navigation; templates take no editing
 flag, so the preview renders exactly what a visitor gets (`render-page.test.ts` pins this). One
-draft document (theme, home sections, `stores.settings`) with undo/redo lives in
-`settings/editor/editor-state.ts` (pure, tested); the sidebar and the image picker dispatch into it. Save writes only what changed: `updateStoreTheme`, `updatePageSections`
-(creates the home `pages` row if the store has none) and `patchStoreSettings`, which merges the
-changed keys onto the current row so a setting saved elsewhere meanwhile survives. The preview is
+draft document (theme, every page of the store, `stores.settings`) with undo/redo lives in
+`settings/editor/editor-state.ts` (pure, tested); the sidebar and the image picker dispatch into it.
+The page being edited is view state, so switching pages never needs a save. Save writes only what
+changed: first `savePages` (new, changed and removed pages, validated as a whole by
+`pages-save-logic.ts`: Home rules, addresses, the page limit and paid sections; a refusal writes
+nothing), then `updateStoreTheme` and `patchStoreSettings`, which merges the changed keys onto the
+current row so a setting saved elsewhere meanwhile survives. Pages other than Home render at
+`/p/<slug>` through the same `StoreHome` as Home; the preview takes `?page=<slug>` and shows drafts. The preview is
 double-buffered (`preview-frame.tsx`): a new draft loads in a hidden frame, gets the unsaved theme,
 scroll position and selection replayed, then swaps in. Structural edits are pure functions with
 tests (`settings/editor/*-ops.ts`).

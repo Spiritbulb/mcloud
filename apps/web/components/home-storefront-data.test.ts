@@ -20,7 +20,9 @@ test('the matrix says which plans get each feature', () => {
     const row = (label: string) => STORE_MATRIX.rows.find((r) => r.label === label)?.values
     assert.deepEqual(row('Automatic M-PESA (STK prompt)'), [false, true, true])
     assert.deepEqual(row('Your own domain'), [false, true, true])
-    assert.deepEqual(row('Blog and content pages'), [false, true, true])
+    assert.deepEqual(row('Blog'), [false, true, true])
+    assert.deepEqual(row('Pages'), ['3', '10', 'Unlimited'])
+    assert.equal(row('Blog and content pages'), undefined, 'every plan has pages now; only the blog is gated')
     assert.deepEqual(row('Remove our branding'), [false, false, true])
     assert.deepEqual(row('Products'), ['20', '200', 'Unlimited'])
 })

@@ -2,12 +2,14 @@ import { createClient, getStore } from '@mcloud/db/server'
 import { notFound } from 'next/navigation'
 import PaymentSettings from '@/components/store/payment-settings'
 import { getStorePlan } from '@mcloud/merchant/plans-server';
+import { requireSettingsAccess } from '../../settings-access';
 
 export default async function PaymentsPage({
     params,
 }: {
     params: Promise<{ orgSlug: string; storeSlug: string }>
 }) {
+    await requireSettingsAccess(params)
     const { storeSlug: slug } = await params
     const store = await getStore(slug)
     

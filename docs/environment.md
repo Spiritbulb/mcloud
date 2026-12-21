@@ -27,7 +27,7 @@ add it here.
 | `PREVIEW_SECRET` | Signs Editor preview tokens. **Must match in both apps.** |
 | `REVALIDATE_SECRET` | Authorises web's calls to the storefront's `/api/revalidate` (cache purge). **Must match in both apps.** Without it web's edits show on public pages only at the next hourly refresh. |
 | `RESEND_API_KEY` | Transactional email via `@mcloud/mail` (invites, paid orders, wallet and plan receipts, waitlist). Unset: sends are skipped with a warning |
-| `DARAJA_ENV` | `production` for live M-PESA, otherwise sandbox |
+| `DARAJA_ENV` | `production` for live M-PESA, otherwise sandbox. Not a credential: it picks the Safaricom environment for **merchants'** own Daraja keys. The platform has no Daraja keys. |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_MODE` | PayPal (`live` or sandbox) |
 | `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_STORE_NAME` | Used to build payment return URLs and client calls to the provider endpoints |
 | `NEXT_PUBLIC_STOREFRONT_ORIGIN` | Where web redirects store traffic |
@@ -55,7 +55,7 @@ add it here.
 | `SERVER_AGENT_SIGNING_KEY` | The platform's Ed25519 private key (PKCS#8 DER, base64) that signs every request to a server's agent. Secret; anyone holding it can drive every agent. Generation steps in [server-agent.md](server-agent.md). Runtime only |
 | `SERVER_AGENT_MODE` | `mock` serves the server panel from an in-memory fake agent with sample data (local development and staging). Anything else, or unset, is live. **Never `mock` in production.** Runtime only |
 | `SERVER_AGENT_INSTALL` | `1` installs the panel agent on new Debian and Ubuntu servers through cloud-init. Also needs `SERVER_AGENT_SIGNING_KEY`, `SERVER_AGENT_PLATFORM_URL` and a pinned `AGENT_RELEASE.sha256`; otherwise nothing is installed. Runtime only |
-| `SERVERS_CRON_SECRET` | Bearer secret for `POST /api/cron/servers/reconcile` (web), the 5-minute server reconciler. Each deployment has its own; the GitHub Actions secret `SERVERS_CRON_SECRET_STAGING` holds staging's. Unset means the route refuses every call. Runtime only |
+| `SERVERS_CRON_SECRET` | Bearer secret for the web cron routes `POST /api/cron/servers/reconcile` (every 5 minutes) and `/api/cron/servers/bill` (every 10), called by the cron Worker (`tools/cron-worker`), whose environment holds the same value as a Worker secret. Each deployment has its own. Unset means the routes refuse every call. Runtime only |
 | `SERVER_AGENT_PREPARED_TEMPLATES` | Comma-separated template uuids whose image already has Docker and the panel agent (`docs/server-agent.md`, "Prepared image"). Servers from them skip the apt install and the download. On staging: the reverb stand-in's `e1d5b0a4-7c62-4f39-8a1e-5b9c3d7f2a04`. Runtime only |
 | `SERVER_AGENT_PLATFORM_URL` | The public `https` origin that new servers' agents call to enrol (`/api/agent/enrol`), e.g. the production or staging web URL. Runtime only |
 | `SERVER_AGENT_RELAY_URL` | The `https` URL of the agent relay Worker. Handed to agents in the enrol and heartbeat answers so they dial out to it. Unset, not `https`, or with a path, query or hash: no relay URL is given. Runtime only |

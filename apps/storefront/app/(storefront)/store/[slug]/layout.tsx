@@ -18,6 +18,7 @@ import PreviewListener from '@/components/store/preview-listener'
 import EditorBridge from '@/components/store/editor-bridge'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { storeInfoFrom } from '@/lib/store-info-logic'
 
 
 // No store is prebuilt: each is generated on first visit and then served from the cache.
@@ -115,7 +116,7 @@ export default async function StoreLayout({
             {/* Click a section here -> the Editor opens it; select one there -> this
                 outlines it. Same containment as PreviewListener. */}
             <EditorBridge />
-            <StoreProvider slug={slug} name={store?.name ?? ''}>
+            <StoreProvider slug={slug} name={store?.name ?? ''} info={storeInfoFrom(store, theme?.theme_id)}>
                 {/* WishlistProvider resolves the store + customer server-side via the slug. */}
                 <WishlistProvider storeSlug={slug}>
                     <CartProvider storeSlug={slug}>

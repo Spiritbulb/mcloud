@@ -45,6 +45,4 @@ export async function signUpForBeta(input: { email: unknown; source?: unknown; i
 }
 
 /** The caller's IP from forwarding headers, as the other public endpoints read it. */
-export function clientIp(headers: Headers): string {
-    return headers.get('x-forwarded-for')?.split(',')[0]?.trim() || headers.get('x-real-ip') || 'unknown'
-}
+export { clientIp } from '@mcloud/merchant/client-ip'

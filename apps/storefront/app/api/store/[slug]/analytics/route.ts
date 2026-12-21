@@ -7,6 +7,7 @@ import { NextResponse, NextRequest } from 'next/server'
 import { storeHasFeature } from '@mcloud/merchant/plans-server'
 import { requireStoreAccess } from '@mcloud/merchant/stores'
 import { allowAnalyticsEvent } from '../../_analytics-ratelimit'
+import { clientIp } from '@mcloud/merchant/client-ip'
 
 const RANGES: Record<string, number> = { '7d': 7, '30d': 30, '90d': 90 }
 
@@ -107,9 +108,7 @@ export async function POST(
         if (!store) return NextResponse.json({ error: 'Not Found' }, { status: 404 })
 
         const ip =
-            request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-            request.headers.get('x-real-ip') ||
-            'unknown'
+            clientIp(request.headers)
         if (!allowAnalyticsEvent(store.id, typeof session_id === 'string' ? session_id : null, ip)) {
             // Quietly drop — same contract as any other analytics failure, and it
             // must never surface as an error to the shopper's browser.

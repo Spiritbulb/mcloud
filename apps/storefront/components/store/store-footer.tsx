@@ -16,7 +16,6 @@ interface Store {
     id: string
     name: string
     slug: string
-    is_pro: boolean
     hideBranding?: boolean
     description: string | null
     logo_url: string | null

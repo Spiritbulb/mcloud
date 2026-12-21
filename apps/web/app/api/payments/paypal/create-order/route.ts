@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@mcloud/db/server';
 import { centsToUsd, orderIsPayable, paypalAmounts } from '@mcloud/merchant/payments';
 import { paypalCancelUrl } from '@/lib/paypal-return';
+import { WEB_ORIGIN } from '@/lib/web-origin';
 
 const PAYPAL_BASE = process.env.PAYPAL_MODE === 'live'
   ? 'https://api-m.paypal.com'
@@ -71,12 +72,13 @@ export async function POST(req: NextRequest) {
     const itemsTotalUSD = centsToUsd(amounts.itemCents);
     const orderTotalUSD = centsToUsd(amounts.totalCents);
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
+    const appUrl = WEB_ORIGIN;
 
     const body = {
       intent: 'CAPTURE',
       purchase_units: [{
-        reference_id: orderId.slice(0, 32),
+        // capture-order finds the order by this, so it must be the whole order number (PayPal allows 256).
+        reference_id: orderId,
         description: `Order ${orderId.slice(0, 127)}`,
         amount: {
           currency_code: 'USD',
@@ -106,7 +108,7 @@ export async function POST(req: NextRequest) {
       headers: {
         Authorization: `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
-        'PayPal-Request-Id': `req-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        'PayPal-Request-Id': crypto.randomUUID(),
       },
       body: JSON.stringify(body),
     });
@@ -114,19 +116,9 @@ export async function POST(req: NextRequest) {
     const orderText = await orderRes.text();
 
     if (!orderRes.ok) {
-      console.error('❌ PayPal ERROR', orderRes.status, orderText);
-      try {
-        const errorData = JSON.parse(orderText);
-        return NextResponse.json({
-          success: false,
-          error: `PayPal ${orderRes.status}: ${errorData.message || JSON.stringify(errorData.details)}`,
-        }, { status: orderRes.status });
-      } catch {
-        return NextResponse.json({
-          success: false,
-          error: `PayPal ${orderRes.status}: ${orderText.slice(0, 300)}`,
-        }, { status: orderRes.status });
-      }
+      // PayPal's error body stays in the log; the shopper gets a plain message.
+      console.error('PayPal create-order error', orderRes.status, orderText);
+      return NextResponse.json({ success: false, error: 'PayPal could not start the payment. Try again.' }, { status: 502 });
     }
 
     const orderData = JSON.parse(orderText);
@@ -148,10 +140,10 @@ export async function POST(req: NextRequest) {
     });
 
   } catch (error) {
-    console.error('💥 PayPal create-order failed:', error);
+    console.error('PayPal create-order failed:', error);
     return NextResponse.json({
       success: false,
-      error: error instanceof Error ? error.message : 'Server error',
+      error: 'Could not start the PayPal payment. Try again.',
     }, { status: 500 });
   }
 }

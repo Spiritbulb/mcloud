@@ -9,8 +9,10 @@ import { createClient, createPublicClient } from '@mcloud/db/server'
 import { isPaidPlan, monthlyOrderNudge, nairobiMonthStart } from './plans'
 import { getStorePlan, getStorePlanState } from './plans-server'
 import { dailySeries } from './overview-series'
+import { readAllPages } from './read-all-pages'
 import { loadReachSummary } from './reach-sales'
 import { weekSales } from './week-sales'
+import { requireStoreAccess } from './stores'
 
 export type StoreSettingsResult =
     | { error: 'forbidden' | 'not_found' | 'unknown'; data: null }
@@ -26,8 +28,10 @@ async function loadStoreSettingsData(
 ): Promise<StoreSettingsResult> {
     const supabase = await createClient()
 
-    // Logged-in user's own profile + all their store memberships, in parallel.
-    const [{ data: sessionUser }, { data: memberships }] = await Promise.all([
+    // The user's profile, their store memberships (for the store switcher) and their access to THIS
+    // store, in parallel. Access uses the same rule as every action and API route (requireStoreAccess:
+    // a store member, or a member of the store's org), so the screens and the actions never disagree.
+    const [{ data: sessionUser }, { data: memberships }, access] = await Promise.all([
         supabase
             .from('users')
             .select('id, name, email, avatar_url')
@@ -41,26 +45,11 @@ async function loadStoreSettingsData(
                 store:stores( id, name, slug, logo_url, icon_url, org:orgs(slug) )
             `)
             .eq('user_id', userId),
+        requireStoreAccess(slug, userId),
     ])
 
-    if (!memberships?.length) return { error: 'forbidden', data: null }
-
-    // Match by store slug first (the user's actual membership)…
-    const bySlug = memberships.find((m) => {
-        const s = Array.isArray(m.store) ? m.store[0] : m.store
-        return s?.slug === slug
-    })
-    if (!bySlug?.store_id) return { error: 'not_found', data: null }
-
-    // …then authorize the org in the URL. If the user is a member but the org
-    // slug is wrong, report the correct org so the caller can redirect them.
-    const matchedStore = Array.isArray(bySlug.store) ? bySlug.store[0] : bySlug.store
-    const matchedOrg = Array.isArray(matchedStore?.org) ? matchedStore.org[0] : matchedStore?.org
-    if (matchedOrg?.slug && matchedOrg.slug !== orgSlug) {
-        return { error: 'wrong_org', data: null, correctOrgSlug: matchedOrg.slug }
-    }
-
-    const currentMembership = bySlug
+    if (access.error === 'not_found') return { error: 'not_found', data: null }
+    if (access.error || !access.storeId) return { error: 'forbidden', data: null }
 
     // The store, its org and its plan are independent of each other, so they go out together
     // (the org rides along as an embed instead of a second round trip).
@@ -68,10 +57,10 @@ async function loadStoreSettingsData(
         supabase
             .from('stores')
             .select(`*, theme:store_themes(*), org:orgs(id, name, slug, logo_url, icon_url)`)
-            .eq('id', currentMembership.store_id)
+            .eq('id', access.storeId)
             .single(),
         // `stores.is_pro` is a legacy cache that drifts; the plan comes from the subscription rows.
-        getStorePlan(currentMembership.store_id),
+        getStorePlan(access.storeId),
     ])
 
     if (error) console.error('[store fetch]', error.code, error.message)
@@ -83,7 +72,12 @@ async function loadStoreSettingsData(
         | { id: string; name: string; slug: string; logo_url: string | null; icon_url: string | null }
         | null
 
-    const allStores = memberships.map((m) => {
+    // The user may see this store, but the org slug in the URL is wrong: say where it really lives.
+    if (org?.slug && org.slug !== orgSlug) {
+        return { error: 'wrong_org', data: null, correctOrgSlug: org.slug }
+    }
+
+    const allStores = (memberships ?? []).map((m) => {
         const memberStore = Array.isArray(m.store) ? m.store[0] : m.store
         const memberOrg = Array.isArray(memberStore?.org) ? memberStore.org[0] : memberStore?.org
         return {
@@ -109,7 +103,7 @@ async function loadStoreSettingsData(
                 email: '',
                 avatar_url: null,
             },
-            role: currentMembership.role,
+            role: access.role,
             allStores,
             org,
         },
@@ -175,26 +169,10 @@ async function loadStoreOverview(
 ): Promise<StoreSettingsResult> {
     const supabase = await createClient()
 
-    const { data: memberships } = await supabase
-        .from('store_members')
-        .select('store_id, role, store:stores(id, name, slug, logo_url, org:orgs(slug))')
-        .eq('user_id', userId)
-
-    if (!memberships?.length) return { error: 'forbidden', data: null }
-
-    const bySlug = memberships.find(m => (m.store as any)?.slug === slug)
-    if (!bySlug) return { error: 'not_found', data: null }
-
-    // Authorize the org; redirect-friendly wrong_org when the member's URL is off.
-    const matchedStore = bySlug.store as any
-    const matchedOrg = Array.isArray(matchedStore?.org) ? matchedStore.org[0] : matchedStore?.org
-    if (matchedOrg?.slug && matchedOrg.slug !== orgSlug) {
-        return { error: 'wrong_org', data: null, correctOrgSlug: matchedOrg.slug }
-    }
-
-    const currentMembership = bySlug
-
-    const storeId = currentMembership.store_id
+    // Access (and the wrong-org redirect) as the settings layout decided it, shared within the request.
+    const gate = await getStoreSettingsData(userId, slug, orgSlug)
+    if (gate.error !== null) return gate
+    const storeId: string = gate.data.id
 
     const since7d = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
     // 15 days back covers the 14 Nairobi days of the trend whatever the server's time zone.
@@ -209,7 +187,7 @@ async function loadStoreOverview(
         totals,
         { data: recentOrders },
         { data: integrations },
-        { data: topProductRows },
+        { data: topProductJson },
         { count: orders7dCount },
         { count: deliveryZoneCount },
         { data: trendOrders },
@@ -243,14 +221,9 @@ async function loadStoreOverview(
             .from('store_integrations')
             .select('provider, is_active')
             .eq('store_id', storeId),
-        supabase
-            .from('order_items')
-            // Scoped to the store through the order (an inner join), not a pre-fetched id list: that
-            // needed its own round trip first and put every order id into the URL.
-            .select(`quantity, price, total, product:products ( id, name, images ), order:orders!inner ( store_id, created_at )`)
-            .gte('created_at', monthStart)
-            .eq('order.store_id', storeId)
-            .gte('order.created_at', monthStart),
+        // Summed in Postgres (migrations/20261221_store_top_product.sql): reading the month's order lines
+        // here was cut short by the 1000-row cap on a busy store.
+        supabase.rpc('store_top_product', { p_store_id: storeId, p_since: monthStart }),
         // Real 7-day order count for the funnel's Orders step. Sourced from the
         // orders table, not order_placed events (which are unreliable), and
         // windowed to match the 7-day event slice above.
@@ -265,12 +238,14 @@ async function loadStoreOverview(
             .from('delivery_zones')
             .select('*', { count: 'exact', head: true })
             .eq('store_id', storeId),
-        // The 14-day trend reads only its own window, so a busy store's row cap cannot cut it short.
-        supabase
+        // The 14-day trend reads only its own window, paged so a busy store's row cap cannot cut it short.
+        readAllPages((from, to) => supabase
             .from('orders')
-            .select('total, status, created_at')
+            .select('id, total, status, created_at')
             .eq('store_id', storeId)
-            .gte('created_at', sinceTrend),
+            .gte('created_at', sinceTrend)
+            .order('id')
+            .range(from, to)),
         // This Nairobi month's orders, for the plan's monthly-orders notice (a nudge, never a block).
         // Same exclusions as the funnel's 7-day count.
         supabase
@@ -323,28 +298,16 @@ async function loadStoreOverview(
         orders: orders7dCount ?? 0,
     }
 
-    type ProductAgg = { id: string; name: string; image_url?: string; revenue: number; units_sold: number }
-    const productMap = new Map<string, ProductAgg>()
-
-    for (const row of topProductRows ?? []) {
-        const p = row.product as any
-        if (!p?.id) continue
-        const existing = productMap.get(p.id)
-        const lineRevenue = (row.total ?? row.price * row.quantity)
-        const units = row.quantity ?? 0
-        const imageUrl = Array.isArray(p.images)
-            ? (p.images[0] as any)?.url ?? p.images[0] ?? undefined
-            : undefined
-        if (existing) {
-            existing.revenue += lineRevenue
-            existing.units_sold += units
-        } else {
-            productMap.set(p.id, { id: p.id, name: p.name, image_url: imageUrl, revenue: lineRevenue, units_sold: units })
+    const top = topProductJson as { id: string; name: string; first_image: unknown; revenue: number; units_sold: number } | null
+    const firstImage = top?.first_image as { url?: string } | string | null | undefined
+    const topProduct = top?.id
+        ? {
+            id: top.id,
+            name: top.name,
+            image_url: (typeof firstImage === 'object' && firstImage ? firstImage.url : firstImage) ?? undefined,
+            revenue: Number(top.revenue) || 0,
+            units_sold: Number(top.units_sold) || 0,
         }
-    }
-
-    const topProduct = productMap.size > 0
-        ? [...productMap.values()].sort((a, b) => b.revenue - a.revenue)[0]
         : null
 
     return {

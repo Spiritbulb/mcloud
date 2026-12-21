@@ -24,7 +24,7 @@ const THEME_COMPONENTS: Record<string, React.ComponentType<any>> = {
 export default function CheckoutPageContainer() {
     const { cartItems, loading, clearCart, storeSlug } = useCart()
     const router = useRouter()
-    const { themeId, contact, currency, guestCheckout } = useStoreInfo(storeSlug)
+    const { themeId, contact, currency, guestCheckout } = useStoreInfo()
     const href = useStoreHref()
     const { user, loading: authLoading, refresh } = useCustomerAuth()
 

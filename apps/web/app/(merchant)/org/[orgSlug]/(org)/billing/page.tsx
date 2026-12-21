@@ -5,6 +5,7 @@ import { createClient } from '@mcloud/db/server'
 import { effectiveSubscription } from '@mcloud/merchant/plans'
 import BillingClient from './billing-client'
 import { storesWithFocusFirst } from './billing-logic'
+import { loadMembership, loadOrg } from '../../load-org'
 
 export default async function OrgBillingPage({
     params,
@@ -23,20 +24,11 @@ export default async function OrgBillingPage({
     const userId = session.user.id
     const supabase = await createClient()
 
-    const { data: org } = await supabase
-        .from('orgs')
-        .select('id, name, slug')
-        .eq('slug', orgSlug)
-        .single()
-
+    // The same memoised lookups the org layout made: no second round trip.
+    const org = await loadOrg(orgSlug)
     if (!org) notFound()
 
-    const { data: membership } = await supabase
-        .from('org_members')
-        .select('role')
-        .eq('org_id', org.id)
-        .eq('user_id', userId)
-        .maybeSingle()
+    const membership = await loadMembership(org.id, userId)
 
     if (!membership) notFound()
 

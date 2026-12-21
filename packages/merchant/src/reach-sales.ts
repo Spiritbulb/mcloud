@@ -3,6 +3,8 @@
 // (the seller's prices, not Reach's markup or fees), dated by the linked order's created_at.
 // No buyer data, no other vendor's lines. The web never changes a Reach order.
 
+import { readAllPages } from './read-all-pages'
+
 const WEEK_MS = 7 * 86_400_000
 
 /** Payout states that mean the shopper paid. `held`: paid, not yet marked delivered. */
@@ -60,19 +62,22 @@ export async function loadReachSummary(db: Db, storeId: string, now: Date): Prom
     if (!vendor || (!vendor.listed && !vendor.listed_at)) return null
 
     const [payouts, area] = await Promise.all([
-        db
+        // Paged: a busy vendor has more payout rows than one PostgREST read returns (1000).
+        readAllPages((from, to) => db
             .from('reach_vendor_payouts')
             // Only paid orders: the Reach store can refund or cancel an order without moving its
             // payout rows (the vendor earnings route applies the same rule).
-            .select('amount_kes, status, order:orders!inner(created_at, status)')
+            .select('id, amount_kes, status, order:orders!inner(created_at, status)')
             .eq('vendor_id', vendor.id)
             .in('status', [...SOLD])
-            .eq('order.status', 'paid'),
+            .eq('order.status', 'paid')
+            .order('id')
+            .range(from, to)),
         vendor.area_id
             ? db.from('reach_areas').select('name').eq('id', vendor.area_id).maybeSingle()
             : Promise.resolve({ data: null, error: null }),
     ])
-    if (payouts.error || !Array.isArray(payouts.data)) {
+    if (payouts.error) {
         console.error('[reach summary] payouts', payouts.error)
         return null
     }

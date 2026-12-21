@@ -10,7 +10,7 @@ import Link from 'next/link'
 import { Package, Heart, LogOut, ChevronRight, ShoppingBag } from 'lucide-react'
 import type { Tables } from '@mcloud/db/types'
 import { ReachIcon } from '@/components/reach-logo'
-import { formatMoney } from '@/lib/currency'
+import { formatMoney } from '@mcloud/merchant/currency'
 import { greetingName, orderChip, orderTitle, type ChipTone } from '@/lib/account-orders-logic'
 
 type Order = Tables<'orders'> & { order_items: Tables<'order_items'>[] }

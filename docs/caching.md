@@ -26,6 +26,15 @@ Only a rebuild of a page costs CPU, and it happens at most once per store change
   The public home takes no `searchParams`.
 - The store view counter is a once-per-session beacon (`StoreViewBeacon` -> `POST /api/store/[slug]/view`),
   because a cached page has no per-visit server render to count.
+- **A rebuild reads each thing once.** Pages and `generateMetadata` take the store from `getStoreRow` /
+  `getActiveStoreRow` (cached, tagged, public columns only), never their own `stores` query (`public-cache.test.ts`).
+  A page loads only the catalogue data its sections read (`SECTION_CATALOG_NEEDS` in `lib/sections.ts`), so an
+  About or FAQ page makes no product queries.
+- **A cached visit should make no request either.** The layout hands the cart and checkout what they need (theme,
+  currency, contact, guest checkout) through `StoreProvider`. Who is signed in comes from `/auth/me`, which the
+  browser asks only when the script-readable `mc-shopper-in` hint cookie is present, or once per tab otherwise
+  (`shouldAskMe`). The hint is set and cleared with the session cookie and corrected by `/auth/me`; the server
+  never trusts it.
 
 ## When you write data that visitors see
 
@@ -77,3 +86,12 @@ per-line prices need the signed-in owner (Supabase customer session). The line b
 - 404s are cached too, so a probe of `/store/x/anything` makes a cache entry (storage, not CPU).
 - Writes are invalidated from application code. A database trigger -> webhook would catch every writer,
   including manual SQL; it needs a migration and a secret, so it is not done.
+
+## Cloud servers
+
+The servers list reads each cloud server's title, zone, plan, state and public IP from the `servers` row
+(`lib/server-cache-logic.ts`), not from UpCloud. The reconcile job refreshes every active row from the one
+VM list it already fetches; the list page fetches a row that was never checked before answering, and
+refreshes rows older than five minutes after it has answered (`after()`). The server panel, power actions
+and renames write what UpCloud just returned. Billing charges only servers cached as `started`, so this
+copy is what keeps it right.

@@ -27,6 +27,7 @@ Size: **S** under a day, **M** a few days, **L** a week or more. Area tags: `SF`
 | N8 | Close out the DB lockdown: `bill-servers` secrets | WEB | Tables and functions are already locked in production (verified 2026-10-14). The cron token and the UpCloud key are now both read from Vault (2026-10-23), and the function fails closed. Left: decide where web's `UPCLOUD_API_TOKEN` should live, and test the suspend path once a server exists. See CLEANUP §9.2. | S |
 | N9 | Live-test the Daraja STK Query path; add a rate limit on the order-status endpoint | WEB | The code fix is done on a local branch (CLEANUP §1.5). Needs one real payment and a Cloudflare rule. | S |
 | N10 | Login form accessibility and flow (spiritbulb) | SB | No labels, no `autocomplete="one-time-code"`, no `role="alert"` on errors, no resend or change-email. This is the front door for every partner-site user. | S |
+| N11 | **Move the platform database from Supabase to Neon** | WEB, SF, RCH | Decided 2026-12-20; next after the current storefront work. Checklist and order of work in [neon-move.md](neon-move.md). Reach shoppers on WorkOS (CLEANUP §2.9b) comes first. | L |
 
 ## Next
 

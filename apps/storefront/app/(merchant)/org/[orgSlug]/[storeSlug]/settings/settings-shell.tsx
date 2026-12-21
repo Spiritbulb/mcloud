@@ -1,6 +1,6 @@
 ﻿'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { AppShell, ContextSwitcher, ShellAccountLink, ShellLink } from '@mcloud/ui/kit/app-shell'
 import { EmptyState } from '@mcloud/ui/kit/empty-state'
@@ -12,7 +12,7 @@ import { reachLinks } from '@/lib/reach-links'
 import { ReachLogo } from '@/components/reach-logo'
 import { countToDeliver } from '@/lib/admin/order-actions'
 import { ORDERS_CHANGED } from '@/components/store/use-order-changes'
-import { BARE_TABS, backLinkFor, placeOf, settingsPath, settingsSections, tabFromPath } from './settings-nav-logic'
+import { FULL_SCREEN_TABS, backLinkFor, placeOf, settingsPath, settingsSections, tabFromPath } from './settings-nav-logic'
 
 // The nav model lives in @mcloud/verticals (it is data about the vertical, not about React).
 // Re-exported here so existing consumers keep their import.
@@ -69,6 +69,9 @@ export default function SettingsShell({
     })
     const items = places.items.map((i) => (i.id === 'orders' ? { ...i, count: toDeliver, countLabel: 'to deliver' } : i))
     const tab = tabFromPath(pathname)
+    // The Editor takes the whole window and draws its own way back. It is still a child of
+    // settings/layout.tsx, so it renders only for someone who can access the store.
+    if (FULL_SCREEN_TABS.has(tab)) return <div className="h-[100dvh] overflow-hidden bg-background">{children}</div>
     const activeId = placeOf(tab)
     const account = items.find((i) => i.id === 'account')!
 
@@ -114,7 +117,7 @@ export default function SettingsShell({
                     <ShellAccountLink user={user} href={account.href} active={activeId === 'account'} rail={rail} large />
                 </>
             )}
-            content={BARE_TABS.has(tab) ? 'bare' : 'page'}
+            content="page"
             size="large"
         >
             {children}
@@ -122,17 +125,25 @@ export default function SettingsShell({
     )
 }
 
+/** A badge count this fresh is reused on navigation instead of asking the server again. */
+const TO_DELIVER_FRESH_MS = 60_000
+
 /**
- * Orders waiting to be delivered, for the Orders badge: fetched after the page shows (never holding it up), again on
- * each navigation, and when Orders saves a change.
+ * Orders waiting to be delivered, for the Orders badge: fetched after the page shows (never holding it up), on
+ * navigation when the last count is over a minute old, and at once when Orders saves a change.
  */
 function useToDeliver(storeId: string | undefined, pathname: string): number {
     const [count, setCount] = useState(0)
+    const loadedAt = useRef<{ storeId: string; at: number } | null>(null)
     useEffect(() => {
         if (!storeId) return
         let live = true
-        const load = () => countToDeliver(storeId).then((n) => { if (live) setCount(n) }, () => {})
-        load()
+        const load = () => {
+            loadedAt.current = { storeId, at: Date.now() }
+            countToDeliver(storeId).then((n) => { if (live) setCount(n) }, () => {})
+        }
+        const last = loadedAt.current
+        if (!last || last.storeId !== storeId || Date.now() - last.at > TO_DELIVER_FRESH_MS) load()
         window.addEventListener(ORDERS_CHANGED, load)
         return () => { live = false; window.removeEventListener(ORDERS_CHANGED, load) }
     }, [storeId, pathname])

@@ -34,7 +34,7 @@ async function requireBlogAccess(storeId: string) {
     if (!gate.ok) return gate
     const plan = await getStorePlan(gate.storeId)
     if (!planHasFeature(plan, 'blogPages')) {
-        return { ok: false as const, error: 'Blog and content pages require the Hobby plan or higher.' }
+        return { ok: false as const, error: 'The blog requires the Hobby plan or higher.' }
     }
     return gate
 }

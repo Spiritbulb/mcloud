@@ -10,6 +10,7 @@ import { normalizeShopperEmail } from '@mcloud/auth/shopper-logic'
 import { getActiveStoreId } from '@/lib/customer-auth'
 import { isJsonRequest } from '@/lib/signup-logic'
 import { allowShopperCode } from '../../../_route-ratelimit'
+import { clientIp } from '@mcloud/merchant/client-ip'
 
 const headers = { 'Cache-Control': 'no-store' }
 
@@ -29,7 +30,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
         return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400, headers })
     }
 
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown'
+    const ip = clientIp(req.headers)
     if (!allowShopperCode(ip, email)) {
         return NextResponse.json({ error: 'Too many codes requested. Try again later.' }, { status: 429, headers })
     }

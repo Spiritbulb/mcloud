@@ -77,7 +77,7 @@ export async function confirmDarajaPayment(
 }
 
 /**
- * Mark an order paid. Returns true only for the call that actually flipped it, so the
+ * Mark a pending order paid. Returns true only for the call that actually flipped it, so the
  * callback and the status poll can both run without notifying the merchant twice.
  */
 export async function settleDarajaOrder(
@@ -101,7 +101,8 @@ export async function settleDarajaOrder(
             },
         })
         .eq('id', order.id)
-        .neq('status', 'paid')
+        // Only a pending order is settled: never one already paid, nor one cancelled or refunded meanwhile.
+        .eq('status', 'pending')
         .select('id')
     return (data?.length ?? 0) > 0
 }

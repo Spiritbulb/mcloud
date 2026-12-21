@@ -11,7 +11,8 @@
     "./types": "./src/types.ts",
     "./standalone": "./src/standalone.ts",
     "./shopper": "./src/shopper.ts",
-    "./shopper-logic": "./src/shopper-logic.ts"
+    "./shopper-logic": "./src/shopper-logic.ts",
+    "./shopper-hint": "./src/shopper-hint.ts"
   },
   "dependencies": {
     "@mcloud/db": "^0.0.0",

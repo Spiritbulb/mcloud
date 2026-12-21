@@ -39,8 +39,8 @@ export function settingsSections(
     }))
 }
 
-// Pages that manage their own scrolling and bleed to the edges.
-export const BARE_TABS = new Set(['editor'])
+// Pages that take over the whole window (no sidebar or tab bar) and manage their own scrolling.
+export const FULL_SCREEN_TABS = new Set(['editor'])
 
 const PLACES = new Set(placesFor().map((t) => t.id))
 
@@ -55,7 +55,7 @@ export function placeOf(tab: string): string | undefined {
  * toolbar and full-height layout, and the sidebar or tab bar is its way back.
  */
 export function backLinkFor(tab: string, orgSlug: string, storeSlug: string): { label: string; href: string } | null {
-    if (!STORE_TAB_IDS.has(tab) || BARE_TABS.has(tab)) return null
+    if (!STORE_TAB_IDS.has(tab) || FULL_SCREEN_TABS.has(tab)) return null
     return { label: 'Store', href: settingsPath(orgSlug, storeSlug, 'store') }
 }
 

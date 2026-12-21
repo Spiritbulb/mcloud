@@ -39,20 +39,33 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ ResultCode: 0, ResultDesc: 'Accepted' })
         }
 
-        // Safaricom retries callbacks; a settled order is never processed twice.
-        if (order.status === 'paid') {
+        // Safaricom retries callbacks; only a pending order can take a payment.
+        if (order.status !== 'pending') {
             return NextResponse.json({ ResultCode: 0, ResultDesc: 'Accepted' })
         }
 
+        // The body is unsigned, so whatever it claims (success, failure or amount) is acted on only
+        // once Safaricom itself has confirmed the outcome (STK Query). Every write also requires the
+        // order to still be pending, so a late or forged callback cannot touch a cancelled or
+        // fulfilled order.
+        const outcome = await confirmDarajaPayment(supabase, order)
+        const meta = (typeof order.metadata === 'object' && order.metadata ? order.metadata : {}) as Record<string, Json | undefined>
+
         if (ResultCode === 0) {
-            // The body claims success. Extract what it says, but do not act on it yet.
+            if (outcome !== 'paid') {
+                // Not confirmed (a forged callback, or Safaricom is still processing). Leave the
+                // order pending; the status poll re-checks with Safaricom.
+                console.warn('Daraja callback: success not confirmed by Safaricom', { orderId: order.id, outcome })
+                return NextResponse.json({ ResultCode: 0, ResultDesc: 'Accepted' })
+            }
+
+            // Safaricom confirmed a payment; STK Query does not return the amount, so it comes from the body.
             const items: Array<{ Name: string; Value: Json }> = CallbackMetadata?.Item ?? []
             const get = (name: string) => items.find(i => i.Name === name)?.Value
 
             const mpesaCode = get('MpesaReceiptNumber')
             const amount = get('Amount')
             const phone = get('PhoneNumber')
-            const meta = (typeof order.metadata === 'object' && order.metadata ? order.metadata : {}) as Record<string, Json | undefined>
 
             if (!mpesaPaymentCovers(amount, order.total, order.currency)) {
                 console.error('Daraja callback: underpayment', { orderId: order.id, amount, total: order.total })
@@ -64,30 +77,22 @@ export async function POST(req: NextRequest) {
                         mpesa_amount_paid: amount,
                         mpesa_phone_used: phone,
                     },
-                }).eq('id', order.id)
-                return NextResponse.json({ ResultCode: 0, ResultDesc: 'Accepted' })
-            }
-
-            const outcome = await confirmDarajaPayment(supabase, order)
-            if (outcome !== 'paid') {
-                // Not confirmed (a forged callback, or Safaricom is still processing). Leave the
-                // order pending; the status poll re-checks with Safaricom.
-                console.warn('Daraja callback: success not confirmed by Safaricom', { orderId: order.id, outcome })
+                }).eq('id', order.id).eq('status', 'pending')
                 return NextResponse.json({ ResultCode: 0, ResultDesc: 'Accepted' })
             }
 
             const settled = await settleDarajaOrder(supabase, order, { mpesaCode, amount, phone })
             if (settled) after(() => notifyPaidOrder(order))
-        } else {
-            // Payment failed or cancelled
+        } else if (outcome === 'failed') {
+            // Payment failed or was cancelled, and Safaricom agrees.
             await supabase.from('orders').update({
                 metadata: {
-                    ...(typeof order.metadata === 'object' && order.metadata ? order.metadata : {}),
+                    ...meta,
                     payment_status: 'failed',
                     daraja_result_code: ResultCode,
                     daraja_result_desc: result.ResultDesc,
                 },
-            }).eq('id', order.id)
+            }).eq('id', order.id).eq('status', 'pending')
         }
 
         return NextResponse.json({ ResultCode: 0, ResultDesc: 'Accepted' })

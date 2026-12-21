@@ -111,9 +111,11 @@ Delete `sonner.tsx` (and its `next-themes` and `lucide-react` use, if nothing el
 
 ### 2.9 `packages/themes` imports from `apps/storefront`
 `packages/themes/src/classic/{ProductDetailPage,CheckoutPage,ServiceDetailsPage,ProductsPage,ReviewsSection,CartPage}.tsx`
-import `MdxContent`, `WishlistButton`, `CopyButton`, `CartContext`, `CustomerAuthContext` and `lib/currency` from
+import `MdxContent`, `WishlistButton`, `CopyButton`, `CartContext`, `CustomerAuthContext` and `StoreContext` from
 `apps/storefront` by relative path. A package depending on an app inverts the layering. Move those modules into
-`packages/themes` (or a new shared package) and import them normally.
+`packages/themes` (or a new shared package) and import them normally. Done so far: the pure logic (`currency`,
+`checkout-details-logic`, `delivery-zones-logic`, `guest-checkout-logic`) moved to `@mcloud/merchant` (2026-12-21);
+the React components and contexts remain.
 
 ### 2.9b Reach shoppers move to the WorkOS shopper environment (phase 2)
 The storefront left Supabase shopper auth (phase 1). Reach (`apps/web`: `customer-token`, `requireReachShopper`,
@@ -309,10 +311,16 @@ prepared image enrol 41 seconds after create, and create, delete, heartbeat, rei
 (design: `docs/superpowers/specs/2026-12-02-server-agent-go-and-reliability-design.md`; run:
 `docs/test-runs/2026-12-02-go-agent-prepared-image`). All of it is on `staging`. Left, in the order it blocks real use:
 
-- **Deploy `bill-servers` with the lifecycle filter.** The repo copy (`supabase/functions/bill-servers`) stops
-  charging once delete starts; the deployed version 7 does not have that yet. Deploying changes production billing.
-- **Reconciler secrets.** `SERVERS_CRON_SECRET` on staging and `SERVERS_CRON_SECRET_STAGING` in GitHub; until both
-  exist the 5-minute job skips. Production gets its own job and secret when this reaches main.
+- **Switch billing and reconcile to the cron Worker** (`tools/cron-worker`, README there). Billing now runs as
+  `/api/cron/servers/bill` (`lib/server-billing.ts`: lifecycle filter, window claims, atomic charging, own backend only)
+  instead of the `bill-servers` Edge Function, and the Worker replaces the GitHub Actions reconcile job, whose
+  5-minute schedule ran hours apart. Order: put `SERVERS_CRON_SECRET` in the Worker's staging environment (same value
+  as the staging deployment), deploy it, then apply `migrations/20261222b_retire_bill_servers_job.sql` so the old job
+  never runs beside it. Production: the same once the routes are on `main`, with its own secret in Vercel. Afterwards
+  delete the deployed Edge Function, `supabase/functions/bill-servers`, `check_bill_servers_token` and its Vault token.
+  No server had a billing row when this was written (2026-12-22), so nothing was charged either way in between.
+- **Billing trusts the cached `servers.state`.** Reconcile refreshes it every run, so it is right only where the
+  Worker runs reconcile; until production's Worker is deployed it changes there only on page visits and power actions.
 - **UpCloud prepared template** is written up (`tools/server-agent/images/upcloud-build-template.md`) but not built;
   first check whether private templates work across zones. Until then production servers take the slow stock install.
 - **Not yet run through the staging UI:** the Delete button, Reinstall agent, an update 0.3.0 → later and a forced

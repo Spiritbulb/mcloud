@@ -9,11 +9,12 @@
 // SERVER-FETCHED rate (see the checkout route, which looks the zone up by id
 // and reads its rate from the DB) — never a client-sent shipping number.
 import { createClient } from '@mcloud/db/server'
+import { newOrderNumber } from '@/lib/order-number'
 import type { Json } from '@mcloud/db/types'
 import type { StoreCustomer } from '@/lib/customer-auth'
 import { contactBackfill, type CheckoutContact } from '@/lib/checkout-customer-logic'
 import { exactIlike } from '@/lib/customer-auth-logic'
-import { nameParts, shippingAddressFor, type CheckoutDetails } from '@/lib/checkout-details-logic'
+import { nameParts, shippingAddressFor, type CheckoutDetails } from '@mcloud/merchant/checkout-details-logic'
 
 export interface OrderLineInput {
   product_id: string | null
@@ -152,7 +153,7 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
   const storeCurrency = storeRow?.currency || 'KES'
 
   // ── Create the order (server-generated number, server-computed total). ──
-  const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).slice(2, 11).toUpperCase()}`
+  const orderNumber = newOrderNumber()
   const { data: order, error: orderError } = await admin
     .from('orders')
     .insert({
@@ -208,7 +209,11 @@ export async function createOrderWithPayment(input: CreateOrderInput): Promise<C
       image_url: i.image_url ?? null,
     })),
   )
-  if (itemsError) return { error: 'Could not create order items', status: 500 }
+  if (itemsError) {
+    // Never leave an order with no lines behind: a retry with the same key would find it and hand it back.
+    await admin.from('orders').delete().eq('id', order.id)
+    return { error: 'Could not create order items', status: 500 }
+  }
 
   return { error: null, orderNumber: order.order_number, total, created: true }
 }

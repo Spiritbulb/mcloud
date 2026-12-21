@@ -4,18 +4,22 @@ import { notFound } from 'next/navigation'
 import { castStore, castProducts, castCollections, castServices } from '@/lib/db-cast'
 import { getReviewAggregates, withReviewAggregates } from '@/lib/reviews'
 import { buildHomeContext } from '@/lib/liquid-context'
-import { getPublishedPage } from '@/lib/pages'
+import { getPage } from '@/lib/pages'
+import { pageSections } from '@/lib/page-sections-logic'
 import { getStoreRow } from '@/lib/store-queries'
 import { storeColors } from '@/lib/store-colors'
 import { withDraftSchemes } from '@/lib/color-logic'
 import { renderPage } from '@/lib/render-page'
 import { testimonialsFor } from '@/lib/testimonial-reviews'
 import { getStorePlan } from '@mcloud/merchant/plans-server'
-import { defaultHomeSections } from '@/lib/sections'
+import { catalogNeeds, defaultHomeSections, type PageSection } from '@/lib/sections'
 import { verifyPreview } from '@/lib/preview'
+import LiquidHtml from '@/components/store/liquid-html'
 
 export interface HomeProps {
     slug: string
+    /** The page to render: '' (Home, the default) or a page's slug, served at /p/<slug>. */
+    pageSlug?: string
     preview?: string
     token?: string
     settings?: string
@@ -24,11 +28,12 @@ export interface HomeProps {
 }
 
 /**
- * The store's home. `preview`/`token`/`settings`/`schemes` are the Editor's unsaved-copy handshake
- * and only ever arrive from the dynamic `-preview` route: the public route passes none,
+ * A store page: Home, or any page the merchant made (/p/<slug>). Product sections work on any page:
+ * the products, collections and services are loaded for whichever sections the page has.
+ * `preview`/`token`/`settings`/`schemes` are the Editor's unsaved-copy handshake and only ever arrive from the dynamic `-preview` route: the public route passes none,
  * so it never reads the request and can be cached.
  */
-export async function StoreHome({ slug, preview, token, settings, schemes }: HomeProps) {
+export async function StoreHome({ slug, pageSlug = '', preview, token, settings, schemes }: HomeProps) {
     const supabase = createPublicClient()
 
     // Shared with the layout and generateMetadata (one query per request).
@@ -42,20 +47,42 @@ export async function StoreHome({ slug, preview, token, settings, schemes }: Hom
         verifyPreview(token, rawStore.id, process.env.PREVIEW_SECRET)
     if (!rawStore || (!rawStore.is_active && !previewing)) notFound()
 
+    // The Editor previews UNSAVED copy. Honoured only with that same token:
+    // otherwise a crafted URL would let anyone serve a merchant's customers a
+    // re-worded version of their own site.
+    let draft: PageSection[] | null = null
+    if (previewing && preview) {
+        try {
+            const parsed = JSON.parse(Buffer.from(preview, 'base64url').toString('utf-8'))
+            if (Array.isArray(parsed)) draft = parsed
+        } catch {
+            // A malformed payload renders the saved page.
+        }
+    }
+    // Drafts (unpublished pages) are shown only to the verified preview. Decided before the
+    // product reads, and outside the render's try/catch, which would swallow notFound().
+    const row = await getPage(rawStore.id, pageSlug, { drafts: previewing })
+    const sections = pageSections({ pageSlug, stored: row?.sections ?? null, draft, homeDefaults: defaultHomeSections() })
+    if (!sections) notFound()
+
+    // Only the catalogue data this page's sections read (SECTION_CATALOG_NEEDS): an About or FAQ page
+    // makes none of these queries.
+    const needs = catalogNeeds(sections)
+    const none = Promise.resolve({ data: [] as never[] })
     const [
         { data: rawProducts },
         { data: rawCollections },
         { data: featuredRows },
         { data: rawServices },
     ] = await Promise.all([
-        supabase
+        !needs.has('products') ? none : supabase
             .from('products')
             .select('id, name, slug, description, price, compare_at_price, images, inventory_quantity, track_inventory')
             .eq('store_id', rawStore.id)
             .eq('is_active', true)
             .order('created_at', { ascending: false }),
 
-        supabase
+        !needs.has('collections') ? none : supabase
             .from('collections')
             .select('id, name, slug, description, image_url, position')
             .eq('store_id', rawStore.id)
@@ -63,7 +90,7 @@ export async function StoreHome({ slug, preview, token, settings, schemes }: Hom
             .neq('slug', 'featured')
             .order('position', { ascending: true }),
 
-        supabase
+        !needs.has('featured') ? none : supabase
             .from('collection_products')
             // `!inner` makes the collections.* filters below apply to the join; without the
             // embed in the select they are ignored and "featured" is wrong or empty.
@@ -80,7 +107,7 @@ export async function StoreHome({ slug, preview, token, settings, schemes }: Hom
             .order('position', { ascending: true })
             .limit(8),
 
-        (supabase as any)
+        !needs.has('services') ? none : (supabase as any)
             .from('services')
             .select('id, name, slug, description, price, is_active, sku, metadata')
             .eq('store_id', rawStore.id)
@@ -101,30 +128,13 @@ export async function StoreHome({ slug, preview, token, settings, schemes }: Hom
 
     // Real per-product review aggregates — one query for everything on the page.
     const allIds = [...new Set([...baseProducts, ...baseFeatured].map((p) => p.id))]
-    const aggregates = await getReviewAggregates(supabase, rawStore.id, allIds)
+    const aggregates = allIds.length ? await getReviewAggregates(supabase, rawStore.id, allIds) : new Map()
     const products = withReviewAggregates(baseProducts, aggregates)
     const featured = withReviewAggregates(baseFeatured, aggregates)
 
-    // Render the home via Liquid. A render error shows a short message (see the catch).
+    // Render the page via Liquid. A render error shows a short message (see the catch).
+    let html: string
     try {
-        const homePage = await getPublishedPage(store.id, '')
-        let sections = homePage?.sections?.length
-            ? homePage.sections
-            : defaultHomeSections()
-
-        // The page itself renders the same in the preview: it only displays, all editing is in the Editor.
-        // The Editor previews UNSAVED copy. Honoured only with that same token:
-        // otherwise a crafted URL would let anyone serve a merchant's customers a
-        // re-worded version of their own site.
-        if (previewing && preview) {
-            try {
-                const parsed = JSON.parse(Buffer.from(preview, 'base64url').toString('utf-8'))
-                if (Array.isArray(parsed)) sections = parsed
-            } catch {
-                // A malformed preview payload falls through to the real page.
-            }
-        }
-
         // The Editor also previews UNSAVED record edits (hero slides, gallery photos), which live in the Editor's draft and are never
         // persisted until Save. Same token gate as `preview` above: honoured only for
         // a verified preview, merged over saved settings
@@ -164,14 +174,13 @@ export async function StoreHome({ slug, preview, token, settings, schemes }: Hom
             }
         }
         // The Editor preview notes sections with nothing to show; a visitor never gets the notes.
-        const html = await renderPage(sections, {
+        html = await renderPage(sections, {
             ...context, colors, placeholders: previewing, plan: await getStorePlan(rawStore.id),
             reviews: await testimonialsFor(supabase, rawStore.id, sections),
         })
-        return <div data-liquid suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
     } catch (err) {
         // No second renderer to fall back to (owner's decision, 2026-12-04): log it and say so plainly.
-        console.error('[storefront] Liquid home render failed:', err)
+        console.error('[storefront] Liquid page render failed:', err)
         return (
             <div className="mx-auto max-w-md px-6 py-24 text-center">
                 <h1 className="text-xl font-semibold">This page can't be shown right now</h1>
@@ -179,4 +188,5 @@ export async function StoreHome({ slug, preview, token, settings, schemes }: Hom
             </div>
         )
     }
+    return <LiquidHtml html={html} />
 }

@@ -5,6 +5,7 @@ import { canManage, requireStoreAccess, type Role } from '@mcloud/merchant/store
 import { getStorePlan } from '@mcloud/merchant/plans-server'
 import { PLAN_LIMITS, isOverLimit, limitMessage } from '@mcloud/merchant/plans'
 import { revalidateStorefront } from '@/lib/revalidate-storefront'
+import { readAllPages } from '@mcloud/merchant/read-all-pages'
 
 export interface MobileProduct {
     id: string
@@ -41,11 +42,14 @@ export async function listProducts(
     if (access.error) return { error: access.error, data: null, role: null }
 
     const supabase = await createClient()
-    const { data } = await supabase
+    // Every product, paged: one PostgREST read stops at 1000 and the app expects the whole list.
+    const { data } = await readAllPages((from, to) => supabase
         .from('products')
         .select(COLS)
         .eq('store_id', access.storeId)
         .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, to))
 
     return { error: null, data: (data ?? []) as MobileProduct[], role: access.role }
 }
