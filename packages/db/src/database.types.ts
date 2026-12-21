@@ -2250,7 +2250,9 @@ export type Database = {
           lifecycle: string
           lifecycle_error: string | null
           org_id: string
+          public_ipv4: string | null
           plan: string
+          synced_at: string | null
           state: string
           title: string
           upcloud_uuid: string | null
@@ -2271,7 +2273,9 @@ export type Database = {
           lifecycle?: string
           lifecycle_error?: string | null
           org_id: string
+          public_ipv4?: string | null
           plan: string
+          synced_at?: string | null
           state?: string
           title: string
           upcloud_uuid?: string | null
@@ -2292,7 +2296,9 @@ export type Database = {
           lifecycle?: string
           lifecycle_error?: string | null
           org_id?: string
+          public_ipv4?: string | null
           plan?: string
+          synced_at?: string | null
           state?: string
           title?: string
           upcloud_uuid?: string | null

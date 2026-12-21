@@ -86,3 +86,12 @@ per-line prices need the signed-in owner (Supabase customer session). The line b
 - 404s are cached too, so a probe of `/store/x/anything` makes a cache entry (storage, not CPU).
 - Writes are invalidated from application code. A database trigger -> webhook would catch every writer,
   including manual SQL; it needs a migration and a secret, so it is not done.
+
+## Cloud servers
+
+The servers list reads each cloud server's title, zone, plan, state and public IP from the `servers` row
+(`lib/server-cache-logic.ts`), not from UpCloud. The reconcile job refreshes every active row from the one
+VM list it already fetches; the list page fetches a row that was never checked before answering, and
+refreshes rows older than five minutes after it has answered (`after()`). The server panel, power actions
+and renames write what UpCloud just returned. Billing charges only servers cached as `started`, so this
+copy is what keeps it right.

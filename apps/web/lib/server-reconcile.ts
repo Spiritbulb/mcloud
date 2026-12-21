@@ -5,7 +5,8 @@ import 'server-only'
 import { reconcilePlan, type ReconcileAction } from './server-reconcile-logic'
 import { labelsOf } from './server-lifecycle'
 import { deleteServerNow } from './server-lifecycle-deps'
-import { attachUpcloudUuid, billedServerIds, listRowsForReconcile, removeServerRow, serverBackend, setLifecycle, type ServerRow } from './servers-db'
+import { attachUpcloudUuid, billedServerIds, listRowsForReconcile, markServersSynced, removeServerRow, serverBackend, setLifecycle, syncServerCache, type ServerRow } from './servers-db'
+import { cacheRefreshPlan } from './server-cache-logic'
 import { getServerState, listServers } from './upcloud'
 import { adjustWallet, seedServerBilling } from './wallet'
 import { hourlyRateCentsForMonthlyKes } from './wallet-math'
@@ -70,6 +71,16 @@ export async function reconcileServers(now = Date.now()): Promise<{ backend: str
     } catch (e) {
       failed.push(`${a.kind} ${'rowId' in a ? a.rowId : a.uuid}: ${(e as Error).message}`)
     }
+  }
+  // Keep every active row's cached title, zone, plan and state current from the list already fetched:
+  // billing charges only servers cached as 'started', and pages read this copy instead of UpCloud.
+  try {
+    const active = rows.flatMap((r) => (r.lifecycle === 'active' && r.upcloud_uuid ? [{ ...r, upcloud_uuid: r.upcloud_uuid }] : []))
+    const refresh = cacheRefreshPlan(active, vms)
+    await Promise.all([syncServerCache(refresh.changed), markServersSynced(refresh.unchanged)])
+    if (refresh.changed.length) done.push(`refreshed ${refresh.changed.length} cached server(s)`)
+  } catch (e) {
+    failed.push(`refresh cache: ${(e as Error).message}`)
   }
   if (failed.length) console.error('[reconcile] failures', failed)
   return { backend, done, failed }

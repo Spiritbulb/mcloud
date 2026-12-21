@@ -8,6 +8,7 @@ import { cache } from 'react'
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@mcloud/auth/server'
 import { loginUrlWithReturn } from '@mcloud/auth/routes'
+import { after } from 'next/server'
 import { getServerDetail, type UpcloudServerDetail } from './upcloud'
 import { loadPanelContext, type PanelContext } from './server-panel-access'
 import { agentMode, getAgentApi, getPanelAvailability } from './server-agent'
@@ -20,7 +21,7 @@ import { getAgentRecord } from './server-agent/enrolment-db'
 import { agentLiveness, livenessMessage, type AgentLiveness } from './server-agent/heartbeat-logic'
 import { panelSources, type PanelSources } from './server-agent/panel-gate'
 import { isReverbUpcloud } from './reverb-mode'
-import { getServerKind, type ServerKind } from './servers-db'
+import { getServerKind, syncServerCache, type ServerKind } from './servers-db'
 import { ownServerDetail, ownServerOnline } from './own-server-logic'
 
 export type ServerPanel = {
@@ -80,6 +81,9 @@ export const loadServerPanel = cache(async (orgSlug: string, uuid: string): Prom
   if (kind === 'cloud') {
     try {
       server = await getServerDetail(uuid)
+      // Keep the servers list's cached copy (state, IP) current with what this page just saw.
+      const seen = server
+      after(() => syncServerCache([seen]))
     } catch (e) {
       loadError = e instanceof Error ? e.message : 'Failed to load this server'
     }

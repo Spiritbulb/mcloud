@@ -9,12 +9,14 @@ import { Icon } from '@mcloud/ui/kit/icon'
 import { Notice } from '@mcloud/ui/kit/notice'
 import { PageHeader } from '@mcloud/ui/kit/page-header'
 import { Panel } from '@mcloud/ui/kit/panel'
-import { listOrgOwnServers, listOrgServerUuids, syncServerCache } from '@/lib/servers-db'
-import { listServers, getServerDetail } from '@/lib/upcloud'
-import { canAddOwnServer, ownServerDetail } from '@/lib/own-server-logic'
+import { after } from 'next/server'
+import { listOrgCloudServers, listOrgOwnServers, syncServerCache } from '@/lib/servers-db'
+import { getServerDetail } from '@/lib/upcloud'
+import { listRowFromCache, publicIpv4, refreshSplit, type ServerListRow } from '@/lib/server-cache-logic'
+import { canAddOwnServer } from '@/lib/own-server-logic'
 import { cloudServersEnabled } from '@/lib/cloud-servers'
 import { isPlatformAdmin } from '@/lib/platform-admin'
-import ServersTable, { type ServerListRow } from './servers-table'
+import ServersTable from './servers-table'
 import { loadMembership, loadOrg } from '../../load-org'
 
 export default async function ServersPage({
@@ -43,22 +45,29 @@ export default async function ServersPage({
     let servers: ServerListRow[] = []
     let error: string | null = null
     try {
-        // Own servers come from the database (online while their agent checks in); their uuids are
-        // not UpCloud's, so they are never sent to UpCloud or written back by syncServerCache.
-        const [allUuids, ownRows] = await Promise.all([listOrgServerUuids(org.id), listOrgOwnServers(org.id)])
+        // Every row comes from the database. Cloud rows are a cached copy of UpCloud's details, kept
+        // current by the reconcile job; own servers are online while their agent checks in.
+        const [cached, ownRows] = await Promise.all([listOrgCloudServers(org.id), listOrgOwnServers(org.id)])
         const own: ServerListRow[] = ownRows.map((r) => ({
-            ...ownServerDetail({ upcloud_uuid: r.uuid, title: r.title }, null, r.online),
-            own: true,
+            uuid: r.uuid, title: r.title, zone: 'own', plan: 'own', state: r.online ? 'started' : 'stopped', ip: null, own: true,
         }))
-        const ownUuids = new Set(ownRows.map((r) => r.uuid))
-        const uuids = allUuids.filter((u) => !ownUuids.has(u))
-        let cloud: Awaited<ReturnType<typeof getServerDetail>>[] = []
-        if (uuids.length > 0) {
-            const all = await listServers()
-            const filtered = all.filter((s) => uuids.includes(s.uuid))
-            cloud = await Promise.all(filtered.map((s) => getServerDetail(s.uuid)))
-            await syncServerCache(cloud)
+        // A row never checked against UpCloud (just created, or older than the cache) is fetched now, so
+        // the list is right the first time; a row that is merely old is refreshed after this answer.
+        const { now: unsynced, later: stale } = refreshSplit(cached)
+        let fresh = new Map<string, ServerListRow>()
+        if (unsynced.length > 0) {
+            const got = await Promise.allSettled(unsynced.map((u) => getServerDetail(u)))
+            const details = got.flatMap((g) => (g.status === 'fulfilled' ? [g.value] : []))
+            await syncServerCache(details)
+            fresh = new Map(details.map((d) => [d.uuid, listRowFromCache({ ...d, upcloud_uuid: d.uuid, public_ipv4: publicIpv4(d), synced_at: null })]))
         }
+        if (stale.length > 0) {
+            after(async () => {
+                const got = await Promise.allSettled(stale.map((u) => getServerDetail(u)))
+                await syncServerCache(got.flatMap((g) => (g.status === 'fulfilled' ? [g.value] : [])))
+            })
+        }
+        const cloud = cached.map((r) => fresh.get(r.upcloud_uuid) ?? listRowFromCache(r))
         servers = [...cloud, ...own]
     } catch (e) {
         error = e instanceof Error ? e.message : 'Failed to load servers'
