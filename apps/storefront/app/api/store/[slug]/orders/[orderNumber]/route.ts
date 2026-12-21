@@ -2,7 +2,7 @@
 // app/api/store/[slug]/orders/[orderNumber]/route.ts
 //
 // Backs the order page shoppers land on after paying. Anonymous callers get the basic view;
-// the signed-in owner (Supabase customer session, via getStoreCustomer) gets the full one.
+// the signed-in owner (shopper session, via getStoreCustomer) gets the full one.
 // What belongs to which tier is decided in lib/order-view.ts and pinned by its tests.
 
 import { NextRequest, NextResponse } from 'next/server'

@@ -67,7 +67,7 @@ export async function POST(
     if (!Array.isArray(lines) || lines.length === 0) {
         return NextResponse.json({ error: 'Cart is empty' }, { status: 400, headers: noStore })
     }
-    if (!idempotencyKey || typeof idempotencyKey !== 'string') {
+    if (!idempotencyKey || typeof idempotencyKey !== 'string' || idempotencyKey.length > 128) {
         return NextResponse.json({ error: 'Missing idempotency key' }, { status: 400, headers: noStore })
     }
     const method = paymentMethod === 'paypal' ? 'paypal' : 'mpesa'
@@ -223,18 +223,30 @@ export async function POST(
     const trackedIds = (products ?? []).filter((p) => p.track_inventory !== false).map((p) => p.id)
     const taken = new Map<string, number>()
     if (trackedIds.length) {
-        const { data: held, error: heldError } = await admin
-            .from('order_items')
-            .select('product_id, quantity, orders!inner(status, source, created_at, store_id, metadata)')
-            .in('product_id', trackedIds)
-            .eq('orders.store_id', storeId)
-            .not('orders.status', 'in', `(${UNCOUNTED_ORDER_STATUSES.join(',')})`)
+        // Paged: PostgREST returns at most 1,000 rows a request, and a busy product has more lines than
+        // that. Stopping at the first page would undercount what is taken and oversell.
+        const PAGE = 1000
+        const held: Array<{ product_id: string | null; quantity: number; orders: { status: string; source: string | null; created_at: string | null; metadata: unknown } }> = []
+        let heldError: unknown = null
+        for (let from = 0; ; from += PAGE) {
+            const { data, error } = await admin
+                .from('order_items')
+                .select('id, product_id, quantity, orders!inner(status, source, created_at, store_id, metadata)')
+                .in('product_id', trackedIds)
+                .eq('orders.store_id', storeId)
+                .not('orders.status', 'in', `(${UNCOUNTED_ORDER_STATUSES.join(',')})`)
+                .order('id')
+                .range(from, from + PAGE - 1)
+            if (error) { heldError = error; break }
+            held.push(...(data ?? []))
+            if (!data || data.length < PAGE) break
+        }
         if (heldError) {
             return NextResponse.json({ error: 'Could not check stock. Please try again.' }, { status: 503, headers: noStore })
         }
         const now = new Date()
         for (const id of trackedIds) {
-            const rows = (held ?? []).filter((h) => {
+            const rows = held.filter((h) => {
                 if (h.product_id !== id) return false
                 const meta = h.orders.metadata as Record<string, unknown> | null
                 return meta?.idempotency_key !== idempotencyKey

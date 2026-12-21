@@ -4,6 +4,7 @@
 import { createClient } from '@mcloud/db/server'
 import { NextRequest, NextResponse } from 'next/server'
 import { getStoreCustomer } from '@/lib/customer-auth'
+import { parseReviewInput } from '@/lib/review-input-logic'
 
 export async function GET(
     req: NextRequest,
@@ -38,7 +39,10 @@ export async function GET(
         .eq('is_published', true)
         .order('created_at', { ascending: false })
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) {
+        console.error('reviews GET failed', error.code, error.message)
+        return NextResponse.json({ error: 'Could not load reviews' }, { status: 500 })
+    }
 
     return NextResponse.json({ reviews })
 }
@@ -48,11 +52,9 @@ export async function POST(
     { params }: { params: Promise<{ slug: string }> }
 ) {
     const { slug } = await params
-    const body = await req.json()
-    const { product_id, rating, title, review_body } = body
-    if (!product_id || !rating || !review_body) {
-        return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
-    }
+    const parsed = parseReviewInput(await req.json().catch(() => null))
+    if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
+    const { productId: product_id, rating, title, body: reviewBody } = parsed.review
 
     const supabase = await createClient()
 
@@ -66,9 +68,25 @@ export async function POST(
     if (!store) return NextResponse.json({ error: 'Store not found' }, { status: 404 })
 
     // customers.id for this store, from the verified session (not the request body)
-    const customer = await getStoreCustomer(store.id).catch(() => null)
+    // A failed read (e.g. of the terms record) is a server problem, not a signed-out shopper.
+    let customer: Awaited<ReturnType<typeof getStoreCustomer>>
+    try {
+        customer = await getStoreCustomer(store.id)
+    } catch (e) {
+        console.error('reviews POST: could not read the shopper', e)
+        return NextResponse.json({ error: 'Could not post your review. Try again.' }, { status: 503 })
+    }
     if (!customer) return NextResponse.json({ error: 'Sign in to write a review' }, { status: 401 })
     const customer_id = customer.id
+
+    // The product must be this store's.
+    const { data: product } = await supabase
+        .from('products')
+        .select('id')
+        .eq('id', product_id)
+        .eq('store_id', store.id)
+        .maybeSingle()
+    if (!product) return NextResponse.json({ error: 'Product not found' }, { status: 404 })
 
     // Duplicate check
     const { data: existing } = await supabase
@@ -106,15 +124,18 @@ export async function POST(
             customer_id,
             order_id: orderId,
             rating,
-            title: title?.trim() || null,
-            body: review_body.trim(),
+            title,
+            body: reviewBody,
             is_verified_purchase: isVerifiedPurchase,
             is_published: false,   // always goes to moderation queue
         })
         .select('id, rating, title, body, is_verified_purchase, helpful_count, created_at')
         .single()
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) {
+        console.error('reviews POST failed', error.code, error.message)
+        return NextResponse.json({ error: 'Could not post your review. Try again.' }, { status: 500 })
+    }
 
     return NextResponse.json({ review }, { status: 201 })
 }

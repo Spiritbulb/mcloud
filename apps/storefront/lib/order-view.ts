@@ -1,4 +1,4 @@
-// What the order page may show, and to whom. An order NUMBER (ORD-<time>-<9 random chars>) is a
+// What the order page may show, and to whom. An order NUMBER (ORD-<time>-<random>, lib/order-number.ts) is a
 // capability: whoever holds it, typically the shopper straight after paying, may see that the order
 // exists, whether it is paid, and what is in it. Anything that identifies the person or where it is
 // going (contact, address, delivery fee, tracking, per-line prices) needs the signed-in owner.
