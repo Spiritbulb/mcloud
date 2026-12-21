@@ -395,7 +395,7 @@ export default function ProductSettings({
         <div className="space-y-6">
             <PageHeader help={helpFor('products')}
                 title="Products"
-                description={loading ? 'Loading…' : `${products.length} product${products.length !== 1 ? 's' : ''} in your store`}
+                description={loading && products.length === 0 ? 'Products in your store' : `${products.length} product${products.length !== 1 ? 's' : ''} in your store`}
                 actions={
                     <Button variant="primary" onClick={() => setView('new')}>
                         <Icon name="add" size={16} />

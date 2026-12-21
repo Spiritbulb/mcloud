@@ -72,7 +72,7 @@ export default function CustomersPage({ slug, plan, currency }: { slug: string; 
             description="Manage your customer base on the Hobby plan and higher."
         >
             <div className="space-y-6">
-                <PageHeader help={helpFor('customers')} title="Customers" description={loading && total === 0 ? 'Loading…' : `${total} ${total === 1 ? 'customer' : 'customers'}`} />
+                <PageHeader help={helpFor('customers')} title="Customers" description={loading && total === 0 ? 'People who bought from your store' : `${total} ${total === 1 ? 'customer' : 'customers'}`} />
 
                 <Toolbar>
                     {/* A new search starts from the first page. */}

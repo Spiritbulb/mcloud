@@ -11,6 +11,7 @@ import { Notice } from '@mcloud/ui/kit/notice'
 import { Panel } from '@mcloud/ui/kit/panel'
 import { SaveStatus } from '@mcloud/ui/kit/save-bar'
 import { Spinner } from '@mcloud/ui/kit/skeleton'
+import { PageSkeleton } from '@mcloud/ui/kit/page-skeleton'
 import { cn } from '@mcloud/ui/utils'
 import { reachStkNotice } from '@mcloud/merchant/palpluss-store'
 import { ProGateInline, usePlansHref } from '../pro'
@@ -195,14 +196,7 @@ export default function PaymentSettings({ slug, plan, orgName }: PaymentSettings
         setSetupOpen(true)
     }
 
-    if (loading) {
-        return (
-            <div role="status" className="flex items-center justify-center gap-2 py-10 text-[14px] text-muted-foreground">
-                <Spinner />
-                Loading payment settings…
-            </div>
-        )
-    }
+    if (loading) return <PageSkeleton panels={2} />
 
     if (loadFailed) {
         return (

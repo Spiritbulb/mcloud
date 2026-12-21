@@ -461,7 +461,7 @@ export default function ServiceSettings({ storeId, currency }: { storeId: string
         <div className="space-y-6">
             <PageHeader help={helpFor('services')}
                 title="Services"
-                description={loading ? 'Loading…' : `${services.length} service${services.length === 1 ? '' : 's'} in your store`}
+                description={loading && services.length === 0 ? 'Services in your store' : `${services.length} service${services.length === 1 ? '' : 's'} in your store`}
                 actions={
                     <Button variant="primary" onClick={() => setView('new')}>
                         <Icon name="add" size={16} />
