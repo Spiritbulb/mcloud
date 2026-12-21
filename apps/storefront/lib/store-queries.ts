@@ -54,10 +54,14 @@ export async function getActiveStoreRow(slug: string) {
     return row && row.is_active ? row : null
 }
 
+const STORE_THEME_COLUMNS =
+    'id, store_id, theme_id, colors, primary_color, secondary_color, accent_color, background_color, foreground_color, muted_color, dark_primary_color, dark_secondary_color, dark_accent_color, dark_background_color, dark_foreground_color, dark_muted_color, heading_font, body_font, font_scale, border_radius, created_at, updated_at'
+
 export const getStoreTheme = cache(async (storeId: string) => {
     const { data } = await createPublicClient()
         .from('store_themes')
-        .select('*')
+        // Every column but the legacy puck_content/puck_pages JSON, which nothing reads and can be large.
+        .select(STORE_THEME_COLUMNS)
         .eq('store_id', storeId)
         .single()
     return data
