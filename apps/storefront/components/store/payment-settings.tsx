@@ -10,8 +10,7 @@ import { LoadError } from '@mcloud/ui/kit/load-error'
 import { Notice } from '@mcloud/ui/kit/notice'
 import { Panel } from '@mcloud/ui/kit/panel'
 import { SaveStatus } from '@mcloud/ui/kit/save-bar'
-import { Spinner } from '@mcloud/ui/kit/skeleton'
-import { PageSkeleton } from '@mcloud/ui/kit/page-skeleton'
+import { Skeleton, Spinner } from '@mcloud/ui/kit/skeleton'
 import { cn } from '@mcloud/ui/utils'
 import { reachStkNotice } from '@mcloud/merchant/palpluss-store'
 import { ProGateInline, usePlansHref } from '../pro'
@@ -196,7 +195,38 @@ export default function PaymentSettings({ slug, plan, orgName }: PaymentSettings
         setSetupOpen(true)
     }
 
-    if (loading) return <PageSkeleton panels={2} />
+    if (loading) {
+        // The same two panels as below, with their real titles and descriptions, so only the parts that
+        // depend on the saved settings fill in. The Integrations layout already shows the heading and tabs.
+        const button = <Skeleton className="h-9 w-20 rounded-md" />
+        return (
+            <div role="status" aria-busy className="space-y-6">
+                <Panel
+                    title="Manual M-PESA"
+                    description="Customers pay to your till or paybill, and you confirm each payment yourself."
+                    action={<Skeleton className="h-5 w-9 rounded-full" />}
+                    footer={button}
+                >
+                    <div aria-hidden className="space-y-4">
+                        <Skeleton className="h-8 w-44 rounded-md" />
+                        <div className="max-w-sm space-y-2">
+                            <Skeleton className="h-3 w-24" />
+                            <Skeleton className="h-9 w-full rounded-md" />
+                        </div>
+                    </div>
+                </Panel>
+                <Panel
+                    title="M-PESA STK Push (Daraja)"
+                    description="Customers get a payment prompt on their phone, and orders are confirmed automatically."
+                    action={<Skeleton className="h-5 w-16 rounded-full" />}
+                    footer={button}
+                >
+                    <Skeleton className="h-3.5 w-2/3" />
+                </Panel>
+                <span className="sr-only">Loading payment settings…</span>
+            </div>
+        )
+    }
 
     if (loadFailed) {
         return (

@@ -11,7 +11,7 @@ import { LoadError } from '@mcloud/ui/kit/load-error'
 import { Notice } from '@mcloud/ui/kit/notice'
 import { PageHeader } from '@mcloud/ui/kit/page-header'
 import { Panel } from '@mcloud/ui/kit/panel'
-import { SkeletonLines } from '@mcloud/ui/kit/skeleton'
+import { Skeleton } from '@mcloud/ui/kit/skeleton'
 
 /** Everyone who left an email or WhatsApp number in the store's Sign-up section. */
 export default function SignupsClient({ storeId, storeSlug }: { storeId: string; storeSlug: string }) {
@@ -81,7 +81,7 @@ export default function SignupsClient({ storeId, storeSlug }: { storeId: string;
                 {loadError && !loading ? (
                     <LoadError message={loadError} onRetry={load} />
                 ) : loading ? (
-                    <div role="status" aria-busy className="p-4"><SkeletonLines lines={4} /><span className="sr-only">Loading…</span></div>
+                    <SignupsSkeleton />
                 ) : rows.length === 0 ? (
                     <EmptyState
                         icon="contact_mail"
@@ -116,5 +116,25 @@ export default function SignupsClient({ storeId, storeSlug }: { storeId: string;
                 onCancel={() => setTarget(null)}
             />
         </div>
+    )
+}
+
+/** Placeholder sign-ups with the same rows as the real list, so nothing moves when they arrive. */
+function SignupsSkeleton() {
+    return (
+        <ul role="status" aria-busy className="divide-y divide-border">
+            {[0, 1, 2, 3].map((i) => (
+                <li key={i} aria-hidden className="flex items-center gap-3 px-4 py-3">
+                    <Skeleton className="h-[18px] w-[18px] rounded-full" />
+                    <span className="min-w-0 flex-1 space-y-1.5">
+                        <Skeleton className="h-3.5" style={{ width: `${[46, 58, 38, 52][i]}%` }} />
+                        <Skeleton className="h-3 w-20" />
+                    </span>
+                    <Skeleton className="h-5 w-16 rounded-full" />
+                    <Skeleton className="h-8 w-8 rounded-md" />
+                </li>
+            ))}
+            <li className="sr-only">Loading sign-ups…</li>
+        </ul>
     )
 }
