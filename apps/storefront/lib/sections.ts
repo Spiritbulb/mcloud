@@ -597,3 +597,26 @@ export function defaultHomeSections(): PageSection[] {
 
 /** Back-compat: the Home section list (existing callers/tests). */
 export const DEFAULT_HOME_SECTIONS: PageSection[] = defaultHomeSections()
+
+/** Catalogue data a page render may need; each is one query (lib/../store-home.tsx). */
+export type CatalogNeed = 'products' | 'featured' | 'collections' | 'services'
+
+/**
+ * Which catalogue data each section's pickContext reads. A page loads only what its sections need,
+ * so an About or FAQ page does not pull the whole catalogue. sections.test.ts checks this against
+ * every pickContext, so a section that starts reading ctx.products must be listed here.
+ */
+export const SECTION_CATALOG_NEEDS: Partial<Record<SectionType, readonly CatalogNeed[]>> = {
+  hero: ['products'],
+  collections: ['collections'],
+  featured: ['products', 'featured'],
+  'all-products': ['products'],
+  services: ['services'],
+  'shop-look': ['products'],
+}
+
+export function catalogNeeds(sections: readonly { type: string }[]): Set<CatalogNeed> {
+  const needs = new Set<CatalogNeed>()
+  for (const s of sections) for (const n of SECTION_CATALOG_NEEDS[s.type as SectionType] ?? []) needs.add(n)
+  return needs
+}

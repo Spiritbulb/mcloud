@@ -12,7 +12,7 @@ import { withDraftSchemes } from '@/lib/color-logic'
 import { renderPage } from '@/lib/render-page'
 import { testimonialsFor } from '@/lib/testimonial-reviews'
 import { getStorePlan } from '@mcloud/merchant/plans-server'
-import { defaultHomeSections, type PageSection } from '@/lib/sections'
+import { catalogNeeds, defaultHomeSections, type PageSection } from '@/lib/sections'
 import { verifyPreview } from '@/lib/preview'
 import LiquidHtml from '@/components/store/liquid-html'
 
@@ -28,8 +28,8 @@ export interface HomeProps {
 }
 
 /**
- * A store page: Home, or any page the merchant made (/p/<slug>). Every page gets the same
- * products, collections and services, so product sections work on any page.
+ * A store page: Home, or any page the merchant made (/p/<slug>). Product sections work on any page:
+ * the products, collections and services are loaded for whichever sections the page has.
  * `preview`/`token`/`settings`/`schemes` are the Editor's unsaved-copy handshake and only ever arrive from the dynamic `-preview` route: the public route passes none,
  * so it never reads the request and can be cached.
  */
@@ -65,20 +65,24 @@ export async function StoreHome({ slug, pageSlug = '', preview, token, settings,
     const sections = pageSections({ pageSlug, stored: row?.sections ?? null, draft, homeDefaults: defaultHomeSections() })
     if (!sections) notFound()
 
+    // Only the catalogue data this page's sections read (SECTION_CATALOG_NEEDS): an About or FAQ page
+    // makes none of these queries.
+    const needs = catalogNeeds(sections)
+    const none = Promise.resolve({ data: [] as never[] })
     const [
         { data: rawProducts },
         { data: rawCollections },
         { data: featuredRows },
         { data: rawServices },
     ] = await Promise.all([
-        supabase
+        !needs.has('products') ? none : supabase
             .from('products')
             .select('id, name, slug, description, price, compare_at_price, images, inventory_quantity, track_inventory')
             .eq('store_id', rawStore.id)
             .eq('is_active', true)
             .order('created_at', { ascending: false }),
 
-        supabase
+        !needs.has('collections') ? none : supabase
             .from('collections')
             .select('id, name, slug, description, image_url, position')
             .eq('store_id', rawStore.id)
@@ -86,7 +90,7 @@ export async function StoreHome({ slug, pageSlug = '', preview, token, settings,
             .neq('slug', 'featured')
             .order('position', { ascending: true }),
 
-        supabase
+        !needs.has('featured') ? none : supabase
             .from('collection_products')
             // `!inner` makes the collections.* filters below apply to the join; without the
             // embed in the select they are ignored and "featured" is wrong or empty.
@@ -103,7 +107,7 @@ export async function StoreHome({ slug, pageSlug = '', preview, token, settings,
             .order('position', { ascending: true })
             .limit(8),
 
-        (supabase as any)
+        !needs.has('services') ? none : (supabase as any)
             .from('services')
             .select('id, name, slug, description, price, is_active, sku, metadata')
             .eq('store_id', rawStore.id)
@@ -124,7 +128,7 @@ export async function StoreHome({ slug, pageSlug = '', preview, token, settings,
 
     // Real per-product review aggregates — one query for everything on the page.
     const allIds = [...new Set([...baseProducts, ...baseFeatured].map((p) => p.id))]
-    const aggregates = await getReviewAggregates(supabase, rawStore.id, allIds)
+    const aggregates = allIds.length ? await getReviewAggregates(supabase, rawStore.id, allIds) : new Map()
     const products = withReviewAggregates(baseProducts, aggregates)
     const featured = withReviewAggregates(baseFeatured, aggregates)
 

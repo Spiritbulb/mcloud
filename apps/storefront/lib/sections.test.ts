@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { SECTION_REGISTRY, DEFAULT_HOME_SECTIONS, defaultHomeSections } from './sections'
+import { SECTION_REGISTRY, DEFAULT_HOME_SECTIONS, defaultHomeSections, SECTION_CATALOG_NEEDS, catalogNeeds } from './sections'
 
 const ctx = {
   store: { slug: 's' },
@@ -125,3 +125,19 @@ assert.equal(defaultSchemeFor('featured', { ...colorSystemFromLegacy(null, undef
 // Darken photo defaults to the overlay each layout always drew.
 assert.equal(field('hero', 'overlay').default, 'light')
 console.log('sections.test.ts: layout variant schema assertions passed')
+
+// A page loads only the catalogue data its sections declare (SECTION_CATALOG_NEEDS). Every section whose
+// pickContext reads ctx.products / featuredProducts / collections / services must declare it, or it
+// would render empty on a page with no other catalogue section.
+{
+  const fieldNeed = { products: 'products', featuredProducts: 'featured', collections: 'collections', services: 'services' } as const
+  for (const [type, def] of Object.entries(SECTION_REGISTRY)) {
+    const src = def.pickContext.toString()
+    const declared = new Set<string>(SECTION_CATALOG_NEEDS[type as keyof typeof SECTION_CATALOG_NEEDS] ?? [])
+    for (const [field, need] of Object.entries(fieldNeed)) {
+      if (new RegExp(`ctx\\.${field}\\b`).test(src)) assert.ok(declared.has(need), `${type} reads ctx.${field} but does not declare '${need}'`)
+    }
+  }
+  assert.deepEqual([...catalogNeeds([{ type: 'faq' }, { type: 'contact' }])], [])
+  assert.deepEqual([...catalogNeeds([{ type: 'featured' }, { type: 'services' }])].sort(), ['featured', 'products', 'services'])
+}
