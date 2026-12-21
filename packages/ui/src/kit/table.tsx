@@ -10,7 +10,7 @@ import { cn } from '../utils'
 // (CSS display overrides drop native table semantics for assistive tech on phones; the data is all
 // still there as text, each value next to its label.)
 //
-// While data loads, render <SkeletonRows columns={n} /> (./skeleton) as the body and pass `busy`.
+// While its first rows load, show <Loading> (./loading) in place of the table; pass `busy` while it reloads.
 //
 // Rules: each body row is ruled above, except the first, so it never doubles the line the header
 // row (or, without a header row, the Panel header) already draws.

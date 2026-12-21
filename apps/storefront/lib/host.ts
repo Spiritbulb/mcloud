@@ -58,6 +58,27 @@ export function redirectsToCustomDomain(
 }
 
 /**
+ * The in-store link prefix a cached store page is rendered with, decided from the store alone (a cached
+ * page cannot read the request's host). A store with a custom domain it may still use is only ever
+ * served there (the proxy 308s the platform host to it), so its links are bare: "/tic-tac". Everyone
+ * else, and every staging or development build (where the platform host keeps serving it), gets
+ * "/store/<slug>". The Editor preview is framed from the platform host: pass `preview`.
+ * StoreProvider still corrects React links from the real host in the browser.
+ */
+export function storeLinkBase(input: {
+    slug: string
+    customDomain: string | null
+    domainServed: boolean
+    preview?: boolean
+    deployEnv?: string
+    nodeEnv?: string
+}): string {
+    const { deployEnv = process.env.NEXT_PUBLIC_DEPLOY_ENV, nodeEnv = process.env.NODE_ENV } = input
+    const ownDomain = !!input.customDomain && input.domainServed && !input.preview && !isStaging(deployEnv) && nodeEnv === 'production'
+    return ownDomain ? '' : `/store/${input.slug}`
+}
+
+/**
  * URL prefix for in-store links given the current host + slug. Empty on a custom
  * domain; "/store/{slug}" on the platform host. Never has a trailing slash.
  */

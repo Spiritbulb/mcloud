@@ -12,7 +12,7 @@ import { LoadError } from '@mcloud/ui/kit/load-error'
 import { Notice } from '@mcloud/ui/kit/notice'
 import { PageHeader } from '@mcloud/ui/kit/page-header'
 import { Panel } from '@mcloud/ui/kit/panel'
-import { Spinner } from '@mcloud/ui/kit/skeleton'
+import { Loading } from '@mcloud/ui/kit/loading'
 import { Tabs } from '@mcloud/ui/kit/tabs'
 import AddReviewForm from './add-review-form'
 
@@ -116,7 +116,7 @@ export default function ReviewsClient({ storeId, storeSlug }: { storeId: string;
                 {loadError && !loading ? (
                     <LoadError message={loadError} onRetry={load} />
                 ) : loading && reviews.length === 0 ? (
-                    <div className="flex justify-center p-10"><Spinner size={18} /></div>
+                    <Loading label="Loading reviews…" />
                 ) : reviews.length === 0 ? (
                     <EmptyState icon="reviews" title={EMPTY[filter].title} description={EMPTY[filter].description} />
                 ) : (

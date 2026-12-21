@@ -2,7 +2,7 @@
 // An opened order, under its row: contact, items, the customer's note, totals, and two switches for payment
 // and delivery.
 import { Icon } from '@mcloud/ui/kit/icon'
-import { SkeletonLines } from '@mcloud/ui/kit/skeleton'
+import { Loading } from '@mcloud/ui/kit/loading'
 import type { OrderRow as Order } from '@/lib/admin/order-actions'
 import { Thumb } from './order-row'
 import { cn } from '@mcloud/ui/utils'
@@ -70,7 +70,7 @@ export function OrderDetail({ order, store, items, saving, onChange, onConfirmPa
                 )}
 
                 {items === undefined ? (
-                    <SkeletonLines lines={2} />
+                    <Loading label="Loading items…" className="min-h-24 py-6" />
                 ) : items.length > 0 && (
                     <ul className="divide-y divide-border rounded-xl border border-border bg-card">
                         {items.map((item) => (

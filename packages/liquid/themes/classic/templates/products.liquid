@@ -111,7 +111,7 @@
                 data-store-id="{{ store.id }}"
               ></div>
 
-              <a href="/store/{{ store.slug }}/{{ product.slug }}" class="block w-full h-full">
+              <a href="{{ store.base_path }}/{{ product.slug }}" class="block w-full h-full">
                 {%- if image -%}
                   <img
                     src="{{ image }}"
@@ -158,7 +158,7 @@
             {{- - CONTENT - -}}
             <div class="pt-4 pb-6 px-4 flex-1 flex flex-col">
               <div class="space-y-1 mb-4 flex-1">
-                <a href="/store/{{ store.slug }}/{{ product.slug }}" class="block">
+                <a href="{{ store.base_path }}/{{ product.slug }}" class="block">
                   <h3
                     class="sf-heading text-base font-normal leading-tight line-clamp-2 group-hover:underline"
                     style="color: var(--sf-foreground)"

@@ -21,6 +21,15 @@ export const getStorePlan = cache(async (storeId: string): Promise<Plan> => {
   return (await getStorePlans([storeId])).get(storeId) ?? 'free'
 })
 
+/** The store's subscription rows (plan, status, period_end), memoised per request. */
+export const getStoreSubscriptionRows = cache(async (storeId: string): Promise<SubscriptionRow[]> => {
+  const { data } = await createPublicClient()
+    .from('store_subscriptions')
+    .select('plan, status, period_end')
+    .eq('store_id', storeId)
+  return data ?? []
+})
+
 /** Store ids per subscription read (each is ~37 characters of URL). */
 const PLAN_ID_CHUNK = 150
 

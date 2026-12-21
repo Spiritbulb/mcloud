@@ -1,6 +1,6 @@
 // apps/web/lib/server-billing.ts
 // Charges this deployment's running cloud servers for the time since their last window. Server-only.
-// Replaces the bill-servers Edge Function (docs/neon-move.md): the same rules, but scoped to this
+// Replaced the bill-servers Edge Function (deleted 2026-12-22): the same rules, but scoped to this
 // deployment's backend (staging and production share the database) and stopping servers through
 // lib/upcloud.ts, which knows which UpCloud this deployment talks to.
 //

@@ -15,7 +15,7 @@
         <img src="{{ section.image }}" alt="{{ section.heading | default: 'The look' }}" loading="lazy" class="block w-full">
         {%- if layout == 'dots' -%}
           {%- for l in looks -%}
-            <a href="/store/{{ store.slug }}/{{ l.product.slug }}" class="sf-look__dot" style="left: {{ l.x }}%; top: {{ l.y }}%" aria-label="{{ l.product.name }}">{{ forloop.index }}</a>
+            <a href="{{ store.base_path }}/{{ l.product.slug }}" class="sf-look__dot" style="left: {{ l.x }}%; top: {{ l.y }}%" aria-label="{{ l.product.name }}">{{ forloop.index }}</a>
           {%- endfor -%}
         {%- endif -%}
       </div>
@@ -23,7 +23,7 @@
         {%- for l in looks -%}
           {%- assign p = l.product -%}
           <li>
-            <a href="/store/{{ store.slug }}/{{ p.slug }}" class="sf-look__item">
+            <a href="{{ store.base_path }}/{{ p.slug }}" class="sf-look__item">
               {%- if layout == 'dots' -%}<span class="sf-look__num">{{ forloop.index }}</span>{%- endif -%}
               <span class="sf-look__thumb sf-bg-muted">{%- if p.images[0] -%}<img src="{{ p.images[0] }}" alt="" loading="lazy">{%- endif -%}</span>
               <span class="min-w-0"><span class="sf-look__name">{{ p.name }}</span><span class="sf-look__price">{{ p.price | money: store.currency }}</span></span>

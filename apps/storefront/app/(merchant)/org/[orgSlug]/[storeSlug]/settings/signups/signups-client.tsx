@@ -11,7 +11,7 @@ import { LoadError } from '@mcloud/ui/kit/load-error'
 import { Notice } from '@mcloud/ui/kit/notice'
 import { PageHeader } from '@mcloud/ui/kit/page-header'
 import { Panel } from '@mcloud/ui/kit/panel'
-import { Spinner } from '@mcloud/ui/kit/skeleton'
+import { Loading } from '@mcloud/ui/kit/loading'
 
 /** Everyone who left an email or WhatsApp number in the store's Sign-up section. */
 export default function SignupsClient({ storeId, storeSlug }: { storeId: string; storeSlug: string }) {
@@ -81,7 +81,7 @@ export default function SignupsClient({ storeId, storeSlug }: { storeId: string;
                 {loadError && !loading ? (
                     <LoadError message={loadError} onRetry={load} />
                 ) : loading ? (
-                    <div className="flex justify-center p-10"><Spinner size={18} /></div>
+                    <Loading label="Loading sign-ups…" />
                 ) : rows.length === 0 ? (
                     <EmptyState
                         icon="contact_mail"

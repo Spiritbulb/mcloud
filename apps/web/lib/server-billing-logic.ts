@@ -1,7 +1,7 @@
 // apps/web/lib/server-billing-logic.ts
 // What the server page says about one server's bill: the rate it is charged and whether charging is
-// on. Pure, tested in server-billing-logic.test.ts. The charging itself is the bill-servers edge
-// function (Supabase, every 10 minutes), which charges server_billing rows that are not suspended.
+// on. Pure, tested in server-billing-logic.test.ts. The charging itself is lib/server-billing.ts
+// (the cron route /api/cron/servers/bill, every 10 minutes), which charges server_billing rows that are not suspended.
 import { centsToKes } from './wallet-math'
 
 /** wallet-math.ts derives the hourly rate as monthly ÷ 730, so the month shown here is the same 730 hours. */

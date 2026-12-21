@@ -13,7 +13,7 @@ import { castStore, castProducts, castCollections } from '@/lib/db-cast'
 import { dropRetiredImages } from '@mcloud/merchant/retired-images'
 import { storeColors } from '@/lib/store-colors'
 import LiquidHtml from '@/components/store/liquid-html'
-import { getActiveStoreRow } from '@/lib/store-queries'
+import { getActiveStoreRow, getStoreLinkBase } from '@/lib/store-queries'
 
 // Served from the CDN; merchant edits call revalidateStore(), this is the backstop.
 export const revalidate = 3600
@@ -71,6 +71,7 @@ export default async function ProductDetailPage({ params }: Props) {
             featuredProducts: pageProducts.slice(0, 8),
             colors: await storeColors(rawStore.id, rawStore.settings),
             plan: await getStorePlan(rawStore.id),
+            linkBase: await getStoreLinkBase(rawStore),
             reviews: await testimonialsFor(supabase, rawStore.id, page.sections),
         })
         return <LiquidHtml html={html} />

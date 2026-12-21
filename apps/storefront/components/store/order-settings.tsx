@@ -15,7 +15,8 @@ import { PageHeader } from '@mcloud/ui/kit/page-header'
 import { Section } from '@mcloud/ui/kit/reach/section'
 import { SegmentedControl } from '@mcloud/ui/kit/reach/segmented-control'
 import { Sentence } from '@mcloud/ui/kit/reach/sentence'
-import { Skeleton, Spinner } from '@mcloud/ui/kit/skeleton'
+import { Spinner } from '@mcloud/ui/kit/skeleton'
+import { Loading } from '@mcloud/ui/kit/loading'
 import { helpFor } from '@/lib/help-links'
 import { OrderDetail, type OrderItem, type OrderStore } from './order-detail'
 import { OrderRow } from './order-row'
@@ -184,7 +185,7 @@ export default function OrderSettings({ storeId, store, initial }: { storeId: st
     const showAll = <TextButton onClick={() => { clearLink(); setTab('todo') }}>Show all orders</TextButton>
 
     const todoBody = () => {
-        if (todo.load === 'loading') return <RowsSkeleton />
+        if (todo.load === 'loading') return <Loading label="Loading orders…" className="rounded-2xl border border-border bg-card" />
         if (todo.load === 'error') return <Card><LoadError title="Couldn't load your orders" onRetry={() => { setTodo((t) => ({ ...t, load: 'loading' })); void loadTodo() }} /></Card>
         if (filter === 'to-confirm' || filter === 'underpaid') {
             const list = ordersInView(known, filter, now)
@@ -208,7 +209,7 @@ export default function OrderSettings({ storeId, store, initial }: { storeId: st
     }
 
     const pagedBody = (view: PagedView) => {
-        if (paged.view !== view || paged.load === 'loading') return <RowsSkeleton /> // a view not loaded yet, or a retry
+        if (paged.view !== view || paged.load === 'loading') return <Loading label="Loading orders…" className="rounded-2xl border border-border bg-card" /> // a view not loaded yet, or a retry
         if (paged.load === 'error') return <Card><LoadError title="Couldn't load your orders" onRetry={() => { setPaged((p) => ({ ...p, load: 'loading' })); void loadPaged(view) }} /></Card>
         const list = ordersInView(known, view, now, pinned?.id)
         const single = view === 'paid' || view === 'fulfilled' || view === 'cancelled' ? view : null
@@ -285,19 +286,5 @@ function EmptyList({ text, action }: { text: string; action?: ReactNode }) {
                 {action && <p className="mt-2 text-[0.9375rem]">{action}</p>}
             </div>
         </Card>
-    )
-}
-
-function RowsSkeleton() {
-    return (
-        <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
-            {[0, 1, 2].map((i) => (
-                <div key={i} className="flex items-center gap-4 px-5 py-4">
-                    <Skeleton className="h-10 w-10 rounded-lg" />
-                    <div className="flex-1 space-y-2"><Skeleton className="h-4 w-40" /><Skeleton className="h-3 w-64" /></div>
-                    <Skeleton className="h-9 w-28 rounded-md" />
-                </div>
-            ))}
-        </div>
     )
 }

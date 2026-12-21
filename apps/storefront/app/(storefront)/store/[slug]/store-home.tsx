@@ -6,7 +6,7 @@ import { getReviewAggregates, withReviewAggregates } from '@/lib/reviews'
 import { buildHomeContext } from '@/lib/liquid-context'
 import { getPage } from '@/lib/pages'
 import { pageSections } from '@/lib/page-sections-logic'
-import { getStoreRow } from '@/lib/store-queries'
+import { getStoreLinkBase, getStoreRow } from '@/lib/store-queries'
 import { storeColors } from '@/lib/store-colors'
 import { withDraftSchemes } from '@/lib/color-logic'
 import { renderPage } from '@/lib/render-page'
@@ -176,6 +176,7 @@ export async function StoreHome({ slug, pageSlug = '', preview, token, settings,
         // The Editor preview notes sections with nothing to show; a visitor never gets the notes.
         html = await renderPage(sections, {
             ...context, colors, placeholders: previewing, plan: await getStorePlan(rawStore.id),
+            linkBase: await getStoreLinkBase(rawStore, previewing),
             reviews: await testimonialsFor(supabase, rawStore.id, sections),
         })
     } catch (err) {

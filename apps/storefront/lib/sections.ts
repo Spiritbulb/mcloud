@@ -48,6 +48,11 @@ export interface PageRenderContext {
   services?: unknown[]
   /** The store's colours. Absent: the default look (a store with no saved colours). */
   colors?: ColorSystem
+  /**
+   * The prefix in-store links start with (storeLinkBase): '' on the store's own domain, '/store/<slug>'
+   * on the platform host. Templates read it as `store.base_path`. Missing: the platform form.
+   */
+  linkBase?: string
   /** The Editor preview: a section with nothing to show renders a note instead of nothing. Never for visitors. */
   placeholders?: boolean
   /**

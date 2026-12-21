@@ -9,7 +9,7 @@ import { LoadError } from '@mcloud/ui/kit/load-error'
 import { PageHeader } from '@mcloud/ui/kit/page-header'
 import { helpFor } from '@/lib/help-links'
 import { Panel } from '@mcloud/ui/kit/panel'
-import { SkeletonRows } from '@mcloud/ui/kit/skeleton'
+import { Loading } from '@mcloud/ui/kit/loading'
 import { Table, Td, Th, Tr } from '@mcloud/ui/kit/table'
 import { Plan } from '@mcloud/merchant/plans'
 import { ProGateInline } from '@/components/pro'
@@ -72,7 +72,7 @@ export default function CustomersPage({ slug, plan, currency }: { slug: string; 
             description="Manage your customer base on the Hobby plan and higher."
         >
             <div className="space-y-6">
-                <PageHeader help={helpFor('customers')} title="Customers" description={loading && total === 0 ? 'Loading…' : `${total} ${total === 1 ? 'customer' : 'customers'}`} />
+                <PageHeader help={helpFor('customers')} title="Customers" description={loading && total === 0 ? 'People who bought from your store' : `${total} ${total === 1 ? 'customer' : 'customers'}`} />
 
                 <Toolbar>
                     {/* A new search starts from the first page. */}
@@ -98,7 +98,7 @@ export default function CustomersPage({ slug, plan, currency }: { slug: string; 
                             </thead>
                             <tbody>
                                 {loading ? (
-                                    <SkeletonRows columns={6} />
+                                    <tr><td colSpan={6}><Loading label="Loading customers…" /></td></tr>
                                 ) : (
                                     customers.map((c) => (
                                         <Tr key={c.id}>
