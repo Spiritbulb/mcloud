@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { createClient } from "@mcloud/db/server"
+import { readAllPages } from "@mcloud/merchant/read-all-pages"
 import { reachDb } from "@/lib/reach/db"
 import { attentionItems, summarizeRevenue, summarizeSignups } from "./dashboard-logic"
 import DashboardView, { type DashboardData } from "./dashboard-view"
@@ -34,9 +35,11 @@ async function getDashboard(): Promise<DashboardData> {
         supabase.from("stores").select("id", head).gte("created_at", iso(7)),
         supabase.from("stores").select("id", head).gte("created_at", iso(14)).lt("created_at", iso(7)),
         supabase.from("webhook_logs").select("id", head).eq("status", "failed").gte("created_at", iso(1)),
-        // 60 days: the latest 30 plus the 30 before, for the comparison. Capped so one busy period
-        // cannot make this page slow; the cap is flagged in the UI.
-        supabase.from("orders").select("total, currency, created_at").eq("status", "paid").gte("created_at", iso(60)).limit(ORDER_CAP),
+        // 60 days: the latest 30 plus the 30 before, for the comparison. Paged (PostgREST returns 1000
+        // rows a request, which silently cut these totals short), and capped so one busy period cannot
+        // make this page slow; the cap is flagged in the UI.
+        readAllPages((from, to) => supabase.from("orders").select("id, total, currency, created_at").eq("status", "paid")
+            .gte("created_at", iso(60)).order("id").range(from, to), undefined, ORDER_CAP),
         supabase.from("orders")
             .select("id, order_number, total, currency, status, created_at, stores ( name )")
             .order("created_at", { ascending: false })
@@ -45,7 +48,8 @@ async function getDashboard(): Promise<DashboardData> {
             .select("id, name, created_at")
             .order("created_at", { ascending: false })
             .limit(6),
-        supabase.from("users").select("created_at").gte("created_at", iso(60)).order("created_at", { ascending: false }).limit(ORDER_CAP),
+        readAllPages((from, to) => supabase.from("users").select("id, created_at").gte("created_at", iso(60))
+            .order("id").range(from, to), undefined, ORDER_CAP),
     ])
 
     // reach_vendors.approval_status is newer than the generated DB types, hence reachDb().
@@ -70,7 +74,7 @@ async function getDashboard(): Promise<DashboardData> {
         }),
         revenue: summarizeRevenue(paidOrders.data ?? [], now),
         signups: summarizeSignups((signups.data ?? []).map((u) => u.created_at), now),
-        revenueCapped: (paidOrders.data?.length ?? 0) >= ORDER_CAP,
+        revenueCapped: paidOrders.capped,
         recentOrders: (recentOrders.data ?? []).map((o) => {
             const store = Array.isArray(o.stores) ? o.stores[0] : o.stores
             return {

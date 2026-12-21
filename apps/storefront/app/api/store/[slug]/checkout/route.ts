@@ -21,6 +21,7 @@
 // body must carry the guest's email, so the receipt and later messages reach them; otherwise 401.
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@mcloud/db/server'
+import { readAllPages } from '@mcloud/merchant/read-all-pages'
 import { getActiveStoreId, getStoreCustomer } from '@/lib/customer-auth'
 import { createOrderWithPayment, type OrderLineInput, type DeliveryInput } from '@/lib/orders'
 import { MAX_LINE_QUANTITY, lineQuantity, stockShortfall } from '@/lib/checkout-stock'
@@ -226,22 +227,14 @@ export async function POST(
     if (trackedIds.length) {
         // Paged: PostgREST returns at most 1,000 rows a request, and a busy product has more lines than
         // that. Stopping at the first page would undercount what is taken and oversell.
-        const PAGE = 1000
-        const held: Array<{ product_id: string | null; quantity: number; orders: { status: string; source: string | null; created_at: string | null; metadata: unknown } }> = []
-        let heldError: unknown = null
-        for (let from = 0; ; from += PAGE) {
-            const { data, error } = await admin
-                .from('order_items')
-                .select('id, product_id, quantity, orders!inner(status, source, created_at, store_id, metadata)')
-                .in('product_id', trackedIds)
-                .eq('orders.store_id', storeId)
-                .not('orders.status', 'in', `(${UNCOUNTED_ORDER_STATUSES.join(',')})`)
-                .order('id')
-                .range(from, from + PAGE - 1)
-            if (error) { heldError = error; break }
-            held.push(...(data ?? []))
-            if (!data || data.length < PAGE) break
-        }
+        const { data: held, error: heldError } = await readAllPages((from, to) => admin
+            .from('order_items')
+            .select('id, product_id, quantity, orders!inner(status, source, created_at, store_id, metadata)')
+            .in('product_id', trackedIds)
+            .eq('orders.store_id', storeId)
+            .not('orders.status', 'in', `(${UNCOUNTED_ORDER_STATUSES.join(',')})`)
+            .order('id')
+            .range(from, to))
         if (heldError) {
             return NextResponse.json({ error: 'Could not check stock. Please try again.' }, { status: 503, headers: noStore })
         }

@@ -4,6 +4,7 @@
 //   owed     delivered; Reach pays this to your M-Pesa
 //   paidOut  already sent, with the most recent M-Pesa reference
 import { NextResponse, type NextRequest } from 'next/server'
+import { readAllPages } from '@mcloud/merchant/read-all-pages'
 import { reachDb } from '@/lib/reach/db'
 import { vendorFor } from '@/lib/reach/vendor'
 import { fail, requireMobileUser } from '../../../_lib'
@@ -16,13 +17,20 @@ export async function GET(req: NextRequest) {
     if (!vendor) return fail(403, 'Not a vendor')
 
     const db = await reachDb()
-    const { data, error } = await db
+    // Paged: a busy vendor has more payout rows than one PostgREST read returns (1000).
+    type PayoutRow = { status: string; amount_kes: number; paid_out_at: string | null; payout_ref: string | null }
+    const { data, error } = await readAllPages<PayoutRow>((from, to) => db
         .from('reach_vendor_payouts')
-        .select('status, amount_kes, paid_out_at, payout_ref, orders!inner(status)')
+        .select('id, status, amount_kes, paid_out_at, payout_ref, orders!inner(status)')
         .eq('vendor_id', vendor.id)
         .eq('orders.status', 'paid')
         .in('status', ['held', 'released', 'paid_out'])
-    if (error) return fail(500, error.message)
+        .order('id')
+        .range(from, to))
+    if (error) {
+        console.error('[reach earnings]', error)
+        return fail(500, 'Could not load earnings')
+    }
 
     let held = 0
     let owed = 0

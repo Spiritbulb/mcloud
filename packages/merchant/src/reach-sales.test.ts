@@ -36,6 +36,8 @@ function fakeDb(answers: Record<string, { data: unknown; error?: unknown }>) {
                 select: () => q,
                 eq: (col: string, v: unknown) => (filters.push([table, col, v]), q),
                 in: (col: string, v: unknown) => (filters.push([table, col, v]), q),
+                order: () => q,
+                range: () => q,
                 maybeSingle: async () => ({ data: answers[table]?.data ?? null, error: answers[table]?.error ?? null }),
                 then: (res: (v: unknown) => void) => res({ data: answers[table]?.data ?? null, error: answers[table]?.error ?? null }),
             }

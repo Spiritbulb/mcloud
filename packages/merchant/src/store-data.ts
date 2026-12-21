@@ -9,6 +9,7 @@ import { createClient, createPublicClient } from '@mcloud/db/server'
 import { isPaidPlan, monthlyOrderNudge, nairobiMonthStart } from './plans'
 import { getStorePlan, getStorePlanState } from './plans-server'
 import { dailySeries } from './overview-series'
+import { readAllPages } from './read-all-pages'
 import { loadReachSummary } from './reach-sales'
 import { weekSales } from './week-sales'
 import { requireStoreAccess } from './stores'
@@ -186,7 +187,7 @@ async function loadStoreOverview(
         totals,
         { data: recentOrders },
         { data: integrations },
-        { data: topProductRows },
+        { data: topProductJson },
         { count: orders7dCount },
         { count: deliveryZoneCount },
         { data: trendOrders },
@@ -220,14 +221,9 @@ async function loadStoreOverview(
             .from('store_integrations')
             .select('provider, is_active')
             .eq('store_id', storeId),
-        supabase
-            .from('order_items')
-            // Scoped to the store through the order (an inner join), not a pre-fetched id list: that
-            // needed its own round trip first and put every order id into the URL.
-            .select(`quantity, price, total, product:products ( id, name, images ), order:orders!inner ( store_id, created_at )`)
-            .gte('created_at', monthStart)
-            .eq('order.store_id', storeId)
-            .gte('order.created_at', monthStart),
+        // Summed in Postgres (migrations/20261221_store_top_product.sql): reading the month's order lines
+        // here was cut short by the 1000-row cap on a busy store.
+        supabase.rpc('store_top_product', { p_store_id: storeId, p_since: monthStart }),
         // Real 7-day order count for the funnel's Orders step. Sourced from the
         // orders table, not order_placed events (which are unreliable), and
         // windowed to match the 7-day event slice above.
@@ -242,12 +238,14 @@ async function loadStoreOverview(
             .from('delivery_zones')
             .select('*', { count: 'exact', head: true })
             .eq('store_id', storeId),
-        // The 14-day trend reads only its own window, so a busy store's row cap cannot cut it short.
-        supabase
+        // The 14-day trend reads only its own window, paged so a busy store's row cap cannot cut it short.
+        readAllPages((from, to) => supabase
             .from('orders')
-            .select('total, status, created_at')
+            .select('id, total, status, created_at')
             .eq('store_id', storeId)
-            .gte('created_at', sinceTrend),
+            .gte('created_at', sinceTrend)
+            .order('id')
+            .range(from, to)),
         // This Nairobi month's orders, for the plan's monthly-orders notice (a nudge, never a block).
         // Same exclusions as the funnel's 7-day count.
         supabase
@@ -300,28 +298,16 @@ async function loadStoreOverview(
         orders: orders7dCount ?? 0,
     }
 
-    type ProductAgg = { id: string; name: string; image_url?: string; revenue: number; units_sold: number }
-    const productMap = new Map<string, ProductAgg>()
-
-    for (const row of topProductRows ?? []) {
-        const p = row.product as any
-        if (!p?.id) continue
-        const existing = productMap.get(p.id)
-        const lineRevenue = (row.total ?? row.price * row.quantity)
-        const units = row.quantity ?? 0
-        const imageUrl = Array.isArray(p.images)
-            ? (p.images[0] as any)?.url ?? p.images[0] ?? undefined
-            : undefined
-        if (existing) {
-            existing.revenue += lineRevenue
-            existing.units_sold += units
-        } else {
-            productMap.set(p.id, { id: p.id, name: p.name, image_url: imageUrl, revenue: lineRevenue, units_sold: units })
+    const top = topProductJson as { id: string; name: string; first_image: unknown; revenue: number; units_sold: number } | null
+    const firstImage = top?.first_image as { url?: string } | string | null | undefined
+    const topProduct = top?.id
+        ? {
+            id: top.id,
+            name: top.name,
+            image_url: (typeof firstImage === 'object' && firstImage ? firstImage.url : firstImage) ?? undefined,
+            revenue: Number(top.revenue) || 0,
+            units_sold: Number(top.units_sold) || 0,
         }
-    }
-
-    const topProduct = productMap.size > 0
-        ? [...productMap.values()].sort((a, b) => b.revenue - a.revenue)[0]
         : null
 
     return {
